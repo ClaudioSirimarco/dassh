@@ -366,6 +366,37 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 .etapas li span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--linha); font: 600 11px/1 var(--mono); }
 .etapas li.agora { border-color: var(--esmeralda); color: inherit; } .etapas li.agora span, .etapas li.feito span { background: var(--esmeralda); color: var(--sobre-acento, #0a1226); }
 
+/* progresso de envio: muda de estilo por fase; sem piscar */
+.prog { position: relative; height: 8px; border-radius: 99px; background: var(--tinta-2); overflow: hidden; margin-top: 8px; }
+.prog.grande { height: 14px; }
+.prog i { display: block; height: 100%; border-radius: inherit; background: var(--esmeralda); transition: width .6s var(--ease, ease), background-color .4s; }
+.prog.fase-fila i { background: var(--cinza-2, #6b7a90); }
+.prog.fase-prep i { background: linear-gradient(90deg, #5B8CFF, #8FB0FF); }
+.prog.fase-envio i, .prog.fase-fim i { background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%);
+  background-size: 18px 18px; background-color: var(--esmeralda); animation: listras 1s linear infinite; }
+.prog.fase-fim i { background-color: #3DDC84; }
+.prog.fase-ok i { background: var(--ok, #3DDC84); }
+@keyframes listras { to { background-position: 18px 0; } }
+@media (prefers-reduced-motion: reduce) { .prog i { animation: none !important; transition: none; } }
+.prog-geral { margin-bottom: 16px; display: grid; gap: 10px; }
+.prog-redes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+
+/* entrada: cena no topo (celular), último acesso, véu ao entrar */
+.cena-celular { display: none; position: relative; height: 170px; margin: -40px -24px 8px; overflow: hidden; border-radius: 0 0 28px 28px;
+  background: linear-gradient(180deg, #FF8A3D 0%, #FFB020 45%, #FFD780 70%, #0A1226 100%); }
+.cena-celular .sol { position: absolute; left: 50%; top: 70px; width: 90px; height: 90px; margin-left: -45px; border-radius: 50%; background: #FFF1C9; box-shadow: 0 0 60px #FFE29A; }
+.cena-celular .morro { position: absolute; bottom: -40px; width: 140%; height: 110px; border-radius: 50%; }
+.cena-celular .m1 { left: -30%; background: #13234A; } .cena-celular .m2 { right: -40%; bottom: -55px; background: #0A1226; }
+@media (max-width: 900px) { .cena-celular { display: block; order: -1; margin: 0 -24px 4px; } .entrar .lado-form.lado-form { place-items: start center; align-content: start; padding-top: 0; }
+  .entrar form { width: min(420px, 100%); display: flex; flex-direction: column; gap: 14px; } }
+.selo.ultimo { justify-self: start; margin-top: -6px; }
+.botao.grande { width: 100%; min-height: 48px; font-size: 16px; }
+.legal { text-align: center; } .legal a { color: inherit; text-decoration: underline; }
+.veu-entrando { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 14px;
+  background: rgba(10, 18, 38, .55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); animation: veu .25s ease both; }
+.veu-entrando .simbolo { width: 64px; height: 64px; } .veu-entrando.saindo { opacity: 0; transition: opacity .25s; }
+@keyframes veu { from { opacity: 0; } }
+
 /* espaço */
 .barra { height: 8px; border-radius: 99px; background: var(--tinta-2); overflow: hidden; } .barra i { display: block; height: 100%; background: var(--esmeralda); }
 

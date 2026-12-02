@@ -468,9 +468,54 @@ function botoesAcao(item, d) {
   if (d.estado === "pendente" && item.longo) b.push(`<button class="botao peq" data-acao="enviar-longo" ${base}>${ic("play")}Enviar agora</button>`);
   return b.join("");
 }
-async function verEnvios(tela) {
-  tela.innerHTML = esqueleto(6, 56);
+// progresso: fase muda o estilo da barra (preparando → enviando → finalizando → no ar)
+const ATIVOS = ["na_fila", "enviando"];
+function fase(x) {
+  if (x.estado === "no_ar") return ["fase-ok", "no ar"];
+  if (x.estado === "na_fila") return ["fase-fila", "na fila"];
+  const p = x.progresso || 0;
+  return p < 25 ? ["fase-prep", "preparando"] : p < 90 ? ["fase-envio", "enviando"] : ["fase-fim", "finalizando"];
+}
+const chaveDest = (i, x) => `${i.canal}|${i.chave}|${x.rede}`;
+function barra(pct, cls = "", rotulo = "") { return `<div class="prog ${cls}" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(2, Math.min(100, pct))}%"></i></div>${rotulo}`; }
+function painelProgresso(d) {
+  const ativos = [];
+  for (const i of d.itens) for (const x of i.destinos) if (ATIVOS.includes(x.estado)) ativos.push({ i, x });
+  if (!ativos.length) return "";
+  const media = (l) => l.reduce((s, a) => s + (a.x.progresso || 0), 0) / l.length;
+  const redes = ["youtube", "instagram", "tiktok"].map((r) => [r, ativos.filter((a) => a.x.rede === r)]).filter(([, l]) => l.length);
+  return `<section class="painel pad prog-geral" id="prog-geral"><div class="linha-acoes" style="justify-content:space-between"><b>Enviando ${num(ativos.length)} publicação(ões)</b><b class="num" data-geral-pct>${Math.round(media(ativos))}%</b></div>
+    ${barra(media(ativos), "grande fase-envio")}
+    <div class="prog-redes">${redes.map(([r, l]) => `<div data-rede-prog="${r}"><div class="linha-acoes" style="justify-content:space-between"><span>${NOME_REDE[r]} · ${num(l.length)}</span><span class="num peq" data-pct>${Math.round(media(l))}%</span></div>${barra(media(l), "fase-envio")}</div>`).join("")}</div></section>`;
+}
+function assinaturaEnvios(d) { return JSON.stringify(d.itens.map((i) => i.destinos.map((x) => `${chaveDest(i, x)}:${x.estado}`))); }
+function atualizarProgresso(d) {   // só mexe nas barras e números: nada pisca
+  const ativos = [];
+  for (const i of d.itens) for (const x of i.destinos) {
+    const el = document.querySelector(`[data-dest="${CSS.escape(chaveDest(i, x))}"]`);
+    if (!el) continue;
+    if (ATIVOS.includes(x.estado)) ativos.push(x);
+    const [cls, rot] = fase(x), b = el.querySelector(".prog");
+    if (b) { b.className = `prog ${cls}`; b.querySelector("i").style.width = `${Math.max(2, x.progresso || 0)}%`; b.setAttribute("aria-valuenow", x.progresso || 0); }
+    const t = el.querySelector("[data-fase]"); if (t) t.textContent = `${rot} · ${num(x.progresso || 0)}%`;
+  }
+  const g = $("#prog-geral");
+  if (g && ativos.length) {
+    const m = ativos.reduce((s, x) => s + (x.progresso || 0), 0) / ativos.length;
+    g.querySelector("[data-geral-pct]").textContent = `${Math.round(m)}%`; g.querySelector(".prog.grande i").style.width = `${Math.max(2, m)}%`;
+    for (const box of g.querySelectorAll("[data-rede-prog]")) {
+      const l = ativos.filter((x) => x.rede === box.dataset.redeProg); if (!l.length) continue;
+      const mr = l.reduce((s, x) => s + (x.progresso || 0), 0) / l.length;
+      box.querySelector("[data-pct]").textContent = `${Math.round(mr)}%`; box.querySelector(".prog i").style.width = `${Math.max(2, mr)}%`;
+    }
+  }
+}
+let _assinEnvios = "";
+async function verEnvios(tela, silencioso = false) {
+  if (!silencioso) tela.innerHTML = esqueleto(6, 56);
   const d = await api(`/api/dassh/envios/${estado.escopo}`);
+  if (silencioso && assinaturaEnvios(d) === _assinEnvios && tela.isConnected) { atualizarProgresso(d); agendarEnvios(tela, d); return; }
+  _assinEnvios = assinaturaEnvios(d);
   const r = d.resumo;
   const filtros = { atencao: (i) => i.destinos.some((x) => x.estado === "falhou"), pendente: (i) => i.destinos.some((x) => x.estado === "pendente"),
     fila: (i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)), tudo: () => true };
@@ -484,7 +529,7 @@ async function verEnvios(tela) {
   }
   const bloqueios = [...grupos.values()].sort((a, b) => b.n - a.n);
   const pendRede = ["youtube", "instagram", "tiktok"].map((rede) => [rede, d.itens.filter((i) => !i.longo && i.destinos.some((x) => x.rede === rede && x.estado === "pendente")).length]).filter(([, n]) => n);
-  tela.innerHTML = `
+  tela.innerHTML = `${painelProgresso(d)}
     <dl class="kpis"><div><dt>Falharam</dt><dd class="${r.falhou ? "cor-erro" : ""}">${num(r.falhou)}</dd></div><div><dt>Bloqueados (falta conexão)</dt><dd>${num(r.bloqueado)}</dd></div>
       <div><dt>Pendentes</dt><dd>${num(r.pendente)}</dd></div><div><dt>No ar nos últimos 7 dias</dt><dd>${num(r.no_ar_7d)}</dd></div></dl>
     ${!d.link_externo && r.bloqueado ? `<div class="aviso alerta secao"><span>${ic("alerta")}</span><div><b>O acesso externo está desligado.</b> Instagram e TikTok baixam o vídeo por um link público, então tudo que vai para eles fica parado.
@@ -498,20 +543,23 @@ async function verEnvios(tela) {
     <div class="painel">${lista.length ? lista.map((i) => `<div class="envio">
         <div class="envio-topo"><span class="mini">${i.capa ? `<img loading="lazy" alt="" src="/midia-corte/${esc(i.canal)}/${esc(i.chave)}/capa.jpg">` : ""}</span>
           <div><b>${esc(i.titulo)}</b><div class="mudo peq"><span class="chip-canal"><span class="canal-cor" ${corCanal(i.cor)}></span>${esc(i.canal_nome)}</span> · ${esc(i.longo ? "vídeo longo" : i.tipo || "corte")} · aprovado ${quando(i.aprovado_em)}</div></div></div>
-        <div class="destinos">${i.destinos.map((x) => `<div class="destino estado-${x.estado}">
+        <div class="destinos">${i.destinos.map((x) => `<div class="destino estado-${x.estado}" data-dest="${esc(chaveDest(i, x))}">
           <div class="linha-acoes"><b>${NOME_REDE[x.rede]}</b><span class="selo ${CLASSE_ESTADO[x.estado]}"><span class="ponto"></span>${ROTULO_ESTADO[x.estado] || x.estado}</span>
             ${x.estado === "no_ar" && x.link ? `<a class="peq" href="${esc(x.link)}" target="_blank" rel="noopener">ver post</a> <span class="mudo peq">${quando(x.quando)}</span>` : ""}
             ${x.estado === "falhou" ? `<span class="mudo peq">${num(x.tentativas)} tentativa(s) · ${quando(x.quando)}</span>` : ""}
             ${x.agendado ? `<span class="mudo peq">agendado para ${esc(x.agendado.replace("T", " "))}</span>` : ""}
-            ${["na_fila", "enviando"].includes(x.estado) ? `<span class="mudo peq">${num(x.progresso)}%</span>` : ""}</div>
+            ${ATIVOS.includes(x.estado) ? `<span class="mudo peq" data-fase>${fase(x)[1]} · ${num(x.progresso)}%</span>` : ""}</div>
+          ${ATIVOS.includes(x.estado) ? barra(x.progresso || 0, fase(x)[0]) : ""}
           ${x.diagnostico && x.estado === "falhou" ? `<div class="diag"><b>${esc(x.diagnostico.titulo)}</b><p>${esc(x.diagnostico.orientacao)}</p>${x.mensagem ? `<details><summary class="mudo peq">Detalhe técnico</summary><pre>${esc(x.mensagem)}</pre></details>` : ""}</div>` : ""}
           <div class="linha-acoes">${botoesAcao(i, x)}</div></div>`).join("")}</div></div>`).join("")
       : vazio("ok", filtroEnvio === "atencao" ? "Nenhum envio falhou" : "Nada aqui", filtroEnvio === "atencao" ? (bloqueios.length ? "Os destinos parados estão no bloco acima: é só resolver a causa." : "Tudo o que foi aprovado saiu, está na fila ou só aguarda o próximo envio.") : "")}</div>`;
   $$("#tela .envio img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
-  if (d.itens.some((i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)))) {
-    const t = setTimeout(() => { if (rotaAtual() === "envios") verEnvios(tela); }, 5000);
-    saindo = () => clearTimeout(t);
-  }
+  agendarEnvios(tela, d);
+}
+function agendarEnvios(tela, d) {
+  if (!d.itens.some((i) => i.destinos.some((x) => ATIVOS.includes(x.estado)))) return;
+  const t = setTimeout(() => { if (rotaAtual() === "envios" && tela.isConnected) verEnvios(tela, true).catch(() => {}); }, 2000);
+  saindo = () => clearTimeout(t);
 }
 
 // ------------------------------------------------------------------ INTELIGÊNCIA: o que funciona, o que o motor fará, ideias da IA
@@ -729,7 +777,8 @@ async function verCanais(tela) {
   tela.innerHTML = esqueleto(4, 120);
   const dono = estado.eu.papel === "dono";
   const lista = estado.escopo === "todos" ? estado.canais : estado.canais.filter((c) => c.id === estado.escopo);
-  tela.innerHTML = `<div class="secao-topo"><h2>Canais</h2><p>${lista.length === 1 ? "Conexões deste canal com as redes." : `${lista.length} canais e as conexões de cada um com as redes.`}</p></div>
+  const novoCanal = dono ? `<details class="painel pad secao novo-canal"><summary class="botao peq primario">+ Novo canal</summary>${formCanal("novo-canal", "Criar canal")}</details>` : "";
+  tela.innerHTML = `${novoCanal}<div class="secao-topo"><h2>Canais</h2><p>${lista.length === 1 ? "Conexões deste canal com as redes." : `${lista.length} canais e as conexões de cada um com as redes.`}</p></div>
     <div class="canais">${lista.map((c) => { const cx = c.conexoes || {}, tk = c.token || {};
       return `<article class="painel canal"><div class="canal-topo"><span class="sigla" ${corCanal(c.cor)}>${esc(sigla(c.nome))}</span><div><b>${esc(c.nome)}</b><span>${esc(c.handle || "")}</span></div>
         <span class="selo ${c.cortes_aguardando || c.aguardando ? "alerta" : "ok"}" style="margin-left:auto">${num((c.cortes_aguardando || 0) + (c.aguardando || 0))} a revisar</span></div>
@@ -919,12 +968,10 @@ async function verAjustes(tela) {
     </section>
     <section>${admin ? `<div class="secao-topo"><h2>Pessoas</h2><p>Quem acessa e o que pode fazer.</p></div>
       <div class="painel pessoas">${usuarios.itens.map((p) => linhaPessoa(p, dono)).join("")}</div>
-      <form class="painel pad lista-form secao" data-form="usuario"><b>Convidar pessoa</b><div class="grade-2"><label class="campo"><span>Nome</span><input class="entrada" name="nome" required minlength="2"></label>
-        <label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required pattern="[a-zA-Z0-9._\\-]{3,40}" autocomplete="off"></label>
-        <label class="campo"><span>Senha provisória</span><input class="entrada" name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
-        <label class="campo"><span>Papel</span><select class="entrada" name="papel">${opcoesPapel("editor", dono)}</select></label></div>
-        ${escolherCanais([])}
-        <div class="linha-acoes"><button class="botao" type="submit">Criar acesso</button><span class="mudo peq">A pessoa troca a senha no primeiro acesso.</span></div></form>` : ""}
+      <form class="painel pad lista-form secao" data-form="convite-pessoa"><b>Convidar pessoa</b><div class="grade-2"><label class="campo"><span>Nome</span><input class="entrada" name="nome" required minlength="2"></label>
+        <label class="campo"><span>O que ela pode fazer</span><select class="entrada" name="papel"><option value="editor">revisar e aprovar</option><option value="leitor">só ver</option><option value="admin">administrar (inclui convidar)</option></select></label></div>
+        ${escolherCanais([]).replace("nenhum marcado = todos", "marque ao menos um")}
+        <div class="linha-acoes"><button class="botao" type="submit">Gerar convite</button><span class="mudo peq">A pessoa cria a própria senha pelo link (vale 24 h).</span></div><div id="convite-pessoa"></div></form>` : ""}
       <div class="secao-topo secao"><h2>Sua senha</h2></div>
       <form class="painel pad lista-form" data-form="senha"><div class="grade-2"><label class="campo"><span>Senha atual</span><input class="entrada" name="atual" type="password" required autocomplete="current-password"></label>
         <label class="campo"><span>Nova senha</span><input class="entrada" name="nova" type="password" required minlength="8" autocomplete="new-password"></label></div>
@@ -1053,6 +1100,8 @@ document.addEventListener("click", async (e) => {
   const acoes = {
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
     paleta,
+    "tentar-de-novo": () => location.reload(),
+    "esquecer-servidor": () => { ["dassh-relay", "dassh-relay-chave", "dassh-servidor"].forEach((k) => localStorage.removeItem(k)); nuvem.esquecer(); location.reload(); },
     tema: () => {
       const novo = document.documentElement.dataset.tema === "claro" ? "escuro" : "claro";
       document.documentElement.dataset.tema = novo;
@@ -1194,6 +1243,9 @@ document.addEventListener("submit", async (e) => {
   const dados = Object.fromEntries(new FormData(f)), botao = $("button[type=submit]", f), tela = $("#tela");
   const envios = {
     entrar: async () => {
+      localStorage.setItem("dassh-ultimo", dados.usuario.trim());
+      document.body.insertAdjacentHTML("beforeend", `<div class="veu-entrando" id="veu-entrando"><div class="marca viva">${simbolo()}</div><b>Entrando…</b></div>`);
+      try {
       if (WEB && relay.canal) {
         const r = await api("/api/login", { metodo: "POST", corpo: { usuario: dados.usuario, senha: dados.senha } });
         if (r.token) localStorage.setItem("dassh-token", r.token);
@@ -1205,9 +1257,19 @@ document.addEventListener("submit", async (e) => {
         nuvem.guardar(base, r);
       } else await api("/api/login", { metodo: "POST", corpo: dados });
       await iniciar();
+      } finally { const v = $("#veu-entrando"); if (v) { v.classList.add("saindo"); setTimeout(() => v.remove(), 300); } }
     },
     kiwify: async () => { await api("/api/dassh/kiwify/conectar", { metodo: "POST", corpo: dados }); toast("Kiwify conectada."); verReceita(tela); },
     marca: async () => { estado.marca = await api("/api/dassh/marca", { metodo: "PUT", corpo: dados }); toast("Marca salva."); ir(true); },
+    "convite-pessoa": async () => {
+      const r = await api("/api/dassh/convidar-pessoa", { metodo: "POST", corpo: { nome: dados.nome, papel: dados.papel, canais: new FormData(f).getAll("canal") } });
+      $("#convite-pessoa").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div>Convite de <b>${esc(dados.nome)}</b> pronto (24 h, uma vez).
+        <div class="linha-acoes" style="margin-top:8px"><button class="botao peq" type="button" data-acao="copiar" data-texto="${esc(r.link)}">${ic("copiar")}Copiar link</button></div></div></div>`;
+    },
+    "novo-canal": async () => {
+      const r = await api("/api/dassh/canais/novo", { metodo: "POST", corpo: { ...dados, por_dia: Number(dados.por_dia), redes: new FormData(f).getAll("redes"), automatico: !!f.querySelector('[name="automatico"]').checked } });
+      toast(`Canal ${r.nome} criado.`); await recarregarCanais(); ir(true);
+    },
     usuario: async () => { await api("/api/usuarios", { metodo: "POST", corpo: { ...dados, canais: new FormData(f).getAll("canal") } }); toast("Acesso criado."); verAjustes(tela); },
     pessoa: async () => {
       await api(`/api/usuarios/${f.dataset.uid}`, { metodo: "PUT", corpo: { nome: dados.nome, papel: dados.papel, ativo: f.querySelector('[name="ativo"]').checked, canais: new FormData(f).getAll("canal") } });
@@ -1246,22 +1308,16 @@ function desenharEntrada(trocarSenha = false) {
         <label class="campo"><span>Nova senha (8+ caracteres)</span><input class="entrada" name="nova" type="password" minlength="8" required autocomplete="new-password"></label>
         <button class="botao primario" type="submit">Salvar e entrar</button></form>`
       : `<form data-form="entrar"><a class="marca" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-        <h1>Entrar</h1>${WEB && relay.canal ? `<p class="mudo peq">Conectado ao seu servidor pelo agente cifrado.</p>` : ""}${WEB && !relay.canal ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
-        <p class="mudo peq" style="margin:-6px 0 4px">Mais fácil: no computador-servidor, abra Ajustes › <b>Abrir em outro aparelho</b> e leia o QR ou abra o link.</p>` : ""}<label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required autocomplete="username" autocapitalize="none" autofocus></label>
+        <div class="cena-celular" aria-hidden="true"><span class="sol"></span><span class="morro m1"></span><span class="morro m2"></span></div>
+        <h1>Entrar</h1>${localStorage.getItem("dassh-ultimo") ? `<span class="selo ultimo">último acesso: ${esc(localStorage.getItem("dassh-ultimo"))}</span>` : ""}${WEB && relay.canal ? `<p class="mudo peq">Conectado ao seu servidor pelo agente cifrado.</p>` : ""}${WEB && !relay.canal ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
+        <p class="mudo peq" style="margin:-6px 0 4px">Mais fácil: no computador-servidor, abra Ajustes › <b>Abrir em outro aparelho</b> e leia o QR ou abra o link.</p>` : ""}<label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("dassh-ultimo") || "")}" ${localStorage.getItem("dassh-ultimo") ? "" : "autofocus"}></label>
         <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" required autocomplete="current-password"></label>
-        <button class="botao primario" type="submit">Entrar</button><p class="mudo peq">${esc(m.produto)}${m.suporte ? ` · suporte: ${esc(m.suporte)}` : ""}</p></form>`}</div></div>`;
+        <button class="botao primario grande" type="submit">Entrar</button>
+        <p class="mudo peq legal">Ao entrar você concorda com os <a href="https://claudiosirimarco.github.io/dassh/termos/" target="_blank" rel="noopener">Termos</a> e a <a href="https://claudiosirimarco.github.io/dassh/privacidade/" target="_blank" rel="noopener">Privacidade</a>.${m.suporte ? ` Suporte: ${esc(m.suporte)}` : ""}</p></form>`}</div></div>`;
 }
 // ------------------------------------------------------------------ primeiro acesso do assinante (3 passos, sem IA)
-function desenharBoasVindas(pa) {
-  const passo = !pa.senha ? 1 : 2;
-  const etapas = ["Sua senha", "Seu canal", "Pronto"].map((n, i) => `<li class="${i + 1 < passo ? "feito" : i + 1 === passo ? "agora" : ""}"><span>${i + 1}</span>${n}</li>`).join("");
-  app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao">
-    <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-    <h1>Bem-vindo, ${esc(pa.nome.split(" ")[0])}.</h1><p class="mudo">Em 3 minutos o seu canal começa a ser produzido. O resto o Estúdio faz sozinho.</p>
-    <ol class="etapas">${etapas}</ol>
-    ${passo === 1 ? `<form data-form="pa-senha" class="lista-form"><label class="campo"><span>Crie a sua senha (8 ou mais caracteres)</span><input class="entrada" name="nova" type="password" minlength="8" required autocomplete="new-password" autofocus></label>
-      <button class="botao primario" type="submit">Continuar</button></form>`
-    : `<form data-form="pa-canal" class="lista-form">
+function formCanal(nome, botao) {
+  return `<form data-form="${nome}" class="lista-form">
       <label class="campo"><span>Nome do canal</span><input class="entrada" name="nome" required minlength="2" maxlength="60" placeholder="ex.: Mente Forte" autofocus></label>
       <label class="campo"><span>Sobre o que é o canal?</span><textarea class="entrada" name="sobre" required minlength="10" rows="3" placeholder="ex.: hábitos e disciplina para quem trabalha e estuda"></textarea></label>
       <div class="grade-2"><label class="campo"><span>Para quem?</span><input class="entrada" name="publico" placeholder="ex.: jovens de 18 a 30 anos"></label>
@@ -1272,7 +1328,18 @@ function desenharBoasVindas(pa) {
       <div class="grade-2"><label class="campo"><span>Posts por dia em cada rede</span><select class="entrada" name="por_dia"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
         <fieldset class="canais-esc"><legend class="peq mudo">Onde publicar</legend>${["youtube", "instagram", "tiktok"].map((r) => `<label><input type="checkbox" name="redes" value="${r}" checked>${NOME_REDE[r]}</label>`).join("")}</fieldset></div>
       <label class="linha-acoes peq"><span class="chave"><input type="checkbox" name="automatico" checked><i></i></span>publicar sem eu revisar cada peça (temas parecidos vêm para mim)</label>
-      <button class="botao primario" type="submit">Criar meu canal</button></form>`}
+      <button class="botao primario" type="submit">${botao}</button></form>`;
+}
+function desenharBoasVindas(pa) {
+  const passo = !pa.senha ? 1 : 2;
+  const etapas = ["Sua senha", "Seu canal", "Pronto"].map((n, i) => `<li class="${i + 1 < passo ? "feito" : i + 1 === passo ? "agora" : ""}"><span>${i + 1}</span>${n}</li>`).join("");
+  app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao">
+    <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
+    <h1>Bem-vindo, ${esc(pa.nome.split(" ")[0])}.</h1><p class="mudo">Em 3 minutos o seu canal começa a ser produzido. O resto o Estúdio faz sozinho.</p>
+    <ol class="etapas">${etapas}</ol>
+    ${passo === 1 ? `<form data-form="pa-senha" class="lista-form"><label class="campo"><span>Crie a sua senha (8 ou mais caracteres)</span><input class="entrada" name="nova" type="password" minlength="8" required autocomplete="new-password" autofocus></label>
+      <button class="botao primario" type="submit">Continuar</button></form>`
+    : formCanal("pa-canal", "Criar meu canal")}
   </div></div>`;
 }
 async function recarregarCanais() { estado.canais = await api("/api/canais"); }
@@ -1300,7 +1367,15 @@ async function parearPeloLink() {
 async function iniciar() {
   await parearPeloLink();
   estado.marca = await api("/api/dassh/marca").catch(() => ({ produto: "DASSH Estúdio", cor: "#FFB020" }));
-  try { estado.eu = await api("/api/eu"); } catch { return; }
+  if (WEB && !estado.eu) app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div><p>Conectando ao seu Estúdio…</p><div class="barra-prog indef"><i></i></div></div></div>`;
+  try { estado.eu = await api("/api/eu"); }
+  catch (e) {
+    if (e.status === 401) return;   // a tela de entrar já foi desenhada
+    app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
+      <h1>Não consegui falar com o seu Estúdio</h1><p class="mudo">${esc(e.message)}</p>
+      <div class="linha-acoes"><button class="botao primario" data-acao="tentar-de-novo">Tentar de novo</button>${WEB ? '<button class="botao fantasma" data-acao="esquecer-servidor">Entrar em outro servidor</button>' : ""}</div></div></div>`;
+    return;
+  }
   if (estado.eu.trocar_senha) { desenharEntrada(true); return; }
   const pa = await api("/api/dassh/primeiro-acesso").catch(() => ({ pendente: false }));
   if (pa.pendente) { desenharBoasVindas(pa); return; }
