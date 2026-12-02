@@ -100,12 +100,31 @@ if (WEB) new MutationObserver((ms) => {
 }).observe(document.documentElement, { childList: true, subtree: true });
 // Agente do servidor (sem link temporário): pedidos cifrados de ponta a ponta por um retransmissor MQTT público.
 const b64u = (t) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+let DIRETORIO = null;   // servidor.json publicado com o site: canal do agente + chave PÚBLICA do servidor
 const relay = {
-  get canal() { return WEB ? localStorage.getItem("dassh-relay") : null; },
+  get canal() { return WEB ? (localStorage.getItem("dassh-relay") || DIRETORIO?.relay || null) : null; },
+  get ecdh() { return WEB && !localStorage.getItem("dassh-relay-chave") && !!DIRETORIO?.pub; },
+  async sessao() {   // X25519 temporário deste navegador + HKDF → AES-GCM que só o servidor também calcula
+    if (this._s) return this._s;
+    const par = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
+    const pubServ = await crypto.subtle.importKey("raw", b64u(DIRETORIO.pub.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")), { name: "X25519" }, false, []);
+    const bits = await crypto.subtle.deriveBits({ name: "X25519", public: pubServ }, par.privateKey, 256);
+    const base = await crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
+    const chave = await crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode("dassh-estudio-v1") }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    return (this._s = { chave, epk: new Uint8Array(await crypto.subtle.exportKey("raw", par.publicKey)) });
+  },
   id: crypto.getRandomValues(new Uint32Array(2)).join(""), pend: new Map(), cli: null, online: null,
   async chave() { return (this._k ||= await crypto.subtle.importKey("raw", b64u(localStorage.getItem("dassh-relay-chave") || ""), "AES-GCM", false, ["encrypt", "decrypt"])); },
-  async cifrar(o) { const n = crypto.getRandomValues(new Uint8Array(12)); const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: n }, await this.chave(), new TextEncoder().encode(JSON.stringify(o)))); const r = new Uint8Array(12 + c.length); r.set(n); r.set(c, 12); return r; },
-  async decifrar(b) { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await this.chave(), b.slice(12)))); },
+  async cifrar(o) {
+    if (this.ecdh) {
+      const { chave, epk } = await this.sessao(), n = crypto.getRandomValues(new Uint8Array(12));
+      const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: n }, chave, new TextEncoder().encode(JSON.stringify(o))));
+      const r = new Uint8Array(2 + 32 + 12 + c.length); r.set([69, 49]); r.set(epk, 2); r.set(n, 34); r.set(c, 46); return r;
+    }
+    const n = crypto.getRandomValues(new Uint8Array(12)); const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: n }, await this.chave(), new TextEncoder().encode(JSON.stringify(o)))); const r = new Uint8Array(12 + c.length); r.set(n); r.set(c, 12); return r; },
+  async decifrar(b) {
+    if (b[0] === 69 && b[1] === 49) { const { chave } = await this.sessao(); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(2, 14) }, chave, b.slice(14)))); }
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await this.chave(), b.slice(12)))); },
   conectar() {
     if (this.pronto) return this.pronto;
     this.pronto = new Promise((ok, erro) => {
@@ -113,9 +132,10 @@ const relay = {
       const c = window.mqtt.connect("wss://broker.emqx.io:8084/mqtt", { clientId: `web-${this.id}`, reconnectPeriod: 3000, connectTimeout: 10000, clean: true });
       this.cli = c;
       const t = setTimeout(() => { this.pronto = null; erro(new ErroApi("o retransmissor não respondeu; verifique a internet", 0)); }, 12000);
-      c.on("connect", () => { clearTimeout(t); c.subscribe([`dassh/estudio/${this.canal}/res/${this.id}`, `dassh/estudio/${this.canal}/estado`], { qos: 1 }); ok(); });
+      c.on("connect", () => { clearTimeout(t); c.subscribe([`dassh/estudio/${this.canal}/res/${this.id}`, `dassh/estudio/${this.canal}/estado`, `dassh/estudio/${this.canal}/estado-pub`], { qos: 1 }); ok(); });
       c.on("message", async (topico, m) => {
         try {
+          if (topico.endsWith("/estado-pub")) { const e = JSON.parse(new TextDecoder().decode(m)); this.online = e.online; this.desde = e.desde; return; }
           const d = await this.decifrar(new Uint8Array(m));
           if (topico.endsWith("/estado")) { this.online = d.online; this.desde = d.desde; return; }
           const f = this.pend.get(d.id); if (f) { this.pend.delete(d.id); f(d); }
@@ -521,6 +541,7 @@ async function verEnvios(tela, silencioso = false) {
   const d = await api(`/api/dassh/envios/${estado.escopo}`);
   if (silencioso && assinaturaEnvios(d) === _assinEnvios && tela.isConnected) { atualizarProgresso(d); agendarEnvios(tela, d); return; }
   _assinEnvios = assinaturaEnvios(d);
+  const abertos = new Set([...tela.querySelectorAll("[data-dest] details[open]")].map((x) => x.closest("[data-dest]").dataset.dest));
   const r = d.resumo;
   const filtros = { atencao: (i) => i.destinos.some((x) => x.estado === "falhou"), pendente: (i) => i.destinos.some((x) => x.estado === "pendente"),
     fila: (i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)), tudo: () => true };
@@ -559,6 +580,7 @@ async function verEnvios(tela, silencioso = false) {
           <div class="linha-acoes">${botoesAcao(i, x)}</div></div>`).join("")}</div></div>`).join("")
       : vazio("ok", filtroEnvio === "atencao" ? "Nenhum envio falhou" : "Nada aqui", filtroEnvio === "atencao" ? (bloqueios.length ? "Os destinos parados estão no bloco acima: é só resolver a causa." : "Tudo o que foi aprovado saiu, está na fila ou só aguarda o próximo envio.") : "")}</div>`;
   $$("#tela .envio img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
+  for (const k of abertos) tela.querySelector(`[data-dest="${CSS.escape(k)}"] details`)?.setAttribute("open", "");
   agendarEnvios(tela, d);
 }
 function agendarEnvios(tela, d) {
@@ -1363,8 +1385,9 @@ function desenharEntrada(trocarSenha = false) {
         <label class="campo"><span>Nova senha (8+ caracteres)</span><input class="entrada" name="nova" type="password" minlength="8" required autocomplete="new-password"></label>
         <button class="botao primario" type="submit">Salvar e entrar</button></form>`
       : `<form data-form="entrar"><a class="marca" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-        <div class="cena-celular" aria-hidden="true"><span class="sol"></span><span class="morro m1"></span><span class="morro m2"></span></div>
-        <h1>Entrar</h1>${localStorage.getItem("dassh-ultimo") ? `<span class="selo ultimo">último acesso: ${esc(localStorage.getItem("dassh-ultimo"))}</span>` : ""}${WEB && relay.canal ? `<p class="mudo peq">Conectado ao seu servidor pelo agente cifrado.</p>` : ""}${WEB && !relay.canal ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
+        <div class="cena-celular" aria-hidden="true"><div class="cena-marca">${simbolo()}</div>
+          <div class="fita">${["Radar", "Roteiro", "Produção", "Revisão", "Publicação", "Audiência", "Lead", "Venda", "Radar", "Roteiro", "Produção", "Revisão", "Publicação", "Audiência", "Lead", "Venda"].map((n) => `<span class="${n === "Revisão" ? "voce" : ""}">${n}</span>`).join("")}</div></div>
+        <h1>Entrar</h1>${localStorage.getItem("dassh-ultimo") ? `<span class="selo ultimo">último acesso: ${esc(localStorage.getItem("dassh-ultimo"))}</span>` : ""}${WEB && relay.canal ? `<p class="mudo peq">Conectado ao seu servidor pelo agente cifrado.</p>` : ""}${WEB && !relay.canal && !DIRETORIO?.relay ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
         <p class="mudo peq" style="margin:-6px 0 4px">Mais fácil: no computador-servidor, abra Ajustes › <b>Abrir em outro aparelho</b> e leia o QR ou abra o link.</p>` : ""}<div id="sociais" class="sociais"></div><div id="campos-senha" class="lista-form"><label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("dassh-ultimo") || "")}" ${localStorage.getItem("dassh-ultimo") ? "" : "autofocus"}></label>
         <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" required autocomplete="current-password"></label>
         <button class="botao primario grande" type="submit">Entrar</button></div>
@@ -1453,6 +1476,7 @@ async function parearPeloLink() {
   } catch (e) { toast(e.message, "erro"); }
 }
 async function iniciar() {
+  if (WEB && !DIRETORIO) { try { DIRETORIO = await (await fetch("dassh/servidor.json", { cache: "no-cache" })).json(); } catch { DIRETORIO = {}; } }
   await parearPeloLink();
   await voltaDoSocial();
   estado.marca = await api("/api/dassh/marca").catch(() => ({ produto: "DASSH Estúdio", cor: "#FFB020" }));
