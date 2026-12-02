@@ -4,6 +4,7 @@
 @import url(fontes/fontes.css);
 
 :root {
+  --batida: 1.6s;   /* o coração da marca: TODA animação contínua usa este período (ou múltiplos) e a mesma fase */
   /* DASSH Estúdio — identidade Ouro (escolhida em 02/12/2026): azul-noite 60 · marfim quente 30 · ouro 10.
      Os nomes antigos (--tinta, --esmeralda, --menta) seguem como apelidos para o resto do CSS não mudar. */
   --tinta: #0A1226; --tinta-1: #101B35; --tinta-2: #16233F; --tinta-3: #1E2D4D;
@@ -316,8 +317,8 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 .linha-ind.larga { grid-template-columns: 180px 1fr 56px; }
 
 /* marca viva: o play bate como um coração (escala uniforme, nunca distorce) */
-.simbolo .batida { transform-box: fill-box; transform-origin: 50% 50%; animation: batida 1.6s ease-in-out infinite; }
-.marca.viva .simbolo { animation: aura 1.6s ease-in-out infinite; border-radius: 26%; }
+.simbolo .batida { transform-box: fill-box; transform-origin: 50% 50%; animation: batida var(--batida) ease-in-out infinite; }
+.marca.viva .simbolo { animation: aura var(--batida) ease-in-out infinite; border-radius: 26%; }
 @keyframes batida { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.16); } 24% { transform: scale(1.02); } 32% { transform: scale(1.1); } }
 @keyframes aura { 0%, 40%, 100% { filter: drop-shadow(0 0 0 rgba(255, 176, 32, 0)); } 14% { filter: drop-shadow(0 0 8px rgba(255, 176, 32, .45)); } }
 @media (prefers-reduced-motion: reduce) { .simbolo .batida, .marca.viva .simbolo { animation: none; } }
@@ -373,7 +374,7 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 .prog.fase-fila i { background: var(--cinza-2, #6b7a90); }
 .prog.fase-prep i { background: linear-gradient(90deg, #5B8CFF, #8FB0FF); }
 .prog.fase-envio i, .prog.fase-fim i { background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%);
-  background-size: 18px 18px; background-color: var(--esmeralda); animation: listras 1s linear infinite; }
+  background-size: 18px 18px; background-color: var(--esmeralda); animation: listras var(--batida) linear infinite; }
 .prog.fase-fim i { background-color: #3DDC84; }
 .prog.fase-ok i { background: var(--ok, #3DDC84); }
 @keyframes listras { to { background-position: 18px 0; } }
@@ -386,7 +387,7 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
   background: radial-gradient(120% 90% at 50% 0%, #1B2C5A 0%, #0A1226 70%); }
 .cena-celular .cena-marca { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); filter: drop-shadow(0 10px 30px rgba(255, 176, 32, .35)); }
 .cena-celular .cena-marca .simbolo { width: 96px; height: 96px; }
-.cena-celular .fita { position: absolute; bottom: 22px; left: 0; display: flex; gap: 8px; white-space: nowrap; animation: fita 22s linear infinite; }
+.cena-celular .fita { position: absolute; bottom: 22px; left: 0; display: flex; gap: 8px; white-space: nowrap; animation: fita calc(var(--batida) * 14) linear infinite; }
 .cena-celular .fita span { padding: 6px 12px; border-radius: 99px; border: 1px solid rgba(255, 215, 128, .25); color: #F3EEE2; font: 600 12px/1 var(--mono); letter-spacing: .04em; background: rgba(255, 255, 255, .04); }
 .cena-celular .fita span.voce { border-color: #FFB020; color: #FFB020; }
 @keyframes fita { to { transform: translateX(-50%); } }
@@ -466,7 +467,7 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 /* estados */
 .esqueleto { position: relative; overflow: hidden; background: var(--tinta-2); border-radius: 8px; min-height: 14px; }
 .esqueleto:after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, var(--brilho), transparent); animation: brilho 1.4s infinite; }
+  background: linear-gradient(90deg, transparent, var(--brilho), transparent); animation: brilho var(--batida) infinite; }
 @keyframes brilho { to { transform: translateX(100%); } }
 .vazio { padding: 44px 20px; text-align: center; color: var(--cinza); }
 .vazio svg { width: 34px; height: 34px; color: var(--cinza-2); margin: 0 auto 12px; }
@@ -543,9 +544,9 @@ html { transition: background-color .25s var(--ease); }
 .ia-msg.ia { background: var(--tinta, #0a1226); border: 1px solid var(--linha); align-self: flex-start; } .ia-msg.eu { background: var(--esmeralda); color: var(--sobre-acento, #0a1226); align-self: flex-end; }
 .ia-msg.erro { border-color: var(--erro, #ff6b6b); }
 .ia-acao { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linha); font-size: 13px; }
-.pensando { display: flex; gap: 4px; } .pensando span { width: 7px; height: 7px; border-radius: 50%; background: var(--mudo); animation: pulsa 1s infinite ease-in-out; }
-.pensando span:nth-child(2) { animation-delay: .15s; } .pensando span:nth-child(3) { animation-delay: .3s; }
-@keyframes pulsa { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.pensando { display: flex; gap: 4px; } .pensando span { width: 7px; height: 7px; border-radius: 50%; background: var(--mudo); animation: pulsa var(--batida) infinite ease-in-out; }
+.pensando span:nth-child(2) { animation-delay: calc(var(--batida) * .12); } .pensando span:nth-child(3) { animation-delay: calc(var(--batida) * .24); }
+@keyframes pulsa { 0%, 40%, 100% { opacity: .3; transform: translateY(0); } 12% { opacity: 1; transform: translateY(-3px); } 32% { opacity: .8; transform: translateY(-2px); } }
 .ia-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--linha); } .ia-form .entrada { flex: 1; }
 @media (max-width: 900px) { .fab-ia { bottom: calc(84px + env(safe-area-inset-bottom)); right: 14px; } .fab-ia span { display: none; }
   .painel-ia { right: 8px; left: 8px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); height: calc(100dvh - 200px); } }

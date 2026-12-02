@@ -828,6 +828,20 @@ async function verCanais(tela) {
 }
 
 // ------------------------------------------------------------------ marca: símbolo em SVG (proporção travada, sem distorção)
+// Batida única: toda animação contínua que aparece na tela entra na MESMA fase do coração da marca (padrão DASSH).
+const BATIDA_MS = 1600;
+let _sincPendente = false;
+function sincronizarBatida() {
+  _sincPendente = false;
+  for (const an of document.getAnimations()) {
+    const t = an.effect?.getTiming?.();
+    if (!t || t.iterations !== Infinity || an.startTime === null) continue;
+    const alinhado = Math.floor(an.startTime / BATIDA_MS) * BATIDA_MS;   // começa num "tum" do relógio comum
+    if (an.startTime !== alinhado) an.startTime = alinhado;
+  }
+}
+new MutationObserver(() => { if (!_sincPendente) { _sincPendente = true; requestAnimationFrame(() => requestAnimationFrame(sincronizarBatida)); } })
+  .observe(document.documentElement, { childList: true, subtree: true });
 let _simbolos = 0;
 function simbolo() {
   const g = `dassh-ouro-${++_simbolos}`;   // id único: várias cópias na página (e uma escondida) não podem compartilhar o gradiente
