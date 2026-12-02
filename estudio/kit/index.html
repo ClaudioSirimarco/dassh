@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; connect-src 'self' wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<title>Mídia kit · DASSH Estúdio</title>
+<meta name="theme-color" content="#0A1226">
+<link rel="icon" href="../marca/simbolo.svg" type="image/svg+xml">
+<style>
+  :root { --tinta: #0A1226; --tinta-2: #111C36; --linha: #22304f; --marfim: #F3EEE2; --mudo: #A9B2C6; --c: #FFB020; --batida: 1.6s; }
+  * { box-sizing: border-box; } html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--tinta); color: var(--marfim); font: 16px/1.55 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .cont { width: min(980px, 100% - 32px); margin: 0 auto; padding: 28px 0 48px; }
+  .topo { display: flex; align-items: center; gap: 16px; } .sigla { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center;
+    font: 800 24px/1 inherit; background: var(--c); color: var(--tinta); flex: none; animation: batida var(--batida) ease-in-out infinite; }
+  @keyframes batida { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.08); } 24% { transform: scale(1.01); } 32% { transform: scale(1.05); } }
+  h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); letter-spacing: -.02em; } .handle { color: var(--mudo); }
+  .bio { color: var(--mudo); max-width: 640px; margin: 14px 0 0; }
+  .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 26px 0; }
+  .n { padding: 18px; border-radius: 16px; background: var(--tinta-2); border: 1px solid var(--linha); }
+  .n b { display: block; font-size: 30px; letter-spacing: -.02em; } .n span { color: var(--mudo); font-size: 13px; }
+  h2 { font-size: 18px; margin: 28px 0 12px; }
+  .top { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .video { display: grid; gap: 8px; color: inherit; text-decoration: none; padding: 10px; border-radius: 14px; border: 1px solid var(--linha); background: var(--tinta-2); }
+  .video img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #000; } .video small { color: var(--mudo); }
+  .contato { margin-top: 28px; padding: 18px; border-radius: 16px; border: 1px solid var(--c); }
+  .rodape { margin-top: 36px; color: var(--mudo); font-size: 13px; } .rodape a { color: var(--mudo); }
+  .estado { color: var(--mudo); padding: 60px 0; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .sigla { animation: none; } }
+</style>
+<script src="../app/dassh/vendor/mqtt.min.js"></script>
+<script type="module" src="kit.js"></script>
+</head>
+<body><div class="cont" id="kit"><p class="estado">Carregando números ao vivo…</p></div></body>
+</html>

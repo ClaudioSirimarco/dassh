@@ -831,6 +831,7 @@ async function verCanais(tela) {
           <label class="campo"><span>Client secret</span><input class="entrada" name="client_secret" type="password" required minlength="10" autocomplete="off"></label></div>
           <div class="linha-acoes"><button class="botao" type="submit">Salvar app</button><button class="botao fantasma peq" type="button" data-acao="tt-app" data-canal="${esc(c.id)}">Cancelar</button></div></form>
         </div>
+        ${dono ? `<button class="linha-acoes link-agenda" type="button" data-acao="kit" data-canal="${esc(c.id)}"><span><b>Mídia kit</b><br><span class="mudo peq">página pública com os números ao vivo, para agências e marcas</span></span>${ic("seta")}</button>` : ""}
         <a class="linha-acoes link-agenda" href="#/agenda"><span><b>Publicação</b><br><span class="mudo peq">quanto e quando publicar fica na Agenda</span></span>${ic("seta")}</a>
       </article>`; }).join("")}</div>`;
 }
@@ -1116,6 +1117,46 @@ function paleta() {
   d.showModal();
 }
 const ABAS_CELULAR = ["", "revisao", "agenda", "envios"];
+function arrastavel(folha) {
+  // Arrastar para baixo fecha a folha, como nos apps: vale de qualquer ponto quando a lista está no topo; fecha por distância OU velocidade.
+  if (!folha || folha.dataset.arrasta) return; folha.dataset.arrasta = "1";
+  let y0 = null, t0 = 0, dy = 0;
+  const rolagem = () => folha.querySelector(".folha-lista, .grade-mais");
+  folha.addEventListener("touchstart", (e) => {
+    const r = rolagem(); if (r && r.scrollTop > 0 && !e.target.closest(".alca, .folha-titulo")) return;
+    y0 = e.touches[0].clientY; t0 = performance.now(); dy = 0;
+  }, { passive: true });
+  folha.addEventListener("touchmove", (e) => {
+    if (y0 === null) return; dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { folha.style.transform = ""; return; }
+    folha.style.transition = "none"; folha.style.transform = `translateY(${dy}px)`;
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  folha.addEventListener("touchend", () => {
+    if (y0 === null) return;
+    const vel = dy / Math.max(1, performance.now() - t0);   // px por ms
+    y0 = null; folha.style.transition = ""; folha.style.transform = "";
+    if (dy > 110 || (dy > 30 && vel > 0.5)) fecharFolha();
+  });
+}
+const URL_KIT = "https://claudiosirimarco.github.io/dassh/estudio/kit/#";
+async function abrirFolhaKit(cid) {
+  fecharFolha();
+  const k = await api(`/api/dassh/midiakit/${cid}`), c = estado.canais.find((x) => x.id === cid) || {};
+  document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Mídia kit">
+    <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Mídia kit · ${esc(c.nome || cid)}</b>
+    <form class="lista-form folha-lista" data-form="kit" data-canal="${esc(cid)}">
+      <label class="linha-acoes"><span class="chave"><input type="checkbox" name="publico" ${k.publico ? "checked" : ""}><i></i></span><b>Página pública ligada</b></label>
+      <p class="mudo peq">Mostra só números públicos do YouTube (inscritos, views, vídeos que mais renderam). Nada de receita, leads ou vendas.</p>
+      <label class="campo"><span>Sobre o canal (aparece no topo)</span><textarea class="entrada" name="bio" rows="3" maxlength="300">${esc(k.bio)}</textarea></label>
+      <label class="campo"><span>Nichos / temas</span><input class="entrada" name="nichos" maxlength="120" value="${esc(k.nichos)}" placeholder="ex.: K-pop, quizzes, música"></label>
+      <label class="campo"><span>Contato para parcerias</span><input class="entrada" name="contato" maxlength="120" value="${esc(k.contato)}" placeholder="e-mail ou WhatsApp do responsável"></label>
+      <div class="linha-acoes"><button class="botao primario" type="submit">Salvar</button>
+        <button class="botao" type="button" data-acao="copiar" data-texto="${esc(URL_KIT + k.slug)}">${ic("copiar")}Copiar link</button>
+        <a class="botao fantasma" href="${esc(URL_KIT + k.slug)}" target="_blank" rel="noopener">Ver página</a></div></form></div>`);
+  requestAnimationFrame(() => document.body.classList.add("folha-aberta"));
+  arrastavel(document.querySelector(".folha"));
+}
 function abrirFolhaMais() {
   fecharFolha();
   const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "canais", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
@@ -1123,6 +1164,7 @@ function abrirFolhaMais() {
     <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Mais</b>
     <div class="grade-mais">${outras.map((k) => `<a href="#/${k}" class="item-mais" ${r === k ? 'aria-current="page"' : ""}>${ic(ROTAS[k].icone)}<span>${ROTAS[k].titulo}</span></a>`).join("")}</div></div>`);
   requestAnimationFrame(() => document.body.classList.add("folha-aberta"));
+  arrastavel(document.querySelector(".folha"));
 }
 function rotuloCanal() {
   const c = estado.canais.find((x) => x.id === estado.escopo);
@@ -1141,11 +1183,7 @@ function abrirFolhaCanais() {   // folha de baixo para cima, como num app (nada 
   lista.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
   $(".folha-busca")?.addEventListener("input", (e) => { const q = e.target.value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     lista.querySelectorAll(".opcao-canal").forEach((b) => { b.hidden = !b.textContent.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q); }); });
-  let y0 = null;   // arrastar para baixo fecha, como num app
-  folha.addEventListener("touchstart", (e) => { if (lista.scrollTop <= 0 || e.target.closest(".alca, .folha-titulo")) y0 = e.touches[0].clientY; }, { passive: true });
-  folha.addEventListener("touchmove", (e) => { if (y0 === null) return; const d = Math.max(0, e.touches[0].clientY - y0); folha.style.transition = "none"; folha.style.transform = `translateY(${d}px)`; }, { passive: true });
-  folha.addEventListener("touchend", (e) => { if (y0 === null) return; const d = e.changedTouches[0].clientY - y0; y0 = null; folha.style.transition = ""; folha.style.transform = "";
-    if (d > 90) fecharFolha(); });
+  arrastavel(folha);
 }
 function fecharFolha() {
   document.body.classList.remove("folha-aberta");
@@ -1168,6 +1206,7 @@ async function mudarEscopo(v) {
 }
 
 // ------------------------------------------------------------------ eventos (delegação: nenhum handler embutido no HTML)
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".folha")) fecharFolha(); });
 document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && estado.eu) { e.preventDefault(); paleta(); } });
 document.addEventListener("change", async (e) => {
   const el = e.target.closest("[data-acao]");
@@ -1201,6 +1240,7 @@ document.addEventListener("click", async (e) => {
     paleta,
     "abrir-canais": abrirFolhaCanais,
     "abrir-mais": abrirFolhaMais,
+    kit: () => ocupado(el, () => abrirFolhaKit(el.dataset.canal)),
     "fechar-folha": fecharFolha,
     "escolher-canal": () => { fecharFolha(); mudarEscopo(el.dataset.v); },
     instalar: async () => { if (!window._instalar) return; window._instalar.prompt(); await window._instalar.userChoice; window._instalar = null; el.remove(); },
@@ -1391,6 +1431,10 @@ document.addEventListener("submit", async (e) => {
     },
     kiwify: async () => { await api("/api/dassh/kiwify/conectar", { metodo: "POST", corpo: dados }); toast("Kiwify conectada."); verReceita(tela); },
     marca: async () => { estado.marca = await api("/api/dassh/marca", { metodo: "PUT", corpo: dados }); toast("Marca salva."); ir(true); },
+    kit: async () => {
+      await api(`/api/dassh/midiakit/${f.dataset.canal}`, { metodo: "PUT", corpo: { publico: f.querySelector('[name="publico"]').checked, bio: dados.bio, nichos: dados.nichos, contato: dados.contato } });
+      toast(f.querySelector('[name="publico"]').checked ? "Mídia kit publicado." : "Mídia kit salvo (desligado)."); fecharFolha();
+    },
     "convite-pessoa": async () => {
       const r = await api("/api/dassh/convidar-pessoa", { metodo: "POST", corpo: { nome: dados.nome, papel: dados.papel, canais: new FormData(f).getAll("canal") } });
       $("#convite-pessoa").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div>Convite de <b>${esc(dados.nome)}</b> pronto (24 h, uma vez).
