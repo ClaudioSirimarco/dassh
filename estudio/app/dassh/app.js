@@ -100,6 +100,9 @@ if (WEB) new MutationObserver((ms) => {
 }).observe(document.documentElement, { childList: true, subtree: true });
 // Agente do servidor (sem link temporário): pedidos cifrados de ponta a ponta por um retransmissor MQTT público.
 const b64u = (t) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+if (WEB && "serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window._instalar = e; document.documentElement.classList.add("pode-instalar"); });
+addEventListener("resize", () => requestAnimationFrame(moverGota));
 let DIRETORIO = null;   // servidor.json publicado com o site: canal do agente + chave PÚBLICA do servidor
 const relay = {
   get canal() { return WEB ? (localStorage.getItem("dassh-relay") || DIRETORIO?.relay || null) : null; },
@@ -257,6 +260,7 @@ function casca() {
           <button class="botao fantasma peq" data-acao="tema" title="Trocar tema claro/escuro" aria-label="Trocar tema">${ic(document.documentElement.dataset.tema === "claro" ? "lua" : "sol")}</button>
           <button class="botao fantasma peq so-desktop" data-acao="espalhar" title="Abrir Pulso, Envios, Métricas e Agenda, uma em cada monitor">${ic("grafico")}<span class="sr">Espalhar nos monitores</span></button>
           <button class="botao fantasma peq so-desktop" data-acao="paleta" title="Ir para… (Ctrl+K)">${ic("busca")}<kbd>Ctrl K</kbd></button>
+          <button class="seletor-canal so-celular" data-acao="abrir-canais" aria-haspopup="dialog" aria-label="Escolher canal">${rotuloCanal()}</button>
           <label class="sr" for="escopo">Escopo</label>
           <select id="escopo" class="entrada" data-acao="escopo">${opcoes.join("")}</select>
         </div></header>
@@ -266,25 +270,29 @@ function casca() {
     <aside class="painel-ia" id="painel-ia" hidden aria-label="Assistente"><div class="ia-topo"><b>Assistente</b><span class="mudo peq" id="ia-uso"></span><button class="botao fantasma peq" data-acao="ia-fechar" aria-label="Fechar">✕</button></div>
       <div class="ia-msgs" id="ia-msgs"><div class="ia-msg ia">Oi! Peça em português simples: “quero 3 vídeos por dia no Instagram”, “como está meu canal?”, “onde conecto o TikTok?”.</div></div>
       <form class="ia-form" data-form="ia"><input class="entrada" name="mensagem" required maxlength="1500" placeholder="Escreva aqui…" autocomplete="off"><button class="botao primario" type="submit">Enviar</button></form></aside>
-    <nav class="abas" aria-label="Navegação">${["", "metricas", "revisao", "receita", "ajustes"].map((k) => link(k)).join("")}</nav>
+    <nav class="abas" aria-label="Navegação"><span class="gota" aria-hidden="true"></span>${ABAS_CELULAR.map((k) => link(k)).join("")}<button type="button" class="aba-mais" data-acao="abrir-mais" ${ABAS_CELULAR.includes(r) ? "" : 'aria-current="page"'}>${ic("mais")}<span>Mais</span></button></nav>
   </div>`;
 }
 
 async function ir(forcar = false) {
   if (!estado.eu) return;
+  if (document.querySelector(".folha")) fecharFolha();   // trocou de tela: a folha aberta (Mais/Canal) fecha sozinha
   const r = rotaAtual();
   const rota = ROTAS[r] || ROTAS[""];
   if (saindo) { try { saindo(); } catch {} saindo = null; }
   if (forcar || !$(".casca")) app.innerHTML = casca();   // a casca (barra lateral) nasce uma vez; navegar só troca a tela
   else {
     $$(".nav a, .abas a").forEach((x) => (x.getAttribute("href") === `#/${r}` ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
+    const mais = document.querySelector(".aba-mais"); if (mais) { if (ABAS_CELULAR.includes(r)) mais.removeAttribute("aria-current"); else mais.setAttribute("aria-current", "page"); }
     $("#titulo").textContent = rota.titulo;
     $("#escopo").value = estado.escopo;
+    $$(".seletor-canal").forEach((b) => (b.innerHTML = rotuloCanal()));
     const nova = document.createElement("main");   // quadro novo: uma tela que ainda carregava escreve no antigo, já fora da página
     nova.className = "conteudo"; nova.id = "tela"; $("#tela").replaceWith(nova);
     window.scrollTo(0, 0);
   }
   document.title = `${rota.titulo} · ${estado.marca?.produto || "DASSH Estúdio"}`;
+  requestAnimationFrame(moverGota);
   const tela = $("#tela");
   try { await rota.ver(tela); }
   catch (e) { if (e.status !== 401) tela.innerHTML = vazio("erro", "Não deu para carregar esta tela", e.message); }
@@ -1005,6 +1013,7 @@ async function verAjustes(tela) {
       ${admin ? `<div class="secao-topo secao"><h2>Espaço do servidor</h2><p>O vídeo nasce e morre aqui: depois que está no ar, a rede é o acervo.</p></div><div class="painel pad lista-form" id="espaco"><button class="botao peq" data-acao="ver-espaco">Medir o espaço</button></div>` : ""}
       ${dono && !estado.eu.isolado ? `<div class="secao-topo secao"><h2>Novo assinante</h2><p>Gera o convite de quem acabou de contratar: ele abre o link, cria a senha e o canal.</p></div>
       <form class="painel pad lista-form" data-form="assinante"><div class="linha-acoes"><input class="entrada" name="nome" required minlength="2" placeholder="Nome do assinante" style="max-width:280px"><button class="botao" type="submit">Gerar convite</button></div><div id="convite"></div></form>` : ""}
+      <div class="secao-topo secao so-instalar"><h2>Aplicativo</h2><p>Instale o Estúdio na tela inicial: abre como app, em tela cheia.</p><div class="dir"><button class="botao peq primario" data-acao="instalar">Instalar aplicativo</button></div></div>
       <div class="secao-topo secao"><h2>Contas vinculadas</h2><p>Entre com Google, Microsoft ou GitHub: todas levam a esta mesma conta.</p></div>
       <div class="painel pad lista-form" id="vinculos"><button class="botao peq" data-acao="ver-vinculos">Ver contas vinculadas</button></div>
       <div class="secao-topo secao"><h2>Abrir em outro aparelho</h2><p>Use o Estúdio pelo site oficial, no celular ou em outro computador, sem digitar senha.</p></div>
@@ -1106,8 +1115,52 @@ function paleta() {
   desenhar();
   d.showModal();
 }
+const ABAS_CELULAR = ["", "revisao", "agenda", "envios"];
+function abrirFolhaMais() {
+  fecharFolha();
+  const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "canais", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
+  document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Mais telas">
+    <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Mais</b>
+    <div class="grade-mais">${outras.map((k) => `<a href="#/${k}" class="item-mais" ${r === k ? 'aria-current="page"' : ""}>${ic(ROTAS[k].icone)}<span>${ROTAS[k].titulo}</span></a>`).join("")}</div></div>`);
+  requestAnimationFrame(() => document.body.classList.add("folha-aberta"));
+}
+function rotuloCanal() {
+  const c = estado.canais.find((x) => x.id === estado.escopo);
+  return `<span class="canal-cor" ${corCanal(c?.cor || "#FFB020")}></span><span class="nome">${esc(c?.nome || "Todos os canais")}</span><svg class="seta-baixo" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+}
+function abrirFolhaCanais() {   // folha de baixo para cima, como num app (nada de lista nativa espremida)
+  fecharFolha();
+  const linha = (id, nome, cor) => `<button class="opcao-canal" data-acao="escolher-canal" data-v="${esc(id)}" aria-pressed="${estado.escopo === id}">
+    <span class="canal-cor" ${corCanal(cor)}></span><span>${esc(nome)}</span>${estado.escopo === id ? ic("ok") : ""}</button>`;
+  document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Escolher canal">
+    <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Canal</b>
+    ${estado.canais.length > 7 ? '<input class="entrada folha-busca" type="search" placeholder="Buscar canal" aria-label="Buscar canal" autocomplete="off">' : ""}
+    <div class="folha-lista">${linha("todos", "Todos os canais", "#FFB020")}${estado.canais.map((c) => linha(c.id, c.nome, c.cor)).join("")}</div></div>`);
+  requestAnimationFrame(() => document.body.classList.add("folha-aberta"));
+  const folha = $(".folha"), lista = $(".folha-lista");
+  lista.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
+  $(".folha-busca")?.addEventListener("input", (e) => { const q = e.target.value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    lista.querySelectorAll(".opcao-canal").forEach((b) => { b.hidden = !b.textContent.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q); }); });
+  let y0 = null;   // arrastar para baixo fecha, como num app
+  folha.addEventListener("touchstart", (e) => { if (lista.scrollTop <= 0 || e.target.closest(".alca, .folha-titulo")) y0 = e.touches[0].clientY; }, { passive: true });
+  folha.addEventListener("touchmove", (e) => { if (y0 === null) return; const d = Math.max(0, e.touches[0].clientY - y0); folha.style.transition = "none"; folha.style.transform = `translateY(${d}px)`; }, { passive: true });
+  folha.addEventListener("touchend", (e) => { if (y0 === null) return; const d = e.changedTouches[0].clientY - y0; y0 = null; folha.style.transition = ""; folha.style.transform = "";
+    if (d > 90) fecharFolha(); });
+}
+function fecharFolha() {
+  document.body.classList.remove("folha-aberta");
+  $$(".folha, .veu-folha").forEach((e) => setTimeout(() => e.remove(), 260));
+}
+function moverGota() {   // a gota de vidro desliza (e estica no caminho) até a aba ativa
+  const nav = $(".abas"), gota = $(".abas .gota"); if (!nav || !gota) return;
+  const a = nav.querySelector('[aria-current="page"]'); if (!a) { gota.style.opacity = 0; return; }
+  const x = a.offsetLeft, w = a.offsetWidth;
+  if (gota.dataset.x && gota.dataset.x !== String(x)) { gota.classList.remove("andando"); void gota.offsetWidth; gota.classList.add("andando"); }
+  gota.style.opacity = 1; gota.style.width = `${w}px`; gota.style.transform = `translateX(${x}px)`; gota.dataset.x = String(x);
+}
 async function mudarEscopo(v) {
   estado.escopo = v;
+  $$(".seletor-canal").forEach((b) => (b.innerHTML = rotuloCanal()));
   api("/api/preferencias", { metodo: "PUT", corpo: { chave: "canal", valor: v } }).catch(() => {});
   invalidar("pulso:");
   carregarPulso().then(atualizarBadges).catch(() => {});
@@ -1146,6 +1199,11 @@ document.addEventListener("click", async (e) => {
   const acoes = {
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
     paleta,
+    "abrir-canais": abrirFolhaCanais,
+    "abrir-mais": abrirFolhaMais,
+    "fechar-folha": fecharFolha,
+    "escolher-canal": () => { fecharFolha(); mudarEscopo(el.dataset.v); },
+    instalar: async () => { if (!window._instalar) return; window._instalar.prompt(); await window._instalar.userChoice; window._instalar = null; el.remove(); },
     "ia-abrir": () => { $("#painel-ia").hidden = false; $("#painel-ia input").focus(); api("/api/dassh/ia").then((u) => { $("#ia-uso").textContent = `${u.pedidos}/${u.cota} no mês`; }).catch(() => {}); },
     "ia-fechar": () => { $("#painel-ia").hidden = true; },
     "ia-aplicar": () => ocupado(el, async () => {
