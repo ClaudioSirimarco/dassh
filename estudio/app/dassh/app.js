@@ -235,12 +235,17 @@ function casca() {
       <header class="topo"><h1 id="titulo">${esc(ROTAS[r]?.titulo || "")}</h1>
         <div class="acoes-topo">
           <button class="botao fantasma peq" data-acao="tema" title="Trocar tema claro/escuro" aria-label="Trocar tema">${ic(document.documentElement.dataset.tema === "claro" ? "lua" : "sol")}</button>
+          <button class="botao fantasma peq so-desktop" data-acao="espalhar" title="Abrir Pulso, Envios, Métricas e Agenda, uma em cada monitor">${ic("grafico")}<span class="sr">Espalhar nos monitores</span></button>
           <button class="botao fantasma peq so-desktop" data-acao="paleta" title="Ir para… (Ctrl+K)">${ic("busca")}<kbd>Ctrl K</kbd></button>
           <label class="sr" for="escopo">Escopo</label>
           <select id="escopo" class="entrada" data-acao="escopo">${opcoes.join("")}</select>
         </div></header>
       <main class="conteudo" id="tela"></main>
     </div>
+    <button class="fab-ia" data-acao="ia-abrir" aria-label="Falar com o Assistente">${ic("intel")}<span>Assistente</span></button>
+    <aside class="painel-ia" id="painel-ia" hidden aria-label="Assistente"><div class="ia-topo"><b>Assistente</b><span class="mudo peq" id="ia-uso"></span><button class="botao fantasma peq" data-acao="ia-fechar" aria-label="Fechar">✕</button></div>
+      <div class="ia-msgs" id="ia-msgs"><div class="ia-msg ia">Oi! Peça em português simples: “quero 3 vídeos por dia no Instagram”, “como está meu canal?”, “onde conecto o TikTok?”.</div></div>
+      <form class="ia-form" data-form="ia"><input class="entrada" name="mensagem" required maxlength="1500" placeholder="Escreva aqui…" autocomplete="off"><button class="botao primario" type="submit">Enviar</button></form></aside>
     <nav class="abas" aria-label="Navegação">${["", "metricas", "revisao", "receita", "ajustes"].map((k) => link(k)).join("")}</nav>
   </div>`;
 }
@@ -840,6 +845,7 @@ const AJUDA_BLOCOS = {
   "Criar cortes": "Escolha um vídeo longo do canal, o trecho e a duração. O corte vertical fica pronto em alguns minutos e vai para a Revisão.",
   "Espaço do servidor": "Quanto o servidor ocupa e o que pode sair. O plano inclui um limite de espaço; a limpeza automática mantém tudo dentro dele.",
   "Novo assinante": "Simula a entrada de um cliente: o convite cria o acesso dele, isolado, só com o canal que ele mesmo criar.",
+  "Contas vinculadas": "Vincule suas contas Google, Microsoft e GitHub: depois é só tocar em “Continuar com…” na entrada, em qualquer aparelho.",
   "Abrir em outro aparelho": "Gera um link de uso único para abrir o seu Estúdio pelo site oficial em qualquer aparelho. O link só funciona com o Acesso de fora de casa ligado.",
   "Interface anterior": "Telas antigas que ainda existem por segurança. Tudo o que importa já está aqui.",
 };
@@ -961,6 +967,8 @@ async function verAjustes(tela) {
       ${admin ? `<div class="secao-topo secao"><h2>Espaço do servidor</h2><p>O vídeo nasce e morre aqui: depois que está no ar, a rede é o acervo.</p></div><div class="painel pad lista-form" id="espaco"><button class="botao peq" data-acao="ver-espaco">Medir o espaço</button></div>` : ""}
       ${dono && !estado.eu.isolado ? `<div class="secao-topo secao"><h2>Novo assinante</h2><p>Gera o convite de quem acabou de contratar: ele abre o link, cria a senha e o canal.</p></div>
       <form class="painel pad lista-form" data-form="assinante"><div class="linha-acoes"><input class="entrada" name="nome" required minlength="2" placeholder="Nome do assinante" style="max-width:280px"><button class="botao" type="submit">Gerar convite</button></div><div id="convite"></div></form>` : ""}
+      <div class="secao-topo secao"><h2>Contas vinculadas</h2><p>Entre com Google, Microsoft ou GitHub: todas levam a esta mesma conta.</p></div>
+      <div class="painel pad lista-form" id="vinculos"><button class="botao peq" data-acao="ver-vinculos">Ver contas vinculadas</button></div>
       <div class="secao-topo secao"><h2>Abrir em outro aparelho</h2><p>Use o Estúdio pelo site oficial, no celular ou em outro computador, sem digitar senha.</p></div>
       <div class="painel pad lista-form"><div class="linha-acoes"><button class="botao" data-acao="parear">Gerar link de acesso</button><span class="mudo peq">vale 10 minutos e uma única vez</span></div><div id="pareamento"></div>
         <div id="aparelhos"><button class="botao peq fantasma" data-acao="ver-aparelhos">Ver aparelhos conectados</button></div></div>
@@ -1100,6 +1108,32 @@ document.addEventListener("click", async (e) => {
   const acoes = {
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
     paleta,
+    "ia-abrir": () => { $("#painel-ia").hidden = false; $("#painel-ia input").focus(); api("/api/dassh/ia").then((u) => { $("#ia-uso").textContent = `${u.pedidos}/${u.cota} no mês`; }).catch(() => {}); },
+    "ia-fechar": () => { $("#painel-ia").hidden = true; },
+    "ia-aplicar": () => ocupado(el, async () => {
+      const a = JSON.parse(el.dataset.acaoIa);
+      if (a.tipo === "abrir_tela") { location.hash = `#/${a.valor === "pulso" ? "" : a.valor}`; return; }
+      await api("/api/dassh/assistente/aplicar", { metodo: "POST", corpo: a }); el.textContent = "Feito ✓"; el.disabled = true; toast("Aplicado.");
+    }),
+    espalhar: async () => {   // vários monitores: uma tela do portal em cada um (Window Management API; sem ela, lado a lado)
+      const rotas = ["", "envios", "metricas", "agenda", "revisao", "leads"];
+      let telas = [{ availLeft: 0, availTop: 0, availWidth: screen.availWidth / 2, availHeight: screen.availHeight }, { availLeft: screen.availWidth / 2, availTop: 0, availWidth: screen.availWidth / 2, availHeight: screen.availHeight }];
+      if ("getScreenDetails" in window) { try { const d = await window.getScreenDetails(); if (d.screens.length > 1) telas = d.screens.filter((x) => x !== d.currentScreen); } catch { /* sem permissão: lado a lado */ } }
+      telas.slice(0, rotas.length - 1).forEach((t, i) => window.open(`${location.pathname}#/${rotas[i + 1]}`, `dassh-tela-${i}`, `left=${t.availLeft},top=${t.availTop},width=${t.availWidth},height=${t.availHeight}`));
+      toast(`${Math.min(telas.length, rotas.length - 1)} tela(s) aberta(s). Esta continua no Pulso.`);
+    },
+    social: () => irParaSocial(el.dataset.prov, "entrar"),
+    "vincular-social": () => irParaSocial(el.dataset.prov, "vincular"),
+    "mostrar-senha": () => { $("#campos-senha").hidden = false; el.remove(); $('#campos-senha input[name="usuario"]')?.focus(); },
+    "ver-vinculos": () => ocupado(el, async () => {
+      const v = await api("/api/dassh/vinculos");
+      const ps = WEB ? v.provedores : [];
+      $("#vinculos").innerHTML = `${v.vinculos.map((x) => `<div class="linha-acoes"><span class="logo-social">${LOGO_SOCIAL[x.provedor] || ""}</span><b>${esc(x.email || x.provedor)}</b><span class="mudo peq">desde ${quando(x.quando)}</span>
+          <button class="botao peq fantasma" data-acao="desvincular" data-id="${esc(x.id)}" style="margin-left:auto">Desvincular</button></div>`).join("") || '<p class="mudo peq">Nenhuma conta vinculada ainda.</p>'}
+        <div class="linha-acoes">${ps.filter((p) => !v.vinculos.some((x) => x.provedor === p.id)).map((p) => `<button class="botao peq social" data-acao="vincular-social" data-prov="${p.id}">${LOGO_SOCIAL[p.id]}Vincular ${esc(p.nome)}</button>`).join("")}</div>
+        ${WEB ? "" : '<p class="mudo peq">Para vincular, abra o Estúdio pelo site oficial (o retorno do Google/Microsoft/GitHub vai para lá).</p>'}`;
+    }),
+    desvincular: () => ocupado(el, async () => { await api(`/api/dassh/vinculos/${encodeURIComponent(el.dataset.id)}`, { metodo: "DELETE" }); el.closest(".linha-acoes").remove(); toast("Desvinculada."); }),
     "tentar-de-novo": () => location.reload(),
     "esquecer-servidor": () => { ["dassh-relay", "dassh-relay-chave", "dassh-servidor"].forEach((k) => localStorage.removeItem(k)); nuvem.esquecer(); location.reload(); },
     tema: () => {
@@ -1291,13 +1325,34 @@ document.addEventListener("submit", async (e) => {
       $("#convite").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div>Convite de <b>${esc(dados.nome)}</b> (vale ${r.vale_horas} h, uma vez). Envie o link para ele:
         <div class="linha-acoes" style="margin-top:8px"><button class="botao peq" type="button" data-acao="copiar" data-texto="${esc(r.link)}">${ic("copiar")}Copiar link do convite</button><a class="botao peq fantasma" href="${esc(r.link)}" target="_blank" rel="noopener">Abrir como ele</a></div></div></div>`;
     },
+    ia: async () => {
+      const caixa = $("#ia-msgs"), texto = dados.mensagem.trim(); f.reset();
+      const hist = [...caixa.querySelectorAll(".ia-msg")].slice(1).map((m) => ({ de: m.classList.contains("ia") ? "ia" : "eu", texto: m.dataset.texto || m.textContent }));
+      caixa.insertAdjacentHTML("beforeend", `<div class="ia-msg eu">${esc(texto)}</div><div class="ia-msg ia pensando"><span></span><span></span><span></span></div>`);
+      caixa.scrollTop = caixa.scrollHeight;
+      try {
+        const r = await api("/api/dassh/assistente", { metodo: "POST", corpo: { mensagem: texto, historico: hist } });
+        caixa.querySelector(".pensando").outerHTML = `<div class="ia-msg ia" data-texto="${esc(r.resposta)}">${esc(r.resposta)}${(r.acoes || []).map((a) => `<div class="ia-acao"><span>${esc(a.explicacao)}</span><button class="botao peq primario" type="button" data-acao="ia-aplicar" data-acao-ia="${esc(JSON.stringify(a))}">${a.tipo === "abrir_tela" ? "Abrir" : "Aplicar"}</button></div>`).join("")}</div>`;
+        $("#ia-uso").textContent = `${r.uso.pedidos}/${r.uso.cota} no mês`;
+      } catch (e) { caixa.querySelector(".pensando").outerHTML = `<div class="ia-msg ia erro">${esc(e.message)}</div>`; }
+      caixa.scrollTop = caixa.scrollHeight;
+    },
     senha: async () => { await api("/api/eu/senha", { metodo: "POST", corpo: dados }); toast("Senha trocada."); f.reset(); if (estado.eu?.trocar_senha) iniciar(); },
   };
   await ocupado(botao, envios[f.dataset.form]);
 });
 
 // ------------------------------------------------------------------ entrada
+async function pintarSociais() {
+  const caixa = $("#sociais"); if (!caixa) return;
+  const ps = await provedoresSociais(); if (!ps.length) return;
+  const ultimo = localStorage.getItem("dassh-ultimo");
+  caixa.innerHTML = ps.map((p) => `<button type="button" class="botao social" data-acao="social" data-prov="${p.id}">${LOGO_SOCIAL[p.id] || ""}Continuar com ${esc(p.nome)}${ultimo === p.id ? '<span class="selo ultimo-uso">último usado</span>' : ""}</button>`).join("")
+    + `<button type="button" class="botao fantasma" data-acao="mostrar-senha">Entrar com usuário e senha</button>`;
+  $("#campos-senha")?.setAttribute("hidden", "");
+}
 function desenharEntrada(trocarSenha = false) {
+  setTimeout(pintarSociais, 0);
   const m = estado.marca || { produto: "DASSH Estúdio" };
   app.innerHTML = `<div class="entrar">
     <div class="lado-arte"><a class="marca" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
@@ -1310,9 +1365,9 @@ function desenharEntrada(trocarSenha = false) {
       : `<form data-form="entrar"><a class="marca" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
         <div class="cena-celular" aria-hidden="true"><span class="sol"></span><span class="morro m1"></span><span class="morro m2"></span></div>
         <h1>Entrar</h1>${localStorage.getItem("dassh-ultimo") ? `<span class="selo ultimo">último acesso: ${esc(localStorage.getItem("dassh-ultimo"))}</span>` : ""}${WEB && relay.canal ? `<p class="mudo peq">Conectado ao seu servidor pelo agente cifrado.</p>` : ""}${WEB && !relay.canal ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
-        <p class="mudo peq" style="margin:-6px 0 4px">Mais fácil: no computador-servidor, abra Ajustes › <b>Abrir em outro aparelho</b> e leia o QR ou abra o link.</p>` : ""}<label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("dassh-ultimo") || "")}" ${localStorage.getItem("dassh-ultimo") ? "" : "autofocus"}></label>
+        <p class="mudo peq" style="margin:-6px 0 4px">Mais fácil: no computador-servidor, abra Ajustes › <b>Abrir em outro aparelho</b> e leia o QR ou abra o link.</p>` : ""}<div id="sociais" class="sociais"></div><div id="campos-senha" class="lista-form"><label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("dassh-ultimo") || "")}" ${localStorage.getItem("dassh-ultimo") ? "" : "autofocus"}></label>
         <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" required autocomplete="current-password"></label>
-        <button class="botao primario grande" type="submit">Entrar</button>
+        <button class="botao primario grande" type="submit">Entrar</button></div>
         <p class="mudo peq legal">Ao entrar você concorda com os <a href="https://claudiosirimarco.github.io/dassh/termos/" target="_blank" rel="noopener">Termos</a> e a <a href="https://claudiosirimarco.github.io/dassh/privacidade/" target="_blank" rel="noopener">Privacidade</a>.${m.suporte ? ` Suporte: ${esc(m.suporte)}` : ""}</p></form>`}</div></div>`;
 }
 // ------------------------------------------------------------------ primeiro acesso do assinante (3 passos, sem IA)
@@ -1343,6 +1398,39 @@ function desenharBoasVindas(pa) {
   </div></div>`;
 }
 async function recarregarCanais() { estado.canais = await api("/api/canais"); }
+// ------------------------------------------------------------------ entrar com Google / Microsoft / GitHub (OAuth + PKCE; o segredo fica no servidor)
+const LOGO_SOCIAL = {
+  google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.6 9 4.6 12 4.6z"/></svg>',
+  microsoft: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M1 1h10.5v10.5H1z"/><path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z"/><path fill="#00A4EF" d="M1 12.5h10.5V23H1z"/><path fill="#FFB900" d="M12.5 12.5H23V23H12.5z"/></svg>',
+  github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>',
+};
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+let _provedores = null;
+async function provedoresSociais() {
+  if (!WEB || (!relay.canal && !nuvem.base)) return [];
+  if (_provedores) return _provedores;
+  try { _provedores = await api("/api/dassh/login-social"); } catch { _provedores = []; }
+  return _provedores;
+}
+async function irParaSocial(prov, modo) {
+  const p = (await provedoresSociais()).find((x) => x.id === prov); if (!p) return;
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48))), state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const redirect = location.origin + location.pathname;
+  sessionStorage.setItem("dassh-oauth", JSON.stringify({ prov, verifier, state, modo, redirect }));
+  location.href = `${p.auth}?${new URLSearchParams({ client_id: p.client_id, response_type: "code", redirect_uri: redirect, scope: p.escopo, state, code_challenge: challenge, code_challenge_method: "S256", prompt: "select_account" })}`;
+}
+async function voltaDoSocial() {   // o provedor devolveu ?code=…&state=…
+  const q = new URLSearchParams(location.search); if (!q.get("code")) return;
+  const s = JSON.parse(sessionStorage.getItem("dassh-oauth") || "null");
+  history.replaceState(null, "", location.pathname + location.hash); sessionStorage.removeItem("dassh-oauth");
+  if (!s || s.state !== q.get("state")) { toast("Login social cancelado ou vencido. Tente de novo.", "erro"); return; }
+  const corpo = { code: q.get("code"), verifier: s.verifier, redirect: s.redirect };
+  try {
+    if (s.modo === "vincular") { const r = await api(`/api/dassh/vincular/${s.prov}`, { metodo: "POST", corpo }); toast(`Conta ${r.email || s.prov} vinculada.`); location.hash = "#/ajustes"; }
+    else { const r = await api(`/api/dassh/login-social/${s.prov}`, { metodo: "POST", corpo }); localStorage.setItem("dassh-token", r.token); localStorage.setItem("dassh-ultimo", s.prov); }
+  } catch (e) { toast(e.message, "erro"); }
+}
 async function parearPeloLink() {
   if (!WEB || !location.hash.includes("codigo=")) return;
   const q = new URLSearchParams(location.hash.slice(1));
@@ -1366,6 +1454,7 @@ async function parearPeloLink() {
 }
 async function iniciar() {
   await parearPeloLink();
+  await voltaDoSocial();
   estado.marca = await api("/api/dassh/marca").catch(() => ({ produto: "DASSH Estúdio", cor: "#FFB020" }));
   if (WEB && !estado.eu) app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div><p>Conectando ao seu Estúdio…</p><div class="barra-prog indef"><i></i></div></div></div>`;
   try { estado.eu = await api("/api/eu"); }

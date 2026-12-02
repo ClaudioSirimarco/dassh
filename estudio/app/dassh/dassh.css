@@ -397,6 +397,14 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 .veu-entrando .simbolo { width: 64px; height: 64px; } .veu-entrando.saindo { opacity: 0; transition: opacity .25s; }
 @keyframes veu { from { opacity: 0; } }
 
+/* entrar com Google/Microsoft/GitHub */
+.sociais { display: grid; gap: 10px; } .sociais:empty { display: none; }
+.botao.social { justify-content: center; min-height: 48px; width: 100%; background: #fff; color: #1f1f1f; border-color: #dadce0; font-weight: 600; position: relative; }
+.botao.social svg { width: 20px; height: 20px; }
+.ultimo-uso { position: absolute; right: 10px; top: -9px; background: var(--esmeralda); color: var(--sobre-acento, #0a1226); border: 0; font-size: 10px; }
+#campos-senha[hidden] { display: none; }
+.logo-social svg { width: 18px; height: 18px; display: block; }
+
 /* espaço */
 .barra { height: 8px; border-radius: 99px; background: var(--tinta-2); overflow: hidden; } .barra i { display: block; height: 100%; background: var(--esmeralda); }
 
@@ -496,3 +504,44 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 /* troca de tema */
 .tema-botao { display: inline-flex; }
 html { transition: background-color .25s var(--ease); }
+
+/* ------------------------------------------------------------ um layout por tipo de tela */
+/* tablet / notebook pequeno: barra lateral vira trilho de ícones */
+@media (min-width: 901px) and (max-width: 1200px) {
+  :root { --lateral: 76px; }
+  .lateral { padding: 18px 10px; } .lateral .marca div, .nav a span, .lateral-pe .quem, .lateral-pe .avatar { display: none; }
+  .nav a { justify-content: center; position: relative; } .nav a .badge { position: absolute; top: 2px; right: 6px; }
+  .lateral .marca { justify-content: center; padding: 4px 0 18px; }
+}
+/* monitor grande */
+@media (min-width: 1800px) {
+  .conteudo { max-width: 1840px; }
+  .canais { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+  .redes-agenda { gap: 18px; } .dias-agenda { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+/* ultrawide / parede de monitores: conteúdo centrado, letra maior, mais colunas */
+@media (min-width: 2400px) {
+  html { font-size: 17px; } .conteudo { max-width: 2280px; margin: 0 auto; }
+  .grade-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+}
+.so-multi { display: none; } .tem-multi .so-multi { display: inline-flex; }
+
+/* Assistente (IA embutida) */
+.fab-ia { position: fixed; right: 22px; bottom: 22px; z-index: 40; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 99px; border: 0;
+  background: var(--esmeralda); color: var(--sobre-acento, #0a1226); font: 700 14px/1 inherit; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.fab-ia svg { width: 18px; height: 18px; }
+.painel-ia { position: fixed; right: 22px; bottom: 84px; z-index: 41; width: min(420px, calc(100vw - 24px)); height: min(620px, calc(100dvh - 120px));
+  display: flex; flex-direction: column; background: var(--tinta-2); border: 1px solid var(--linha); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.4); overflow: hidden; }
+.painel-ia[hidden] { display: none; }
+.ia-topo { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--linha); } .ia-topo .botao { margin-left: auto; }
+.ia-msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.ia-msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+.ia-msg.ia { background: var(--tinta, #0a1226); border: 1px solid var(--linha); align-self: flex-start; } .ia-msg.eu { background: var(--esmeralda); color: var(--sobre-acento, #0a1226); align-self: flex-end; }
+.ia-msg.erro { border-color: var(--erro, #ff6b6b); }
+.ia-acao { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linha); font-size: 13px; }
+.pensando { display: flex; gap: 4px; } .pensando span { width: 7px; height: 7px; border-radius: 50%; background: var(--mudo); animation: pulsa 1s infinite ease-in-out; }
+.pensando span:nth-child(2) { animation-delay: .15s; } .pensando span:nth-child(3) { animation-delay: .3s; }
+@keyframes pulsa { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.ia-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--linha); } .ia-form .entrada { flex: 1; }
+@media (max-width: 900px) { .fab-ia { bottom: calc(84px + env(safe-area-inset-bottom)); right: 14px; } .fab-ia span { display: none; }
+  .painel-ia { right: 8px; left: 8px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); height: calc(100dvh - 200px); } }
