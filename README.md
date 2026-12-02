@@ -24,7 +24,15 @@ A conexão é criptografada de ponta a ponta.
 > **Aviso do Windows:** enquanto o instalador não tiver assinatura digital, o Windows pode mostrar
 > "O Windows protegeu o computador". Nesse caso, clique em **Mais informações → Executar assim mesmo**.
 
-## Estrutura do site
+## Estrutura do site (02/12/2026)
+
+`/` vitrine **DASSH** (os produtos) · `/code/` vitrine do **DASSH Code** · `/estudio/` apresentação do **DASSH Estúdio** · `/estudio/app/` portal do Estúdio
+(o mesmo app do servidor do assinante, em modo web: login por token ou link de pareamento de uso único; nenhum dado fica no GitHub).
+
+**Ao publicar uma nova versão da vitrine do DASSH Code, edite `code/index.html` (não a raiz).** Os endereços abaixo continuam na raiz e não mudam,
+porque apps instalados dependem deles. O Estúdio é montado por `DasshEstudio/estudio/ferramentas/montar_site.py`.
+
+## Estrutura anterior (endereços do DASSH Code, mantidos)
 
 `/` vitrine · `/baixar/` instaladores · `/docs/` guias · `/ao-vivo.html` assistir sessão (o convite `…/ao-vivo.html#CODIGO` não pode quebrar) ·
 `/agente/` e `/app/` (páginas "em breve") · `/status/` · `/privacidade/` e `/termos/` (rascunhos, revisar com advogado) · `404.html`,

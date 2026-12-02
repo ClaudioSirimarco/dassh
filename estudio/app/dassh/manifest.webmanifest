@@ -1,0 +1,16 @@
+{
+  "name": "DASSH Estúdio",
+  "short_name": "DASSH Estúdio",
+  "description": "Você aprova. A matriz faz o resto.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0A1226",
+  "theme_color": "#0A1226",
+  "lang": "pt-BR",
+  "icons": [
+    {"src": "dassh/marca/icone-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "dassh/marca/simbolo-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "dassh/marca/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "dassh/marca/simbolo.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

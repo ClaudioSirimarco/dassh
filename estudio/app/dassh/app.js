@@ -1,0 +1,1184 @@
+// DASSH Estúdio — interface. Sem framework e sem build: um módulo, delegação de eventos, nenhum script embutido (CSP estrita).
+// Cada tela lê a API real; o que não tem dado mostra "—" ou um estado vazio que diz o que fazer. Nada de número inventado.
+
+// tema antes de qualquer desenho (sem piscar): escolha salva > preferência do aparelho
+const temaInicial = localStorage.getItem("dassh-tema") || (window.matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "escuro");
+document.documentElement.dataset.tema = temaInicial;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const app = $("#app");
+const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
+const num = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR"));
+const curto = (v) => {
+  if (v === null || v === undefined) return "—";
+  const n = Number(v);
+  if (Math.abs(n) >= 1e6) return (n / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mi";
+  if (Math.abs(n) >= 1e4) return Math.round(n / 1e3).toLocaleString("pt-BR") + " mil";
+  return n.toLocaleString("pt-BR");
+};
+const brl = (c) => (c === null || c === undefined ? "—" : (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
+const quando = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso.length <= 19 ? iso : iso), s = (Date.now() - d) / 1000;
+  if (isNaN(s)) return iso;
+  if (s < 0) { const f = -s; if (f < 3600) return `em ${Math.round(f / 60)} min`; if (f < 86400) return `em ${Math.round(f / 3600)} h`; return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }) + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+  if (s < 60) return "agora";
+  if (s < 3600) return `há ${Math.round(s / 60)} min`;
+  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
+  if (s < 86400 * 7) return `há ${Math.round(s / 86400)} d`;
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+};
+const sigla = (n) => (n || "?").replace(/^(the|o|a|projeto)\s+/i, "").split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+
+// ------------------------------------------------------------------ ícones (traço único 1.8, desenhados para o produto)
+const P = {
+  pulso: '<path d="M3 12h4l2.5-6 5 12 2.5-6H21"/>',
+  envios: '<path d="M4 12 20 4l-4 16-4-6-8-2Z"/><path d="m12 14 8-10"/>',
+  tesoura: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/>',
+  grafico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  intel: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z"/>',
+  revisao: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/>',
+  leads: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M9 11h6M9 14h4"/>',
+  receita: '<path d="M4 7h16v12H4z"/><path d="M4 11h16M8 15h3"/><path d="M7 7V5h10v2"/>',
+  canais: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>',
+  motores: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  avisos: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  seta: '<path d="m9 6 6 6-6 6"/>',
+  busca: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  ok: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  erro: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
+  alerta: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  play: '<path d="M7 5v14l11-7z"/>',
+  sair: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+  copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  externo: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  recarregar: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  mais: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  raio: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  voz: '<path d="M4 4h16v12H8l-4 4z"/>',
+  vazio: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/>',
+  wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z"/>',
+  dinheiro: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v12"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  lua: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
+  conexao: '<path d="M9 15 15 9M8 12l-2 2a3 3 0 0 0 4 4l2-2M16 12l2-2a3 3 0 0 0-4-4l-2 2"/>',
+};
+const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
+const ICONE_ACAO = { erro: "alerta", lead: "leads", conexao: "conexao", publicar: "play", revisar: "revisao", oferta: "dinheiro", motor: "motores" };
+
+// ------------------------------------------------------------------ API
+class ErroApi extends Error { constructor(m, s) { super(m); this.status = s; } }
+// Modo web: o mesmo app servido pelo site oficial (GitHub Pages) fala com o servidor do assinante por token.
+// No portal local (servidor do próprio PC) tudo continua por cookie, sem nada disso.
+const ENDERECO_OK = /^(https:\/\/[^\s/?#]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)$/;   // https sempre; http só no próprio PC (testes)
+const WEB = /\.github\.io$/.test(location.hostname) || document.documentElement.dataset.modo === "web";
+const nuvem = {
+  get base() { return WEB ? (localStorage.getItem("dassh-servidor") || "") : ""; },
+  get token() { return WEB ? localStorage.getItem("dassh-token") : null; },
+  get chave() { return WEB ? localStorage.getItem("dassh-chave-midia") : null; },
+  guardar(base, r) { localStorage.setItem("dassh-servidor", base.replace(/\/+$/, "")); localStorage.setItem("dassh-token", r.token); localStorage.setItem("dassh-chave-midia", r.chave_midia || ""); },
+  esquecer() { localStorage.removeItem("dassh-token"); localStorage.removeItem("dassh-chave-midia"); },
+};
+function urlMidia(caminho) {   // <img>/<video> não mandam cabeçalho: no modo web a mídia vai com a chave de leitura
+  if (!WEB || !/^\/(midia|midia-corte|midia-longo|api\/dassh\/wa)\//.test(caminho)) return caminho;
+  return `${nuvem.base}${caminho}${caminho.includes("?") ? "&" : "?"}k=${encodeURIComponent(nuvem.chave || "")}`;
+}
+if (WEB) new MutationObserver((ms) => {
+  for (const m of ms) for (const n of m.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    for (const el of [n, ...n.querySelectorAll("img[src], video[src], video[poster], a[href]")]) {
+      for (const at of ["src", "poster", "href"]) { const v = el.getAttribute?.(at); if (v && v.startsWith("/") && !v.startsWith("//") && urlMidia(v) !== v) el.setAttribute(at, urlMidia(v)); }
+    }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+async function api(caminho, { metodo = "GET", corpo, bruto = false } = {}) {
+  const op = { method: metodo, credentials: WEB ? "omit" : "same-origin", headers: { "x-estudio": "1" } };
+  if (nuvem.token) op.headers.authorization = `Bearer ${nuvem.token}`;
+  if (corpo !== undefined) { op.headers["content-type"] = "application/json"; op.body = JSON.stringify(corpo); }
+  if (WEB && !nuvem.base) { estado.eu = null; desenharEntrada(); throw new ErroApi("informe o endereço do seu Estúdio", 401); }
+  let r;
+  try { r = await fetch(nuvem.base + caminho, op); }
+  catch { throw new ErroApi(WEB ? "não consegui falar com o seu Estúdio: o computador-servidor está ligado e com o Acesso de fora de casa ativo?" : "sem conexão com o portal", 0); }
+  if (r.status === 401) { if (WEB && caminho !== "/api/login") nuvem.esquecer(); estado.eu = null; desenharEntrada(); throw new ErroApi("faça login", 401); }
+  if (bruto) return r;
+  const d = r.headers.get("content-type")?.includes("json") ? await r.json() : {};
+  if (!r.ok) throw new ErroApi(d.erro || d.detail || `erro ${r.status}`, r.status);
+  return d;
+}
+const cache = new Map();
+async function cacheado(chave, fn, ms = 30000) {
+  const c = cache.get(chave);
+  if (c && Date.now() - c.t < ms) return c.v;
+  const v = await fn();
+  cache.set(chave, { t: Date.now(), v });
+  return v;
+}
+const invalidar = (prefixo = "") => { for (const k of cache.keys()) if (k.startsWith(prefixo)) cache.delete(k); };
+
+function toast(msg, tipo = "ok") {
+  const t = document.createElement("div");
+  t.className = `toast ${tipo}`;
+  t.innerHTML = `${ic(tipo === "erro" ? "erro" : "ok")}<div>${esc(msg)}</div>`;
+  $("#toasts").append(t);
+  setTimeout(() => t.remove(), tipo === "erro" ? 7000 : 3800);
+}
+async function ocupado(botao, fn) {
+  if (botao?.getAttribute("aria-busy") === "true") return;
+  botao?.setAttribute("aria-busy", "true");
+  try { return await fn(); }
+  catch (e) { if (e.status !== 401) toast(e.message, "erro"); }
+  finally { botao?.removeAttribute("aria-busy"); }
+}
+const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+// ------------------------------------------------------------------ estado e roteador
+const estado = { eu: null, marca: null, canais: [], escopo: "todos", pulso: null };
+const ROTAS = {
+  "": { titulo: "Pulso", icone: "pulso", ver: verPulso },
+  revisao: { titulo: "Revisão", icone: "revisao", ver: verRevisao },
+  agenda: { titulo: "Agenda", icone: "agenda", ver: verAgenda },
+  envios: { titulo: "Envios", icone: "envios", ver: verEnvios },
+  leads: { titulo: "Leads", icone: "leads", ver: verLeads },
+  inteligencia: { titulo: "Inteligência", icone: "intel", ver: verInteligencia },
+  metricas: { titulo: "Métricas", icone: "grafico", ver: verMetricas },
+  receita: { titulo: "Receita", icone: "receita", ver: verReceita },
+  canais: { titulo: "Canais", icone: "canais", ver: verCanais },
+  cortes: { titulo: "Cortes", icone: "tesoura", ver: verCortes },
+  motores: { titulo: "Motores", icone: "motores", ver: verMotores },
+  avisos: { titulo: "Avisos", icone: "avisos", ver: verAvisos },
+  ajustes: { titulo: "Ajustes", icone: "ajustes", ver: verAjustes },
+};
+const rotaAtual = () => (location.hash.replace(/^#\/?/, "").split("?")[0] || "");
+let saindo = null;   // limpeza da tela anterior (intervalos, atalhos)
+
+function casca() {
+  const r = rotaAtual();
+  const badge = (k) => {
+    const v = k === "revisao" ? estado.pulso?.total?.producao : k === "leads" ? estado.pulso?.total?.lead : k === "envios" ? estado.pulso?.falhas_envio : null;
+    return v ? `<span class="badge">${v > 99 ? "99+" : v}</span>` : "";
+  };
+  const link = (k, cls = "") => `<a href="#/${k}" class="${cls}" ${r === k ? 'aria-current="page"' : ""}>${ic(ROTAS[k].icone)}<span>${ROTAS[k].titulo}</span>${badge(k)}</a>`;
+  const opcoes = [`<option value="todos">Todos os canais</option>`].concat(estado.canais.map((c) => `<option value="${esc(c.id)}" ${estado.escopo === c.id ? "selected" : ""}>${esc(c.nome)}</option>`));
+  const eu = estado.eu;
+  return `<div class="casca">
+    <aside class="lateral" aria-label="Navegação">
+      <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
+      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
+      <div class="lateral-pe"><span class="avatar">${esc(sigla(eu.nome))}</span><div class="quem"><b>${esc(eu.nome)}</b><span>${esc(eu.papel)}</span></div>
+        <button class="botao fantasma peq" data-acao="sair" title="Sair">${ic("sair")}<span class="sr">Sair</span></button></div>
+    </aside>
+    <div class="principal">
+      <header class="topo"><h1 id="titulo">${esc(ROTAS[r]?.titulo || "")}</h1>
+        <div class="acoes-topo">
+          <button class="botao fantasma peq" data-acao="tema" title="Trocar tema claro/escuro" aria-label="Trocar tema">${ic(document.documentElement.dataset.tema === "claro" ? "lua" : "sol")}</button>
+          <button class="botao fantasma peq so-desktop" data-acao="paleta" title="Ir para… (Ctrl+K)">${ic("busca")}<kbd>Ctrl K</kbd></button>
+          <label class="sr" for="escopo">Escopo</label>
+          <select id="escopo" class="entrada" data-acao="escopo">${opcoes.join("")}</select>
+        </div></header>
+      <main class="conteudo" id="tela"></main>
+    </div>
+    <nav class="abas" aria-label="Navegação">${["", "metricas", "revisao", "receita", "ajustes"].map((k) => link(k)).join("")}</nav>
+  </div>`;
+}
+
+async function ir(forcar = false) {
+  if (!estado.eu) return;
+  const r = rotaAtual();
+  const rota = ROTAS[r] || ROTAS[""];
+  if (saindo) { try { saindo(); } catch {} saindo = null; }
+  if (forcar || !$(".casca")) app.innerHTML = casca();   // a casca (barra lateral) nasce uma vez; navegar só troca a tela
+  else {
+    $$(".nav a, .abas a").forEach((x) => (x.getAttribute("href") === `#/${r}` ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
+    $("#titulo").textContent = rota.titulo;
+    $("#escopo").value = estado.escopo;
+    const nova = document.createElement("main");   // quadro novo: uma tela que ainda carregava escreve no antigo, já fora da página
+    nova.className = "conteudo"; nova.id = "tela"; $("#tela").replaceWith(nova);
+    window.scrollTo(0, 0);
+  }
+  document.title = `${rota.titulo} · ${estado.marca?.produto || "DASSH Estúdio"}`;
+  const tela = $("#tela");
+  try { await rota.ver(tela); }
+  catch (e) { if (e.status !== 401) tela.innerHTML = vazio("erro", "Não deu para carregar esta tela", e.message); }
+}
+window.addEventListener("hashchange", () => ir());
+
+const vazio = (icone, titulo, texto = "", acao = "") => `<div class="vazio">${ic(icone)}<b>${esc(titulo)}</b>${texto ? `<div>${esc(texto)}</div>` : ""}${acao ? `<div class="linha-acoes" style="justify-content:center;margin-top:14px">${acao}</div>` : ""}</div>`;
+const esqueleto = (n = 4, h = 18) => Array.from({ length: n }, () => `<div class="esqueleto" style="height:${h}px;margin:10px 0"></div>`).join("");
+const corCanal = (c) => `style="--c:${esc(c || "#8796a8")}"`;
+
+// ------------------------------------------------------------------ PULSO: a matriz e a próxima hora
+async function carregarPulso(forcar = false) {
+  if (forcar) invalidar("pulso:");
+  estado.pulso = await cacheado(`pulso:${estado.escopo}`, () => api(`/api/dassh/pulso/${estado.escopo}`), 60000);
+  return estado.pulso;
+}
+function matriz(p) {
+  const rota = { radar: "motores", roteiro: "motores", producao: "revisao", revisao: "revisao", publicacao: "canais", audiencia: "canais", lead: "leads", venda: "receita" };
+  return `<div class="matriz" role="list">${p.etapas.map((e) => {
+    const v = p.total[e.id];
+    const valor = e.id === "venda" && p.receita_centavos ? `${num(v)}` : curto(v);
+    return `<a role="listitem" class="clip ${e.id === "producao" ? "humano" : ""}" href="#/${rota[e.id]}" title="${esc(e.faz)}">
+      <span class="rot">${esc(e.nome === "Produção" ? "Revisão" : e.nome === "Aprovados" ? "Aprovados" : e.nome)}</span>
+      <span class="val ${v === null || v === undefined ? "nulo" : ""}">${valor}</span>
+      <span class="motor">${esc(e.id === "producao" ? "você decide" : e.motor)}</span></a>`;
+  }).join("")}<span class="agulha" aria-hidden="true"></span></div>`;
+}
+async function verPulso(tela) {
+  tela.innerHTML = `<div class="matriz">${Array.from({ length: 8 }, () => '<div class="clip esqueleto"></div>').join("")}</div><div class="grade-2 secao"><div class="painel pad">${esqueleto(5, 40)}</div><div class="painel pad">${esqueleto(8)}</div></div>`;
+  const p = await carregarPulso();
+  const ativos = p.canais.filter((r) => Object.values(r.funil).some((v) => v));
+  const temLead = p.canais.some((r) => r.funil.lead);
+  tela.innerHTML = `
+    <section class="secao">
+      <div class="secao-topo"><h2>A matriz agora</h2><p>Do radar à venda, somando ${p.canais.length === 1 ? "este canal" : `${p.canais.length} canais`}. ${p.receita_centavos ? `Receita em 30 dias: <b class="num">${brl(p.receita_centavos)}</b>.` : ""}</p>
+        <div class="dir"><span class="mudo peq">atualizado ${quando(p.gerado)}</span><button class="botao peq" data-acao="atualizar-pulso">${ic("recarregar")}Atualizar</button></div></div>
+      ${matriz(p)}
+    </section>
+    <div class="grade-pulso secao">
+      <section><div class="secao-topo"><h2>Próxima hora</h2><p>Ordenado pelo que está mais perto do dinheiro.</p></div>
+        <div class="painel acoes">${p.acoes.length ? p.acoes.map((a, i) => `<a class="acao ${i === 0 ? "topo1" : ""}" href="#/${esc(a.rota)}">
+            <span class="ic">${ic(ICONE_ACAO[a.tipo] || "raio")}</span>
+            <div><b>${esc(a.titulo)}</b><p><span class="chip-canal"><span class="canal-cor" ${corCanal(a.cor)}></span>${esc(a.canal_nome)}</span> · ${esc(a.porque)}</p></div>
+            <span class="seta">${ic("seta")}</span></a>`).join("") : vazio("ok", "Nada urgente", "A matriz está andando sozinha. Aproveite para criar a próxima oferta.")}</div>
+      </section>
+      <section><div class="secao-topo"><h2>Canais</h2><p>${ativos.length} com movimento</p></div>
+        <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Canal</th><th class="n">Revisar</th><th class="n">Publ. 7d</th><th class="n">Views 24h</th>${temLead ? '<th class="n">Leads</th>' : ""}<th class="n">Vendas</th><th>Redes</th></tr></thead>
+        <tbody>${p.canais.slice().sort((a, b) => (b.funil.audiencia || 0) - (a.funil.audiencia || 0) || (b.funil.producao || 0) - (a.funil.producao || 0)).map((r) => `<tr>
+          <td><span class="chip-canal"><span class="canal-cor" ${corCanal(r.cor)}></span><b>${esc(r.nome)}</b></span></td>
+          ${["producao", "publicacao", "audiencia", ...(temLead ? ["lead"] : []), "venda"].map((k) => `<td class="n ${r.funil[k] ? "" : "zero"}">${k === "audiencia" ? curto(r.funil[k]) : num(r.funil[k])}</td>`).join("")}
+          <td><span class="redes">${[["youtube", "YT"], ["instagram", "IG"], ["tiktok", "TT"]].map(([k, s]) => `<span class="rede ${r.conexoes[k] ? "on" : ""}" title="${k}: ${r.conexoes[k] ? "conectado" : "não conectado"}">${s}</span>`).join("")}</span>
+          ${r.token_dias !== null && r.token_dias < 2 ? `<span class="selo ${r.token_dias < 0 ? "erro" : "alerta"}" title="autorização do YouTube">YT ${r.token_dias < 0 ? "vencido" : r.token_dias.toFixed(1) + " d"}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>
+      </section>
+    </div>`;
+}
+
+// ------------------------------------------------------------------ REVISÃO: decidir rápido, com teclado
+const rev = { itens: [], atual: null, q: "", detalhe: null };
+async function verRevisao(tela) {
+  tela.innerHTML = `<div class="revisao"><div class="painel lista-rev"><div style="padding:12px;border-bottom:1px solid var(--linha)"><div class="busca">${ic("busca")}<input class="entrada" id="busca-rev" placeholder="Buscar por título, canal ou tipo" value="${esc(rev.q)}"></div></div><div id="lista-rev">${esqueleto(6, 52)}</div></div><div id="palco">${esqueleto(3, 300)}</div></div>`;
+  $("#busca-rev").addEventListener("input", debounce((e) => { rev.q = e.target.value; carregarListaRev(); }, 250));
+  const tecla = (e) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    const i = rev.itens.findIndex((x) => x.chave === rev.atual?.chave);
+    if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); abrirItem(rev.itens[Math.min(i + 1, rev.itens.length - 1)]); }
+    else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); abrirItem(rev.itens[Math.max(i - 1, 0)]); }
+    else if (e.key === "a" && !e.ctrlKey) { e.preventDefault(); $('[data-acao="aprovar"]')?.click(); }
+    else if (e.key === "A") { e.preventDefault(); $('[data-acao="aprovar-publicar"]')?.click(); }
+    else if (e.key === "r") { e.preventDefault(); $("#motivo")?.focus(); }
+  };
+  document.addEventListener("keydown", tecla);
+  saindo = () => document.removeEventListener("keydown", tecla);
+  await carregarListaRev();
+}
+async function carregarListaRev() {
+  const d = await api(`/api/revisao/${estado.escopo}?por_pagina=200&q=${encodeURIComponent(rev.q)}`);
+  rev.itens = d.itens;
+  const lista = $("#lista-rev");
+  if (!lista) return;
+  if (!d.itens.length) {
+    lista.innerHTML = vazio("ok", rev.q ? "Nada com essa busca" : "Fila limpa", rev.q ? "" : "Tudo o que a matriz produziu já passou por você.");
+    $("#palco").innerHTML = "";
+    return;
+  }
+  lista.innerHTML = `<div class="mudo peq" style="padding:10px 14px">${d.total} esperando · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e publica</div>` +
+    d.itens.map((x) => `<button class="item-rev" role="option" data-acao="abrir-item" data-chave="${esc(x.chave)}" aria-selected="${rev.atual?.chave === x.chave}">
+      <span class="mini">${x.rota === "cortes" ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : `<img loading="lazy" alt="" src="/midia/${esc(x.canal)}/aguardando/${esc(x.chave)}/thumb_1.jpg">`}</span>
+      <span><b>${esc(x.titulo)}</b><span class="meta"><span class="chip-canal"><span class="canal-cor" ${corCanal(estado.canais.find((c) => c.id === x.canal)?.cor)}></span>${esc(x.nome)}</span>· ${esc(x.tipo)}</span></span></button>`).join("");
+  $$("#lista-rev img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
+  abrirItem(rev.itens.find((x) => x.chave === rev.atual?.chave) || rev.itens[0]);
+}
+async function abrirItem(x) {
+  if (!x) return;
+  rev.atual = x;
+  $$(".item-rev").forEach((b) => b.setAttribute("aria-selected", b.dataset.chave === x.chave));
+  $(`.item-rev[data-chave="${CSS.escape(x.chave)}"]`)?.scrollIntoView({ block: "nearest" });
+  const palco = $("#palco");
+  palco.innerHTML = esqueleto(3, 260);
+  const canal = estado.canais.find((c) => c.id === x.canal) || {};
+  if (x.rota === "cortes") {
+    const d = await api(`/api/canal/${x.canal}/cortes?grupo=aguardando&por_pagina=5&q=${encodeURIComponent(x.chave)}`);
+    const c = d.itens.find((i) => i.chave === x.chave);
+    if (!c) { palco.innerHTML = vazio("alerta", "Esta peça mudou de etapa", "Atualize a lista."); return; }
+    rev.detalhe = { tipo: "corte", c, canal };
+    const slides = (c.carrossel || []).filter((s) => /^slides\/\d{2}\.jpg$/.test(s));
+    const conex = canal.conexoes || {};
+    const base = `/midia-corte/${esc(x.canal)}/${esc(x.chave)}/`;
+    palco.innerHTML = `<div class="palco">
+      <div><div class="midia" id="midia">${slides.length ? `<img src="${base}${slides[0]}" alt="Lâmina 1">` : c._video ? `<video src="${base}corte.mp4" controls playsinline preload="metadata" poster="${c._capa ? base + "capa.jpg" : ""}"></video>` : vazio("vazio", "Sem mídia")}</div>
+        ${slides.length ? `<div class="laminas">${slides.map((s, i) => `<button data-acao="lamina" data-src="${base}${s}" aria-pressed="${i === 0}"><img loading="lazy" src="${base}${s}" alt="Lâmina ${i + 1}"></button>`).join("")}${c._video ? `<button data-acao="lamina" data-video="${base}corte.mp4">${ic("play")}</button>` : ""}</div>` : ""}</div>
+      <div class="lista-form">
+        <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo">${esc(x.tipo)}</span>${c.cta ? `<span class="selo ok" title="palavra do CTA">CTA ${esc(c.cta)}</span>` : ""}<span class="mudo peq">${quando(c.criado_em)}</span></div>
+        ${c.parecido_com ? `<div class="aviso alerta"><span>${ic("alerta")}</span><div><b>Tema parecido com algo que o canal já tem</b> (${Math.round((c.parecido_com.similaridade || 0) * 100)}%):<br>“${esc(c.parecido_com.titulo)}”.<br><span class="peq">Se for o mesmo assunto, recuse com o motivo “repetido”; se for um ângulo novo, aprove normalmente.</span></div></div>` : ""}
+        <fieldset class="opcoes-titulo" style="border:0;padding:0;margin:0"><legend class="campo" style="margin-bottom:8px"><span>Título</span></legend>
+          ${(c.titulos || []).map((t, i) => `<label class="opcao"><input type="radio" name="titulo" value="${esc(t)}" ${i === 0 ? "checked" : ""}><span>${esc(t)}</span></label>`).join("")}
+          <input class="entrada" id="titulo-livre" maxlength="100" placeholder="Ou escreva outro título"></fieldset>
+        <div class="campo"><span>Onde publicar</span><div class="plataformas">${["youtube", "instagram", "tiktok"].map((p) => `<label><input type="checkbox" name="plat" value="${p}" ${(c.plataformas_sugeridas || []).includes(p) ? "checked" : ""}>${p === "youtube" ? "YouTube" : p === "instagram" ? "Instagram" : "TikTok"}${conex[p]?.conectado ? "" : ' <span class="selo alerta">desconectado</span>'}</label>`).join("")}</div></div>
+        <div class="campo"><span>Visibilidade</span><div class="seg" role="group"><button data-acao="priv" data-v="publico" aria-pressed="true">Público</button><button data-acao="priv" data-v="privado" aria-pressed="false">Privado</button></div></div>
+        ${c.legenda || c.descricao ? `<div class="campo"><span>Legenda</span><div class="texto-legenda">${esc(c.legenda || c.descricao)}</div></div>` : ""}
+        <div class="campo"><span>Recusar com motivo (opcional)</span><input class="entrada" id="motivo" maxlength="300" placeholder="Ex.: imagem fora do tema"></div>
+        <div class="barra-decisao">
+          <button class="botao primario" data-acao="aprovar-publicar">${ic("play")}Aprovar e publicar <kbd>⇧A</kbd></button>
+          <button class="botao" data-acao="aprovar">Só aprovar <kbd>A</kbd></button>
+          <button class="botao perigo" data-acao="recusar">Recusar</button></div>
+      </div></div>`;
+  } else {
+    const d = await api(`/api/canal/${x.canal}/pacote/aguardando/${encodeURIComponent(x.chave)}`);
+    rev.detalhe = { tipo: "pacote", d, canal };
+    const base = `/midia/${esc(x.canal)}/aguardando/${esc(x.chave)}/`;
+    const cats = await cacheado("categorias", () => api("/api/categorias-recusa"), 3600e3);
+    palco.innerHTML = `<div class="lista-form">
+      <div class="midia horizontal">${d._previa_arquivo ? `<video src="${base}${esc(d._previa_arquivo)}" controls playsinline preload="metadata" poster="${base}thumb_1.jpg"></video>` : `<img src="${base}thumb_1.jpg" alt="">`}</div>
+      <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo">vídeo longo</span>
+        ${d.horas ? `<span class="selo">${esc(d.horas)} h</span>` : ""}${d.qa ? `<span class="selo ${d.qa.resultado === "ok" ? "ok" : "alerta"}">QA ${esc(d.qa.resultado || "—")}</span>` : ""}</div>
+      <fieldset class="opcoes-titulo" style="border:0;padding:0;margin:0"><legend class="campo" style="margin-bottom:8px"><span>Título</span></legend>
+        ${(d.opcoes || []).map((o, i) => `<label class="opcao"><input type="radio" name="titulo-idx" value="${i + 1}" ${i === 0 ? "checked" : ""}><span>${esc(o.titulo)}</span></label>`).join("")}</fieldset>
+      <div class="campo"><span>Miniatura</span><div class="thumbs">${(d.thumbs || []).map((t, i) => `<label><input type="radio" name="thumb" value="${i + 1}" ${i === 0 ? "checked" : ""}><img loading="lazy" src="${base}${esc(typeof t === "string" ? t : t.arquivo || `thumb_${i + 1}.jpg`)}" alt="Miniatura ${i + 1}"></label>`).join("")}</div></div>
+      <div class="grade-2"><label class="campo"><span>Publicar em (opcional)</span><input class="entrada" type="datetime-local" id="publicar-em"></label>
+        <div class="campo"><span>Visibilidade</span><div class="seg" role="group"><button data-acao="priv" data-v="privado" aria-pressed="true">Privado/agendado</button><button data-acao="priv" data-v="publico" aria-pressed="false">Público agora</button></div></div></div>
+      <label class="campo"><span>Se for recusar, por quê</span><select class="entrada" id="categoria">${cats.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
+      <div class="barra-decisao"><button class="botao primario" data-acao="aprovar">Aprovar <kbd>A</kbd></button><button class="botao perigo" data-acao="recusar">Recusar</button></div>
+    </div>`;
+  }
+}
+async function decidir(acao, botao) {
+  const x = rev.atual, det = rev.detalhe;
+  if (!x || !det) return;
+  const priv = $('[data-acao="priv"][aria-pressed="true"]')?.dataset.v || "privado";
+  await ocupado(botao, async () => {
+    if (det.tipo === "corte") {
+      const titulo = $("#titulo-livre").value.trim() || $('input[name="titulo"]:checked')?.value || x.titulo;
+      const plats = $$('input[name="plat"]:checked').map((i) => i.value);
+      if (acao === "recusar") {
+        await api(`/api/canal/${x.canal}/cortes/${encodeURIComponent(x.chave)}/recusar`, { metodo: "POST", corpo: { motivo: $("#motivo").value } });
+        toast("Recusado. A matriz aprende com o motivo.");
+      } else {
+        if (!plats.length) throw new Error("Escolha ao menos uma rede.");
+        await api(`/api/canal/${x.canal}/cortes/${encodeURIComponent(x.chave)}/aprovar`, { metodo: "POST", corpo: { titulo, plataformas: plats, privacidade: priv } });
+        if (acao === "aprovar-publicar") {
+          const conectadas = plats.filter((p) => det.canal.conexoes?.[p]?.conectado);
+          if (conectadas.length) await api(`/api/canal/${x.canal}/cortes/${encodeURIComponent(x.chave)}/publicar`, { metodo: "POST", corpo: { plataformas: conectadas } });
+          toast(conectadas.length ? `Aprovado e na fila de publicação (${conectadas.join(", ")}).` : "Aprovado. Nenhuma das redes escolhidas está conectada.");
+        } else toast("Aprovado.");
+      }
+    } else {
+      if (acao === "recusar") {
+        await api(`/api/canal/${x.canal}/pacote/${encodeURIComponent(x.chave)}/recusar`, { metodo: "POST", corpo: { categoria: $("#categoria").value, texto: "" } });
+        toast("Recusado.");
+      } else {
+        const quandoPub = $("#publicar-em").value;
+        await api(`/api/canal/${x.canal}/pacote/${encodeURIComponent(x.chave)}/aprovar`, { metodo: "POST", corpo: {
+          titulo: Number($('input[name="titulo-idx"]:checked')?.value || 1), thumb: Number($('input[name="thumb"]:checked')?.value || 1),
+          publicar_em: quandoPub ? quandoPub.replace("T", " ") : null, privacidade: priv } });
+        toast("Aprovado. O Publicador envia na próxima rodada.");
+      }
+    }
+    invalidar("pulso:");
+    const i = rev.itens.findIndex((y) => y.chave === x.chave);
+    rev.atual = rev.itens[i + 1] || rev.itens[i - 1] || null;
+    await carregarListaRev();
+    carregarPulso().then(atualizarBadges).catch(() => {});
+  });
+}
+function atualizarBadges() {
+  for (const [k, v] of [["revisao", estado.pulso?.total?.producao], ["leads", estado.pulso?.total?.lead], ["envios", estado.pulso?.falhas_envio]]) {
+    $$(`a[href="#/${k}"]`).forEach((a) => { a.querySelector(".badge")?.remove(); if (v) a.insertAdjacentHTML("beforeend", `<span class="badge">${v > 99 ? "99+" : v}</span>`); });
+  }
+}
+
+// ------------------------------------------------------------------ ENVIOS: o que saiu, o que falhou e o botão que resolve
+const NOME_REDE = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok" };
+const ROTULO_ESTADO = { no_ar: "no ar", falhou: "falhou", bloqueado: "bloqueado", pendente: "pendente", na_fila: "na fila", enviando: "enviando" };
+const CLASSE_ESTADO = { no_ar: "ok", falhou: "erro", bloqueado: "alerta", pendente: "", na_fila: "", enviando: "" };
+let filtroEnvio = "atencao";
+function botoesAcao(item, d) {
+  const g = (d.diagnostico || {}).acao, base = `data-canal="${esc(item.canal)}" data-chave="${esc(item.chave)}" data-rede="${d.rede}"`;
+  const b = [];
+  if (g === "reconectar") b.push(`<a class="botao peq primario" href="#/canais">${ic("conexao")}Reconectar ${NOME_REDE[d.rede]}</a>`);
+  if (g === "religar_link") b.push(`<button class="botao peq primario" data-acao="link-ligar-rapido">${ic("conexao")}Ligar acesso externo</button>`);
+  if (g === "revisar") b.push(`<a class="botao peq" href="#/revisao">Abrir na revisão</a>`);
+  if (d.estado === "falhou") {
+    b.push(`<button class="botao peq ${g === "verificar" || g === "reenviar" ? "primario" : ""}" data-acao="reenviar" ${base} data-cat="${esc(d.diagnostico?.categoria || "")}">${ic("recarregar")}Reenviar</button>`);
+    b.push(`<button class="botao peq fantasma" data-acao="ja-no-ar" ${base}>Já está no ar</button>`);
+  }
+  if (d.estado === "pendente" && !item.longo) b.push(`<button class="botao peq" data-acao="reenviar" ${base}>${ic("play")}Enviar</button>`);
+  if (d.estado === "pendente" && item.longo) b.push(`<button class="botao peq" data-acao="enviar-longo" ${base}>${ic("play")}Enviar agora</button>`);
+  return b.join("");
+}
+async function verEnvios(tela) {
+  tela.innerHTML = esqueleto(6, 56);
+  const d = await api(`/api/dassh/envios/${estado.escopo}`);
+  const r = d.resumo;
+  const filtros = { atencao: (i) => i.destinos.some((x) => x.estado === "falhou"), pendente: (i) => i.destinos.some((x) => x.estado === "pendente"),
+    fila: (i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)), tudo: () => true };
+  const lista = d.itens.filter(filtros[filtroEnvio]);
+  // bloqueios com a mesma causa viram UMA linha por canal (em vez de repetir o mesmo aviso em dezenas de cartões)
+  const grupos = new Map();
+  for (const i of d.itens) for (const x of i.destinos) if (x.estado === "bloqueado") {
+    const k = `${i.canal}|${x.rede}|${x.diagnostico?.categoria}`;
+    const g = grupos.get(k) || { canal: i.canal, nome: i.canal_nome, cor: i.cor, rede: x.rede, diag: x.diagnostico || {}, n: 0 };
+    g.n += 1; grupos.set(k, g);
+  }
+  const bloqueios = [...grupos.values()].sort((a, b) => b.n - a.n);
+  const pendRede = ["youtube", "instagram", "tiktok"].map((rede) => [rede, d.itens.filter((i) => !i.longo && i.destinos.some((x) => x.rede === rede && x.estado === "pendente")).length]).filter(([, n]) => n);
+  tela.innerHTML = `
+    <dl class="kpis"><div><dt>Falharam</dt><dd class="${r.falhou ? "cor-erro" : ""}">${num(r.falhou)}</dd></div><div><dt>Bloqueados (falta conexão)</dt><dd>${num(r.bloqueado)}</dd></div>
+      <div><dt>Pendentes</dt><dd>${num(r.pendente)}</dd></div><div><dt>No ar nos últimos 7 dias</dt><dd>${num(r.no_ar_7d)}</dd></div></dl>
+    ${!d.link_externo && r.bloqueado ? `<div class="aviso alerta secao"><span>${ic("alerta")}</span><div><b>O acesso externo está desligado.</b> Instagram e TikTok baixam o vídeo por um link público, então tudo que vai para eles fica parado.
+      <div class="linha-acoes" style="margin-top:8px"><button class="botao peq primario" data-acao="link-ligar-rapido">${ic("conexao")}Ligar por 8 horas</button></div></div></div>` : ""}
+    ${bloqueios.length ? `<section class="secao"><div class="secao-topo"><h2>O que está travando</h2><p>Destinos aprovados que não saem até a causa ser resolvida. Um botão resolve todos os da linha.</p></div>
+      <div class="painel">${bloqueios.map((g) => `<div class="regra"><span class="selo alerta">${num(g.n)}</span>
+        <div><b>${esc(NOME_REDE[g.rede])} · <span class="chip-canal"><span class="canal-cor" ${corCanal(g.cor)}></span>${esc(g.nome)}</span></b><p>${esc(g.diag.titulo || "")}. ${esc(g.diag.orientacao || "")}</p></div><span></span>
+        ${g.diag.acao === "religar_link" ? `<button class="botao peq primario" data-acao="link-ligar-rapido">Ligar acesso externo</button>` : `<a class="botao peq primario" href="#/canais">Conectar ${esc(NOME_REDE[g.rede])}</a>`}</div>`).join("")}</div></section>` : ""}
+    <div class="secao-topo secao"><div class="seg" role="group">${[["atencao", "Falharam"], ["pendente", "Pendentes"], ["fila", "Na fila"], ["tudo", "Tudo"]].map(([k, t]) => `<button data-acao="filtro-envio" data-v="${k}" aria-pressed="${filtroEnvio === k}">${t}</button>`).join("")}</div>
+      <div class="dir">${pendRede.map(([rede, n]) => `<button class="botao peq" data-acao="enviar-pendentes" data-rede="${rede}">${ic("play")}Enviar ${n} pendente(s) no ${NOME_REDE[rede]}</button>`).join("")}</div></div>
+    <div class="painel">${lista.length ? lista.map((i) => `<div class="envio">
+        <div class="envio-topo"><span class="mini">${i.capa ? `<img loading="lazy" alt="" src="/midia-corte/${esc(i.canal)}/${esc(i.chave)}/capa.jpg">` : ""}</span>
+          <div><b>${esc(i.titulo)}</b><div class="mudo peq"><span class="chip-canal"><span class="canal-cor" ${corCanal(i.cor)}></span>${esc(i.canal_nome)}</span> · ${esc(i.longo ? "vídeo longo" : i.tipo || "corte")} · aprovado ${quando(i.aprovado_em)}</div></div></div>
+        <div class="destinos">${i.destinos.map((x) => `<div class="destino estado-${x.estado}">
+          <div class="linha-acoes"><b>${NOME_REDE[x.rede]}</b><span class="selo ${CLASSE_ESTADO[x.estado]}"><span class="ponto"></span>${ROTULO_ESTADO[x.estado] || x.estado}</span>
+            ${x.estado === "no_ar" && x.link ? `<a class="peq" href="${esc(x.link)}" target="_blank" rel="noopener">ver post</a> <span class="mudo peq">${quando(x.quando)}</span>` : ""}
+            ${x.estado === "falhou" ? `<span class="mudo peq">${num(x.tentativas)} tentativa(s) · ${quando(x.quando)}</span>` : ""}
+            ${x.agendado ? `<span class="mudo peq">agendado para ${esc(x.agendado.replace("T", " "))}</span>` : ""}
+            ${["na_fila", "enviando"].includes(x.estado) ? `<span class="mudo peq">${num(x.progresso)}%</span>` : ""}</div>
+          ${x.diagnostico && x.estado === "falhou" ? `<div class="diag"><b>${esc(x.diagnostico.titulo)}</b><p>${esc(x.diagnostico.orientacao)}</p>${x.mensagem ? `<details><summary class="mudo peq">Detalhe técnico</summary><pre>${esc(x.mensagem)}</pre></details>` : ""}</div>` : ""}
+          <div class="linha-acoes">${botoesAcao(i, x)}</div></div>`).join("")}</div></div>`).join("")
+      : vazio("ok", filtroEnvio === "atencao" ? "Nenhum envio falhou" : "Nada aqui", filtroEnvio === "atencao" ? (bloqueios.length ? "Os destinos parados estão no bloco acima: é só resolver a causa." : "Tudo o que foi aprovado saiu, está na fila ou só aguarda o próximo envio.") : "")}</div>`;
+  $$("#tela .envio img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
+  if (d.itens.some((i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)))) {
+    const t = setTimeout(() => { if (rotaAtual() === "envios") verEnvios(tela); }, 5000);
+    saindo = () => clearTimeout(t);
+  }
+}
+
+// ------------------------------------------------------------------ INTELIGÊNCIA: o que funciona, o que o motor fará, ideias da IA
+const barraIndice = (v, max) => `<span class="barra-ind"><i style="width:${Math.max(3, Math.min(100, (v / (max || 1)) * 100)).toFixed(0)}%"></i></span>`;
+async function verInteligencia(tela) {
+  tela.innerHTML = esqueleto(6, 60);
+  const lista = await api(`/api/dassh/inteligencia/${estado.escopo}`);
+  const admin = ["dono", "admin"].includes(estado.eu.papel);
+  const comDados = lista.filter((r) => r.suficiente), semDados = lista.filter((r) => !r.suficiente && !r.erro);
+  tela.innerHTML = `<div class="secao-topo"><h2>O que está funcionando</h2>
+      <p>Views comparadas à mediana do próprio canal, +3 por lead e +10 por venda. Calculado sem IA; o motor lê isto antes de escrever.</p>
+      <div class="dir"><button class="botao peq" data-acao="recalcular-intel">${ic("recarregar")}Recalcular</button></div></div>
+    ${comDados.length ? comDados.map((r) => {
+      const maxT = Math.max(...r.por_tipo.map((t) => t.indice), 1);
+      const ia = r.ia || {};
+      return `<article class="painel pad intel secao">
+        <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(r.cor)}></span><b>${esc(r.nome)}</b></span>
+          <span class="mudo peq">${num(r.posts_medidos)} posts medidos · mediana ${num(r.mediana_views)} views · ${quando(r.atualizado)}</span>
+          ${r.mix ? `<span class="selo ok">motor inclinado para ${esc(r.mix.favorito)}</span>` : ""}</div>
+        <div class="grade-intel">
+          <section><h3>Formato</h3>${r.por_tipo.map((t) => `<div class="linha-ind"><span>${esc(t.valor)}</span>${barraIndice(t.indice, maxT)}<b class="num">${t.indice.toFixed(1)}</b><span class="mudo peq">${t.posts}</span></div>`).join("")}
+            ${r.por_origem.length >= 2 ? `<h3>Origem</h3>${r.por_origem.map((t) => `<div class="linha-ind"><span>${esc(t.valor)}</span>${barraIndice(t.indice, Math.max(...r.por_origem.map((x) => x.indice)))}<b class="num">${t.indice.toFixed(1)}</b><span class="mudo peq">${t.posts}</span></div>`).join("")}` : ""}
+            ${r.por_turno.length >= 2 ? `<h3>Horário de publicação</h3>${r.por_turno.map((t) => `<div class="linha-ind"><span>${esc(t.valor)}</span>${barraIndice(t.indice, Math.max(...r.por_turno.map((x) => x.indice)))}<b class="num">${t.indice.toFixed(1)}</b><span class="mudo peq">${t.posts}</span></div>`).join("")}` : ""}
+            ${r.por_cta.some((t) => t.leads) ? `<h3>Palavra do CTA</h3>${r.por_cta.filter((t) => t.leads).map((t) => `<div class="linha-ind"><span>${esc(t.valor)}</span><b class="num">${num(t.leads)} lead(s)</b></div>`).join("")}` : ""}</section>
+          <section><h3>Ângulos vencedores <span class="mudo peq">o motor faz variações</span></h3>
+            <ol class="ranking">${r.vencedores.map((p) => `<li><b>${esc(p.titulo)}</b><span class="mudo peq">${esc(p.tipo)} · índice ${p.indice.toFixed(1)} · ${num(p.views)} views${p.leads ? ` · ${p.leads} lead(s)` : ""}${p.vendas ? ` · ${p.vendas} venda(s)` : ""}</span></li>`).join("")}</ol>
+            ${r.perdedores.length ? `<h3>Renderam menos <span class="mudo peq">o motor evita</span></h3><ul class="ranking fraco">${r.perdedores.map((p) => `<li>${esc(p.titulo)} <span class="mudo peq">${esc(p.tipo)}</span></li>`).join("")}</ul>` : ""}</section>
+        </div>
+        ${r.estudo?.proximos?.length ? `<section class="ia-bloco"><h3>Próximos temas do motor <span class="mudo peq">em alta hoje × o que funciona · ${num(r.estudo.fora)} já feitos retirados</span></h3>
+          <ol class="ranking">${r.estudo.proximos.map((x) => `<li><b>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>` : esc(x.titulo)}</b>
+            <span class="mudo peq">${esc(x.tipo === "perene" ? "tema perene" : x.fonte)}${x.motivos?.length ? " · " + esc(x.motivos.join(" · ")) : ""}</span></li>`).join("")}</ol></section>` : ""}
+        <section class="ia-bloco"><div class="linha-acoes"><h3 style="margin:0">Ideias da IA</h3>
+            <span class="mudo peq">${ia.quando ? `geradas ${quando(ia.quando)}` : "usa o Claude da sua assinatura; a IA só vê estes números e os títulos"}</span>
+            ${admin ? `<button class="botao peq ${ia.rodando ? "" : "primario"}" data-acao="pedir-ideias" data-canal="${esc(r.canal)}" ${ia.rodando ? "disabled" : ""}>${ia.rodando ? "Pensando…" : `${ic("raio")}Pedir 5 ideias`}</button>` : ""}</div>
+          ${ia.erro ? `<div class="aviso erro" style="margin-top:10px"><span>${ic("erro")}</span><div>${esc(ia.erro)}</div></div>` : ""}
+          ${(ia.ideias || []).length ? `<div class="ideias">${ia.ideias.map((i, n) => `<div class="ideia ${i.aprovada ? "aprovada" : ""}"><b>${esc(i.titulo)}</b>
+              <p>${esc(i.gancho)}</p><span class="mudo peq">${esc(i.formato)} · ${esc(i.angulo)}${i.cta ? ` · CTA ${esc(i.cta)}` : ""}</span>
+              ${i.aprovada ? '<span class="selo ok">no próximo roteiro</span>' : `<button class="botao peq" data-acao="aprovar-ideia" data-canal="${esc(r.canal)}" data-i="${n}">Usar no próximo roteiro</button>`}</div>`).join("")}</div>` : ""}
+          ${(r.ideias_aprovadas || []).length ? `<p class="mudo peq" style="margin-top:8px">${r.ideias_aprovadas.length} ideia(s) aprovada(s) esperando a próxima rodada do motor (02:00).</p>` : ""}
+        </section></article>`;
+    }).join("") : vazio("pulso", "Ainda sem dados suficientes", "Assim que houver 6 posts com views ou leads num canal, aparece aqui o que está funcionando.")}
+    ${semDados.length ? `<p class="mudo peq secao">Sem dados suficientes ainda: ${semDados.map((r) => `${esc(r.nome)} (${num(r.posts_medidos)} medidos)`).join(" · ")}. Métricas por post vêm do YouTube; no Instagram o sinal é o de leads.</p>` : ""}`;
+  if (lista.some((r) => r.ia?.rodando)) {
+    const t = setTimeout(() => { if (rotaAtual() === "inteligencia") verInteligencia(tela); }, 6000);
+    saindo = () => clearTimeout(t);
+  }
+}
+
+// ------------------------------------------------------------------ MÉTRICAS: desempenho explicado para quem não é do ramo
+const ORIGEM = { SHORTS: "Feed de Shorts", YT_SEARCH: "Busca do YouTube", SUBSCRIBER: "Inscritos (página inicial)", RELATED_VIDEO: "Vídeos sugeridos",
+  BROWSE: "Página inicial do YouTube", EXT_URL: "Links fora do YouTube", PLAYLIST: "Playlists", NO_LINK_OTHER: "Acesso direto", YT_CHANNEL: "Página do canal",
+  NOTIFICATION: "Notificações", YT_OTHER_PAGE: "Outras páginas do YouTube", END_SCREEN: "Tela final", HASHTAGS: "Hashtags", SOUND_PAGE: "Página do som" };
+const pct = (v) => (v === null || v === undefined ? "—" : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
+const assistido = (v) => (v === null || v === undefined ? "—" : v > 100 ? '<span title="Passa de 100% quando as pessoas reveem o vídeo (comum em Shorts)">100%+ <span class="mudo peq">reveem</span></span>' : pct(v));
+const variacao = (v) => (v === null || v === undefined ? "" : `<span class="var ${v >= 0 ? "sobe" : "desce"}">${v >= 0 ? "▲" : "▼"} ${pct(Math.abs(v))}</span>`);
+function barrasDia(serie) {
+  if (!serie?.length) return vazio("pulso", "Ainda sem histórico diário", "O coletor junta um dia de cada vez; em poucos dias aparece o gráfico.");
+  const max = Math.max(...serie.map((d) => d.views || 0), 1);
+  return `<div class="grafico-dias" role="img" aria-label="Views por dia">${serie.map((d) => `<div class="coluna" title="${esc(d.dia)}: ${num(d.views)} views">
+      <span class="val">${curto(d.views)}</span><i style="height:${Math.max(3, Math.round(((d.views || 0) / max) * 100))}%"></i><span class="dia">${esc(d.dia.slice(8, 10))}/${esc(d.dia.slice(5, 7))}</span></div>`).join("")}</div>`;
+}
+async function verMetricas(tela) {
+  tela.innerHTML = esqueleto(6, 60);
+  const a = await api(`/api/metricas/${estado.escopo}`);
+  if (estado.escopo === "todos") {
+    const comp = (a.comparativo || []).slice().sort((x, y) => (y.views_28d || 0) - (x.views_28d || 0));
+    tela.innerHTML = `<div class="secao-topo"><h2>Todos os canais</h2><p>Ordenado por views nos últimos 28 dias. Escolha um canal no topo para ver o detalhe.</p></div>
+      <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Canal</th><th class="n">Inscritos</th><th class="n">Views 24 h</th><th class="n">Views 28 dias</th><th class="n">Quanto assistem</th><th>Caminho até monetizar</th></tr></thead><tbody>
+      ${comp.map((c) => { const k = estado.canais.find((x) => x.id === c.canal); const pn = c.proximo_nivel || {};
+        return `<tr><td><span class="chip-canal"><span class="canal-cor" ${corCanal(k?.cor)}></span><b>${esc(k?.nome || c.canal)}</b></span></td>
+          <td class="n">${num(c.inscritos)}</td><td class="n">${curto(c.views_24h)}</td><td class="n">${curto(c.views_28d)} ${variacao(c.views_28d_var)}</td><td class="n">${assistido(c.retencao_pct)}</td>
+          <td>${c.inscritos === null || c.inscritos === undefined ? '<span class="mudo peq">sem métricas: conecte o YouTube em Canais</span>' : `<div class="progresso" title="${esc((pn.faltando || []).join(" · "))}"><i style="width:${Math.min(100, pn.pct || 0)}%"></i></div><span class="mudo peq">${pct(pn.pct)} · falta ${esc((pn.faltando || []).join(" e ") || "—")}</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+    return;
+  }
+  if (!a.tem_dados) { tela.innerHTML = vazio("pulso", "Este canal ainda não tem métricas", "Conecte o YouTube em Canais: o coletor busca os números a cada 30 minutos."); return; }
+  const ag = a.agora || {}, ps = a.passado || {}, fu = a.futuro || {}, mo = a.monetizacao || {};
+  const nivel = (mo.niveis || []).find((n) => n.itens?.some((i) => !i.ok)) || (mo.niveis || [])[0];
+  const totalTrafego = (ps.trafego || []).reduce((s, t) => s + (t.views || 0), 0) || 1;
+  tela.innerHTML = `
+    <dl class="kpis kpis-5"><div><dt>Inscritos</dt><dd>${num(ag.inscritos)}</dd><span class="mudo peq">${ag.inscritos_24h ? `+${num(ag.inscritos_24h)} em 24 h` : "sem novos em 24 h"}</span></div>
+      <div><dt>Views nas últimas 24 h</dt><dd>${curto(ag.views_24h)}</dd><span class="mudo peq">${ag.views_por_hora ? `~${num(Math.round(ag.views_por_hora))} por hora agora` : ""}</span></div>
+      <div><dt>Views em 28 dias</dt><dd>${curto(ps.views_28d)} ${variacao(ps.views_28d_var)}</dd><span class="mudo peq">comparado aos 28 dias anteriores</span></div>
+      <div><dt>Horas assistidas (28 d)</dt><dd>${num(ps.horas_28d)}</dd><span class="mudo peq">o que conta para monetizar</span></div>
+      <div><dt>Quanto do vídeo assistem</dt><dd>${assistido(ps.retencao_pct)}</dd><span class="mudo peq">${ps.duracao_media_s ? `as pessoas ficam ${num(ps.duracao_media_s)} s em média` : ""}</span></div></dl>
+    <div class="grade-2 secao">
+      <section><div class="secao-topo"><h2>Views por dia</h2><p>${esc(fu.metodo ? "Tendência: " + (fu.taxa_inscritos_dia ? `+${num(Math.round(fu.taxa_inscritos_dia))} inscritos por dia` : "estável") : "")}</p></div>
+        <div class="painel pad">${barrasDia(ps.serie)}</div></section>
+      <section><div class="secao-topo"><h2>Caminho até monetizar</h2><p>${esc(nivel?.nome || "")}</p></div>
+        <div class="painel pad lista-form">${(nivel?.itens || []).map((i) => `<div><div class="linha-acoes" style="justify-content:space-between"><b>${esc(i.nome)}</b>
+            <span class="num">${num(i.atual)} de ${num(i.meta)}</span></div><div class="progresso grande ${i.ok ? "ok" : ""}"><i style="width:${Math.min(100, i.pct || 0)}%"></i></div>
+            <span class="mudo peq">${i.ok ? "atingido ✓" : `faltam ${num(i.faltam)} ${esc(i.unidade || "")}${i.eta_dias ? ` · no ritmo atual, em ~${num(Math.round(i.eta_dias))} dias` : ""}`}${i.alternativa ? ` · ${esc(i.alternativa)}` : ""}</span></div>`).join("") || vazio("ok", "Sem dados de monetização")}
+          ${mo.aviso ? `<p class="mudo peq">${esc(mo.aviso)}</p>` : ""}</div></section>
+    </div>
+    <div class="grade-2 secao">
+      <section><div class="secao-topo"><h2>Vídeos que mais renderam</h2><p>Últimos 28 dias</p></div>
+        <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Vídeo</th><th class="n">Views</th><th class="n">Últimos 7 d</th><th class="n">Quanto assistem</th></tr></thead><tbody>
+        ${(ps.top_videos || []).map((v) => `<tr><td><a href="https://youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener">${esc((v.titulo || "").replace(/#shorts/i, "").trim())}</a> <span class="selo">${esc(v.tipo)}</span></td>
+          <td class="n">${num(v.views)}</td><td class="n">${num(v.v7d)}</td><td class="n">${assistido(v.retencao)}</td></tr>`).join("")}</tbody></table></div></section>
+      <section><div class="secao-topo"><h2>De onde vêm as views</h2><p>Últimos 28 dias</p></div>
+        <div class="painel pad lista-form">${(ps.trafego || []).map((t) => `<div class="linha-ind larga"><span>${esc(ORIGEM[t.chave] || t.chave)}</span>${barraIndice(t.views, totalTrafego)}<b class="num">${pct((t.views / totalTrafego) * 100)}</b></div>`).join("") || vazio("pulso", "Sem dados de origem ainda")}</div>
+        ${(a.recomendacoes || []).length ? `<div class="secao-topo secao"><h2>O que fazer</h2></div><div class="painel">${a.recomendacoes.map((r) => `<div class="regra"><span class="selo ${r.nivel === "alerta" ? "alerta" : "ok"}">${esc(r.nivel)}</span><div><p style="color:var(--marfim)">${esc(r.texto)}</p></div><span></span><span></span></div>`).join("")}</div>` : ""}
+      </section>
+    </div>`;
+}
+
+// ------------------------------------------------------------------ AGENDA: quanto, quando e onde cada canal publica
+const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+async function verAgenda(tela) {
+  tela.innerHTML = esqueleto(5, 70);
+  const lista = await api(`/api/dassh/agenda/${estado.escopo}?dias=7`);
+  const dono = estado.eu.papel === "dono";
+  const ativos = lista.filter((a) => Object.values(a.redes).some((r) => r.conectado));
+  const inativos = lista.filter((a) => !Object.values(a.redes).some((r) => r.conectado));
+  tela.innerHTML = `<div class="secao-topo"><h2>Publicação automática</h2>
+      <p>Cada canal publica sozinho, no ritmo e nos horários escolhidos aqui. Os horários “automáticos” vêm do desempenho real de cada canal.</p></div>
+    ${ativos.map((a) => { const k = estado.canais.find((x) => x.id === a.canal) || {}; const cfg = a.config;
+      return `<article class="painel pad agenda secao" data-canal="${esc(a.canal)}">
+        <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(k.cor)}></span><b style="font-size:15px">${esc(k.nome || a.canal)}</b></span>
+          <div class="seg" role="group" style="margin-left:auto" title="Quem aprova o que a fábrica cria">
+            <button data-acao="modo-dist" data-canal="${esc(a.canal)}" data-v="revisao" aria-pressed="${cfg.modo === "revisao"}" ${dono ? "" : "disabled"}>Eu reviso cada peça</button>
+            <button data-acao="modo-dist" data-canal="${esc(a.canal)}" data-v="automatico" aria-pressed="${cfg.modo === "automatico"}" ${dono ? "" : "disabled"}>Aprovar automaticamente</button></div></div>
+        <p class="mudo peq" style="margin:8px 0 0">${cfg.modo === "automatico"
+          ? `Tudo o que a fábrica cria entra aprovado pela sua política (ligada por ${esc(cfg.politica_por || "—")} ${quando(cfg.politica_em)}). Tema parecido com outro do canal fica para você revisar.`
+          : `Você aprova na Revisão (${num(a.aguardando_revisao)} esperando agora). Depois de aprovado, o portal escolhe a hora certa de publicar.`}</p>
+        <div class="redes-agenda">${["youtube", "instagram", "tiktok"].map((rede) => { const r = a.redes[rede];
+          if (!r.conectado) return `<div class="rede-agenda off"><b>${NOME_REDE[rede]}</b><span class="mudo peq">não conectado</span><a class="botao peq" href="#/canais">Conectar</a></div>`;
+          return `<div class="rede-agenda"><div class="linha-acoes" style="justify-content:space-between"><b>${NOME_REDE[rede]}</b>
+              <span class="chave"><input type="checkbox" data-acao="rede-dist" data-canal="${esc(a.canal)}" data-rede="${rede}" ${r.ativo ? "checked" : ""} ${dono ? "" : "disabled"} aria-label="Publicar no ${NOME_REDE[rede]}"><i></i></span></div>
+            <div class="passo"><button class="botao peq" data-acao="por-dia" data-canal="${esc(a.canal)}" data-rede="${rede}" data-d="-1" ${dono ? "" : "disabled"} aria-label="Menos">−</button>
+              <span><b class="num">${num(r.por_dia)}</b> por dia</span>
+              <button class="botao peq" data-acao="por-dia" data-canal="${esc(a.canal)}" data-rede="${rede}" data-d="1" ${dono ? "" : "disabled"} aria-label="Mais">+</button></div>
+            <div class="horas">${r.horarios.map((h) => `<span class="selo">${esc(h)}</span>`).join("")}</div>
+            <span class="mudo peq">${esc(r.origem_horarios)}</span>
+            <span class="peq ${r.dias_de_estoque !== null && r.dias_de_estoque < 2 ? "cor-erro" : "mudo"}">${num(r.na_fila)} na fila · ${r.dias_de_estoque === null ? "—" : `${num(r.dias_de_estoque)} dia(s) de estoque`}</span></div>`; }).join("")}</div>
+        <details class="linha-tempo"><summary>Ver o que sai nos próximos 7 dias</summary>
+          ${linhaDoTempo(a)}</details>
+      </article>`; }).join("") || vazio("canais", "Nenhum canal conectado", "Conecte uma rede em Canais para o portal começar a publicar.")}
+    ${inativos.length ? `<p class="mudo peq secao">Sem nenhuma rede conectada: ${inativos.map((a) => esc((estado.canais.find((x) => x.id === a.canal) || {}).nome || a.canal)).join(" · ")}.</p>` : ""}`;
+}
+function linhaDoTempo(a) {
+  const eventos = [];
+  for (const [rede, r] of Object.entries(a.redes)) for (const p of r.plano || []) eventos.push({ ...p, rede });
+  if (!eventos.length) return `<p class="mudo peq" style="margin-top:10px">Nada programado: não há peça aprovada na fila.</p>`;
+  eventos.sort((x, y) => x.quando.localeCompare(y.quando));
+  const porDia = {};
+  for (const e of eventos) (porDia[e.quando.slice(0, 10)] ||= []).push(e);
+  return `<div class="dias-agenda">${Object.entries(porDia).map(([dia, evs]) => { const d = new Date(dia + "T12:00");
+    return `<div class="dia-agenda"><b>${DIAS_SEMANA[d.getDay()]} ${dia.slice(8, 10)}/${dia.slice(5, 7)}</b>${evs.map((e) => `<div class="evento ${e.chave ? "" : "vago"}">
+      <span class="mono peq">${esc(e.quando.slice(11, 16))}</span><span class="selo">${esc(NOME_REDE[e.rede])}</span><span class="peq">${e.chave ? esc(e.titulo || e.chave) : "vaga sem peça — falta produção"}</span></div>`).join("")}</div>`; }).join("")}</div>`;
+}
+
+// ------------------------------------------------------------------ LEADS
+let filtroLead = "novo";
+async function verLeads(tela) {
+  tela.innerHTML = `<div class="secao-topo"><h2>Quem pediu o material</h2><p>Comentários com a palavra do CTA nas publicações do Instagram (últimos 30 dias).</p>
+    <div class="dir"><div class="seg" role="group">${["novo", "respondido", "ignorado"].map((s) => `<button data-acao="filtro-lead" data-v="${s}" aria-pressed="${filtroLead === s}">${s[0].toUpperCase() + s.slice(1)}s</button>`).join("")}</div>
+    <button class="botao peq" data-acao="coletar-leads">${ic("recarregar")}Buscar agora</button></div></div><div class="painel" id="leads">${esqueleto(4, 60)}</div>`;
+  const itens = await api(`/api/dassh/leads/${estado.escopo}?status=${filtroLead}`);
+  $("#leads").innerHTML = itens.length ? itens.map((l) => `<div class="lead">
+      <div><div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(l.cor)}></span><b>${esc(l.canal_nome)}</b></span><span class="selo ok">${esc(l.palavra)}</span><span class="mudo peq">${quando(l.quando)}</span></div>
+        <blockquote><b>@${esc(l.usuario)}</b> — ${esc(l.texto)}</blockquote><div class="mudo peq" style="margin-top:4px">em “${esc(l.titulo)}”</div>
+        <div class="resp">${esc(l.resposta)}</div></div>
+      <div class="linha-acoes" style="align-content:start">
+        <button class="botao peq" data-acao="copiar" data-texto="${esc(l.resposta)}">${ic("copiar")}Copiar resposta</button>
+        ${l.link ? `<a class="botao peq" href="${esc(l.link)}" target="_blank" rel="noopener">${ic("externo")}Abrir post</a>` : ""}
+        ${filtroLead === "novo" ? `<button class="botao peq primario" data-acao="lead" data-id="${esc(l.comentario)}" data-v="respondido">Respondido</button><button class="botao peq fantasma" data-acao="lead" data-id="${esc(l.comentario)}" data-v="ignorado">Ignorar</button>` : `<button class="botao peq fantasma" data-acao="lead" data-id="${esc(l.comentario)}" data-v="novo">Voltar para novos</button>`}
+      </div></div>`).join("")
+    : vazio("leads", filtroLead === "novo" ? "Nenhum lead novo" : "Nada aqui", filtroLead === "novo" ? "Quando alguém comentar a palavra do CTA num Reel publicado pelo Estúdio, aparece aqui e no WhatsApp." : "");
+}
+
+// ------------------------------------------------------------------ RECEITA: produtos, Kiwify e atribuição por post
+async function verReceita(tela) {
+  const admin = ["dono", "admin"].includes(estado.eu.papel);
+  tela.innerHTML = esqueleto(6, 40);
+  const [carteira, atrib, kw] = await Promise.all([api(`/api/comercial/${estado.escopo}`), api(`/api/dassh/atribuicao/${estado.escopo}`),
+    admin ? api("/api/dassh/kiwify").catch(() => null) : null]);
+  const pedidos = carteira.reduce((s, c) => s + (c.vendas?.pedidos || 0), 0), centavos = carteira.reduce((s, c) => s + (c.vendas?.centavos || 0), 0);
+  const comPost = atrib.filter((a) => a.sck).reduce((s, a) => s + a.pedidos, 0);
+  tela.innerHTML = `
+    <dl class="kpis"><div><dt>Receita em 30 dias</dt><dd>${brl(centavos)}</dd></div><div><dt>Pedidos pagos</dt><dd>${num(pedidos)}</dd></div>
+      <div><dt>Ticket médio</dt><dd>${pedidos ? brl(Math.round(centavos / pedidos)) : "—"}</dd></div><div><dt>Vendas com post identificado</dt><dd>${pedidos ? Math.round((comPost / pedidos) * 100) + "%" : "—"}</dd></div></dl>
+    ${admin ? kiwifyPainel(kw) : ""}
+    <section class="secao"><div class="secao-topo"><h2>Produtos por canal</h2><p>O que cada canal vende e se a oferta está pronta.</p></div>
+      <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Canal</th><th>Produto</th><th class="n">Preço</th><th>Order bump</th><th>Checkout</th><th class="n">Pedidos 30d</th><th class="n">Receita 30d</th></tr></thead><tbody>
+      ${carteira.map((c) => { const k = estado.canais.find((x) => x.id === c.id); return `<tr><td><span class="chip-canal"><span class="canal-cor" ${corCanal(k?.cor)}></span><b>${esc(c.nome)}</b></span></td>
+        <td>${c.titulo ? esc(c.titulo) : '<span class="mudo">sem produto</span>'} ${c.pdf ? '<span class="selo ok">PDF</span>' : c.titulo ? '<span class="selo alerta">sem PDF</span>' : ""}</td>
+        <td class="n">${c.preco ? brl(Math.round(c.preco * 100)) : "—"}</td><td>${c.bump ? `${esc(c.bump.titulo)} <span class="mudo num">${brl(Math.round(c.bump.preco * 100))}</span>` : '<span class="mudo">—</span>'}</td>
+        <td>${c.checkout ? `<a href="${esc(c.checkout)}" target="_blank" rel="noopener">abrir</a>${/pay\.kiwify\.com\.br/.test(c.checkout) ? ' <span class="selo ok" title="o link sai rastreado por post">rastreado</span>' : ' <span class="selo alerta" title="link encurtado: troque pelo pay.kiwify.com.br para saber qual post vendeu">sem rastreio</span>'}` : '<span class="selo erro">sem checkout</span>'}</td>
+        <td class="n ${c.vendas?.pedidos ? "" : "zero"}">${num(c.vendas?.pedidos ?? 0)}</td><td class="n">${brl(c.vendas?.centavos ?? 0)}</td></tr>`; }).join("")}</tbody></table></div></section>
+    <section class="secao"><div class="secao-topo"><h2>Qual post vendeu</h2><p>Vendas pagas em 30 dias pelo código do post no link do checkout.</p></div>
+      <div class="painel tabela-w">${atrib.length ? `<table class="tabela"><thead><tr><th>Post</th><th>Canal</th><th class="n">Pedidos</th><th class="n">Receita</th></tr></thead><tbody>${atrib.map((a) => `<tr><td>${a.sck ? esc(a.titulo) : '<span class="mudo">sem post identificado (link sem rastreio, bio ou direto)</span>'}</td><td>${esc(a.canal_nome)}</td><td class="n">${num(a.pedidos)}</td><td class="n">${brl(a.centavos)}</td></tr>`).join("")}</tbody></table>`
+        : vazio("dinheiro", "Ainda sem vendas sincronizadas", "Conecte a Kiwify acima. As vendas entram sozinhas a cada 30 minutos.")}</div></section>
+    ${admin ? `<section class="secao"><div class="secao-topo"><h2>Importar extrato (alternativa manual)</h2><p>CSV com <span class="mono">pedido;data;valor;situacao</span>. Reimportar atualiza pelo pedido.</p></div>
+      <div class="painel pad lista-form"><div class="grade-2"><label class="campo"><span>Canal</span><select class="entrada" id="csv-canal">${estado.canais.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("")}</select></label>
+        <label class="campo"><span>Arquivo</span><input class="entrada" type="file" id="csv-arq" accept=".csv,text/csv" style="padding-top:7px"></label></div>
+        <div class="linha-acoes"><button class="botao" data-acao="importar-csv">Importar</button></div></div></section>` : ""}`;
+}
+function kiwifyPainel(kw) {
+  if (!kw) return "";
+  if (!kw.conectado) return `<section class="secao"><div class="secao-topo"><h2>Conectar a Kiwify</h2><p>Na Kiwify: Apps › API › criar chave. Cole aqui o <b>client_id</b>, o <b>client_secret</b> e o <b>account_id</b>. O segredo fica cifrado no cofre do Windows.</p></div>
+    <form class="painel pad lista-form" data-form="kiwify"><div class="grade-3"><label class="campo"><span>client_id</span><input class="entrada" name="client_id" required autocomplete="off"></label>
+      <label class="campo"><span>client_secret</span><input class="entrada" name="client_secret" type="password" required autocomplete="off"></label>
+      <label class="campo"><span>account_id</span><input class="entrada" name="conta" required autocomplete="off"></label></div>
+      <div class="linha-acoes"><button class="botao primario" type="submit">${ic("conexao")}Conectar</button><span class="mudo peq">Só o dono conecta. A conexão é testada na hora.</span></div></form></section>`;
+  const r = kw.ultimo_resultado;
+  return `<section class="secao"><div class="secao-topo"><h2>Kiwify</h2><p><span class="selo ok">conectada</span> conta ${esc(kw.conta)} · última sincronia ${quando(kw.ultima_sincronia)}${r ? ` · ${num(r.gravadas)} pedidos gravados${r.sem_canal ? `, <b>${num(r.sem_canal)} sem canal</b>` : ""}` : ""}</p>
+    <div class="dir"><button class="botao peq" data-acao="kiwify-produtos">${ic("recarregar")}Ler produtos</button><button class="botao peq primario" data-acao="kiwify-sinc">Sincronizar vendas</button><button class="botao peq fantasma" data-acao="kiwify-sair">Desconectar</button></div></div>
+    <div class="painel tabela-w">${kw.produtos.length ? `<table class="tabela"><thead><tr><th>Produto na Kiwify</th><th>Situação</th><th>Vende pelo canal</th></tr></thead><tbody>${kw.produtos.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td><span class="selo ${p.status === "active" ? "ok" : ""}">${esc(p.status || "—")}</span></td>
+      <td><select class="entrada" data-acao="vincular" data-produto="${esc(p.id)}" style="max-width:280px"><option value="">— sem vínculo —</option>${estado.canais.map((c) => `<option value="${esc(c.id)}" ${kw.vinculos[p.id] === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table>`
+      : vazio("receita", "Nenhum produto lido ainda", "Clique em “Ler produtos” e ligue cada produto ao canal que o vende.")}</div></section>`;
+}
+
+// ------------------------------------------------------------------ CANAIS
+async function verCanais(tela) {
+  tela.innerHTML = esqueleto(4, 120);
+  const dono = estado.eu.papel === "dono";
+  const lista = estado.escopo === "todos" ? estado.canais : estado.canais.filter((c) => c.id === estado.escopo);
+  tela.innerHTML = `<div class="secao-topo"><h2>Canais</h2><p>${lista.length === 1 ? "Conexões deste canal com as redes." : `${lista.length} canais e as conexões de cada um com as redes.`}</p></div>
+    <div class="canais">${lista.map((c) => { const cx = c.conexoes || {}, tk = c.token || {};
+      return `<article class="painel canal"><div class="canal-topo"><span class="sigla" ${corCanal(c.cor)}>${esc(sigla(c.nome))}</span><div><b>${esc(c.nome)}</b><span>${esc(c.handle || "")}</span></div>
+        <span class="selo ${c.cortes_aguardando || c.aguardando ? "alerta" : "ok"}" style="margin-left:auto">${num((c.cortes_aguardando || 0) + (c.aguardando || 0))} a revisar</span></div>
+        <div>
+        <div class="conexao"><b>YouTube</b><span class="${cx.youtube?.conectado ? "" : "mudo"}">${cx.youtube?.conectado ? esc(cx.youtube.conta || "conectado") + (tk.existe ? ` · vence ${quando(tk.vence_estimado)}` : "") : "não conectado"}</span>
+          ${dono ? `<button class="botao peq ${tk.existe && tk.dias_restantes < 2 ? "primario" : ""}" data-acao="conectar-yt" data-canal="${esc(c.id)}">${cx.youtube?.conectado ? "Reconectar" : "Conectar"}</button>` : ""}</div>
+        <div class="conexao"><b>Instagram</b><span class="${cx.instagram?.conectado ? "" : "mudo"}">${cx.instagram?.conectado ? "@" + esc(cx.instagram.usuario) : "não conectado"}</span>
+          ${dono ? `<button class="botao peq" data-acao="conectar-ig" data-canal="${esc(c.id)}">${cx.instagram?.conectado ? "Trocar token" : "Colar token"}</button>` : ""}</div>
+        <div class="conexao"><b>TikTok</b><span class="${cx.tiktok?.conectado ? "" : "mudo"}">${cx.tiktok?.conectado ? "@" + esc(cx.tiktok.usuario || "conectado") : cx.tiktok?.app ? "app pronto, falta autorizar" : "não conectado"}</span>
+          ${dono ? (cx.tiktok?.app ? `<button class="botao peq ${cx.tiktok?.conectado ? "" : "primario"}" data-acao="conectar-tt" data-canal="${esc(c.id)}">${cx.tiktok?.conectado ? "Reconectar" : "Autorizar"}</button>`
+            : `<button class="botao peq" data-acao="tt-app" data-canal="${esc(c.id)}">Conectar</button>`) : ""}</div>
+        <form class="tt-app lista-form" data-form="tiktok-app" data-canal="${esc(c.id)}" hidden>
+          <p class="mudo peq">O TikTok exige um app de desenvolvedor seu: em <b>developers.tiktok.com</b> › Manage apps, copie o <b>Client key</b> e o <b>Client secret</b> e cole abaixo. Depois clique em Autorizar e entre com a conta do canal.</p>
+          <div class="grade-2"><label class="campo"><span>Client key</span><input class="entrada" name="client_key" required minlength="6" autocomplete="off"></label>
+          <label class="campo"><span>Client secret</span><input class="entrada" name="client_secret" type="password" required minlength="10" autocomplete="off"></label></div>
+          <div class="linha-acoes"><button class="botao" type="submit">Salvar app</button><button class="botao fantasma peq" type="button" data-acao="tt-app" data-canal="${esc(c.id)}">Cancelar</button></div></form>
+        </div>
+        <a class="linha-acoes link-agenda" href="#/agenda"><span><b>Publicação</b><br><span class="mudo peq">quanto e quando publicar fica na Agenda</span></span>${ic("seta")}</a>
+      </article>`; }).join("")}</div>`;
+}
+
+// ------------------------------------------------------------------ marca: símbolo em SVG (proporção travada, sem distorção)
+function simbolo() {
+  return `<svg class="simbolo" viewBox="0 0 100 100" role="img" aria-label="DASSH Estúdio" preserveAspectRatio="xMidYMid meet">
+    <defs><linearGradient id="dassh-ouro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC94A"/><stop offset="1" stop-color="#E89400"/></linearGradient></defs>
+    <rect x="6" y="6" width="88" height="88" rx="24" fill="url(#dassh-ouro)"/>
+    <path d="M21.5 31.5 L74 23 L76.6 36.2 L24.1 44.7 Z" fill="#0A1226"/><path d="M33.5 29.6 L41.8 28.2 L36.6 42.3 L28.3 43.6 Z" fill="#FFC94A"/>
+    <path d="M50.2 26.9 L58.5 25.5 L53.3 39.6 L45 41 Z" fill="#FFC94A"/><rect x="22" y="48" width="56" height="30" rx="7" fill="#0A1226"/>
+    <path class="batida" d="M44 54.5 L60.5 63 L44 71.5 Z" fill="#FFC94A" stroke="#FFC94A" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+
+// ------------------------------------------------------------------ botão "i": ajuda curta em cada bloco
+const AJUDA_BLOCOS = {
+  "A matriz agora": "O caminho de cada post: ideia → roteiro → produção → revisão → publicação → audiência → lead → venda. O número em cada etapa é quantos estão ali agora.",
+  "Próxima hora": "A ação que mais rende neste momento, escolhida pelo portal. Faça de cima para baixo.",
+  "O que fazer": "Tarefas que só você pode fazer. O resto o portal resolve sozinho.",
+  "Caminho até monetizar": "Quanto falta para o YouTube liberar anúncios: 1.000 inscritos e 4.000 horas assistidas (ou 10 milhões de views em Shorts em 90 dias).",
+  "Views por dia": "Visualizações somadas de todos os vídeos do canal em cada dia.",
+  "De onde vêm as views": "Por onde as pessoas chegaram: busca, sugeridos, Shorts, externo. Sugeridos e Shorts altos = o algoritmo está empurrando.",
+  "Vídeos que mais renderam": "Os vídeos com mais views no período. O motor faz mais do tipo que aparece aqui.",
+  "Publicação automática": "Quanto publicar por dia em cada rede e em que horários. Horários “medidos” vêm do desempenho real do canal.",
+  "Fila de envio": "Tudo o que foi aprovado e o estado em cada rede. Se algo falhar, aparece o motivo e o botão certo para resolver.",
+  "Quem pediu o material": "Pessoas que comentaram a palavra do chamado (CTA). Responda com o link e marque como atendido.",
+  "Kiwify": "Ligue sua conta Kiwify para ver quais posts geraram vendas. Cada link de post leva um código de rastreio.",
+  "Conectar a Kiwify": "Crie uma chave de API no painel da Kiwify (Apps › API) e cole aqui. Ela fica cifrada neste computador.",
+  "Produtos por canal": "Diga qual produto cada canal vende. O portal usa o link de checkout desse produto nos posts.",
+  "Qual post vendeu": "Vendas atribuídas ao post que trouxe o comprador.",
+  "Importar extrato (alternativa manual)": "Sem API? Exporte as vendas em CSV na Kiwify e importe aqui.",
+  "O que está funcionando": "O que trouxe mais views, leads e vendas por formato, chamado e horário. A fábrica usa isso no roteiro seguinte.",
+  "O que está travando": "Pontos que seguram o crescimento do canal, do mais grave para o menos.",
+  "Canais": "Conexões de cada canal com as redes. Uma rede desconectada não recebe posts.",
+  "WhatsApp": "O portal manda boletins e alertas para uma conversa sua no WhatsApp. Leia o QR uma vez com o celular.",
+  "O que o Estúdio te manda": "Liga e desliga cada tipo de aviso e escolhe o horário.",
+  "Prévia do boletim": "Como fica a imagem do boletim do dia.",
+  "Acesso de fora de casa": "Link seguro e temporário para abrir o portal no celular fora de casa. O Instagram também usa esse link para baixar os vídeos.",
+  "Marca do produto": "Nome e cor que aparecem no portal, para vender com a marca do seu cliente.",
+  "Pessoas": "Quem entra no portal. Editor revisa e aprova; leitura só olha; administrador cuida das pessoas.",
+  "Sua senha": "Mínimo de 8 caracteres.",
+  "Criar cortes": "Escolha um vídeo longo do canal, o trecho e a duração. O corte vertical fica pronto em alguns minutos e vai para a Revisão.",
+  "Abrir em outro aparelho": "Gera um link de uso único para abrir o seu Estúdio pelo site oficial em qualquer aparelho. O link só funciona com o Acesso de fora de casa ligado.",
+  "Interface anterior": "Telas antigas que ainda existem por segurança. Tudo o que importa já está aqui.",
+};
+function ajuda(texto) {
+  return `<span class="info-w"><button class="info" type="button" data-acao="ajuda" aria-expanded="false" aria-label="O que é isto?">i</button><span class="balao" role="tooltip" hidden>${esc(texto)}</span></span>`;
+}
+function enfeitarAjuda(raiz) {
+  for (const h of raiz.querySelectorAll(".secao-topo h2")) {
+    if (h.querySelector(".info") || h.parentElement.querySelector(":scope > .info-w")) continue;
+    const t = AJUDA_BLOCOS[h.textContent.trim()];
+    if (t) h.insertAdjacentHTML("beforeend", ajuda(t));
+  }
+}
+new MutationObserver(() => { const t = $("#tela"); if (t) enfeitarAjuda(t); }).observe(document.documentElement, { childList: true, subtree: true });
+
+// ------------------------------------------------------------------ MOTORES: o que roda sozinho, por canal
+let soSemIa = false;
+const ESTADO_MOTOR = { ok: ["ok", "funcionando"], rodando: ["ok", "rodando agora"], erro: ["erro", "deu erro"], desligado: ["", "desligado"] };
+function linhaMotor(m, podeRodar) {
+  const [cls, rotulo] = ESTADO_MOTOR[m.saude] || ["", m.saude];
+  return `<div class="motor" title="Tarefa do Windows: ${esc(m.nome)}">
+    <div><b>${esc(m.nome_amigavel)}</b><p>${esc(m.explicacao)}</p></div>
+    <div class="motor-meta"><span class="selo ${m.ia ? "ia" : ""}">${m.ia ? "usa IA" : "sem IA"}</span>
+      <span class="selo ${cls}"><span class="ponto"></span>${rotulo}</span>
+      <span class="mudo peq">última vez ${quando(m.ultima)}</span>
+      <span class="mudo peq">${m.estado === "Disabled" ? "não roda mais sozinho" : `próxima ${quando(m.proxima)}`}</span></div>
+    <div>${podeRodar && m.estado !== "Disabled" && m.estado !== "Running" ? `<button class="botao peq" data-acao="rodar-motor" data-id="${esc(m.id)}">${ic("play")}Rodar agora</button>` : ""}</div>
+  </div>`;
+}
+async function verMotores(tela, forcar = false) {
+  tela.innerHTML = `<div class="secao-topo"><h2>Motores</h2>${ajuda("Motores são as rotinas que trabalham sozinhas: produzem vídeos, publicam e buscam as métricas. “Sem IA” não gasta nada por execução. Se um motor der erro, aparece aqui e no WhatsApp.")}
+      <p>O que roda sozinho para produzir, publicar e medir.</p>
+      <div class="dir"><label class="linha-acoes peq"><span class="chave"><input type="checkbox" data-acao="so-sem-ia" ${soSemIa ? "checked" : ""}><i></i></span>só sem IA</label>
+      <button class="botao peq" data-acao="atualizar-motores">${ic("recarregar")}Atualizar</button></div></div><div id="motores">${esqueleto(6, 56)}</div>`;
+  const d = await api(`/api/dassh/motores?forcar=${forcar ? 1 : 0}`);
+  const visiveis = d.motores.filter((m) => (!soSemIa || !m.ia) && (estado.escopo === "todos" || m.dono.tipo === "compartilhado" || m.dono.id === estado.escopo));
+  const grupos = new Map();
+  for (const m of visiveis) {
+    const k = m.dono.tipo === "canal" ? `c:${m.dono.id}` : `z:${m.dono.nome}`;
+    if (!grupos.has(k)) grupos.set(k, { dono: m.dono, itens: [] });
+    grupos.get(k).itens.push(m);
+  }
+  const ordem = [...grupos.values()].sort((a, b) => (a.dono.tipo === b.dono.tipo ? a.dono.nome.localeCompare(b.dono.nome) : a.dono.tipo === "canal" ? -1 : 1));
+  const semIa = d.motores.filter((m) => !m.ia).length;
+  const doCanal = estado.escopo !== "todos" && !ordem.some((g) => g.dono.id === estado.escopo);
+  $("#motores").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div><b>${semIa} de ${d.motores.length}</b> motores rodam sem IA, com custo zero por execução. Os que usam IA só trabalham quando há algo a fazer.</div></div>
+    ${doCanal ? `<div class="aviso secao"><span>${ic("alerta")}</span><div>Este canal não tem motor próprio: ele é produzido pela <b>Fábrica de vídeos</b> e publicado pela <b>Agenda</b>, que aparecem abaixo.</div></div>` : ""}
+    ${ordem.map((g) => `<section class="secao"><div class="secao-topo"><h2>${g.dono.tipo === "canal" ? `<span class="chip-canal"><span class="canal-cor" ${corCanal(g.dono.cor)}></span>${esc(g.dono.nome)}</span>` : esc(g.dono.nome)}</h2>
+      ${g.dono.tipo === "compartilhado" ? '<span class="selo">compartilhado</span>' : ""}</div>
+      <div class="painel">${g.itens.map((m) => linhaMotor(m, d.pode_rodar)).join("")}</div></section>`).join("") || vazio("motores", "Nenhum motor encontrado")}`;
+}
+
+// ------------------------------------------------------------------ AVISOS: WhatsApp (solução do DASSH Code)
+async function verAvisos(tela) {
+  if (!["dono", "admin"].includes(estado.eu.papel)) { tela.innerHTML = vazio("avisos", "Só o dono configura os avisos"); return; }
+  tela.innerHTML = esqueleto(6, 40);
+  const d = await api("/api/dassh/wa");
+  const cfg = d.config, R = cfg.regras;
+  const conectado = d.aberto && d.logado;
+  tela.innerHTML = `<div class="grade-2">
+    <section><div class="secao-topo"><h2>WhatsApp</h2><p>Um navegador próprio do Estúdio, com o seu WhatsApp Web. O QR é lido uma vez.</p></div>
+      <div class="painel pad lista-form">
+        <div class="linha-acoes"><span class="selo ${conectado ? "ok" : d.aberto ? "alerta" : ""}"><span class="ponto"></span>${conectado ? "conectado" : d.aberto ? "aguardando o QR" : "fechado"}</span>
+          ${cfg.conversa ? `<span>envia para <b>${esc(cfg.conversa)}</b></span>` : '<span class="mudo">nenhuma conversa escolhida</span>'}</div>
+        ${!d.aberto ? `<div class="linha-acoes"><button class="botao primario" data-acao="wa-abrir">${ic("wa")}Abrir WhatsApp</button><span class="mudo peq">Abre minimizado atrás das janelas do PC.</span></div>` : ""}
+        ${d.aberto && !d.logado ? `<div class="lista-form"><div class="qr" id="qr"><img alt="QR code do WhatsApp" src="/api/dassh/wa/qr?t=${Date.now()}"></div><p class="mudo peq">No celular: WhatsApp › Aparelhos conectados › Conectar aparelho. A imagem se atualiza sozinha.</p></div>` : ""}
+        ${conectado ? `<div class="lista-form"><label class="campo"><span>Conversa de destino (crie um grupo só seu, ex.: “DASSH Estúdio”)</span>
+            <div class="linha-acoes"><select class="entrada" id="wa-conversa" style="flex:1"><option value="">Carregando conversas…</option></select><button class="botao" data-acao="wa-usar">Usar esta</button></div></label>
+            <div class="linha-acoes"><input class="entrada" id="wa-teste" placeholder="Mensagem de teste" value="*DASSH Estúdio* conectado ✅" style="flex:1"><button class="botao" data-acao="wa-teste">Enviar teste</button></div></div>` : ""}
+        <div class="aviso"><span>${ic("alerta")}</span><div>Antes de anexar e antes de enviar, o Estúdio confere o nome da conversa aberta. Se não bater, o envio é cancelado.</div></div>
+      </div>
+      <div class="secao-topo secao"><h2>Fila de envio</h2><p>${d.fila.pendentes} pendente(s)${d.fila.atual ? ` · ${esc(d.fila.atual.estado)}${d.fila.atual.motivo ? ": " + esc(d.fila.atual.motivo) : ""}` : ""}</p></div>
+      <div class="painel">${[...d.fila.jobs.map((j) => ({ ...j, falha: false })), ...d.fila.falhas.map((j) => ({ ...j, falha: true }))].map((j) => `<div class="regra"><span class="selo ${j.falha ? "erro" : ""}">${esc(j.regra)}</span>
+          <div><b>${esc((j.legenda || "").split("\n")[0].replace(/\*/g, ""))}</b><p>${j.falha ? `falhou 3x: ${esc(j.erro || "")}` : `${esc(j.tipo)} · ${j.tentativas ? j.tentativas + " tentativa(s)" : "na fila"} · ${esc(j.criado)}`}</p></div>
+          ${j.falha ? `<button class="botao peq" data-acao="wa-reenviar" data-id="${esc(j.id)}">Reenviar</button>` : "<span></span>"}<button class="botao peq fantasma" data-acao="wa-remover" data-id="${esc(j.id)}">Remover</button></div>`).join("") || vazio("ok", "Fila vazia")}
+        ${d.historico.length ? `<details style="padding:12px 16px;border-top:1px solid var(--linha)"><summary class="mudo peq">Últimos enviados</summary>${d.historico.slice(0, 12).map((h) => `<div class="peq" style="margin-top:6px"><span class="mono mudo">${quando(h.quando)}</span> · ${esc(h.regra)} · ${esc(h.resumo.replace(/\*/g, ""))}</div>`).join("")}</details>` : ""}</div>
+    </section>
+    <section><div class="secao-topo"><h2>O que o Estúdio te manda</h2>
+        <div class="dir"><label class="linha-acoes"><span class="chave"><input type="checkbox" data-acao="avisos-ligado" ${cfg.ligado ? "checked" : ""}><i></i></span><b>${cfg.ligado ? "Ligado" : "Desligado"}</b></label></div></div>
+      <div class="painel">${Object.entries(R).map(([k, r]) => `<div class="regra">
+          <span class="chave"><input type="checkbox" data-acao="regra" data-regra="${k}" ${r.ligado ? "checked" : ""} aria-label="${esc(d.regras_info[k])}"><i></i></span>
+          <div><b>${esc(d.regras_info[k])}</b><p>${{ boletim: "Todo dia, com o cartão do funil", revisao: `Todo dia, se houver ${r.minimo}+ peças`, leads: "Conferido a cada 30 min", vendas: "Conferido a cada 30 min, inclusive no silêncio", viral: `Acima de ${num(r.limite)} views em 24 h`, alertas: "No máximo 1x a cada 12 h por item", semanal: "Domingo" }[k]}</p></div>
+          ${r.hora ? `<input class="entrada" type="time" value="${esc(r.hora)}" data-acao="regra-hora" data-regra="${k}" aria-label="Horário">` : r.limite ? `<input class="entrada" type="number" min="1000" step="1000" value="${esc(r.limite)}" data-acao="regra-limite" data-regra="${k}" aria-label="Limite de views">` : "<span></span>"}
+          <button class="botao peq fantasma" data-acao="wa-agora" data-regra="${k}" title="Gerar e pôr na fila agora">Enviar agora</button></div>`).join("")}</div>
+      <div class="painel pad lista-form secao"><div class="grade-2"><label class="campo"><span>Link do portal nas mensagens</span><input class="entrada" id="portal" placeholder="https://… (o link externo, se usar)" value="${esc(cfg.portal || "")}"></label>
+        <div class="campo"><span>Silêncio (exceto vendas)</span><div class="linha-acoes"><input class="entrada" type="time" id="sil-ini" value="${esc(cfg.silencio[0])}" style="width:110px">até<input class="entrada" type="time" id="sil-fim" value="${esc(cfg.silencio[1])}" style="width:110px"></div></div></div>
+        <div class="linha-acoes"><button class="botao" data-acao="avisos-salvar">Salvar</button></div></div>
+      <div class="secao-topo secao"><h2>Prévia do boletim</h2><p>O cartão que chega às ${esc(R.boletim.hora)}.</p><div class="dir"><button class="botao peq" data-acao="previa">${ic("recarregar")}Gerar prévia</button></div></div>
+      <div id="previa"></div>
+    </section></div>`;
+  if (conectado) api("/api/dassh/wa/conversas").then((cs) => { const s = $("#wa-conversa"); if (s) s.innerHTML = cs.map((c) => `<option ${c === cfg.conversa ? "selected" : ""}>${esc(c)}</option>`).join("") || "<option value=''>Nenhuma conversa visível</option>"; }).catch(() => {});
+  if (d.aberto && !d.logado) {
+    const t = setInterval(async () => {
+      const img = $("#qr img"); if (img) img.src = `/api/dassh/wa/qr?t=${Date.now()}`;
+      const s = await api("/api/dassh/wa").catch(() => null); if (s?.logado) { clearInterval(t); verAvisos(tela); toast("WhatsApp conectado."); }
+    }, 4000);
+    saindo = () => clearInterval(t);
+  }
+}
+
+// ------------------------------------------------------------------ AJUSTES: marca, acesso externo, usuários
+async function verAjustes(tela) {
+  const dono = estado.eu.papel === "dono", admin = dono || estado.eu.papel === "admin";
+  tela.innerHTML = esqueleto(6, 40);
+  const [link, usuarios] = await Promise.all([api("/api/link-externo"), admin ? api("/api/usuarios?por_pagina=100") : null]);
+  const m = estado.marca;
+  tela.innerHTML = `<div class="grade-2">
+    <section><div class="secao-topo"><h2>Acesso de fora de casa</h2><p>Link seguro e temporário (Cloudflare) para usar o Estúdio no celular de qualquer lugar.</p></div>
+      <div class="painel pad lista-form"><div class="linha-acoes"><span class="selo ${link.status === "ok" ? "ok" : link.status === "erro" ? "erro" : ""}"><span class="ponto"></span>${esc(link.status)}</span>
+        ${link.url ? `<a href="${esc(link.url)}" target="_blank" rel="noopener" class="mono peq">${esc(link.url)}</a><button class="botao peq fantasma" data-acao="copiar" data-texto="${esc(link.url)}">${ic("copiar")}</button>` : ""}</div>
+        ${dono ? `<div class="linha-acoes">${link.status === "ok" || link.status === "iniciando" ? `<button class="botao" data-acao="link-desligar">Desligar</button>` : `<select class="entrada" id="link-horas" style="width:140px">${(link.horas_opcoes || [4, 8, 12, 24]).map((h) => `<option value="${h}">${h} ${h === 1 ? "hora" : "horas"}</option>`).join("")}</select><button class="botao primario" data-acao="link-ligar">Ligar</button>`}</div>` : ""}
+        ${!link.cloudflared ? '<div class="aviso alerta"><span>' + ic("alerta") + "</span><div>O cloudflared não foi encontrado neste PC.</div></div>" : ""}</div>
+      ${dono ? `<div class="secao-topo secao"><h2>Marca do produto</h2><p>Para vender o Estúdio com o nome e a cor do cliente (white-label).</p></div>
+      <form class="painel pad lista-form" data-form="marca"><div class="grade-2"><label class="campo"><span>Nome do produto</span><input class="entrada" name="produto" value="${esc(m.produto)}" maxlength="60"></label>
+        <label class="campo"><span>Empresa</span><input class="entrada" name="empresa" value="${esc(m.empresa)}" maxlength="60"></label>
+        <label class="campo"><span>Cor de destaque</span><input class="entrada" name="cor" type="color" value="${esc(m.cor)}" style="padding:4px"></label>
+        <label class="campo"><span>Contato de suporte</span><input class="entrada" name="suporte" value="${esc(m.suporte)}" maxlength="120"></label></div>
+        <div class="linha-acoes"><button class="botao" type="submit">Salvar marca</button></div></form>` : ""}
+      <div class="secao-topo secao"><h2>Abrir em outro aparelho</h2><p>Use o Estúdio pelo site oficial, no celular ou em outro computador, sem digitar senha.</p></div>
+      <div class="painel pad lista-form"><div class="linha-acoes"><button class="botao" data-acao="parear">Gerar link de acesso</button><span class="mudo peq">vale 10 minutos e uma única vez</span></div><div id="pareamento"></div>
+        <div id="aparelhos"><button class="botao peq fantasma" data-acao="ver-aparelhos">Ver aparelhos conectados</button></div></div>
+      ${WEB ? "" : `<div class="secao-topo secao"><h2>Interface anterior</h2><p>Só para consulta (WhatsApp oficial da Meta e estudos antigos).</p><div class="dir"><a class="botao peq fantasma" href="/classico">Abrir</a></div></div>`}
+    </section>
+    <section>${admin ? `<div class="secao-topo"><h2>Pessoas</h2><p>Quem acessa e o que pode fazer.</p></div>
+      <div class="painel pessoas">${usuarios.itens.map((p) => linhaPessoa(p, dono)).join("")}</div>
+      <form class="painel pad lista-form secao" data-form="usuario"><b>Convidar pessoa</b><div class="grade-2"><label class="campo"><span>Nome</span><input class="entrada" name="nome" required minlength="2"></label>
+        <label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required pattern="[a-zA-Z0-9._\\-]{3,40}" autocomplete="off"></label>
+        <label class="campo"><span>Senha provisória</span><input class="entrada" name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+        <label class="campo"><span>Papel</span><select class="entrada" name="papel">${opcoesPapel("editor", dono)}</select></label></div>
+        ${escolherCanais([])}
+        <div class="linha-acoes"><button class="botao" type="submit">Criar acesso</button><span class="mudo peq">A pessoa troca a senha no primeiro acesso.</span></div></form>` : ""}
+      <div class="secao-topo secao"><h2>Sua senha</h2></div>
+      <form class="painel pad lista-form" data-form="senha"><div class="grade-2"><label class="campo"><span>Senha atual</span><input class="entrada" name="atual" type="password" required autocomplete="current-password"></label>
+        <label class="campo"><span>Nova senha</span><input class="entrada" name="nova" type="password" required minlength="8" autocomplete="new-password"></label></div>
+        <div class="linha-acoes"><button class="botao" type="submit">Trocar senha</button></div></form>
+    </section></div>`;
+}
+
+const PAPEIS = { editor: "editor (revisa e aprova)", leitor: "leitura", admin: "administrador", dono: "dono" };
+function opcoesPapel(atual, dono) {
+  return Object.entries(PAPEIS).filter(([k]) => k !== "dono" || dono).map(([k, v]) => `<option value="${k}" ${k === atual ? "selected" : ""}>${v}</option>`).join("");
+}
+function escolherCanais(marcados) {
+  return `<fieldset class="canais-esc"><legend class="peq mudo">Canais que a pessoa vê (nenhum marcado = todos)</legend>${estado.canais.map((c) => `<label class="chip-canal"><input type="checkbox" name="canal" value="${esc(c.id)}" ${marcados.includes(c.id) ? "checked" : ""}><span class="canal-cor" ${corCanal(c.cor)}></span>${esc(c.nome)}</label>`).join("")}</fieldset>`;
+}
+function linhaPessoa(p, dono) {
+  const mexe = dono || p.papel !== "dono";
+  return `<div class="pessoa" data-uid="${p.id}"><div class="pessoa-topo"><span class="avatar">${esc(sigla(p.nome))}</span>
+      <div><b>${esc(p.nome)}</b> ${p.ativo ? "" : '<span class="selo">desativado</span>'}<div class="mudo peq"><span class="mono">${esc(p.usuario)}</span> · ${esc(PAPEIS[p.papel] || p.papel)} · ${p.canais?.length ? esc(p.canais.map((id) => (estado.canais.find((c) => c.id === id) || {}).nome || id).join(", ")) : "todos os canais"}</div></div>
+      ${mexe ? `<button class="botao peq fantasma" type="button" data-acao="pessoa-editar" style="margin-left:auto">Editar</button>` : ""}</div>
+    ${mexe ? `<form class="lista-form" data-form="pessoa" data-uid="${p.id}" hidden><div class="grade-2">
+        <label class="campo"><span>Nome</span><input class="entrada" name="nome" value="${esc(p.nome)}" required minlength="2"></label>
+        <label class="campo"><span>Papel</span><select class="entrada" name="papel">${opcoesPapel(p.papel, dono)}</select></label></div>
+        ${escolherCanais(p.canais || [])}
+        <label class="linha-acoes peq"><span class="chave"><input type="checkbox" name="ativo" ${p.ativo ? "checked" : ""}><i></i></span>acesso ativo</label>
+        <div class="linha-acoes"><button class="botao" type="submit">Salvar</button>
+          <input class="entrada" type="password" name="senha_nova" placeholder="nova senha provisória" minlength="8" autocomplete="new-password" style="max-width:220px">
+          <button class="botao peq" type="button" data-acao="pessoa-senha" data-uid="${p.id}">Redefinir senha</button></div></form>` : ""}</div>`;
+}
+
+// ------------------------------------------------------------------ CORTES: vídeo longo → cortes verticais (Shorts, Reels, TikTok)
+let cortesFonte = null;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+async function verCortes(tela) {
+  if (estado.escopo === "todos") {
+    tela.innerHTML = `<div class="secao-topo"><h2>Criar cortes</h2><p>Escolha o canal.</p></div>
+      <div class="canais">${estado.canais.map((c) => `<button class="painel pad canal-escolha" data-acao="cortes-canal" data-canal="${esc(c.id)}"><span class="sigla" ${corCanal(c.cor)}>${esc(sigla(c.nome))}</span><b>${esc(c.nome)}</b></button>`).join("")}</div>`;
+    return;
+  }
+  tela.innerHTML = esqueleto(5, 64);
+  const cid = estado.escopo, r = await api(`/api/canal/${cid}/cortes-fontes?por_pagina=30`);
+  const podeEditar = estado.eu.papel !== "leitor";
+  tela.innerHTML = `<div class="secao-topo"><h2>Criar cortes</h2><p>Vídeos longos do canal que podem virar cortes verticais. O corte vai para a Revisão quando fica pronto.</p></div>
+    ${r.itens.length ? `<div class="painel fontes">${r.itens.map((f) => `<div class="fonte ${cortesFonte === f.pacote ? "aberta" : ""}">
+        <div class="fonte-topo"><div><b>${esc(f.titulo)}</b><div class="mudo peq">${f.duracao_s ? mmss(f.duracao_s) : "—"} · ${num(f.cortes)} corte(s) · ${esc(f.etapa)}${f.url_youtube ? ` · <a href="${esc(f.url_youtube)}" target="_blank" rel="noopener">ver no YouTube</a>` : ""}</div></div>
+          ${podeEditar ? `<button class="botao peq" data-acao="cortes-abrir" data-pacote="${esc(f.pacote)}">${cortesFonte === f.pacote ? "Fechar" : "Criar corte"}</button>` : ""}</div>
+        ${cortesFonte === f.pacote ? `<form class="lista-form corte-form" data-form="corte" data-pacote="${esc(f.pacote)}"><div id="sugestoes" class="horas"><span class="mudo peq">buscando bons trechos…</span></div>
+          <div class="grade-3"><label class="campo"><span>Começa em (min:seg)</span><input class="entrada mono" name="inicio" value="0:05" pattern="\\d{1,3}:\\d{2}" required></label>
+            <label class="campo"><span>Duração</span><select class="entrada" name="duracao"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
+            <label class="campo"><span>Enquadramento</span><select class="entrada" name="modo"><option value="fundo">vídeo inteiro com fundo desfocado</option><option value="recorte">recorte no centro (tela cheia)</option></select></label></div>
+          <label class="campo"><span>Texto na tela (opcional)</span><input class="entrada" name="texto" maxlength="60" placeholder="ex.: 1 hora de chuva para dormir"></label>
+          <div class="linha-acoes"><button class="botao primario" type="submit">Gerar corte</button><span class="mudo peq">Leva de 1 a 4 minutos. Pode gerar vários seguidos.</span></div></form>` : ""}</div>`).join("")}</div>`
+      : vazio("cortes", "Nenhum vídeo longo neste canal", "Cortes saem de vídeos longos já produzidos. Canais de Shorts e carrosséis são feitos direto pela fábrica.")}`;
+  if (cortesFonte && $("#sugestoes")) {
+    const sug = await api(`/api/canal/${cid}/cortes-sugerir/${encodeURIComponent(cortesFonte)}`).catch(() => []);
+    $("#sugestoes").innerHTML = sug.length ? `<span class="mudo peq">Sugestões:</span>${sug.map((t) => `<button class="selo" type="button" data-acao="cortes-sug" data-t="${t}">${mmss(t)}</button>`).join("")}` : "";
+  }
+}
+
+// ------------------------------------------------------------------ paleta de comandos (Ctrl+K)
+function paleta() {
+  if ($("#paleta")) return;
+  const itens = [...Object.entries(ROTAS).map(([k, r]) => ({ rot: `Ir para ${r.titulo}`, fazer: () => (location.hash = `#/${k}`) })),
+    { rot: "Escopo: todos os canais", fazer: () => mudarEscopo("todos") },
+    ...estado.canais.map((c) => ({ rot: `Escopo: ${c.nome}`, fazer: () => mudarEscopo(c.id) })),
+    { rot: "Atualizar números", fazer: () => { invalidar(); ir(); } }, { rot: "Interface anterior", fazer: () => (location.href = "/classico") }];
+  const d = document.createElement("dialog");
+  d.id = "paleta";
+  d.className = "painel";
+  d.innerHTML = `<div class="busca">${ic("busca")}<input class="entrada" placeholder="Ir para… (canal, tela, ação)" aria-label="Comando"></div><div class="lista-paleta" role="listbox"></div>`;
+  document.body.append(d);
+  const inp = $("input", d), lista = $(".lista-paleta", d);
+  let sel = 0, vis = itens;
+  const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const desenhar = () => { const q = norm(inp.value); vis = itens.filter((i) => norm(i.rot).includes(q)).slice(0, 12); sel = Math.min(sel, vis.length - 1);
+    lista.innerHTML = vis.map((i, n) => `<button role="option" aria-selected="${n === sel}" data-n="${n}">${esc(i.rot)}</button>`).join(""); };
+  const fechar = () => { d.close(); d.remove(); };
+  inp.addEventListener("input", () => { sel = 0; desenhar(); });
+  d.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { sel = Math.min(sel + 1, vis.length - 1); desenhar(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); desenhar(); e.preventDefault(); }
+    else if (e.key === "Enter" && vis[sel]) { fechar(); vis[sel].fazer(); }
+  });
+  lista.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { fechar(); vis[+b.dataset.n].fazer(); } });
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", (e) => { if (e.target === d) fechar(); });
+  desenhar();
+  d.showModal();
+}
+async function mudarEscopo(v) {
+  estado.escopo = v;
+  api("/api/preferencias", { metodo: "PUT", corpo: { chave: "canal", valor: v } }).catch(() => {});
+  invalidar("pulso:");
+  carregarPulso().then(atualizarBadges).catch(() => {});
+  ir();
+}
+
+// ------------------------------------------------------------------ eventos (delegação: nenhum handler embutido no HTML)
+document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && estado.eu) { e.preventDefault(); paleta(); } });
+document.addEventListener("change", async (e) => {
+  const el = e.target.closest("[data-acao]");
+  if (!el) return;
+  const a = el.dataset.acao;
+  if (a === "escopo") return mudarEscopo(el.value);
+  if (a === "so-sem-ia") { soSemIa = el.checked; return verMotores($("#tela")); }
+  if (a === "vincular") return ocupado(null, async () => { await api("/api/dassh/kiwify/vincular", { metodo: "POST", corpo: { produto: el.dataset.produto, canal: el.value || null } }); toast("Vínculo salvo."); });
+  if (a === "automatico") return ocupado(null, async () => {
+    if (el.checked && !confirmar(el, "Com a publicação automática, os posts da fábrica deste canal saem PÚBLICOS sem passar pela sua revisão. Ligar?")) return;
+    await api(`/api/canal/${el.dataset.canal}/automatico`, { metodo: "POST", corpo: { ligado: el.checked, escopo: "fabrica" } }); toast(el.checked ? "Automático ligado." : "Automático desligado."); }).finally(() => verCanais($("#tela")));
+  if (a === "avisos-ligado") return ocupado(null, async () => { await api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { ligado: el.checked } }); toast(el.checked ? "Avisos ligados." : "Avisos desligados."); verAvisos($("#tela")); });
+  if (a === "rede-dist") return ocupado(null, async () => { await api(`/api/dassh/distribuicao/${el.dataset.canal}`, { metodo: "PUT", corpo: { redes: { [el.dataset.rede]: { ativo: el.checked } } } }); verAgenda($("#tela")); });
+  if (a === "regra") return ocupado(null, () => api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { regras: { [el.dataset.regra]: { ligado: el.checked } } } }));
+  if (a === "regra-hora") return ocupado(null, () => api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { regras: { [el.dataset.regra]: { hora: el.value } } } }));
+  if (a === "regra-limite") return ocupado(null, () => api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { regras: { [el.dataset.regra]: { limite: Number(el.value) } } } }));
+});
+function confirmar(el, texto) {   // confirmação nativa só para o que publica sem revisão; o resto é desfazível
+  // eslint-disable-next-line no-alert
+  const ok = window.confirm(texto);
+  if (!ok && el) el.checked = !el.checked;
+  return ok;
+}
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-acao]");
+  if (!el || el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "button")) return;
+  const a = el.dataset.acao, tela = $("#tela");
+  const acoes = {
+    sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
+    paleta,
+    tema: () => {
+      const novo = document.documentElement.dataset.tema === "claro" ? "escuro" : "claro";
+      document.documentElement.dataset.tema = novo;
+      localStorage.setItem("dassh-tema", novo);
+      el.innerHTML = ic(novo === "claro" ? "lua" : "sol");
+      api("/api/preferencias", { metodo: "PUT", corpo: { chave: "claro_escuro", valor: novo } }).catch(() => {});
+    },
+    "atualizar-pulso": () => ocupado(el, async () => { await carregarPulso(true); verPulso(tela); atualizarBadges(); }),
+    "abrir-item": () => abrirItem(rev.itens.find((x) => x.chave === el.dataset.chave)),
+    lamina: () => { $$(".laminas button").forEach((b) => b.setAttribute("aria-pressed", b === el)); $("#midia").innerHTML = el.dataset.video ? `<video src="${esc(el.dataset.video)}" controls autoplay playsinline></video>` : `<img src="${esc(el.dataset.src)}" alt="">`; },
+    priv: () => { $$('[data-acao="priv"]').forEach((b) => b.setAttribute("aria-pressed", b === el)); },
+    aprovar: () => decidir("aprovar", el), "aprovar-publicar": () => decidir("aprovar-publicar", el), recusar: () => decidir("recusar", el),
+    "filtro-lead": () => { filtroLead = el.dataset.v; verLeads(tela); },
+    "filtro-envio": () => { filtroEnvio = el.dataset.v; verEnvios(tela); },
+    "modo-dist": () => ocupado(el, async () => {
+      if (el.dataset.v === "automatico") {
+        // eslint-disable-next-line no-alert
+        if (!window.confirm("Com a aprovação automática, tudo o que a fábrica criar para este canal será publicado sem passar pela sua revisão (temas parecidos continuam vindo para você). Ligar?")) return;
+      }
+      await api(`/api/dassh/distribuicao/${el.dataset.canal}`, { metodo: "PUT", corpo: { modo: el.dataset.v } }); toast("Salvo."); verAgenda(tela);
+    }),
+    "por-dia": () => ocupado(el, async () => {
+      const atual = Number(el.closest(".passo").querySelector("b").textContent) || 0;
+      await api(`/api/dassh/distribuicao/${el.dataset.canal}`, { metodo: "PUT", corpo: { redes: { [el.dataset.rede]: { por_dia: Math.max(0, Math.min(12, atual + Number(el.dataset.d))) } } } });
+      verAgenda(tela);
+    }),
+    "recalcular-intel": () => ocupado(el, async () => { await api("/api/dassh/inteligencia/recalcular", { metodo: "POST" }); verInteligencia(tela); }),
+    "pedir-ideias": () => ocupado(el, async () => { await api(`/api/dassh/ia/${el.dataset.canal}/ideias`, { metodo: "POST" }); toast("A IA está pensando (cerca de 1 minuto)."); verInteligencia(tela); }),
+    "aprovar-ideia": () => ocupado(el, async () => { const r = await api(`/api/dassh/ia/${el.dataset.canal}/aprovar`, { metodo: "POST", corpo: { indice: Number(el.dataset.i) } }); toast(`Entra no próximo roteiro (${r.na_fila} na fila).`); verInteligencia(tela); }),
+    reenviar: () => ocupado(el, async () => {
+      if (["falha_transitoria", "falha_publicacao"].includes(el.dataset.cat)) {
+        // eslint-disable-next-line no-alert
+        if (!window.confirm(`A conexão caiu durante o envio: o post pode já estar no ${NOME_REDE[el.dataset.rede]}. Você conferiu no perfil e NÃO está lá? Reenviar?`)) return;
+      }
+      await api(`/api/canal/${el.dataset.canal}/cortes/${encodeURIComponent(el.dataset.chave)}/publicar`, { metodo: "POST", corpo: { plataformas: [el.dataset.rede] } });
+      toast(`Na fila para o ${NOME_REDE[el.dataset.rede]}.`); invalidar("pulso:"); verEnvios(tela);
+    }),
+    "ja-no-ar": () => ocupado(el, async () => {
+      // eslint-disable-next-line no-alert
+      const link = window.prompt(`Cole o link do post no ${NOME_REDE[el.dataset.rede]} (para o portal não enviar de novo):`, "https://");
+      if (!link || !/^https?:\/\/\S+$/.test(link.trim())) return;
+      await api(`/api/canal/${el.dataset.canal}/cortes/${encodeURIComponent(el.dataset.chave)}/postado`, { metodo: "POST", corpo: { plataforma: el.dataset.rede, link: link.trim() } });
+      toast("Marcado como publicado."); invalidar("pulso:"); verEnvios(tela);
+    }),
+    "enviar-longo": () => ocupado(el, async () => { await api(`/api/canal/${el.dataset.canal}/envio`, { metodo: "POST", corpo: { pacote: el.dataset.chave } }); toast("Publicador do canal iniciado."); verEnvios(tela); }),
+    "enviar-pendentes": () => ocupado(el, async () => { const r = await api(`/api/dassh/envios/${estado.escopo}/pendentes`, { metodo: "POST", corpo: { rede: el.dataset.rede } }); toast(`${r.enfileirados} envio(s) na fila.`); verEnvios(tela); }),
+    "link-ligar-rapido": () => ocupado(el, async () => { await api("/api/link-externo/ligar", { metodo: "POST", corpo: { horas: 8 } }); toast("Ligando o acesso externo… em instantes os envios destravam."); setTimeout(() => verEnvios(tela), 6000); }),
+    "coletar-leads": () => ocupado(el, async () => { const r = await api("/api/dassh/leads/coletar", { metodo: "POST" }); const n = Object.values(r).reduce((s, x) => s + x.leads_novos, 0); toast(`${n} lead(s) novo(s).`); invalidar("pulso:"); verLeads(tela); }),
+    lead: () => ocupado(el, async () => { await api(`/api/dassh/leads/${encodeURIComponent(el.dataset.id)}`, { metodo: "POST", corpo: { status: el.dataset.v } }); el.closest(".lead").remove(); invalidar("pulso:"); }),
+    copiar: async () => { await navigator.clipboard.writeText(el.dataset.texto); toast("Copiado."); },
+    "kiwify-produtos": () => ocupado(el, async () => { const p = await api("/api/dassh/kiwify/produtos", { metodo: "POST" }); toast(`${p.length} produto(s) lidos.`); verReceita(tela); }),
+    "kiwify-sinc": () => ocupado(el, async () => { const r = await api("/api/dassh/kiwify/sincronizar", { metodo: "POST" }); toast(r.ok ? `${r.gravadas} pedido(s) gravados de ${r.vendas_lidas} lidos.` : r.erro, r.ok ? "ok" : "erro"); verReceita(tela); }),
+    "kiwify-sair": () => ocupado(el, async () => { await api("/api/dassh/kiwify/desconectar", { metodo: "POST" }); verReceita(tela); }),
+    "importar-csv": () => ocupado(el, async () => { const f = $("#csv-arq").files[0]; if (!f) throw new Error("Escolha o arquivo CSV."); const r = await api(`/api/comercial/${$("#csv-canal").value}`, { metodo: "POST", corpo: { csv: await f.text() } }); toast(`${r.pedidos} pedido(s) importados.`); verReceita(tela); }),
+    "conectar-yt": () => ocupado(el, async () => {
+      const r = await api(`/api/canal/${el.dataset.canal}/conectar/youtube`, { metodo: "POST" });
+      window.open(r.url, "_blank", "noopener");
+      toast("Autorize na aba do Google. Esta tela confere sozinha.");
+      for (let i = 0; i < 90; i++) { await new Promise((ok) => setTimeout(ok, 2000)); const s = await api(`/api/conexao/${r.estado}`).catch(() => ({})); if (s.estado === "ok" || s.estado === "erro") { toast(s.mensagem || s.estado, s.estado === "ok" ? "ok" : "erro"); break; } }
+      await recarregarCanais(); verCanais(tela);
+    }),
+    "conectar-ig": () => ocupado(el, async () => {
+      // eslint-disable-next-line no-alert
+      const token = window.prompt("Cole o token de acesso da Página (Graph API Explorer › Depurador › Estender):");
+      if (!token) return;
+      const r = await api(`/api/canal/${el.dataset.canal}/conectar/instagram`, { metodo: "POST", corpo: { token: token.trim() } });
+      toast(`Instagram @${r.usuario} conectado.`); await recarregarCanais(); verCanais(tela);
+    }),
+    "atualizar-motores": () => ocupado(el, () => verMotores(tela, true)),
+    ajuda: () => {
+      const b = el.nextElementSibling, abrir = b.hidden;
+      $$(".balao").forEach((x) => { x.hidden = true; x.previousElementSibling.setAttribute("aria-expanded", "false"); });
+      b.hidden = !abrir; el.setAttribute("aria-expanded", String(abrir));
+    },
+    "tt-app": () => { const f = $(`form[data-form="tiktok-app"][data-canal="${el.dataset.canal}"]`); f.hidden = !f.hidden; if (!f.hidden) f.querySelector("input").focus(); },
+    "conectar-tt": () => ocupado(el, async () => {
+      const r = await api(`/api/canal/${el.dataset.canal}/conectar/tiktok`, { metodo: "POST" });
+      window.open(r.url, "_blank", "noopener");
+      toast("Entre com a conta do canal na aba do TikTok. Depois volte aqui.");
+      for (let i = 0; i < 60; i++) { await new Promise((ok) => setTimeout(ok, 3000)); await recarregarCanais(); if (estado.canais.find((c) => c.id === el.dataset.canal)?.conexoes?.tiktok?.conectado) { toast("TikTok conectado."); break; } }
+      verCanais(tela);
+    }),
+    "pessoa-editar": () => { const f = el.closest(".pessoa").querySelector("form"); f.hidden = !f.hidden; el.textContent = f.hidden ? "Editar" : "Fechar"; },
+    "pessoa-senha": () => ocupado(el, async () => {
+      const campo = el.closest("form").querySelector('[name="senha_nova"]');
+      if (campo.value.length < 8) { campo.focus(); throw new Error("A senha provisória precisa de 8 caracteres ou mais."); }
+      await api(`/api/usuarios/${el.dataset.uid}/senha`, { metodo: "POST", corpo: { senha: campo.value } });
+      campo.value = ""; toast("Senha redefinida. A pessoa troca no próximo acesso.");
+    }),
+    "cortes-canal": () => mudarEscopo(el.dataset.canal),
+    "cortes-abrir": () => { cortesFonte = cortesFonte === el.dataset.pacote ? null : el.dataset.pacote; verCortes(tela); },
+    "cortes-sug": () => { $('.corte-form [name="inicio"]').value = mmss(Number(el.dataset.t)); },
+    "rodar-motor": () => ocupado(el, async () => { await api("/api/dassh/motores/rodar", { metodo: "POST", corpo: { id: el.dataset.id } }); toast("Motor disparado. O estado atualiza em instantes."); setTimeout(() => verMotores(tela, true), 4000); }),
+    "wa-abrir": () => ocupado(el, async () => { await api("/api/dassh/wa/abrir", { metodo: "POST" }); setTimeout(() => verAvisos(tela), 2500); }),
+    "wa-usar": () => ocupado(el, async () => { const nome = $("#wa-conversa").value; const r = await api("/api/dassh/wa/conversa", { metodo: "POST", corpo: { nome: nome || null } }); toast(r.ok ? `Avisos vão para “${r.conversa}”.` : r.erro, r.ok ? "ok" : "erro"); verAvisos(tela); }),
+    "wa-teste": () => ocupado(el, async () => { const r = await api("/api/dassh/wa/teste", { metodo: "POST", corpo: { texto: $("#wa-teste").value } }); toast(r.ok ? "Na fila. Chega em segundos." : r.erro, r.ok ? "ok" : "erro"); setTimeout(() => verAvisos(tela), 3000); }),
+    "wa-agora": () => ocupado(el, async () => { const r = await api(`/api/dassh/wa/agora/${el.dataset.regra}`, { metodo: "POST" }); toast(r.enfileirados.length ? "Gerado e na fila." : "Nada novo para essa regra agora."); verAvisos(tela); }),
+    "wa-reenviar": () => ocupado(el, async () => { await api(`/api/dassh/wa/fila/${el.dataset.id}/reenviar`, { metodo: "POST" }); verAvisos(tela); }),
+    "wa-remover": () => ocupado(el, async () => { await api(`/api/dassh/wa/fila/${el.dataset.id}`, { metodo: "DELETE" }); verAvisos(tela); }),
+    "avisos-salvar": () => ocupado(el, async () => { await api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { portal: $("#portal").value.trim(), silencio: [$("#sil-ini").value, $("#sil-fim").value] } }); toast("Salvo."); }),
+    previa: () => ocupado(el, async () => { const r = await api("/api/dassh/wa/previa/boletim", { bruto: true }); if (!r.ok) throw new Error("não deu para gerar a prévia"); const url = URL.createObjectURL(await r.blob()); $("#previa").innerHTML = `<img class="previa-cartao" src="${url}" alt="Prévia do boletim do dia">`; }),
+    parear: () => ocupado(el, async () => {
+      const r = await api("/api/dassh/parear", { metodo: "POST" });
+      $("#pareamento").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div>Abra este link no outro aparelho (ou envie para você mesmo). Código <b class="mono">${esc(r.codigo)}</b>.
+        <div class="linha-acoes" style="margin-top:8px"><a class="mono peq" href="${esc(r.link)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(r.link.split("#")[0])}#…</a>
+        <button class="botao peq" data-acao="copiar" data-texto="${esc(r.link)}">${ic("copiar")}Copiar link</button></div></div></div>`;
+    }),
+    "ver-aparelhos": () => ocupado(el, async () => {
+      const l = await api("/api/dassh/sessoes");
+      $("#aparelhos").innerHTML = `<div class="pessoas">${l.map((s) => `<div class="pessoa"><div class="pessoa-topo"><div><b>${esc(s.aparelho.startsWith("web") ? "Site oficial (web)" : "Neste computador / rede")}</b><div class="mudo peq">${esc(s.aparelho.replace(/^web( pareado)? · /, "").slice(0, 70))} · desde ${quando(s.criada_em)}</div></div>
+        <button class="botao peq fantasma" data-acao="encerrar-aparelho" data-id="${esc(s.id)}" style="margin-left:auto">Desconectar</button></div></div>`).join("")}</div>`;
+    }),
+    "encerrar-aparelho": () => ocupado(el, async () => { await api(`/api/dassh/sessoes/${el.dataset.id}`, { metodo: "DELETE" }); el.closest(".pessoa").remove(); toast("Aparelho desconectado."); }),
+    "link-ligar": () => ocupado(el, async () => { await api("/api/link-externo/ligar", { metodo: "POST", corpo: { horas: Number($("#link-horas").value) } }); toast("Ligando… o link aparece em alguns segundos."); setTimeout(() => verAjustes(tela), 5000); }),
+    "link-desligar": () => ocupado(el, async () => { await api("/api/link-externo/desligar", { metodo: "POST" }); verAjustes(tela); }),
+  };
+  if (acoes[a]) { e.preventDefault(); acoes[a](); }
+});
+document.addEventListener("submit", async (e) => {
+  const f = e.target.closest("form[data-form]");
+  if (!f) return;
+  e.preventDefault();
+  const dados = Object.fromEntries(new FormData(f)), botao = $("button[type=submit]", f), tela = $("#tela");
+  const envios = {
+    entrar: async () => {
+      if (WEB) {
+        const base = (dados.servidor || "").trim().replace(/\/+$/, "");
+        if (!ENDERECO_OK.test(base)) throw new Error("O endereço do Estúdio começa com https:// (veja em Ajustes › Acesso de fora de casa, no computador-servidor).");
+        localStorage.setItem("dassh-servidor", base);
+        const r = await api("/api/login", { metodo: "POST", corpo: { usuario: dados.usuario, senha: dados.senha } });
+        nuvem.guardar(base, r);
+      } else await api("/api/login", { metodo: "POST", corpo: dados });
+      await iniciar();
+    },
+    kiwify: async () => { await api("/api/dassh/kiwify/conectar", { metodo: "POST", corpo: dados }); toast("Kiwify conectada."); verReceita(tela); },
+    marca: async () => { estado.marca = await api("/api/dassh/marca", { metodo: "PUT", corpo: dados }); toast("Marca salva."); ir(true); },
+    usuario: async () => { await api("/api/usuarios", { metodo: "POST", corpo: { ...dados, canais: new FormData(f).getAll("canal") } }); toast("Acesso criado."); verAjustes(tela); },
+    pessoa: async () => {
+      await api(`/api/usuarios/${f.dataset.uid}`, { metodo: "PUT", corpo: { nome: dados.nome, papel: dados.papel, ativo: f.querySelector('[name="ativo"]').checked, canais: new FormData(f).getAll("canal") } });
+      toast("Salvo."); verAjustes(tela);
+    },
+    "tiktok-app": async () => { await api(`/api/canal/${f.dataset.canal}/conectar/tiktok-app`, { metodo: "POST", corpo: { client_key: dados.client_key.trim(), client_secret: dados.client_secret.trim() } }); toast("App salvo. Agora clique em Autorizar."); await recarregarCanais(); verCanais(tela); },
+    corte: async () => {
+      const [m, sg] = dados.inicio.split(":").map(Number);
+      await api(`/api/canal/${estado.escopo}/cortes`, { metodo: "POST", corpo: { pacote: f.dataset.pacote, inicio: m * 60 + sg, duracao: Number(dados.duracao), modo: dados.modo, texto: dados.texto.trim() || null } });
+      toast("Gerando o corte. Ele aparece na Revisão em alguns minutos."); invalidar("pulso:");
+    },
+    senha: async () => { await api("/api/eu/senha", { metodo: "POST", corpo: dados }); toast("Senha trocada."); f.reset(); if (estado.eu?.trocar_senha) iniciar(); },
+  };
+  await ocupado(botao, envios[f.dataset.form]);
+});
+
+// ------------------------------------------------------------------ entrada
+function desenharEntrada(trocarSenha = false) {
+  const m = estado.marca || { produto: "DASSH Estúdio" };
+  app.innerHTML = `<div class="entrar">
+    <div class="lado-arte"><a class="marca" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
+      <div><h2>Você aprova.<br>A matriz faz o resto.</h2><p>Pautas, roteiros, vídeos, publicação, leads e vendas no mesmo funil — com você decidindo o que sai.</p></div>
+      <div class="matriz">${["Radar", "Roteiro", "Produção", "Revisão", "Publicação", "Audiência", "Lead", "Venda"].map((n) => `<div class="clip ${n === "Revisão" ? "humano" : ""}"><span class="rot">${n}</span><span class="motor">${{ Radar: "sem IA", Roteiro: "IA", Produção: "sem IA", Revisão: "você", Publicação: "API", Audiência: "coletor", Lead: "sem IA", Venda: "checkout" }[n]}</span></div>`).join("")}</div></div>
+    <div class="lado-form">${trocarSenha ? `<form data-form="senha"><h1>Crie a sua senha</h1><p class="mudo">A senha provisória precisa ser trocada no primeiro acesso.</p>
+        <label class="campo"><span>Senha provisória</span><input class="entrada" name="atual" type="password" required autocomplete="current-password"></label>
+        <label class="campo"><span>Nova senha (8+ caracteres)</span><input class="entrada" name="nova" type="password" minlength="8" required autocomplete="new-password"></label>
+        <button class="botao primario" type="submit">Salvar e entrar</button></form>`
+      : `<form data-form="entrar"><a class="marca" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
+        <h1>Entrar</h1>${WEB ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
+        <p class="mudo peq" style="margin:-6px 0 4px">Mais fácil: no computador-servidor, abra Ajustes › <b>Abrir em outro aparelho</b> e leia o QR ou abra o link.</p>` : ""}<label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required autocomplete="username" autocapitalize="none" autofocus></label>
+        <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" required autocomplete="current-password"></label>
+        <button class="botao primario" type="submit">Entrar</button><p class="mudo peq">${esc(m.produto)}${m.suporte ? ` · suporte: ${esc(m.suporte)}` : ""}</p></form>`}</div></div>`;
+}
+async function recarregarCanais() { estado.canais = await api("/api/canais"); }
+async function parearPeloLink() {
+  if (!WEB || !location.hash.includes("codigo=")) return;
+  const q = new URLSearchParams(location.hash.slice(1));
+  const base = (q.get("servidor") || "").replace(/\/+$/, ""), codigo = q.get("codigo") || "";
+  history.replaceState(null, "", location.pathname);   // o código some da barra de endereço e do histórico
+  if (!ENDERECO_OK.test(base)) return;
+  localStorage.setItem("dassh-servidor", base);
+  try {
+    const r = await api("/api/dassh/parear/trocar", { metodo: "POST", corpo: { codigo, aparelho: navigator.userAgent.slice(0, 80) } });
+    nuvem.guardar(base, r); toast("Aparelho conectado ao seu Estúdio.");
+  } catch (e) { toast(e.message, "erro"); }
+}
+async function iniciar() {
+  await parearPeloLink();
+  estado.marca = await api("/api/dassh/marca").catch(() => ({ produto: "DASSH Estúdio", cor: "#FFB020" }));
+  try { estado.eu = await api("/api/eu"); } catch { return; }
+  if (estado.eu.trocar_senha) { desenharEntrada(true); return; }
+  if (estado.marca.cor && !["#ffb020", "#00c896"].includes(estado.marca.cor.toLowerCase())) document.documentElement.style.setProperty("--esmeralda", estado.marca.cor);
+  const pref = estado.eu.preferencias?.canal;
+  await recarregarCanais();
+  estado.escopo = pref && estado.canais.some((c) => c.id === pref) ? pref : "todos";
+  carregarPulso().then(atualizarBadges).catch(() => {});
+  ir();
+  setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);
+}
+iniciar();
