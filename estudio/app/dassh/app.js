@@ -56,6 +56,7 @@ const P = {
   copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   externo: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   recarregar: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  baixo: '<path d="m6 9 6 6 6-6"/>',
   mais: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   raio: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   voz: '<path d="M4 4h16v12H8l-4 4z"/>',
@@ -266,10 +267,14 @@ function casca() {
         </div></header>
       <main class="conteudo" id="tela"></main>
     </div>
-    <button class="fab-ia" data-acao="ia-abrir" aria-label="Falar com o Assistente">${ic("intel")}<span>Assistente</span></button>
-    <aside class="painel-ia" id="painel-ia" hidden aria-label="Assistente"><div class="ia-topo"><b>Assistente</b><span class="mudo peq" id="ia-uso"></span><button class="botao fantasma peq" data-acao="ia-fechar" aria-label="Fechar">✕</button></div>
-      <div class="ia-msgs" id="ia-msgs"><div class="ia-msg ia">Oi! Peça em português simples: “quero 3 vídeos por dia no Instagram”, “como está meu canal?”, “onde conecto o TikTok?”.</div></div>
-      <form class="ia-form" data-form="ia"><input class="entrada" name="mensagem" required maxlength="1500" placeholder="Escreva aqui…" autocomplete="off"><button class="botao primario" type="submit">Enviar</button></form></aside>
+    <button class="fab-ia" data-acao="ia-abrir" aria-label="Abrir a IA do Estúdio"><span class="orbe">${ORBE}</span><span class="fab-txt">IA</span></button>
+    <aside class="painel-ia" id="painel-ia" hidden aria-label="IA do Estúdio">
+      <header class="ia-topo"><span class="orbe pequena">${ORBE}</span><div><b>Estúdio IA</b><small id="ia-sub">seu check-up</small></div>
+        <span class="mudo peq" id="ia-uso"></span><button class="botao fantasma peq" data-acao="ia-fechar" aria-label="Minimizar">${ic("baixo")}</button></header>
+      <div class="ia-msgs" id="ia-msgs"><div id="checkup" class="checkup"></div></div>
+      <div class="ia-atalhos" id="ia-atalhos">${["Ideias para hoje", "Quanto falta para monetizar?", "Melhor horário para postar"].map((t) => `<button type="button" class="atalho" data-acao="ia-perguntar" data-p="${t}">${t}</button>`).join("")}</div>
+      <form class="ia-form" data-form="ia"><input class="entrada" name="mensagem" required maxlength="1500" placeholder="Pergunte sobre o seu canal…" autocomplete="off">
+        <button class="enviar" type="submit" aria-label="Enviar">${ic("seta")}</button></form></aside>
     <nav class="abas" aria-label="Navegação"><span class="gota" aria-hidden="true"></span>${ABAS_CELULAR.map((k) => link(k)).join("")}<button type="button" class="aba-mais" data-acao="abrir-mais" ${ABAS_CELULAR.includes(r) ? "" : 'aria-current="page"'}>${ic("mais")}<span>Mais</span></button></nav>
   </div>`;
 }
@@ -851,6 +856,9 @@ function sincronizarBatida() {
 }
 new MutationObserver(() => { if (!_sincPendente) { _sincPendente = true; requestAnimationFrame(() => requestAnimationFrame(sincronizarBatida)); } })
   .observe(document.documentElement, { childList: true, subtree: true });
+// Orbe da IA: gradiente ouro com brilho que gira devagar e um núcleo que bate junto com a marca (mesma --batida)
+const ORBE = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="orbe-g" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFF1C9"/><stop offset=".45" stop-color="#FFB020"/><stop offset="1" stop-color="#B86E00"/></radialGradient></defs>'
+  + '<circle cx="24" cy="24" r="22" fill="url(#orbe-g)"/><path class="faisca" d="M24 12l2.6 7.4L34 22l-7.4 2.6L24 32l-2.6-7.4L14 22l7.4-2.6z" fill="#0A1226"/></svg>';
 let _simbolos = 0;
 function simbolo() {
   const g = `dassh-ouro-${++_simbolos}`;   // id único: várias cópias na página (e uma escondida) não podem compartilhar o gradiente
@@ -1117,6 +1125,54 @@ function paleta() {
   d.showModal();
 }
 const ABAS_CELULAR = ["", "revisao", "agenda", "envios"];
+// ------------------------------------------------------------------ IA embutida: check-up instantâneo ao entrar; minimiza sozinha
+function desenharCheckup(r) {
+  const cx = $("#checkup"); if (!cx) return;
+  const h = new Date().getHours(), oi = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  const nome = esc((estado.eu?.nome || "").split(" ")[0]);
+  if (!r.pronto) { cx.innerHTML = `<p class="ck-oi">${oi}, ${nome}.</p><p class="ck-resumo">${esc(r.resumo)}</p>`; return; }
+  const seta = (v) => (v == null ? "" : v >= 0 ? `<em class="sobe">▲ ${v}%</em>` : `<em class="desce">▼ ${Math.abs(v)}%</em>`);
+  cx.innerHTML = `<p class="ck-oi">${oi}, ${nome} <span class="ck-canal">· ${esc(r.nome)}</span></p>
+    <p class="ck-resumo">${esc(r.resumo)}</p>
+    <div class="ck-numeros">${r.numeros.map((n) => `<div><b>${esc(n.valor)}</b><span>${esc(n.rotulo)}</span>${seta(n.var)}${n.extra ? `<small>${esc(n.extra)}</small>` : ""}</div>`).join("")}</div>
+    ${r.monetizacao ? `<div class="ck-mon"><div class="linha-acoes" style="justify-content:space-between"><span>Rumo aos anúncios</span><b>${Math.round(r.monetizacao.pct || 0)}%</b></div>
+      <div class="prog fase-envio"><i style="width:${Math.max(2, Math.min(100, r.monetizacao.pct || 0))}%"></i></div><small>${esc(r.monetizacao.texto)}</small></div>` : ""}
+    ${r.sugestoes.length ? `<p class="ck-titulo">Ideias para você escolher</p>` : ""}
+    <div class="ck-sugs">${r.sugestoes.map((s, i) => `<article class="ck-sug" style="--i:${i}"><b>${esc(s.titulo)}</b><p>${esc(s.texto)}</p>
+      <button type="button" class="botao peq" data-acao="ia-perguntar" data-p="${esc(s.pergunta)}">${ic("intel")}Aprofundar com a IA</button></article>`).join("")}</div>
+    <small class="ck-base">Baseado em ${esc(r.base)} · as decisões criativas são suas.</small>`;
+}
+async function carregarCheckup() {
+  const cx = $("#checkup"); if (!cx) return null;
+  cx.innerHTML = `<div class="esqueleto" style="height:22px;width:60%"></div><div class="esqueleto" style="height:16px;margin-top:10px"></div><div class="ck-numeros">${'<div class="esqueleto" style="height:64px"></div>'.repeat(3)}</div>`;
+  try { const r = await api(`/api/dassh/checkup?canal=${encodeURIComponent(estado.escopo)}`); desenharCheckup(r); return r; }
+  catch { cx.innerHTML = ""; return null; }
+}
+let _autoMin = null;
+function abrirIA({ automatico = false } = {}) {
+  const p = $("#painel-ia"); if (!p) return;
+  p.hidden = false; requestAnimationFrame(() => p.classList.add("aberto"));
+  document.body.classList.add("ia-aberta");
+  if (!$("#checkup").innerHTML) carregarCheckup();
+  api("/api/dassh/ia").then((u) => { $("#ia-uso").textContent = `${u.pedidos}/${u.cota}`; }).catch(() => {});
+  clearTimeout(_autoMin);
+  if (automatico) {   // lê e some: depois de alguns segundos minimiza, a menos que a pessoa toque no painel
+    _autoMin = setTimeout(() => { if (!p.dataset.mexeu) fecharIA(); }, 12000);
+    p.addEventListener("pointerdown", () => { p.dataset.mexeu = "1"; clearTimeout(_autoMin); }, { once: true });
+  } else { $("#painel-ia input").focus({ preventScroll: true }); }
+}
+function fecharIA() {
+  const p = $("#painel-ia"); if (!p) return;
+  p.classList.remove("aberto"); document.body.classList.remove("ia-aberta"); delete p.dataset.mexeu;
+  setTimeout(() => { if (!p.classList.contains("aberto")) p.hidden = true; }, 320);
+  $(".fab-ia")?.classList.add("recebeu"); setTimeout(() => $(".fab-ia")?.classList.remove("recebeu"), 900);
+}
+function checkupDeEntrada() {   // uma vez por dia e canal, logo depois de entrar
+  const chave = `dassh-checkup-${estado.eu?.usuario}-${new Date().toISOString().slice(0, 10)}`;
+  if (localStorage.getItem(chave)) { carregarCheckup(); return; }
+  localStorage.setItem(chave, "1");
+  setTimeout(() => abrirIA({ automatico: true }), 450);
+}
 function arrastavel(folha) {
   // Arrastar para baixo fecha a folha, como nos apps: vale de qualquer ponto quando a lista está no topo; fecha por distância OU velocidade.
   if (!folha || folha.dataset.arrasta) return; folha.dataset.arrasta = "1";
@@ -1199,6 +1255,7 @@ function moverGota() {   // a gota de vidro desliza (e estica no caminho) até a
 async function mudarEscopo(v) {
   estado.escopo = v;
   $$(".seletor-canal").forEach((b) => (b.innerHTML = rotuloCanal()));
+  if ($("#checkup")) $("#checkup").innerHTML = "";
   api("/api/preferencias", { metodo: "PUT", corpo: { chave: "canal", valor: v } }).catch(() => {});
   invalidar("pulso:");
   carregarPulso().then(atualizarBadges).catch(() => {});
@@ -1244,8 +1301,9 @@ document.addEventListener("click", async (e) => {
     "fechar-folha": fecharFolha,
     "escolher-canal": () => { fecharFolha(); mudarEscopo(el.dataset.v); },
     instalar: async () => { if (!window._instalar) return; window._instalar.prompt(); await window._instalar.userChoice; window._instalar = null; el.remove(); },
-    "ia-abrir": () => { $("#painel-ia").hidden = false; $("#painel-ia input").focus(); api("/api/dassh/ia").then((u) => { $("#ia-uso").textContent = `${u.pedidos}/${u.cota} no mês`; }).catch(() => {}); },
-    "ia-fechar": () => { $("#painel-ia").hidden = true; },
+    "ia-abrir": () => abrirIA(),
+    "ia-fechar": () => fecharIA(),
+    "ia-perguntar": () => { const f = $(".ia-form"); f.mensagem.value = el.dataset.p; abrirIA(); f.requestSubmit(); },
     "ia-aplicar": () => ocupado(el, async () => {
       const a = JSON.parse(el.dataset.acaoIa);
       if (a.tipo === "abrir_tela") { location.hash = `#/${a.valor === "pulso" ? "" : a.valor}`; return; }
@@ -1467,7 +1525,8 @@ document.addEventListener("submit", async (e) => {
     },
     ia: async () => {
       const caixa = $("#ia-msgs"), texto = dados.mensagem.trim(); f.reset();
-      const hist = [...caixa.querySelectorAll(".ia-msg")].slice(1).map((m) => ({ de: m.classList.contains("ia") ? "ia" : "eu", texto: m.dataset.texto || m.textContent }));
+      $("#painel-ia").dataset.mexeu = "1"; clearTimeout(_autoMin);
+      const hist = [...caixa.querySelectorAll(".ia-msg")].map((m) => ({ de: m.classList.contains("ia") ? "ia" : "eu", texto: m.dataset.texto || m.textContent }));
       caixa.insertAdjacentHTML("beforeend", `<div class="ia-msg eu">${esc(texto)}</div><div class="ia-msg ia pensando"><span></span><span></span><span></span></div>`);
       caixa.scrollTop = caixa.scrollHeight;
       try {
@@ -1616,6 +1675,7 @@ async function iniciar() {
   estado.escopo = pref && estado.canais.some((c) => c.id === pref) ? pref : "todos";
   carregarPulso().then(atualizarBadges).catch(() => {});
   ir();
+  checkupDeEntrada();
   setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);
 }
 iniciar();
