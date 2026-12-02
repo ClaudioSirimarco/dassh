@@ -357,6 +357,18 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fonte-topo { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .corte-form { margin-top: 14px; } .horas .selo[data-acao] { cursor: pointer; }
 
+/* boas-vindas do assinante */
+.boas-vindas { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.bv-cartao { width: min(640px, 100%); background: var(--tinta-2); border: 1px solid var(--linha); border-radius: 20px; padding: 28px; display: grid; gap: 14px; }
+.bv-cartao h1 { margin: 6px 0 0; font-size: 28px; }
+.etapas { list-style: none; display: flex; gap: 8px; padding: 0; margin: 4px 0 6px; flex-wrap: wrap; }
+.etapas li { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--linha); color: var(--mudo); font-size: 13px; }
+.etapas li span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--linha); font: 600 11px/1 var(--mono); }
+.etapas li.agora { border-color: var(--esmeralda); color: inherit; } .etapas li.agora span, .etapas li.feito span { background: var(--esmeralda); color: var(--sobre-acento, #0a1226); }
+
+/* espaço */
+.barra { height: 8px; border-radius: 99px; background: var(--tinta-2); overflow: hidden; } .barra i { display: block; height: 100%; background: var(--esmeralda); }
+
 /* agenda */
 .redes-agenda { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 @media (max-width: 1000px) { .redes-agenda { grid-template-columns: 1fr; } }

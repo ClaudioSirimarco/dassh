@@ -90,15 +90,76 @@ if (WEB) new MutationObserver((ms) => {
   for (const m of ms) for (const n of m.addedNodes) {
     if (n.nodeType !== 1) continue;
     for (const el of [n, ...n.querySelectorAll("img[src], video[src], video[poster], a[href]")]) {
-      for (const at of ["src", "poster", "href"]) { const v = el.getAttribute?.(at); if (v && v.startsWith("/") && !v.startsWith("//") && urlMidia(v) !== v) el.setAttribute(at, urlMidia(v)); }
+      for (const at of ["src", "poster", "href"]) {
+        const v = el.getAttribute?.(at);
+        if (!v || !v.startsWith("/") || v.startsWith("//") || urlMidia(v) === v) continue;
+        if (relay.canal) { if (at !== "href") midiaPeloAgente(el, at, v); } else el.setAttribute(at, urlMidia(v));
+      }
     }
   }
 }).observe(document.documentElement, { childList: true, subtree: true });
+// Agente do servidor (sem link temporário): pedidos cifrados de ponta a ponta por um retransmissor MQTT público.
+const b64u = (t) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+const relay = {
+  get canal() { return WEB ? localStorage.getItem("dassh-relay") : null; },
+  id: crypto.getRandomValues(new Uint32Array(2)).join(""), pend: new Map(), cli: null, online: null,
+  async chave() { return (this._k ||= await crypto.subtle.importKey("raw", b64u(localStorage.getItem("dassh-relay-chave") || ""), "AES-GCM", false, ["encrypt", "decrypt"])); },
+  async cifrar(o) { const n = crypto.getRandomValues(new Uint8Array(12)); const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: n }, await this.chave(), new TextEncoder().encode(JSON.stringify(o)))); const r = new Uint8Array(12 + c.length); r.set(n); r.set(c, 12); return r; },
+  async decifrar(b) { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await this.chave(), b.slice(12)))); },
+  conectar() {
+    if (this.pronto) return this.pronto;
+    this.pronto = new Promise((ok, erro) => {
+      if (!window.mqtt) { erro(new ErroApi("componente de conexão não carregou", 0)); return; }
+      const c = window.mqtt.connect("wss://broker.emqx.io:8084/mqtt", { clientId: `web-${this.id}`, reconnectPeriod: 3000, connectTimeout: 10000, clean: true });
+      this.cli = c;
+      const t = setTimeout(() => { this.pronto = null; erro(new ErroApi("o retransmissor não respondeu; verifique a internet", 0)); }, 12000);
+      c.on("connect", () => { clearTimeout(t); c.subscribe([`dassh/estudio/${this.canal}/res/${this.id}`, `dassh/estudio/${this.canal}/estado`], { qos: 1 }); ok(); });
+      c.on("message", async (topico, m) => {
+        try {
+          const d = await this.decifrar(new Uint8Array(m));
+          if (topico.endsWith("/estado")) { this.online = d.online; this.desde = d.desde; return; }
+          const f = this.pend.get(d.id); if (f) { this.pend.delete(d.id); f(d); }
+        } catch { /* mensagem que não é nossa */ }
+      });
+    });
+    return this.pronto;
+  },
+  async pedir(metodo, caminho, corpo) {
+    await this.conectar();
+    const id = crypto.getRandomValues(new Uint32Array(2)).join("");
+    const msg = await this.cifrar({ id, cliente: this.id, metodo, caminho, corpo, token: nuvem.token });
+    return new Promise((ok, erro) => {
+      const t = setTimeout(() => { this.pend.delete(id); erro(new ErroApi(this.online === false ? "o servidor do seu Estúdio está desligado ou sem internet. Ligue o computador-servidor: o agente volta sozinho em até 5 minutos." : "o servidor demorou para responder; tente de novo", 0)); }, 30000);
+      this.pend.set(id, (d) => { clearTimeout(t); ok(d); });
+      this.cli.publish(`dassh/estudio/${this.canal}/req`, msg, { qos: 1 });
+    });
+  },
+};
+const _blobs = new Map();
+async function midiaPeloAgente(el, at, caminho) {
+  if (/\.(mp4|mov|webm)(\?|$)/i.test(caminho)) { if (at === "src") el.removeAttribute("src"); return; }   // vídeo não viaja pelo agente
+  el.setAttribute(at, "data:image/gif;base64,R0lGODlhAQABAAAAACw=");
+  try {
+    if (!_blobs.has(caminho)) {
+      const d = await relay.pedir("GET", caminho);
+      if (d.status !== 200 || !d.b64) return;
+      _blobs.set(caminho, URL.createObjectURL(new Blob([b64u(d.b64)], { type: d.tipo || "image/jpeg" })));
+    }
+    el.setAttribute(at, _blobs.get(caminho));
+  } catch { /* sem miniatura */ }
+}
 async function api(caminho, { metodo = "GET", corpo, bruto = false } = {}) {
+  if (relay.canal) {
+    const d = await relay.pedir(metodo, caminho, corpo);
+    if (d.status === 401) { if (caminho !== "/api/dassh/parear/trocar") nuvem.esquecer(); estado.eu = null; desenharEntrada(); throw new ErroApi("faça login", 401); }
+    if (bruto) return new Response(d.b64 ? b64u(d.b64) : JSON.stringify(d.json || {}), { status: d.status, headers: { "content-type": d.tipo || "application/json" } });
+    if (d.status >= 400) throw new ErroApi(d.json?.erro || d.json?.detail || `erro ${d.status}`, d.status);
+    return d.json || {};
+  }
   const op = { method: metodo, credentials: WEB ? "omit" : "same-origin", headers: { "x-estudio": "1" } };
   if (nuvem.token) op.headers.authorization = `Bearer ${nuvem.token}`;
   if (corpo !== undefined) { op.headers["content-type"] = "application/json"; op.body = JSON.stringify(corpo); }
-  if (WEB && !nuvem.base) { estado.eu = null; desenharEntrada(); throw new ErroApi("informe o endereço do seu Estúdio", 401); }
+  if (WEB && !nuvem.base && !relay.canal) { estado.eu = null; desenharEntrada(); throw new ErroApi("informe o endereço do seu Estúdio", 401); }
   let r;
   try { r = await fetch(nuvem.base + caminho, op); }
   catch { throw new ErroApi(WEB ? "não consegui falar com o seu Estúdio: o computador-servidor está ligado e com o Acesso de fora de casa ativo?" : "sem conexão com o portal", 0); }
@@ -728,6 +789,8 @@ const AJUDA_BLOCOS = {
   "Pessoas": "Quem entra no portal. Editor revisa e aprova; leitura só olha; administrador cuida das pessoas.",
   "Sua senha": "Mínimo de 8 caracteres.",
   "Criar cortes": "Escolha um vídeo longo do canal, o trecho e a duração. O corte vertical fica pronto em alguns minutos e vai para a Revisão.",
+  "Espaço do servidor": "Quanto o servidor ocupa e o que pode sair. O plano inclui um limite de espaço; a limpeza automática mantém tudo dentro dele.",
+  "Novo assinante": "Simula a entrada de um cliente: o convite cria o acesso dele, isolado, só com o canal que ele mesmo criar.",
   "Abrir em outro aparelho": "Gera um link de uso único para abrir o seu Estúdio pelo site oficial em qualquer aparelho. O link só funciona com o Acesso de fora de casa ligado.",
   "Interface anterior": "Telas antigas que ainda existem por segurança. Tudo o que importa já está aqui.",
 };
@@ -846,6 +909,9 @@ async function verAjustes(tela) {
         <label class="campo"><span>Cor de destaque</span><input class="entrada" name="cor" type="color" value="${esc(m.cor)}" style="padding:4px"></label>
         <label class="campo"><span>Contato de suporte</span><input class="entrada" name="suporte" value="${esc(m.suporte)}" maxlength="120"></label></div>
         <div class="linha-acoes"><button class="botao" type="submit">Salvar marca</button></div></form>` : ""}
+      ${admin ? `<div class="secao-topo secao"><h2>Espaço do servidor</h2><p>O vídeo nasce e morre aqui: depois que está no ar, a rede é o acervo.</p></div><div class="painel pad lista-form" id="espaco"><button class="botao peq" data-acao="ver-espaco">Medir o espaço</button></div>` : ""}
+      ${dono && !estado.eu.isolado ? `<div class="secao-topo secao"><h2>Novo assinante</h2><p>Gera o convite de quem acabou de contratar: ele abre o link, cria a senha e o canal.</p></div>
+      <form class="painel pad lista-form" data-form="assinante"><div class="linha-acoes"><input class="entrada" name="nome" required minlength="2" placeholder="Nome do assinante" style="max-width:280px"><button class="botao" type="submit">Gerar convite</button></div><div id="convite"></div></form>` : ""}
       <div class="secao-topo secao"><h2>Abrir em outro aparelho</h2><p>Use o Estúdio pelo site oficial, no celular ou em outro computador, sem digitar senha.</p></div>
       <div class="painel pad lista-form"><div class="linha-acoes"><button class="botao" data-acao="parear">Gerar link de acesso</button><span class="mudo peq">vale 10 minutos e uma única vez</span></div><div id="pareamento"></div>
         <div id="aparelhos"><button class="botao peq fantasma" data-acao="ver-aparelhos">Ver aparelhos conectados</button></div></div>
@@ -968,6 +1034,7 @@ document.addEventListener("change", async (e) => {
     if (el.checked && !confirmar(el, "Com a publicação automática, os posts da fábrica deste canal saem PÚBLICOS sem passar pela sua revisão. Ligar?")) return;
     await api(`/api/canal/${el.dataset.canal}/automatico`, { metodo: "POST", corpo: { ligado: el.checked, escopo: "fabrica" } }); toast(el.checked ? "Automático ligado." : "Automático desligado."); }).finally(() => verCanais($("#tela")));
   if (a === "avisos-ligado") return ocupado(null, async () => { await api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { ligado: el.checked } }); toast(el.checked ? "Avisos ligados." : "Avisos desligados."); verAvisos($("#tela")); });
+  if (a === "espaco-auto") return ocupado(null, async () => { await api("/api/dassh/espaco", { metodo: "PUT", corpo: { automatica: el.checked } }); toast(el.checked ? "Limpeza automática ligada." : "Limpeza automática desligada."); });
   if (a === "rede-dist") return ocupado(null, async () => { await api(`/api/dassh/distribuicao/${el.dataset.canal}`, { metodo: "PUT", corpo: { redes: { [el.dataset.rede]: { ativo: el.checked } } } }); verAgenda($("#tela")); });
   if (a === "regra") return ocupado(null, () => api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { regras: { [el.dataset.regra]: { ligado: el.checked } } } }));
   if (a === "regra-hora") return ocupado(null, () => api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { regras: { [el.dataset.regra]: { hora: el.value } } } }));
@@ -1087,6 +1154,22 @@ document.addEventListener("click", async (e) => {
     "wa-remover": () => ocupado(el, async () => { await api(`/api/dassh/wa/fila/${el.dataset.id}`, { metodo: "DELETE" }); verAvisos(tela); }),
     "avisos-salvar": () => ocupado(el, async () => { await api("/api/dassh/wa/avisos", { metodo: "PUT", corpo: { portal: $("#portal").value.trim(), silencio: [$("#sil-ini").value, $("#sil-fim").value] } }); toast("Salvo."); }),
     previa: () => ocupado(el, async () => { const r = await api("/api/dassh/wa/previa/boletim", { bruto: true }); if (!r.ok) throw new Error("não deu para gerar a prévia"); const url = URL.createObjectURL(await r.blob()); $("#previa").innerHTML = `<img class="previa-cartao" src="${url}" alt="Prévia do boletim do dia">`; }),
+    "ver-espaco": () => ocupado(el, async () => {
+      const m = await api("/api/dassh/espaco"), gb = (b) => `${(b / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`;
+      $("#espaco").innerHTML = `<div class="linha-acoes" style="justify-content:space-between"><span><b class="num" style="font-size:22px">${gb(m.total_bytes)}</b> de ${gb(m.limite_bytes)} do plano · ${gb(m.disco_livre_bytes)} livres no disco</span>
+          <span class="selo ${m.uso_pct > m.config.alerta_pct ? "erro" : "ok"}">${num(m.uso_pct)}%</span></div>
+        <div class="barra"><i style="width:${Math.min(100, m.uso_pct || 0)}%"></i></div>
+        <div class="mudo peq">${m.canais.slice(0, 5).map((c) => `${esc(c.nome)} ${gb(c.bytes)}`).join(" · ")}</div>
+        <div class="aviso ${m.liberavel_bytes ? "alerta" : "ok"}"><span>${ic(m.liberavel_bytes ? "alerta" : "ok")}</span><div>${m.liberavel_bytes ? `<b>${gb(m.liberavel_bytes)}</b> podem ser liberados (${Object.entries(m.liberavel_por_motivo).map(([k, v]) => `${esc(k)}: ${gb(v)}`).join(" · ")}). Miniaturas, textos e prévias ficam.` : "Nada para limpar agora."}</div></div>
+        <label class="linha-acoes peq"><span class="chave"><input type="checkbox" data-acao="espaco-auto" ${m.config.automatica ? "checked" : ""}><i></i></span>limpeza automática toda madrugada (recusados após ${m.config.dias_recusado} dias, publicados após ${m.config.dias_publicado} dias)</label>
+        ${m.liberavel_bytes ? `<div class="linha-acoes"><button class="botao" data-acao="espaco-limpar">Liberar ${gb(m.liberavel_bytes)} agora</button></div>` : ""}
+        ${m.ultima ? `<span class="mudo peq">Última limpeza: ${quando(m.ultima.quando)}, ${gb(m.ultima.liberado_bytes)} liberados.</span>` : ""}`;
+    }),
+    "espaco-limpar": () => ocupado(el, async () => {
+      // eslint-disable-next-line no-alert
+      if (!window.confirm("Apagar os vídeos pesados de peças recusadas e já publicadas? Isso não tem volta. Miniaturas, textos e prévias continuam.")) return;
+      const r = await api("/api/dassh/espaco/limpar", { metodo: "POST" }); toast(`${(r.liberado_bytes / 1e9).toFixed(1)} GB liberados.`); $('[data-acao="ver-espaco"]')?.click();
+    }),
     parear: () => ocupado(el, async () => {
       const r = await api("/api/dassh/parear", { metodo: "POST" });
       $("#pareamento").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div>Abra este link no outro aparelho (ou envie para você mesmo). Código <b class="mono">${esc(r.codigo)}</b>.
@@ -1111,7 +1194,10 @@ document.addEventListener("submit", async (e) => {
   const dados = Object.fromEntries(new FormData(f)), botao = $("button[type=submit]", f), tela = $("#tela");
   const envios = {
     entrar: async () => {
-      if (WEB) {
+      if (WEB && relay.canal) {
+        const r = await api("/api/login", { metodo: "POST", corpo: { usuario: dados.usuario, senha: dados.senha } });
+        if (r.token) localStorage.setItem("dassh-token", r.token);
+      } else if (WEB) {
         const base = (dados.servidor || "").trim().replace(/\/+$/, "");
         if (!ENDERECO_OK.test(base)) throw new Error("O endereço do Estúdio começa com https:// (veja em Ajustes › Acesso de fora de casa, no computador-servidor).");
         localStorage.setItem("dassh-servidor", base);
@@ -1133,6 +1219,16 @@ document.addEventListener("submit", async (e) => {
       await api(`/api/canal/${estado.escopo}/cortes`, { metodo: "POST", corpo: { pacote: f.dataset.pacote, inicio: m * 60 + sg, duracao: Number(dados.duracao), modo: dados.modo, texto: dados.texto.trim() || null } });
       toast("Gerando o corte. Ele aparece na Revisão em alguns minutos."); invalidar("pulso:");
     },
+    "pa-senha": async () => { const r = await api("/api/dassh/primeiro-acesso/senha", { metodo: "POST", corpo: { nova: dados.nova } }); if (WEB && r.token) localStorage.setItem("dassh-token", r.token); await iniciar(); },
+    "pa-canal": async () => {
+      const r = await api("/api/dassh/primeiro-acesso/canal", { metodo: "POST", corpo: { ...dados, por_dia: Number(dados.por_dia), redes: new FormData(f).getAll("redes"), automatico: !!f.querySelector('[name="automatico"]').checked } });
+      toast(`Canal ${r.nome} criado. A fábrica produz o primeiro lote na próxima madrugada.`); location.hash = "#/canais"; await iniciar();
+    },
+    assinante: async () => {
+      const r = await api("/api/dassh/assinantes", { metodo: "POST", corpo: { nome: dados.nome } });
+      $("#convite").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div>Convite de <b>${esc(dados.nome)}</b> (vale ${r.vale_horas} h, uma vez). Envie o link para ele:
+        <div class="linha-acoes" style="margin-top:8px"><button class="botao peq" type="button" data-acao="copiar" data-texto="${esc(r.link)}">${ic("copiar")}Copiar link do convite</button><a class="botao peq fantasma" href="${esc(r.link)}" target="_blank" rel="noopener">Abrir como ele</a></div></div></div>`;
+    },
     senha: async () => { await api("/api/eu/senha", { metodo: "POST", corpo: dados }); toast("Senha trocada."); f.reset(); if (estado.eu?.trocar_senha) iniciar(); },
   };
   await ocupado(botao, envios[f.dataset.form]);
@@ -1150,15 +1246,48 @@ function desenharEntrada(trocarSenha = false) {
         <label class="campo"><span>Nova senha (8+ caracteres)</span><input class="entrada" name="nova" type="password" minlength="8" required autocomplete="new-password"></label>
         <button class="botao primario" type="submit">Salvar e entrar</button></form>`
       : `<form data-form="entrar"><a class="marca" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-        <h1>Entrar</h1>${WEB ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
+        <h1>Entrar</h1>${WEB && relay.canal ? `<p class="mudo peq">Conectado ao seu servidor pelo agente cifrado.</p>` : ""}${WEB && !relay.canal ? `<label class="campo"><span>Endereço do seu Estúdio</span><input class="entrada mono" name="servidor" required inputmode="url" placeholder="https://…" value="${esc(nuvem.base)}" autocapitalize="none"></label>
         <p class="mudo peq" style="margin:-6px 0 4px">Mais fácil: no computador-servidor, abra Ajustes › <b>Abrir em outro aparelho</b> e leia o QR ou abra o link.</p>` : ""}<label class="campo"><span>Usuário</span><input class="entrada" name="usuario" required autocomplete="username" autocapitalize="none" autofocus></label>
         <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" required autocomplete="current-password"></label>
         <button class="botao primario" type="submit">Entrar</button><p class="mudo peq">${esc(m.produto)}${m.suporte ? ` · suporte: ${esc(m.suporte)}` : ""}</p></form>`}</div></div>`;
+}
+// ------------------------------------------------------------------ primeiro acesso do assinante (3 passos, sem IA)
+function desenharBoasVindas(pa) {
+  const passo = !pa.senha ? 1 : 2;
+  const etapas = ["Sua senha", "Seu canal", "Pronto"].map((n, i) => `<li class="${i + 1 < passo ? "feito" : i + 1 === passo ? "agora" : ""}"><span>${i + 1}</span>${n}</li>`).join("");
+  app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao">
+    <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
+    <h1>Bem-vindo, ${esc(pa.nome.split(" ")[0])}.</h1><p class="mudo">Em 3 minutos o seu canal começa a ser produzido. O resto o Estúdio faz sozinho.</p>
+    <ol class="etapas">${etapas}</ol>
+    ${passo === 1 ? `<form data-form="pa-senha" class="lista-form"><label class="campo"><span>Crie a sua senha (8 ou mais caracteres)</span><input class="entrada" name="nova" type="password" minlength="8" required autocomplete="new-password" autofocus></label>
+      <button class="botao primario" type="submit">Continuar</button></form>`
+    : `<form data-form="pa-canal" class="lista-form">
+      <label class="campo"><span>Nome do canal</span><input class="entrada" name="nome" required minlength="2" maxlength="60" placeholder="ex.: Mente Forte" autofocus></label>
+      <label class="campo"><span>Sobre o que é o canal?</span><textarea class="entrada" name="sobre" required minlength="10" rows="3" placeholder="ex.: hábitos e disciplina para quem trabalha e estuda"></textarea></label>
+      <div class="grade-2"><label class="campo"><span>Para quem?</span><input class="entrada" name="publico" placeholder="ex.: jovens de 18 a 30 anos"></label>
+        <label class="campo"><span>Tom</span><select class="entrada" name="tom"><option>acolhedor</option><option>direto e motivador</option><option>sério e informativo</option><option>divertido</option></select></label></div>
+      <label class="campo"><span>Assuntos que você quer (separados por vírgula)</span><textarea class="entrada" name="temas" required rows="2" placeholder="ex.: rotina da manhã, foco, procrastinação, sono"></textarea></label>
+      <div class="grade-2"><label class="campo"><span>Palavra que o público comenta para pedir o material</span><input class="entrada" name="palavra_cta" value="QUERO" maxlength="20"></label>
+        <label class="campo"><span>Link do seu produto (opcional)</span><input class="entrada" name="produto" type="url" placeholder="https://pay.kiwify.com.br/…"></label></div>
+      <div class="grade-2"><label class="campo"><span>Posts por dia em cada rede</span><select class="entrada" name="por_dia"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        <fieldset class="canais-esc"><legend class="peq mudo">Onde publicar</legend>${["youtube", "instagram", "tiktok"].map((r) => `<label><input type="checkbox" name="redes" value="${r}" checked>${NOME_REDE[r]}</label>`).join("")}</fieldset></div>
+      <label class="linha-acoes peq"><span class="chave"><input type="checkbox" name="automatico" checked><i></i></span>publicar sem eu revisar cada peça (temas parecidos vêm para mim)</label>
+      <button class="botao primario" type="submit">Criar meu canal</button></form>`}
+  </div></div>`;
 }
 async function recarregarCanais() { estado.canais = await api("/api/canais"); }
 async function parearPeloLink() {
   if (!WEB || !location.hash.includes("codigo=")) return;
   const q = new URLSearchParams(location.hash.slice(1));
+  if (q.get("relay") && q.get("chave")) {   // pareamento pelo agente: canal e chave só existem neste aparelho
+    history.replaceState(null, "", location.pathname);
+    localStorage.setItem("dassh-relay", q.get("relay")); localStorage.setItem("dassh-relay-chave", q.get("chave")); localStorage.removeItem("dassh-servidor");
+    try {
+      const r = await api("/api/dassh/parear/trocar", { metodo: "POST", corpo: { codigo: q.get("codigo") || "", aparelho: navigator.userAgent.slice(0, 80) } });
+      localStorage.setItem("dassh-token", r.token); toast("Aparelho conectado ao seu Estúdio.");
+    } catch (e) { toast(e.message, "erro"); }
+    return;
+  }
   const base = (q.get("servidor") || "").replace(/\/+$/, ""), codigo = q.get("codigo") || "";
   history.replaceState(null, "", location.pathname);   // o código some da barra de endereço e do histórico
   if (!ENDERECO_OK.test(base)) return;
@@ -1173,6 +1302,8 @@ async function iniciar() {
   estado.marca = await api("/api/dassh/marca").catch(() => ({ produto: "DASSH Estúdio", cor: "#FFB020" }));
   try { estado.eu = await api("/api/eu"); } catch { return; }
   if (estado.eu.trocar_senha) { desenharEntrada(true); return; }
+  const pa = await api("/api/dassh/primeiro-acesso").catch(() => ({ pendente: false }));
+  if (pa.pendente) { desenharBoasVindas(pa); return; }
   if (estado.marca.cor && !["#ffb020", "#00c896"].includes(estado.marca.cor.toLowerCase())) document.documentElement.style.setProperty("--esmeralda", estado.marca.cor);
   const pref = estado.eu.preferencias?.canal;
   await recarregarCanais();
