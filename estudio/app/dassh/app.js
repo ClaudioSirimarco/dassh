@@ -828,10 +828,12 @@ async function verCanais(tela) {
 }
 
 // ------------------------------------------------------------------ marca: símbolo em SVG (proporção travada, sem distorção)
+let _simbolos = 0;
 function simbolo() {
+  const g = `dassh-ouro-${++_simbolos}`;   // id único: várias cópias na página (e uma escondida) não podem compartilhar o gradiente
   return `<svg class="simbolo" viewBox="0 0 100 100" role="img" aria-label="DASSH Estúdio" preserveAspectRatio="xMidYMid meet">
-    <defs><linearGradient id="dassh-ouro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC94A"/><stop offset="1" stop-color="#E89400"/></linearGradient></defs>
-    <rect x="6" y="6" width="88" height="88" rx="24" fill="url(#dassh-ouro)"/>
+    <defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC94A"/><stop offset="1" stop-color="#E89400"/></linearGradient></defs>
+    <rect x="6" y="6" width="88" height="88" rx="24" fill="url(#${g})"/>
     <path d="M21.5 31.5 L74 23 L76.6 36.2 L24.1 44.7 Z" fill="#0A1226"/><path d="M33.5 29.6 L41.8 28.2 L36.6 42.3 L28.3 43.6 Z" fill="#FFC94A"/>
     <path d="M50.2 26.9 L58.5 25.5 L53.3 39.6 L45 41 Z" fill="#FFC94A"/><rect x="22" y="48" width="56" height="30" rx="7" fill="#0A1226"/>
     <path class="batida" d="M44 54.5 L60.5 63 L44 71.5 Z" fill="#FFC94A" stroke="#FFC94A" stroke-width="2" stroke-linejoin="round"/></svg>`;

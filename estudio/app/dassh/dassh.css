@@ -549,3 +549,11 @@ html { transition: background-color .25s var(--ease); }
 .ia-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--linha); } .ia-form .entrada { flex: 1; }
 @media (max-width: 900px) { .fab-ia { bottom: calc(84px + env(safe-area-inset-bottom)); right: 14px; } .fab-ia span { display: none; }
   .painel-ia { right: 8px; left: 8px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); height: calc(100dvh - 200px); } }
+
+/* celular: nada vaza para o lado */
+.grade-2 > *, .grade-3 > *, .conteudo section { min-width: 0; }
+.grafico-dias { max-width: 100%; overflow-x: auto; }
+@media (max-width: 900px) {
+  .grade-2, .grade-3 { grid-template-columns: minmax(0, 1fr) !important; }
+  .secao-topo { flex-wrap: wrap; } .secao-topo .dir { flex-wrap: wrap; margin-left: 0; width: 100%; }
+}
