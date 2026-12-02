@@ -1353,7 +1353,7 @@ document.addEventListener("submit", async (e) => {
       caixa.insertAdjacentHTML("beforeend", `<div class="ia-msg eu">${esc(texto)}</div><div class="ia-msg ia pensando"><span></span><span></span><span></span></div>`);
       caixa.scrollTop = caixa.scrollHeight;
       try {
-        const r = await api("/api/dassh/assistente", { metodo: "POST", corpo: { mensagem: texto, historico: hist } });
+        const r = await api("/api/dassh/assistente", { metodo: "POST", corpo: { mensagem: texto, historico: hist, canal: estado.escopo } });
         caixa.querySelector(".pensando").outerHTML = `<div class="ia-msg ia" data-texto="${esc(r.resposta)}">${esc(r.resposta)}${(r.acoes || []).map((a) => `<div class="ia-acao"><span>${esc(a.explicacao)}</span><button class="botao peq primario" type="button" data-acao="ia-aplicar" data-acao-ia="${esc(JSON.stringify(a))}">${a.tipo === "abrir_tela" ? "Abrir" : "Aplicar"}</button></div>`).join("")}</div>`;
         $("#ia-uso").textContent = `${r.uso.pedidos}/${r.uso.cota} no mês`;
       } catch (e) { caixa.querySelector(".pensando").outerHTML = `<div class="ia-msg ia erro">${esc(e.message)}</div>`; }
