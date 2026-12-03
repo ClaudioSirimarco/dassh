@@ -747,3 +747,19 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .laudo summary svg { width: 18px; height: 18px; }
 .laudo-item { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; font-size: 13px; padding: 3px 0; }
 .laudo-item.ok > span:first-child { color: var(--ok); } .laudo-item.alerta > span:first-child { color: #FFB020; } .laudo-item.falha > span:first-child { color: var(--erro); }
+
+/* Novo post: vários arquivos, ordem e progresso por item */
+.np-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.np-lista:empty { display: none; }
+.np-item { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; padding: 8px; border: 1px solid var(--linha); border-radius: var(--r); background: var(--tinta-1); cursor: grab; }
+.np-item[data-estado="pronto"] { border-color: var(--ok-borda); }
+.np-item[data-estado="erro"] { border-color: var(--erro-borda); }
+.np-mini { width: 56px; height: 72px; border-radius: 8px; overflow: hidden; background: #000; }
+.np-mini img, .np-mini video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.np-info { display: grid; gap: 4px; min-width: 0; }
+.np-info b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.np-mover { display: flex; gap: 2px; }
+.travada .np-mover { visibility: hidden; }
+.travada .np-item { cursor: default; }
+.np-modo { border: 1px solid var(--linha); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 8px; margin: 0; }
+.np-modo label { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }

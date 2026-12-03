@@ -1482,8 +1482,13 @@ function abrirNovoPost(item = null) {
   document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Novo post">
     <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Novo post</b>
     <form class="lista-form folha-lista" id="novo-post">
-      <video id="np-previa" playsinline muted controls style="width:100%;max-height:42vh;border-radius:12px;background:#000;display:none"></video>
-      <label class="campo" id="np-escolher"><span>Vídeo (exportado do CapCut ou da galeria)</span><input class="entrada" type="file" accept="video/*" id="np-arquivo"></label>
+      <label class="campo" id="np-escolher"><span>Vídeos e fotos (da galeria ou exportados do CapCut). Pode escolher vários.</span>
+        <input class="entrada" type="file" accept="video/*,image/*" multiple id="np-arquivo"></label>
+      <ol class="np-lista" id="np-lista" aria-label="Arquivos, na ordem"></ol>
+      <fieldset class="np-modo" id="np-modo" style="display:none"><legend class="mudo peq">Com vários arquivos</legend>
+        <label><input type="radio" name="np-modo" value="separados" checked> <b>Cada um vira um post</b></label>
+        <label><input type="radio" name="np-modo" value="juntar"> <b>Juntar em um vídeo, nesta ordem</b> <span class="mudo peq">(fotos entram com zoom lento, 3 s cada)</span></label>
+      </fieldset>
       <label class="campo"><span>Canal</span><select class="entrada" id="np-canal">${canais.map((c) => `<option value="${esc(c.id)}" ${c.id === pre ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
       <label class="campo"><span>Título</span><input class="entrada" id="np-titulo" maxlength="100" value="${esc(item?.titulo || "")}" placeholder="O que faz a pessoa parar de rolar?"></label>
       <label class="campo"><span>Descrição e hashtags</span><textarea class="entrada" id="np-desc" rows="3" maxlength="4900">${esc(item?.texto || "")}</textarea></label>
@@ -1491,67 +1496,172 @@ function abrirNovoPost(item = null) {
         <span><b>Editar para mim</b><span class="mudo peq">Para vídeo cru, você falando: corta pausas e “hã”, enquadra no seu rosto, dá zoom nos cortes, põe legenda palavra por palavra, gancho animado com o título e encerramento “Seguir”. Confere tudo antes de mandar para a Revisão.</span></span></label>
       <label class="campo" id="np-ritmo-c" style="display:none"><span>Ritmo</span><select class="entrada" id="np-ritmo">
         <option value="calmo">Calmo: deixa respiros</option><option value="normal" selected>Normal</option><option value="rapido">Rápido: estilo Reels acelerado</option></select></label>
-      <p class="mudo peq">O vídeo vai direto para o seu servidor, por um link seguro temporário (não passa pela DASSH). Ele entra na Revisão; aprovado, cada rede publica no melhor horário.</p>
+      <p class="mudo peq">Os arquivos vão direto para o seu servidor, em partes, por um link seguro temporário (não passam pela DASSH). Se a internet cair, o envio continua de onde parou. Tudo entra na Revisão; aprovado, cada rede publica no melhor horário.</p>
       <div id="np-prog" style="display:none"><div class="progresso grande"><i style="width:0%"></i></div><span class="mudo peq" id="np-fase">Na fila…</span></div>
       <div class="linha-acoes"><button class="botao primario" type="submit" id="np-enviar">Enviar para a Revisão</button></div>
     </form></div>`);
   requestAnimationFrame(() => document.body.classList.add("folha-aberta"));
-  let arquivo = null;
-  const previa = $("#np-previa");
-  const mostrar = (f) => { arquivo = f || null; if (f) { previa.src = URL.createObjectURL(f); previa.style.display = ""; } };
-  if (item?.video) { mostrar(item.video); $("#np-escolher").style.display = "none"; }
-  $("#np-arquivo").addEventListener("change", (e) => mostrar(e.target.files?.[0]));
+  let arquivos = [];
+  const lista = $("#np-lista"), MB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB";
+  const desenhar = () => {   // só quando a lista muda (escolher, ordenar, tirar); o progresso atualiza no lugar
+    lista.innerHTML = arquivos.map((f, i) => `<li class="np-item" draggable="true" data-i="${i}">
+      <span class="np-mini">${f.type.startsWith("image/") ? `<img alt="" src="${f._url}">` : `<video muted playsinline preload="metadata" src="${f._url}#t=0.5"></video>`}</span>
+      <span class="np-info"><b>${i + 1}. ${esc(f.name)}</b><span class="mudo peq" data-fase>${f.type.startsWith("image/") ? "foto" : "vídeo"} · ${MB(f.size)}</span>
+        <span class="progresso"><i data-barra style="width:0%"></i></span></span>
+      <span class="np-mover"><button type="button" class="botao peq fantasma" data-np="sobe" aria-label="Subir">↑</button><button type="button" class="botao peq fantasma" data-np="desce" aria-label="Descer">↓</button><button type="button" class="botao peq fantasma" data-np="tira" aria-label="Tirar">×</button></span></li>`).join("");
+    $("#np-modo").style.display = arquivos.length > 1 ? "" : "none";
+  };
+  const juntar = (novos) => {
+    for (const f of novos) { if (arquivos.length >= 20) { toast("No máximo 20 arquivos por envio.", "erro"); break; }
+      if (!arquivos.some((a) => a.name === f.name && a.size === f.size)) { f._url = URL.createObjectURL(f); arquivos.push(f); } }
+    desenhar();
+  };
+  if (item?.video) juntar([item.video]);
+  $("#np-arquivo").addEventListener("change", (e) => { juntar([...(e.target.files || [])]); e.target.value = ""; });
   $("#np-editar").addEventListener("change", (e) => { $("#np-ritmo-c").style.display = e.target.checked ? "" : "none"; });
+  lista.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-np]"); if (!b || enviando) return;
+    const i = Number(b.closest(".np-item").dataset.i), j = b.dataset.np === "sobe" ? i - 1 : i + 1;
+    if (b.dataset.np === "tira") arquivos.splice(i, 1); else if (j >= 0 && j < arquivos.length) [arquivos[i], arquivos[j]] = [arquivos[j], arquivos[i]];
+    desenhar();
+  });
+  let arrastado = null;
+  lista.addEventListener("dragstart", (e) => { arrastado = Number(e.target.closest(".np-item")?.dataset.i); });
+  lista.addEventListener("dragover", (e) => e.preventDefault());
+  lista.addEventListener("drop", (e) => { e.preventDefault(); const alvo = e.target.closest(".np-item"); if (enviando || !alvo || arrastado === null) return;
+    const [f] = arquivos.splice(arrastado, 1); arquivos.splice(Number(alvo.dataset.i), 0, f); arrastado = null; desenhar(); });
+
+  let enviando = false;
+  const passo = (txt, pct) => { $("#np-prog").style.display = ""; $("#np-fase").textContent = txt; if (pct !== undefined) $("#np-prog .progresso i").style.width = pct + "%"; };
+  const linha = (i) => lista.querySelector(`.np-item[data-i="${i}"]`);
+  const itemPasso = (i, txt, pct, cls) => { const l = linha(i); if (!l) return; if (txt) $("[data-fase]", l).textContent = txt;
+    if (pct !== undefined) $("[data-barra]", l).style.width = pct + "%"; if (cls) l.dataset.estado = cls; };
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  async function rede(base, metodo, caminho, corpo, json = true) {
+    const h = { "x-estudio": "1" }, tok = localStorage.getItem("dassh-token");
+    if (tok && WEB) h.authorization = `Bearer ${tok}`;
+    if (json && corpo !== undefined) h["content-type"] = "application/json";
+    const r = await fetch(base + caminho, { method: metodo, headers: h, body: json && corpo !== undefined ? JSON.stringify(corpo) : corpo, credentials: WEB ? "omit" : "same-origin" });
+    let j = {}; try { j = await r.json(); } catch {}
+    if (!r.ok) { const e = new Error(j.detail || j.erro || `erro ${r.status}`); e.status = r.status; throw e; }
+    return j;
+  }
+
+  function enviarParte(base, caminho, parte, aoAndar) {   // XHR: o navegador conta os bytes de cada parte enquanto sobem
+    return new Promise((ok, erro) => {
+      const x = new XMLHttpRequest(), tok = localStorage.getItem("dassh-token");
+      x.open("PUT", base + caminho);
+      x.setRequestHeader("x-estudio", "1");
+      if (tok && WEB) x.setRequestHeader("authorization", `Bearer ${tok}`);
+      x.timeout = 180000;
+      x.upload.onprogress = (ev) => aoAndar(ev.loaded);
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {}
+        if (x.status >= 200 && x.status < 300) ok(j); else { const e = new Error(j.detail || j.erro || `erro ${x.status}`); e.status = x.status; erro(e); } };
+      x.onerror = x.ontimeout = () => { aoAndar(0); erro(new Error("a conexão caiu")); };
+      x.send(parte);
+    });
+  }
+
+  async function teimoso(fn, rotulo) {   // queda de rede (não erro do servidor): espera e tenta de novo, até ~3 min
+    for (let tent = 0; ; tent++) {
+      try { return await fn(); } catch (err) {
+        if ((err.status && err.status < 500 && err.status !== 408 && err.status !== 429) || tent >= 9) throw err;
+        passo(navigator.onLine ? `${rotulo}: a conexão falhou, tentando de novo…` : "Sem internet: continua sozinho quando voltar…");
+        if (!navigator.onLine) await new Promise((ok) => addEventListener("online", ok, { once: true })); else await espera(Math.min(30000, 1000 * 2 ** tent));
+      }
+    }
+  }
+
   $("#novo-post").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!arquivo) { toast("Escolha um vídeo primeiro.", "erro"); return; }
-    const botao = $("#np-enviar"), barra = $("#np-prog i"), fase = $("#np-fase");
-    const passo = (txt, pct) => { $("#np-prog").style.display = ""; fase.textContent = txt; if (pct !== undefined) barra.style.width = pct + "%"; };
-    botao.disabled = true;
+    if (!arquivos.length) { toast("Escolha pelo menos um vídeo ou foto.", "erro"); return; }
+    const botao = $("#np-enviar"); botao.disabled = true; enviando = true; lista.classList.add("travada");
     try {
-      passo("Preparando o link seguro…", 2);
+      passo("Preparando o link seguro…", 1);
       let base = WEB ? null : "";
       for (let i = 0; WEB && i < 25 && base === null; i++) {
         const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
-        if (r.url) base = r.url.replace(/\/+$/, ""); else await new Promise((ok) => setTimeout(ok, 2000));
+        if (r.url) base = r.url.replace(/\/+$/, ""); else await espera(2000);
       }
       if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
-      const cid = $("#np-canal").value, editar = $("#np-editar").checked;
-      const q = new URLSearchParams({ titulo: $("#np-titulo").value, descricao: $("#np-desc").value, ...(editar ? { editar: 1, ritmo: $("#np-ritmo").value } : {}) });
-      const resp = await new Promise((ok, erro) => {
-        const x = new XMLHttpRequest();
-        x.open("POST", `${base}/api/dassh/compartilhar/${encodeURIComponent(cid)}?${q}`);
-        const tok = localStorage.getItem("dassh-token");
-        if (tok && WEB) x.setRequestHeader("authorization", `Bearer ${tok}`);
-        x.setRequestHeader("x-estudio", "1");
-        x.setRequestHeader("content-type", arquivo.type && arquivo.type.startsWith("video/") ? arquivo.type : "video/mp4");
-        x.upload.onprogress = (ev) => { if (ev.lengthComputable) passo(`Enviando… ${Math.round((ev.loaded / ev.total) * 100)}%`, 5 + (ev.loaded / ev.total) * 85); };
-        x.upload.onload = () => passo("Finalizando no servidor (capa e formato)…", 93);
-        x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} if (x.status < 300) ok(j); else erro(new Error(j.detail || j.erro || `erro ${x.status}`)); };
-        x.onerror = () => erro(new Error("a conexão caiu durante o envio"));
-        x.send(arquivo);
-      });
-      if (resp.editando) {   // o servidor edita em segundo plano: acompanha as fases de verdade
-        const FASES = { fila: "Na fila do editor…", preparando: "Preparando…", transcrevendo: "Ouvindo e transcrevendo a fala…", "cortando pausas": "Cortando pausas e “hã”…",
-          "achando o rosto": "Achando o rosto para enquadrar…", "animando gancho e final": "Animando o gancho e o encerramento…",
-          legendando: "Criando a legenda palavra por palavra…", finalizando: "Montando o vídeo final (vertical, cor e volume)…", conferindo: "Conferindo formato, volume e quadros…" };
-        $("#np-prog .progresso").classList.add("fase-edicao");
-        for (;;) {
-          await new Promise((ok) => setTimeout(ok, 3000));
-          let j; try { j = await apiRede(`/api/dassh/trabalho/${resp.job}`); } catch { continue; }
-          if (j.fase === "erro") throw new Error(j.erro || "o editor não conseguiu terminar");
-          if (j.fase === "pronto" && j.chave) {
-            const r = j.relatorio || {};
-            toast(`Editado: ${r.antes_s}s → ${r.depois_s}s, ${r.cortes} cortes${r.legenda ? ", com legenda" : ""}. Está na Revisão.`);
-            break;
-          }
-          passo(FASES[j.fase] || j.fase, 5 + (j.pct || 0) * 0.94);
-        }
+      const cid = $("#np-canal").value, modo = arquivos.length > 1 ? $('input[name="np-modo"]:checked').value : "separados";
+      const marca = "dassh-lote:" + [cid, modo, ...arquivos.map((f) => `${f.name}|${f.size}|${f.lastModified}`)].join("/");
+      let lote = null;
+      const salvo = localStorage.getItem(marca);   // mesmo envio interrompido antes (queda, app fechado): continua
+      if (salvo) { try { lote = await rede(base, "GET", `/api/dassh/lotes/${salvo}`); } catch { lote = null; } }
+      if (!lote || ["abandonado"].includes(lote.estado)) {
+        lote = await rede(base, "POST", `/api/dassh/lotes/${encodeURIComponent(cid)}`, { modo, editar: $("#np-editar").checked, ritmo: $("#np-ritmo").value,
+          titulo: $("#np-titulo").value, descricao: $("#np-desc").value, arquivos: arquivos.map((f) => ({ nome: f.name, tamanho: f.size })) });
+        localStorage.setItem(marca, lote.id);
       }
-      passo("Pronto: está na Revisão.", 100); $("#np-prog .progresso").classList.add("ok");
-      toast(`Recebido: ${resp.titulos?.[0] || "novo post"}. Aprove na Revisão.`);
-      setTimeout(() => { fecharFolha(); location.hash = "#/revisao"; }, 900);
-    } catch (err) { toast(err.message, "erro"); passo("Não foi: " + err.message); botao.disabled = false; }
+      if (lote.estado === "enviando") {
+        const P = lote.parte_bytes, fila = [], feitos = lote.itens.map((it) => it.partes_recebidas.length);
+        const total = arquivos.reduce((s, f) => s + f.size, 0), andando = new Map(); let enviados = 0;
+        const noAr = () => [...andando.values()].reduce((s, v) => s + v, 0);
+        const porItem = (i) => { const it = lote.itens[i], f = arquivos[i]; let b = Math.min(f.size, feitos[i] * P);
+          for (const [k, v] of andando) if (k.startsWith(i + ":")) b += v; return Math.min(100, Math.round(b * 100 / f.size)); };
+        lote.itens.forEach((it, i) => { const ja = new Set(it.partes_recebidas);
+          for (let n = 0; n < it.partes_total; n++) { if (ja.has(n)) enviados += Math.min(P, arquivos[i].size - n * P); else fila.push([i, n]); }
+          itemPasso(i, feitos[i] === it.partes_total ? "recebido" : `enviando… ${Math.round(feitos[i] * 100 / it.partes_total)}%`, Math.round(feitos[i] * 100 / it.partes_total)); });
+        let pintado = 0;
+        const geral = () => { const agora = performance.now(); if (agora - pintado < 200) return; pintado = agora;   // no máx. 5x/s, só a barra
+          const b = Math.min(total, enviados + noAr());
+          passo(`Enviando ${arquivos.length > 1 ? arquivos.length + " arquivos" : "o arquivo"}… ${Math.round(b * 100 / total)}%`, 2 + (b / total) * 78); };
+        geral();
+        const trabalhador = async () => {
+          while (fila.length) {
+            const [i, n] = fila.shift(), it = lote.itens[i], parte = arquivos[i].slice(n * P, (n + 1) * P);
+            for (let tent = 0; ; tent++) {
+              try {
+                if (tent > 0) passo(`A conexão falhou; tentando de novo (${tent}/7)…`);
+                if (!navigator.onLine) { passo("Sem internet: o envio continua sozinho quando voltar…"); await new Promise((ok) => addEventListener("online", ok, { once: true })); }
+                const k = `${i}:${n}`;
+                await enviarParte(base, `/api/dassh/lotes/${lote.id}/itens/${it.id}/partes/${n}`, parte,
+                  (b) => { andando.set(k, b); itemPasso(i, `enviando… ${porItem(i)}%`, porItem(i)); geral(); });
+                andando.delete(k);
+                break;
+              } catch (err) {
+                andando.delete(`${i}:${n}`);
+                if (err.status && err.status < 500 && err.status !== 408 && err.status !== 429) throw err;
+                if (tent >= 7) throw new Error("a conexão está falhando; toque em Enviar de novo para continuar de onde parou");
+                await espera(Math.min(30000, 1000 * 2 ** tent));
+              }
+            }
+            enviados += parte.size; feitos[i]++;
+            itemPasso(i, feitos[i] === it.partes_total ? "recebido ✓" : `enviando… ${porItem(i)}%`, porItem(i));
+            pintado = 0; geral();
+          }
+        };
+        await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+        passo("Conferindo os arquivos no servidor…", 82);
+        lote = await teimoso(() => rede(base, "POST", `/api/dassh/lotes/${lote.id}/fechar`), "Conferindo");
+      }
+      localStorage.removeItem(marca);
+      $("#np-prog .progresso").classList.add("fase-edicao");
+      const FASE = { "na fila": "na fila", "na fila (retomado)": "na fila (retomado)", preparando: "preparando", transcrevendo: "ouvindo a fala",
+        "cortando pausas": "cortando pausas e “hã”", "achando o rosto": "achando o rosto", "animando gancho e final": "animando gancho e final",
+        legendando: "legendando", finalizando: "montando o vídeo", conferindo: "conferindo", "animando a foto": "animando a foto",
+        "ajustando o formato": "ajustando o formato", "pronto para juntar": "pronto para juntar", "juntando na ordem": "juntando na ordem",
+        "indo para a Revisão": "indo para a Revisão", "na Revisão": "na Revisão ✓", "na Revisão (juntado)": "no vídeo juntado ✓" };
+      for (let falhas = 0; ; ) {
+        if (!["na_fila", "processando"].includes(lote.estado)) break;
+        await espera(2500);
+        try { lote = await rede(base, "GET", `/api/dassh/lotes/${lote.id}`); falhas = 0; } catch { if (++falhas > 40) throw new Error("perdi contato com o servidor; o trabalho continua lá e aparece na Revisão"); continue; }
+        lote.itens.forEach((it, i) => itemPasso(i, it.estado === "erro" ? `erro: ${it.erro || ""}` : (FASE[it.fase] || it.fase), it.pct, it.estado));
+        passo(lote.estado === "na_fila" ? "Na fila do servidor…" : `Processando: ${lote.concluidos} de ${lote.itens.length}…`, 84 + lote.pct * 0.15);
+      }
+      if (lote.estado === "erro") {
+        const ok = lote.itens.filter((i) => i.estado === "pronto").length;
+        passo(`${ok} de ${lote.itens.length} foram para a Revisão. ${lote.erro || ""}`, 100);
+        $(".linha-acoes", $("#novo-post")).innerHTML = `<button class="botao primario" type="button" id="np-refazer">Tentar de novo os que falharam</button>`;
+        $("#np-refazer").addEventListener("click", async () => { await rede(base, "POST", `/api/dassh/lotes/${lote.id}/refazer`, {}); toast("Voltou para a fila."); fecharFolha(); });
+        return;
+      }
+      passo(modo === "juntar" ? "Pronto: o vídeo juntado está na Revisão." : `Pronto: ${lote.itens.length > 1 ? lote.itens.length + " posts estão" : "está"} na Revisão.`, 100);
+      $("#np-prog .progresso").classList.add("ok");
+      toast("Enviado. Aprove na Revisão.");
+      setTimeout(() => { fecharFolha(); location.hash = "#/revisao"; }, 1100);
+    } catch (err) { toast(err.message, "erro"); passo("Não foi: " + err.message); botao.disabled = false; enviando = false; lista.classList.remove("travada"); botao.textContent = "Enviar de novo (continua de onde parou)"; }
   });
 }
 async function abrirFolhaKit(cid) {
