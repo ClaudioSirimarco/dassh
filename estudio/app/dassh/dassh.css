@@ -812,3 +812,10 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .gp-arquivo { margin-top: 14px; }
 .selo { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(255,176,32,.15); color: #FFB020; vertical-align: middle; }
 .video-abrindo{padding:8px 4px;cursor:pointer}
+/* aviso fixo de edição em andamento (a tela de envio fecha; a edição segue aqui) */
+.editando { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 60; max-width: min(92vw, 460px);
+  background: #121a2e; color: #fff; border: 1px solid #FFB020; border-radius: 14px; padding: 10px 14px; font: inherit; text-align: left; position: fixed; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45); cursor: pointer; }
+.editando span { color: #aab4cc; font-size: 13px; }
+.editando i { position: absolute; left: 0; bottom: 0; height: 3px; background: #FFB020; transition: width .6s; }
+@media (min-width: 900px) { .editando { bottom: 24px; } }

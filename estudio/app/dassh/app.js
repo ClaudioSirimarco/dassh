@@ -214,7 +214,10 @@ async function videoPeloApp(el, cid, chave, aviso) {   // pedaços pelo canal ci
   if (_blobs.has(chaveCache)) { el.src = _blobs.get(chaveCache); return; }
   aviso.textContent = "Preparando o vídeo para assistir…";
   const pedir = (n) => api(`/api/dassh/previa/${encodeURIComponent(cid)}/${encodeURIComponent(chave)}/${n}`);
-  const primeira = await pedir(0), pedacos = new Array(primeira.partes);
+  let primeira = await pedir(0);
+  for (let i = 0; primeira.preparando && i < 90; i++) { aviso.textContent = `Preparando o vídeo para assistir… ${i * 2} s`; await new Promise((ok) => setTimeout(ok, 2000)); primeira = await pedir(0); }
+  if (primeira.preparando) throw new Error("o vídeo ainda está sendo preparado");
+  const pedacos = new Array(primeira.partes);
   pedacos[0] = b64u(primeira.b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
   let prox = 1, feitos = 1;
   const trab = async () => { while (prox < primeira.partes) { const n = prox++;
@@ -2000,6 +2003,11 @@ function abrirNovoPost(item = null) {
       }
       }
       localStorage.removeItem(marca);
+      // a tela de envio só envia: recebido, ela fecha e o andamento da edição fica num aviso fixo do portal
+      acompanhar.add(lote.id, (estado.canais.find((c) => c.id === cid) || {}).nome || "");
+      enviando = false; passo("Recebido! O Estúdio está editando.", 100);
+      setTimeout(() => { fecharFolha(); toast("Recebido! Acompanhe a edição no aviso embaixo. Ao terminar, vai para a Revisão."); }, 700);
+      return;
       $("#np-prog .progresso").classList.add("fase-edicao");
       const FASE = { "na fila": "na fila", "na fila (retomado)": "na fila (retomado)", preparando: "preparando", transcrevendo: "ouvindo a fala",
         "cortando pausas": "cortando pausas e “hã”", "achando o rosto": "achando o rosto", "animando gancho e final": "animando gancho e final",
@@ -2072,6 +2080,33 @@ function abrirFolhaCanais() {   // folha de baixo para cima, como num app (nada 
     lista.querySelectorAll(".opcao-canal").forEach((b) => { b.hidden = !b.textContent.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q); }); });
   arrastavel(folha);
 }
+const acompanhar = {   // edições em andamento (sobrevive a recarregar a página); atualiza só o aviso, nunca a tela
+  get lista() { try { return JSON.parse(localStorage.getItem("dassh-editando") || "[]"); } catch { return []; } },
+  set lista(v) { localStorage.setItem("dassh-editando", JSON.stringify(v.slice(-5))); },
+  add(id, canal) { this.lista = [...this.lista.filter((x) => x.id !== id), { id, canal, t: Date.now() }]; this.rodar(); },
+  el() { let e = $("#editando"); if (!e) { e = document.createElement("button"); e.id = "editando"; e.type = "button"; e.className = "editando";
+    e.addEventListener("click", () => { location.hash = "#/revisao"; }); document.body.append(e); } return e; },
+  _t: null,
+  rodar() { clearTimeout(this._t); this.passo(); },
+  async passo() {
+    const l = this.lista.filter((x) => Date.now() - x.t < 6 * 3600e3);
+    if (!l.length || !estado.eu) { $("#editando")?.remove(); this.lista = l; if (l.length) this._t = setTimeout(() => this.passo(), 5000); return; }
+    const linhas = [], ficam = [];
+    for (const x of l) {
+      try {
+        const r = await api(`/api/dassh/lotes/${x.id}`);
+        const it = (r.itens || [])[0] || {}, pct = Math.round(r.pct ?? it.pct ?? 0);
+        if (r.estado === "pronto") { linhas.push(`<b>✓ Pronto na Revisão</b> <span>${esc(x.canal)} · toque para ver</span>`); if (!x.fim) x.fim = Date.now(); if (Date.now() - x.fim < 60e3) ficam.push(x); continue; }
+        if (r.estado === "erro") { linhas.push(`<b>A edição falhou</b> <span>${esc(r.erro || it.erro || "")}</span>`); if (!x.fim) x.fim = Date.now(); if (Date.now() - x.fim < 120e3) ficam.push(x); continue; }
+        linhas.push(`<b>Editando ${esc(x.canal)}</b> <span>${esc(r.estado === "na_fila" ? "na fila" : it.fase || "preparando")} · ${pct}%</span><i style="width:${pct}%"></i>`);
+        ficam.push(x);
+      } catch { ficam.push(x); }
+    }
+    this.lista = ficam;
+    if (linhas.length) this.el().innerHTML = linhas.join("<br>"); else $("#editando")?.remove();
+    if (ficam.length) this._t = setTimeout(() => this.passo(), 5000);
+  },
+};
 function fecharFolha() {
   document.body.classList.remove("folha-aberta");
   $$(".folha, .veu-folha").forEach((e) => setTimeout(() => e.remove(), 260));
@@ -2496,6 +2531,7 @@ async function parearPeloLink() {
     nuvem.guardar(base, r); toast("Aparelho conectado ao seu Estúdio.");
   } catch (e) { toast(e.message, "erro"); }
 }
+setTimeout(() => acompanhar.rodar(), 4000);   // retoma o aviso de edições depois do login
 async function iniciar() {
   if (WEB && !DIRETORIO) { try { DIRETORIO = await (await fetch("dassh/servidor.json", { cache: "no-cache" })).json(); } catch { DIRETORIO = {}; } }
   if (WEB && DIRETORIO?.pub) {
