@@ -611,7 +611,7 @@ async function abrirItem(x) {
           ${(c.titulos || []).map((t, i) => `<label class="opcao"><input type="radio" name="titulo" value="${esc(t)}" ${i === 0 ? "checked" : ""}><span>${esc(t)}</span></label>`).join("")}
           <input class="entrada" id="titulo-livre" maxlength="100" placeholder="Ou escreva outro título"></fieldset>
         <div class="campo"><span>Onde publicar</span><div class="plataformas">${["youtube", "instagram", "tiktok"].map((p) => `<label><input type="checkbox" name="plat" value="${p}" ${(c.plataformas_sugeridas || []).includes(p) ? "checked" : ""}>${p === "youtube" ? "YouTube" : p === "instagram" ? "Instagram" : "TikTok"}${conex[p]?.conectado ? "" : ' <span class="selo alerta">desconectado</span>'}</label>`).join("")}</div></div>
-        <div class="campo"><span>Visibilidade</span><div class="seg" role="group"><button data-acao="priv" data-v="publico" aria-pressed="true">Público</button><button data-acao="priv" data-v="privado" aria-pressed="false">Privado</button></div></div>
+        <div class="campo"><span>Visibilidade</span>${canal.recursos?.so_privado ? `<p class="mudo peq">Este canal está travado em <b>privado</b>: só vocês assistem.</p><button data-acao="priv" data-v="privado" aria-pressed="true" hidden></button>` : `<div class="seg" role="group"><button data-acao="priv" data-v="privado" aria-pressed="true">Privado</button><button data-acao="priv" data-v="publico" aria-pressed="false">Público</button></div>`}</div>
         ${c.legenda || c.descricao ? `<div class="campo"><span>Legenda</span><div class="texto-legenda">${esc(c.legenda || c.descricao)}</div></div>` : ""}
         <div class="campo"><span>Recusar com motivo (opcional)</span><input class="entrada" id="motivo" maxlength="300" placeholder="Ex.: imagem fora do tema"></div>
         <div class="barra-decisao">
@@ -632,7 +632,7 @@ async function abrirItem(x) {
         ${(d.opcoes || []).map((o, i) => `<label class="opcao"><input type="radio" name="titulo-idx" value="${i + 1}" ${i === 0 ? "checked" : ""}><span>${esc(o.titulo)}</span></label>`).join("")}</fieldset>
       <div class="campo"><span>Miniatura</span><div class="thumbs">${(d.thumbs || []).map((t, i) => `<label><input type="radio" name="thumb" value="${i + 1}" ${i === 0 ? "checked" : ""}><img loading="lazy" src="${base}${esc(typeof t === "string" ? t : t.arquivo || `thumb_${i + 1}.jpg`)}" alt="Miniatura ${i + 1}"></label>`).join("")}</div></div>
       <div class="grade-2"><label class="campo"><span>Publicar em (opcional)</span><input class="entrada" type="datetime-local" id="publicar-em"></label>
-        <div class="campo"><span>Visibilidade</span><div class="seg" role="group"><button data-acao="priv" data-v="privado" aria-pressed="true">Privado/agendado</button><button data-acao="priv" data-v="publico" aria-pressed="false">Público agora</button></div></div></div>
+        <div class="campo"><span>Visibilidade</span>${canal.recursos?.so_privado ? `<p class="mudo peq">Este canal está travado em <b>privado</b>: só vocês assistem.</p><button data-acao="priv" data-v="privado" aria-pressed="true" hidden></button>` : `<div class="seg" role="group"><button data-acao="priv" data-v="privado" aria-pressed="true">Privado/agendado</button><button data-acao="priv" data-v="publico" aria-pressed="false">Público agora</button></div>`}</div></div>
       <label class="campo"><span>Se for recusar, por quê</span><select class="entrada" id="categoria">${cats.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
       <div class="barra-decisao"><button class="botao primario" data-acao="aprovar">Aprovar <kbd>A</kbd></button><button class="botao perigo" data-acao="recusar">Recusar</button></div>
     </div>`;
@@ -1439,6 +1439,7 @@ function linhaPessoa(p, dono) {
       ${mexe ? `<button class="botao peq fantasma" type="button" data-acao="pessoa-editar" style="margin-left:auto" aria-label="Editar ${esc(p.nome)}">Editar</button>` : ""}</div>
     ${mexe ? `<form class="lista-form" data-form="pessoa" data-uid="${p.id}" hidden><div class="grade-2">
         <label class="campo"><span>Nome</span><input class="entrada" name="nome" value="${esc(p.nome)}" required minlength="2"></label>
+        <label class="campo"><span>Login (para entrar)</span><input class="entrada mono" name="usuario" value="${esc(p.usuario)}" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,39}" autocapitalize="none" spellcheck="false"></label>
         <label class="campo"><span>Papel</span><select class="entrada" name="papel">${opcoesPapel(p.papel, dono)}</select></label></div>
         ${escolherCanais(p.canais || [])}
         <label class="linha-acoes peq"><span class="chave"><input type="checkbox" name="ativo" ${p.ativo ? "checked" : ""}><i></i></span>acesso ativo</label>
@@ -1777,9 +1778,29 @@ async function verGravar(tela) {
     else if (q === "arquivo") abrirNovoPost({ editar: true }); });
   saindo = () => { if (g.rec && g.rec.state === "recording") parar(); else soltar(); };
 }
+const STATUS_PRONTO = { aguardando: "esperando aprovação", aprovado: "aprovado", enviado: "enviado", publicado: "no ar" };
+async function verProntos() {
+  const box = $("#ed-prontos"); if (!box) return;
+  const cids = estado.escopo && estado.escopo !== "todos" ? [estado.escopo] : estado.canais.map((c) => c.id);
+  try {
+    const listas = await Promise.all(cids.map((cid) => api(`/api/dassh/meus-videos/${encodeURIComponent(cid)}`).then((r) => r.itens.map((x) => ({ ...x, canal: cid }))).catch(() => [])));
+    const itens = listas.flat().sort((a, b) => (b.criado || "").localeCompare(a.criado || ""));
+    if (!$("#ed-prontos")) return;
+    box.innerHTML = itens.length ? `<div class="ed-prontos">${itens.map((x) => `<article class="painel ed-pronto">
+        <button class="ed-capa${x.formato === "horizontal" ? " deitado" : ""}" type="button" data-assistir="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/corte.mp4" aria-label="Assistir: ${esc(x.titulo)}">
+          <span class="mini">${x.capa ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : ""}</span>${ic("play")}</button>
+        <div><b>${esc(x.titulo)}</b><div class="mudo peq">${x.formato === "horizontal" ? "Vídeo longo" : "Short · Reel · TikTok"} · ${esc(STATUS_PRONTO[x.status] || x.status || "")}</div></div></article>`).join("")}</div>`
+      : vazio("ok", "Nada pronto ainda", "Quando uma edição terminar, ela aparece aqui para assistir.");
+  } catch (e) { box.innerHTML = vazio("erro", "Não deu para carregar os vídeos prontos", e.message); }
+  box.onclick = (e) => { const b = e.target.closest("[data-assistir]"); if (!b) return;
+    const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.autoplay = true; v.className = "ed-video";
+    b.replaceWith(v); videoPeloLink(v, b.dataset.assistir); };
+}
 const FASE_LOTE = { enviando: "enviando", na_fila: "na fila", processando: "editando", pronto: "pronto na Revisão", erro: "falhou", abandonado: "não terminou de chegar" };
 async function verEdicoes(tela) {
-  tela.innerHTML = `<div class="secao-topo"><h2>Edições</h2><p>O que o Estúdio está editando agora e o que acabou de ficar pronto. Pode navegar à vontade: a edição continua no servidor.</p></div><div id="ed-lista">${esqueleto(4, 64)}</div>`;
+  tela.innerHTML = `<div class="secao-topo"><h2>Edições</h2><p>O que o Estúdio está editando agora e o que acabou de ficar pronto. Pode navegar à vontade: a edição continua no servidor.</p></div><div id="ed-lista">${esqueleto(4, 64)}</div>
+    <div class="secao-topo" style="margin-top:22px"><h2>Já prontos</h2><p>Tudo o que o Estúdio já fez${estado.eu.papel === "gravador" ? ". Toque para assistir." : ", para assistir quando quiser."}</p></div><div id="ed-prontos">${esqueleto(3, 120)}</div>`;
+  verProntos();
   const grav = estado.eu.papel === "gravador";
   const linha = (l) => { const pct = Math.round(l.pct || 0), cn = (estado.canais.find((c) => c.id === l.canal) || {}).nome || l.canal;
     const itens = (l.itens || []).map((it) => `<div class="ed-item" data-iid="${esc(it.id)}"><span>${esc(it.nome)}</span><span class="mudo peq" data-f>${esc(it.estado === "erro" ? "erro: " + (it.erro || "") : it.fase || it.estado)}</span><div class="progresso fina"><i data-b style="width:${Math.round(it.pct || 0)}%"></i></div></div>`).join("");
@@ -2674,7 +2695,7 @@ document.addEventListener("submit", async (e) => {
     },
     usuario: async () => { await api("/api/usuarios", { metodo: "POST", corpo: { ...dados, canais: new FormData(f).getAll("canal") } }); toast("Acesso criado."); verAjustes(tela); },
     pessoa: async () => {
-      await api(`/api/usuarios/${f.dataset.uid}`, { metodo: "PUT", corpo: { nome: dados.nome, papel: dados.papel, ativo: f.querySelector('[name="ativo"]').checked, canais: new FormData(f).getAll("canal") } });
+      await api(`/api/usuarios/${f.dataset.uid}`, { metodo: "PUT", corpo: { nome: dados.nome, usuario: dados.usuario.trim(), papel: dados.papel, ativo: f.querySelector('[name="ativo"]').checked, canais: new FormData(f).getAll("canal") } });
       toast("Salvo."); verAjustes(tela);
     },
     "tiktok-app": async () => { await api(`/api/canal/${f.dataset.canal}/conectar/tiktok-app`, { metodo: "POST", corpo: { client_key: dados.client_key.trim(), client_secret: dados.client_secret.trim() } }); toast("App salvo. Agora clique em Autorizar."); await recarregarCanais(); verCanais(tela); },

@@ -857,3 +857,11 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .info::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; }
 .gp-passos { margin: 8px 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
 .gp-cel a { color: var(--esmeralda); }
+.ed-prontos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.ed-pronto { padding: 10px; display: grid; gap: 8px; align-content: start; }
+.ed-capa { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 9 / 16; max-height: 300px; border: 0; padding: 0; border-radius: 10px; overflow: hidden; background: #000; cursor: pointer; color: #fff; }
+.ed-capa.deitado { aspect-ratio: 16 / 9; }
+.ed-capa .mini { position: absolute; inset: 0; }
+.ed-capa .mini img { width: 100%; height: 100%; object-fit: cover; }
+.ed-capa svg { position: relative; width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: rgba(0,0,0,.55); }
+.ed-video { width: 100%; border-radius: 10px; background: #000; max-height: 420px; }
