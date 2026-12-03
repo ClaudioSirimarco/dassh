@@ -763,3 +763,8 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .travada .np-item { cursor: default; }
 .np-modo { border: 1px solid var(--linha); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 8px; margin: 0; }
 .np-modo label { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+
+/* Referências: perfil de estilo de canal */
+.perfil-estilo { border-color: var(--acento-borda); }
+.lacunas { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 8px; }
+.lacunas .selo.alerta { background: var(--ambar-fundo); color: var(--alerta-texto); border-color: var(--alerta-borda); }

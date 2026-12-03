@@ -729,14 +729,35 @@ async function verReferencias(tela) {
       <h3>Receita para fazer igual</h3><ol class="estudo-receita">${(e.receita || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ol>
       <div class="linha-acoes"><button class="botao primario" data-acao="novo-post">${ic("envios")}Gravei o meu: enviar para editar</button></div></article>`;
   };
-  tela.innerHTML = `<div class="secao-topo"><h2>Quero vídeos desse jeito</h2><p>Cole o link de um Reel, Short, TikTok ou vídeo do YouTube que você admira. O seu servidor mede o ritmo, os cortes, a fala e o gancho, e devolve a receita para você gravar igual.</p></div>
-    <form class="painel pad linha-acoes" id="form-estudo" style="flex-wrap:nowrap"><input class="entrada" id="estudo-url" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/…" required style="flex:1">
+  const RITMO = { rapido: "rápido (corta pausas acima de 0,28 s)", normal: "normal (pausas acima de 0,45 s)", calmo: "calmo (deixa respiros de até 0,7 s)" };
+  const perfilCard = (pf) => {
+    const p = pf.perfil || {}, ed = p.editor || {}, nome = pf.canal?.nome || pf.id;
+    const como = [`Ritmo ${RITMO[ed.ritmo] || ed.ritmo}.`, ed.zoom > 1 ? `Zoom de ${Math.round((ed.zoom - 1) * 100)}% alternado a cada corte.` : "Sem zoom nos cortes (planos calmos).",
+      ed.legenda ? `Legenda de ${ed.palavras_legenda} palavras por vez${ed.altura_legenda ? `, na altura em que o canal usa (${Math.round(ed.altura_legenda * 100)}% da tela)` : ""}.` : "Sem legenda queimada.",
+      ed.gancho ? "Gancho animado com o título nos primeiros 2,6 s." : "Sem gancho animado.", ed.duracao_alvo_s ? `Duração típica do canal: ${Math.round(ed.duracao_alvo_s)} s (o editor não corta conteúdo; serve de meta para gravar).` : ""].filter(Boolean);
+    return `<article class="painel pad estudo perfil-estilo">
+      <div class="estudo-topo"><div><span class="selo">Estilo de canal</span> <b>${esc(nome)}</b><p class="mudo peq">${num(p.videos)} vídeos estudados · <a href="${esc(pf.canal?.url || "#")}" target="_blank" rel="noopener">abrir canal</a>${(pf.falhas || []).length ? ` · ${pf.falhas.length} não deram para baixar` : ""}</p></div><span class="mudo peq">${quando(pf.criado_em)}</span></div>
+      <dl class="kpis kpis-5"><div><dt>Duração típica</dt><dd>${num(Math.round(p.duracao_s || 0))} s</dd></div>
+        <div><dt>Tempo por plano</dt><dd>${p.plano_medio_s ? num(p.plano_medio_s) + " s" : "—"}</dd></div>
+        <div><dt>Velocidade da fala</dt><dd>${p.palavras_por_min ? num(p.palavras_por_min) : "—"}</dd><span class="mudo peq">palavras por minuto</span></div>
+        <div><dt>Rosto na tela</dt><dd>${p.rosto_pct === null || p.rosto_pct === undefined ? "—" : pct(p.rosto_pct)}</dd></div>
+        <div><dt>Texto na tela</dt><dd>${p.texto_pct === null || p.texto_pct === undefined ? "—" : pct(p.texto_pct)}</dd></div></dl>
+      ${(p.mais_vistos || []).length ? `<h3>O que os mais vistos têm de diferente</h3><ul class="estudo-receita">${p.mais_vistos.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${(p.exemplos_gancho || []).length ? `<p class="estudo-gancho"><span class="mudo peq">Ganchos que o canal usa</span><br>${p.exemplos_gancho.map((g) => `“${esc(g)}”`).join("<br>")}</p>` : ""}
+      <h3>Como o editor vai editar no estilo de ${esc(nome)}</h3><ul class="estudo-receita">${como.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h3>O que esse estilo usa e o editor ainda não faz</h3>${(p.lacunas || []).length ? `<ul class="lacunas">${p.lacunas.map((l) => `<li><b>${esc(l.o_que)}</b> <span class="selo ${l.temos === "não" ? "alerta" : ""}">${l.temos === "não" ? "ainda não temos" : "temos em parte"}</span><br><span class="mudo peq">${esc(l.aparece)}. Caminho: ${esc(l.caminho)}</span></li>`).join("")}</ul>` : `<p class="mudo">Nada: o editor automático cobre tudo o que esse estilo usa.</p>`}
+      <div class="linha-acoes"><button class="botao primario" data-acao="novo-post" data-estilo="${esc(pf.id)}">${ic("envios")}Gravei o meu: editar no estilo de ${esc(nome)}</button></div></article>`;
+  };
+  tela.innerHTML = `<div class="secao-topo"><h2>Quero vídeos desse jeito</h2><p>Cole o link de um vídeo que você admira (Reel, Short, TikTok ou YouTube) <b>ou de um canal inteiro</b> (youtube.com/@nome, tiktok.com/@nome). Com um vídeo, o seu servidor mede o ritmo, os cortes, a fala e o gancho e devolve a receita. Com um canal, estuda os últimos 10 vídeos, monta o estilo e o editor passa a editar os seus vídeos daquele jeito.</p></div>
+    <form class="painel pad linha-acoes" id="form-estudo" style="flex-wrap:nowrap"><input class="entrada" id="estudo-url" type="url" inputmode="url" placeholder="Link de um vídeo ou de um canal (@nome)" required style="flex:1">
       <button class="botao primario" type="submit">${ic("busca")}Estudar</button></form>
     <div id="estudos-andamento"></div>
+    ${(d.perfis || []).length ? `<div class="lista-estudos secao">${d.perfis.map(perfilCard).join("")}</div>` : ""}
     <div class="lista-estudos secao">${(d.estudos || []).map(card).join("") || vazio("busca", "Nenhum estudo ainda", "O primeiro leva de 1 a 3 minutos: o servidor baixa, mede e transcreve.")}</div>`;
   if (WEB) tela.querySelectorAll(".estudo-quadros img").forEach((img) => midiaPeloAgente(img, "src", img.getAttribute("src")));
   const andamento = $("#estudos-andamento");
-  const FASES = { fila: "na fila", baixando: "baixando o vídeo", "medindo cortes": "medindo os cortes", transcrevendo: "transcrevendo a fala", analisando: "montando a receita" };
+  const FASES = { fila: "na fila", baixando: "baixando o vídeo", "medindo cortes": "medindo os cortes", transcrevendo: "transcrevendo a fala", analisando: "montando a receita",
+    "olhando o visual": "olhando rosto, texto e cor", "listando vídeos do canal": "listando os vídeos do canal" };
   const acompanhar = (jid, url) => {
     const id = "est-" + jid;
     andamento.insertAdjacentHTML("beforeend", `<div class="painel pad secao" id="${id}"><b>Estudando</b> <span class="mudo peq">${esc(url)}</span>
@@ -755,7 +776,8 @@ async function verReferencias(tela) {
   $("#form-estudo").addEventListener("submit", async (e) => {
     e.preventDefault();
     const url = $("#estudo-url").value.trim();
-    try { const r = await api("/api/dassh/estudos", { metodo: "POST", corpo: { url } }); $("#estudo-url").value = ""; acompanhar(r.job, url); }
+    try { const r = await api("/api/dassh/estudos", { metodo: "POST", corpo: { url } }); $("#estudo-url").value = ""; acompanhar(r.job, url);
+      if (r.canal) toast("Estudando o canal: leva uns 10 minutos (10 vídeos). Pode sair desta tela."); }
     catch (err) { toast(err.message, "erro"); }
   });
 }
@@ -1496,6 +1518,8 @@ function abrirNovoPost(item = null) {
         <span><b>Editar para mim</b><span class="mudo peq">Para vídeo cru, você falando: corta pausas e “hã”, enquadra no seu rosto, dá zoom nos cortes, põe legenda palavra por palavra, gancho animado com o título e encerramento “Seguir”. Confere tudo antes de mandar para a Revisão.</span></span></label>
       <label class="campo" id="np-ritmo-c" style="display:none"><span>Ritmo</span><select class="entrada" id="np-ritmo">
         <option value="calmo">Calmo: deixa respiros</option><option value="normal" selected>Normal</option><option value="rapido">Rápido: estilo Reels acelerado</option></select></label>
+      <label class="campo" id="np-estilo-c" style="display:none"><span>Estilo</span><select class="entrada" id="np-estilo"><option value="">Padrão DASSH</option></select>
+        <span class="mudo peq">Estude um canal em Referências para editar no estilo dele (ritmo, zoom, legenda e gancho).</span></label>
       <p class="mudo peq">Os arquivos vão direto para o seu servidor, em partes, por um link seguro temporário (não passam pela DASSH). Se a internet cair, o envio continua de onde parou. Tudo entra na Revisão; aprovado, cada rede publica no melhor horário.</p>
       <div id="np-prog" style="display:none"><div class="progresso grande"><i style="width:0%"></i></div><span class="mudo peq" id="np-fase">Na fila…</span></div>
       <div class="linha-acoes"><button class="botao primario" type="submit" id="np-enviar">Enviar para a Revisão</button></div>
@@ -1518,7 +1542,14 @@ function abrirNovoPost(item = null) {
   };
   if (item?.video) juntar([item.video]);
   $("#np-arquivo").addEventListener("change", (e) => { juntar([...(e.target.files || [])]); e.target.value = ""; });
-  $("#np-editar").addEventListener("change", (e) => { $("#np-ritmo-c").style.display = e.target.checked ? "" : "none"; });
+  const mostrarEditar = (on) => { $("#np-ritmo-c").style.display = on && !$("#np-estilo").value ? "" : "none"; $("#np-estilo-c").style.display = on ? "" : "none"; };
+  $("#np-editar").addEventListener("change", (e) => mostrarEditar(e.target.checked));
+  $("#np-estilo").addEventListener("change", () => mostrarEditar($("#np-editar").checked));
+  api("/api/dassh/estilos").then((r) => {   // o estilo define o ritmo; sem estilo, a pessoa escolhe o ritmo
+    const sel = $("#np-estilo"); if (!sel) return;
+    sel.insertAdjacentHTML("beforeend", (r.estilos || []).map((s) => `<option value="${esc(s.id)}">No estilo de ${esc(s.nome)}</option>`).join(""));
+    if (item?.estilo) { sel.value = item.estilo; $("#np-editar").checked = true; mostrarEditar(true); }
+  }).catch(() => {});
   lista.addEventListener("click", (e) => {
     const b = e.target.closest("[data-np]"); if (!b || enviando) return;
     const i = Number(b.closest(".np-item").dataset.i), j = b.dataset.np === "sobe" ? i - 1 : i + 1;
@@ -1590,7 +1621,7 @@ function abrirNovoPost(item = null) {
       const salvo = localStorage.getItem(marca);   // mesmo envio interrompido antes (queda, app fechado): continua
       if (salvo) { try { lote = await rede(base, "GET", `/api/dassh/lotes/${salvo}`); } catch { lote = null; } }
       if (!lote || ["abandonado"].includes(lote.estado)) {
-        lote = await rede(base, "POST", `/api/dassh/lotes/${encodeURIComponent(cid)}`, { modo, editar: $("#np-editar").checked, ritmo: $("#np-ritmo").value,
+        lote = await rede(base, "POST", `/api/dassh/lotes/${encodeURIComponent(cid)}`, { modo, editar: $("#np-editar").checked, ritmo: $("#np-ritmo").value, estilo: $("#np-estilo").value,
           titulo: $("#np-titulo").value, descricao: $("#np-desc").value, arquivos: arquivos.map((f) => ({ nome: f.name, tamanho: f.size })) });
         localStorage.setItem(marca, lote.id);
       }
@@ -1761,7 +1792,7 @@ document.addEventListener("click", async (e) => {
   if (!el || el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "button")) return;
   const a = el.dataset.acao, tela = $("#tela");
   const acoes = {
-    "novo-post": () => abrirNovoPost(),
+    "novo-post": () => abrirNovoPost(el.dataset.estilo ? { estilo: el.dataset.estilo } : null),
     "estudo-novo": () => document.querySelector("#estudo-url")?.focus(),
     reconectar: () => ocupado(el, async () => {
       try { await apiRede("/api/eu"); offline.marcar(false); invalidar(); toast("Servidor de volta. Tudo atualizado."); ir(true); }
