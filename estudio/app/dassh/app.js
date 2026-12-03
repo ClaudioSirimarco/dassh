@@ -105,6 +105,24 @@ if (WEB && "serviceWorker" in navigator) addEventListener("load", () => navigato
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window._instalar = e; document.documentElement.classList.add("pode-instalar"); });
 addEventListener("resize", () => requestAnimationFrame(moverGota));
 let DIRETORIO = null;   // servidor.json publicado com o site: canal do agente + chave PÚBLICA do servidor
+// Código de segurança = SHA-256 da chave pública do servidor (12 bytes). Mesmo cálculo de agente_nuvem.codigo_seguranca.
+async function codigoSeguranca(pub) {
+  const raw = b64u(String(pub).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+  return h.match(/.{4}/g).join(" ");
+}
+// Chave fixada no aparelho (TOFU, como Signal/WhatsApp): quem hospeda o site NÃO consegue trocar a chave em silêncio
+// para ler o tráfego. Se o servidor.json do site trouxer outra chave, o app para e pede conferência no PC.
+async function telaChaveTrocada(nova) {
+  const codigo = await codigoSeguranca(nova);
+  app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
+    <h2>A chave do seu servidor mudou</h2>
+    <p>Por segurança, este aparelho não vai se conectar. Isso é normal só se você reinstalou o Estúdio no PC. Abra <b>Ajustes › Segurança da conexão</b> no PC do servidor e confira se o código é este:</p>
+    <p class="mono" style="font-size:1.25rem;letter-spacing:.04em">${esc(codigo)}</p>
+    <p class="mudo peq">Se for diferente, não continue: alguém pode estar no meio da conexão.</p>
+    <button class="botao primario" id="confiar-chave">Conferi no PC: confiar na nova chave</button></div></div>`;
+  document.getElementById("confiar-chave").addEventListener("click", () => { localStorage.setItem("dassh-pub-fixada", nova); location.reload(); });
+}
 const relay = {
   get canal() { return WEB ? (localStorage.getItem("dassh-relay") || DIRETORIO?.relay || null) : null; },
   get ecdh() { return WEB && !localStorage.getItem("dassh-relay-chave") && !!DIRETORIO?.pub; },
@@ -1007,7 +1025,13 @@ async function verAjustes(tela) {
   tela.innerHTML = esqueleto(6, 40);
   const [link, usuarios] = await Promise.all([api("/api/link-externo"), admin ? api("/api/usuarios?por_pagina=100") : null]);
   const m = estado.marca;
-  tela.innerHTML = `<div class="grade-2">
+  const fixada = WEB ? localStorage.getItem("dassh-pub-fixada") : null;
+  const seg = WEB ? (fixada ? { codigo: await codigoSeguranca(fixada), local: false } : null) : await api("/api/dassh/seguranca").catch(() => null);
+  const segHtml = seg ? `<section class="secao"><div class="secao-topo"><h2>Segurança da conexão</h2><p>${WEB
+      ? "Código da chave do seu servidor fixada neste aparelho. Compare com o código mostrado no PC do servidor (Ajustes, abrindo o Estúdio no próprio PC). Iguais = conexão cifrada de ponta a ponta, sem ninguém no meio, nem a DASSH."
+      : "Código da chave deste servidor. Compare com o código que aparece em Ajustes no celular ou em outro navegador. Iguais = conexão cifrada de ponta a ponta, sem ninguém no meio, nem a DASSH."}</p></div>
+    <div class="painel pad"><span class="mono" style="font-size:1.15rem;letter-spacing:.04em">${esc(seg.codigo)}</span></div></section>` : "";
+  tela.innerHTML = segHtml + `<div class="grade-2">
     <section><div class="secao-topo"><h2>Acesso de fora de casa</h2><p>Link seguro e temporário (Cloudflare) para usar o Estúdio no celular de qualquer lugar.</p></div>
       <div class="painel pad lista-form"><div class="linha-acoes"><span class="selo ${link.status === "ok" ? "ok" : link.status === "erro" ? "erro" : ""}"><span class="ponto"></span>${esc(link.status)}</span>
         ${link.url ? `<a href="${esc(link.url)}" target="_blank" rel="noopener" class="mono peq">${esc(link.url)}</a><button class="botao peq fantasma" data-acao="copiar" data-texto="${esc(link.url)}">${ic("copiar")}</button>` : ""}</div>
@@ -1654,6 +1678,11 @@ async function parearPeloLink() {
 }
 async function iniciar() {
   if (WEB && !DIRETORIO) { try { DIRETORIO = await (await fetch("dassh/servidor.json", { cache: "no-cache" })).json(); } catch { DIRETORIO = {}; } }
+  if (WEB && DIRETORIO?.pub) {
+    const fixada = localStorage.getItem("dassh-pub-fixada");
+    if (!fixada) localStorage.setItem("dassh-pub-fixada", DIRETORIO.pub);
+    else if (fixada !== DIRETORIO.pub) { await telaChaveTrocada(DIRETORIO.pub); return; }
+  }
   await parearPeloLink();
   await voltaDoSocial();
   estado.marca = await api("/api/dassh/marca").catch(() => ({ produto: "DASSH Estúdio", cor: "#FFB020" }));
