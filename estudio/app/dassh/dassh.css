@@ -723,3 +723,20 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .linha-svg { width: 100%; height: 140px; display: block; margin-bottom: 8px; }
 .grade-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1100px) { .grade-3 { grid-template-columns: 1fr; } }
+
+/* ============================================================ editor automático e referências */
+.opcao-editor { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--linha); border-radius: 12px; cursor: pointer; }
+.opcao-editor > span:last-child { display: grid; gap: 2px; }
+.progresso.fase-edicao i { background-image: linear-gradient(90deg, #FFB020, #FFD27A, #FFB020); background-size: 200% 100%; animation: brilho-barra calc(var(--batida) * 2) linear infinite; }
+@keyframes brilho-barra { to { background-position: -200% 0; } }
+.progresso.erro i { background: var(--erro); }
+.lista-estudos { display: grid; gap: 16px; }
+.estudo { display: grid; gap: 14px; }
+.estudo-topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.estudo-topo p { margin: 2px 0 0; }
+.estudo-quadros { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.estudo-quadros img { height: 150px; border-radius: 10px; background: var(--tinta-2); flex: none; }
+.estudo-gancho { margin: 0; font-size: 17px; color: var(--marfim); }
+.estudo h3 { margin: 4px 0 0; font-size: 15px; }
+.estudo-receita { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--marfim-2); line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .progresso.fase-edicao i { animation: none; } }

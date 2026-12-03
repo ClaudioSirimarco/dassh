@@ -319,6 +319,7 @@ const ROTAS = {
   envios: { titulo: "Envios", icone: "envios", ver: verEnvios },
   leads: { titulo: "Leads", icone: "leads", ver: verLeads },
   inteligencia: { titulo: "Inteligência", icone: "intel", ver: verInteligencia },
+  referencias: { titulo: "Referências", icone: "busca", ver: verReferencias },
   metricas: { titulo: "Métricas", icone: "grafico", ver: verMetricas },
   receita: { titulo: "Receita", icone: "receita", ver: verReceita },
   canais: { titulo: "Canais", icone: "canais", ver: verCanais },
@@ -342,7 +343,7 @@ function casca() {
   return `<div class="casca">
     <aside class="lateral" aria-label="Navegação">
       <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
+      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
       <div class="lateral-pe"><span class="avatar">${esc(sigla(eu.nome))}</span><div class="quem"><b>${esc(eu.nome)}</b><span>${esc(eu.papel)}</span></div>
         <button class="botao fantasma peq" data-acao="sair" title="Sair">${ic("sair")}<span class="sr">Sair</span></button></div>
     </aside>
@@ -697,6 +698,56 @@ function agendarEnvios(tela, d) {
 
 // ------------------------------------------------------------------ INTELIGÊNCIA: o que funciona, o que o motor fará, ideias da IA
 const barraIndice = (v, max) => `<span class="barra-ind"><i style="width:${Math.max(3, Math.min(100, (v / (max || 1)) * 100)).toFixed(0)}%"></i></span>`;
+// ------------------------------------------------------------------ REFERÊNCIAS: "quero vídeos desse jeito"
+async function verReferencias(tela) {
+  tela.innerHTML = esqueleto(4, 80);
+  const d = await api("/api/dassh/estudos");
+  const quadro = (e, q) => `<img loading="lazy" alt="" src="/api/dassh/estudos/${esc(e.id)}/quadro/${esc(q)}">`;
+  const card = (e) => {
+    const m = e.medidas || {}, f = e.fonte || {};
+    return `<article class="painel pad estudo">
+      <div class="estudo-topo"><div><b>${esc(f.titulo || e.url)}</b><p class="mudo peq">${esc(f.autor || "")} · ${esc(f.plataforma || "")}${f.views ? ` · ${curto(f.views)} views` : ""}${f.likes ? ` · ${curto(f.likes)} curtidas` : ""} · <a href="${esc(e.url)}" target="_blank" rel="noopener">abrir original</a></p></div>
+        <span class="mudo peq">${quando(e.criado_em)}</span></div>
+      <dl class="kpis kpis-5"><div><dt>Duração</dt><dd>${num(Math.round(m.duracao_s || 0))} s</dd></div>
+        <div><dt>Cortes por minuto</dt><dd>${num(m.cortes_por_min)}</dd>${m.cortes ? `<span class="mudo peq">um a cada ${num(m.plano_medio_s)} s</span>` : `<span class="mudo peq">plano único</span>`}</div>
+        <div><dt>1ª mudança de imagem</dt><dd>${m.primeiro_corte_s === null || m.primeiro_corte_s === undefined ? "—" : num(m.primeiro_corte_s) + " s"}</dd></div>
+        <div><dt>Velocidade da fala</dt><dd>${m.palavras_por_min ? num(m.palavras_por_min) : "—"}</dd><span class="mudo peq">palavras por minuto</span></div>
+        <div><dt>Tempo com fala</dt><dd>${m.fala_pct === null || m.fala_pct === undefined ? "—" : pct(m.fala_pct)}</dd></div></dl>
+      ${(e.quadros || []).length ? `<div class="estudo-quadros">${e.quadros.map((q) => quadro(e, q)).join("")}</div><p class="mudo peq">Primeiro quadro e as primeiras trocas de cena.</p>` : ""}
+      ${e.gancho ? `<p class="estudo-gancho"><span class="mudo peq">Gancho, primeiros 3 s</span><br>“${esc(e.gancho)}”</p>` : ""}
+      <h3>Receita para fazer igual</h3><ol class="estudo-receita">${(e.receita || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ol>
+      <div class="linha-acoes"><button class="botao primario" data-acao="novo-post">${ic("envios")}Gravei o meu: enviar para editar</button></div></article>`;
+  };
+  tela.innerHTML = `<div class="secao-topo"><h2>Quero vídeos desse jeito</h2><p>Cole o link de um Reel, Short, TikTok ou vídeo do YouTube que você admira. O seu servidor mede o ritmo, os cortes, a fala e o gancho, e devolve a receita para você gravar igual.</p></div>
+    <form class="painel pad linha-acoes" id="form-estudo" style="flex-wrap:nowrap"><input class="entrada" id="estudo-url" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/…" required style="flex:1">
+      <button class="botao primario" type="submit">${ic("busca")}Estudar</button></form>
+    <div id="estudos-andamento"></div>
+    <div class="lista-estudos secao">${(d.estudos || []).map(card).join("") || vazio("busca", "Nenhum estudo ainda", "O primeiro leva de 1 a 3 minutos: o servidor baixa, mede e transcreve.")}</div>`;
+  if (WEB) tela.querySelectorAll(".estudo-quadros img").forEach((img) => midiaPeloAgente(img, "src", img.getAttribute("src")));
+  const andamento = $("#estudos-andamento");
+  const FASES = { fila: "na fila", baixando: "baixando o vídeo", "medindo cortes": "medindo os cortes", transcrevendo: "transcrevendo a fala", analisando: "montando a receita" };
+  const acompanhar = (jid, url) => {
+    const id = "est-" + jid;
+    andamento.insertAdjacentHTML("beforeend", `<div class="painel pad secao" id="${id}"><b>Estudando</b> <span class="mudo peq">${esc(url)}</span>
+      <div class="progresso grande fase-edicao"><i style="width:3%"></i></div><span class="mudo peq fase">na fila</span></div>`);
+    const caixa = $("#" + id);
+    const t = setInterval(async () => {
+      if (!caixa.isConnected) { clearInterval(t); return; }
+      let j; try { j = await apiRede(`/api/dassh/trabalho/${jid}`); } catch { return; }
+      caixa.querySelector("i").style.width = Math.max(3, j.pct || 0) + "%";
+      caixa.querySelector(".fase").textContent = FASES[j.fase] || j.fase;
+      if (j.fase === "erro") { clearInterval(t); caixa.querySelector(".fase").textContent = "Não deu: " + (j.erro || "erro"); caixa.querySelector(".progresso").classList.add("erro"); }
+      if (j.fase === "pronto") { clearInterval(t); invalidar(); toast("Estudo pronto."); verReferencias(tela); }
+    }, 3000);
+  };
+  (d.andamento || []).forEach((j) => acompanhar(j.id, j.url));
+  $("#form-estudo").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = $("#estudo-url").value.trim();
+    try { const r = await api("/api/dassh/estudos", { metodo: "POST", corpo: { url } }); $("#estudo-url").value = ""; acompanhar(r.job, url); }
+    catch (err) { toast(err.message, "erro"); }
+  });
+}
 async function verInteligencia(tela) {
   tela.innerHTML = esqueleto(6, 60);
   const lista = await api(`/api/dassh/inteligencia/${estado.escopo}`);
@@ -1425,6 +1476,10 @@ function abrirNovoPost(item = null) {
       <label class="campo"><span>Canal</span><select class="entrada" id="np-canal">${canais.map((c) => `<option value="${esc(c.id)}" ${c.id === pre ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
       <label class="campo"><span>Título</span><input class="entrada" id="np-titulo" maxlength="100" value="${esc(item?.titulo || "")}" placeholder="O que faz a pessoa parar de rolar?"></label>
       <label class="campo"><span>Descrição e hashtags</span><textarea class="entrada" id="np-desc" rows="3" maxlength="4900">${esc(item?.texto || "")}</textarea></label>
+      <label class="opcao-editor"><span class="chave"><input type="checkbox" id="np-editar"><i></i></span>
+        <span><b>Editar para mim</b><span class="mudo peq">Para vídeo cru, você falando: corta pausas e “hã”, põe legenda palavra por palavra, deixa vertical e acerta o volume.</span></span></label>
+      <label class="campo" id="np-ritmo-c" style="display:none"><span>Ritmo</span><select class="entrada" id="np-ritmo">
+        <option value="calmo">Calmo: deixa respiros</option><option value="normal" selected>Normal</option><option value="rapido">Rápido: estilo Reels acelerado</option></select></label>
       <p class="mudo peq">O vídeo vai direto para o seu servidor, por um link seguro temporário (não passa pela DASSH). Ele entra na Revisão; aprovado, cada rede publica no melhor horário.</p>
       <div id="np-prog" style="display:none"><div class="progresso grande"><i style="width:0%"></i></div><span class="mudo peq" id="np-fase">Na fila…</span></div>
       <div class="linha-acoes"><button class="botao primario" type="submit" id="np-enviar">Enviar para a Revisão</button></div>
@@ -1435,6 +1490,7 @@ function abrirNovoPost(item = null) {
   const mostrar = (f) => { arquivo = f || null; if (f) { previa.src = URL.createObjectURL(f); previa.style.display = ""; } };
   if (item?.video) { mostrar(item.video); $("#np-escolher").style.display = "none"; }
   $("#np-arquivo").addEventListener("change", (e) => mostrar(e.target.files?.[0]));
+  $("#np-editar").addEventListener("change", (e) => { $("#np-ritmo-c").style.display = e.target.checked ? "" : "none"; });
   $("#novo-post").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!arquivo) { toast("Escolha um vídeo primeiro.", "erro"); return; }
@@ -1449,7 +1505,8 @@ function abrirNovoPost(item = null) {
         if (r.url) base = r.url.replace(/\/+$/, ""); else await new Promise((ok) => setTimeout(ok, 2000));
       }
       if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
-      const cid = $("#np-canal").value, q = new URLSearchParams({ titulo: $("#np-titulo").value, descricao: $("#np-desc").value });
+      const cid = $("#np-canal").value, editar = $("#np-editar").checked;
+      const q = new URLSearchParams({ titulo: $("#np-titulo").value, descricao: $("#np-desc").value, ...(editar ? { editar: 1, ritmo: $("#np-ritmo").value } : {}) });
       const resp = await new Promise((ok, erro) => {
         const x = new XMLHttpRequest();
         x.open("POST", `${base}/api/dassh/compartilhar/${encodeURIComponent(cid)}?${q}`);
@@ -1463,6 +1520,22 @@ function abrirNovoPost(item = null) {
         x.onerror = () => erro(new Error("a conexão caiu durante o envio"));
         x.send(arquivo);
       });
+      if (resp.editando) {   // o servidor edita em segundo plano: acompanha as fases de verdade
+        const FASES = { fila: "Na fila do editor…", preparando: "Preparando…", transcrevendo: "Ouvindo e transcrevendo a fala…", "cortando pausas": "Cortando pausas e “hã”…",
+          legendando: "Criando a legenda palavra por palavra…", finalizando: "Montando o vídeo final (vertical, cor e volume)…" };
+        $("#np-prog .progresso").classList.add("fase-edicao");
+        for (;;) {
+          await new Promise((ok) => setTimeout(ok, 3000));
+          let j; try { j = await apiRede(`/api/dassh/trabalho/${resp.job}`); } catch { continue; }
+          if (j.fase === "erro") throw new Error(j.erro || "o editor não conseguiu terminar");
+          if (j.fase === "pronto" && j.chave) {
+            const r = j.relatorio || {};
+            toast(`Editado: ${r.antes_s}s → ${r.depois_s}s, ${r.cortes} cortes${r.legenda ? ", com legenda" : ""}. Está na Revisão.`);
+            break;
+          }
+          passo(FASES[j.fase] || j.fase, 5 + (j.pct || 0) * 0.94);
+        }
+      }
       passo("Pronto: está na Revisão.", 100); $("#np-prog .progresso").classList.add("ok");
       toast(`Recebido: ${resp.titulos?.[0] || "novo post"}. Aprove na Revisão.`);
       setTimeout(() => { fecharFolha(); location.hash = "#/revisao"; }, 900);
@@ -1488,7 +1561,7 @@ async function abrirFolhaKit(cid) {
 }
 function abrirFolhaMais() {
   fecharFolha();
-  const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "canais", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
+  const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "referencias", "canais", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
   document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Mais telas">
     <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Mais</b>
     <div class="grade-mais">${outras.map((k) => `<a href="#/${k}" class="item-mais" ${r === k ? 'aria-current="page"' : ""}>${ic(ROTAS[k].icone)}<span>${ROTAS[k].titulo}</span></a>`).join("")}</div></div>`);
@@ -1567,6 +1640,7 @@ document.addEventListener("click", async (e) => {
   const a = el.dataset.acao, tela = $("#tela");
   const acoes = {
     "novo-post": () => abrirNovoPost(),
+    "estudo-novo": () => document.querySelector("#estudo-url")?.focus(),
     reconectar: () => ocupado(el, async () => {
       try { await apiRede("/api/eu"); offline.marcar(false); invalidar(); toast("Servidor de volta. Tudo atualizado."); ir(true); }
       catch { toast("O servidor ainda não respondeu. Confira se o computador-servidor está ligado e com internet.", "erro"); }
