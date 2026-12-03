@@ -389,6 +389,7 @@ const ROTAS = {
   canais: { titulo: "Conexões", icone: "canais", ver: verCanais },
   cortes: { titulo: "Cortes", icone: "tesoura", ver: verCortes },
   gameplay: { titulo: "Gameplay", icone: "controle", ver: verGameplay },
+  edicoes: { titulo: "Edições", icone: "tesoura", ver: verEdicoes },
   motores: { titulo: "Motores", icone: "motores", ver: verMotores },
   avisos: { titulo: "Avisos", icone: "avisos", ver: verAvisos },
   ajustes: { titulo: "Ajustes", icone: "ajustes", ver: verAjustes },
@@ -396,7 +397,29 @@ const ROTAS = {
 const rotaAtual = () => (location.hash.replace(/^#\/?/, "").split("?")[0] || "");
 let saindo = null;   // limpeza da tela anterior (intervalos, atalhos)
 
+const ROTAS_GRAVADOR = ["gameplay", "edicoes"];
+function cascaGravador() {
+  const r = rotaAtual(), eu = estado.eu;
+  const link = (k) => `<a href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${ic(ROTAS[k].icone)}<span>${ROTAS[k].titulo}</span></a>`;
+  return `<div class="casca so-gravacao">
+    <aside class="lateral" aria-label="Navegação">
+      <a class="marca viva" href="#/gameplay">${simbolo()}<div><b>DASSH</b><small>GAMEPLAY</small></div></a>
+      <nav class="nav">${ROTAS_GRAVADOR.map(link).join("")}</nav>
+      <div class="lateral-pe"><span class="avatar">${esc(sigla(eu.nome))}</span><div class="quem"><b>${esc(eu.nome)}</b><span>só gravação</span></div>
+        <button class="botao fantasma peq" data-acao="sair" title="Sair">${ic("sair")}<span class="sr">Sair</span></button></div>
+    </aside>
+    <div class="principal">
+      <header class="topo"><h1 id="titulo">${esc(ROTAS[r]?.titulo || "")}</h1>
+        <div class="acoes-topo"><button class="botao fantasma peq" data-acao="tema" title="Trocar tema claro/escuro" aria-label="Trocar tema">${ic(document.documentElement.dataset.tema === "claro" ? "lua" : "sol")}</button>
+          <button class="botao fantasma peq so-celular" data-acao="sair" aria-label="Sair">${ic("sair")}</button>
+          <select id="escopo" class="entrada" hidden aria-hidden="true"><option value="${esc(estado.escopo)}"></option></select></div></header>
+      <main class="conteudo" id="tela"></main>
+    </div>
+    <nav class="abas" aria-label="Navegação"><span class="gota" aria-hidden="true"></span>${ROTAS_GRAVADOR.map(link).join("")}</nav>
+  </div>`;
+}
 function casca() {
+  if (estado.eu?.papel === "gravador") return cascaGravador();
   const r = rotaAtual();
   const badge = (k) => {
     const v = k === "revisao" ? estado.pulso?.total?.producao : k === "leads" ? estado.pulso?.total?.lead : k === "envios" ? estado.pulso?.falhas_envio : null;
@@ -408,7 +431,7 @@ function casca() {
   return `<div class="casca">
     <aside class="lateral" aria-label="Navegação">
       <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "gameplay", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
+      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "gameplay", "edicoes", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
       <div class="lateral-pe"><span class="avatar">${esc(sigla(eu.nome))}</span><div class="quem"><b>${esc(eu.nome)}</b><span>${esc(eu.papel)}</span></div>
         <button class="botao fantasma peq" data-acao="sair" title="Sair">${ic("sair")}<span class="sr">Sair</span></button></div>
     </aside>
@@ -438,6 +461,7 @@ function casca() {
 async function ir(forcar = false) {
   if (!estado.eu) return;
   if (document.querySelector(".folha")) fecharFolha();   // trocou de tela: a folha aberta (Mais/Canal) fecha sozinha
+  if (estado.eu.papel === "gravador" && !ROTAS_GRAVADOR.includes(rotaAtual())) { location.replace("#/gameplay"); return; }   // o hashchange redesenha
   const r = rotaAtual();
   const rota = ROTAS[r] || ROTAS[""];
   if (saindo) { try { saindo(); } catch {} saindo = null; }
@@ -1381,7 +1405,7 @@ async function verAjustes(tela) {
     <section>${admin ? `<div class="secao-topo"><h2>Pessoas</h2><p>Quem acessa e o que pode fazer.</p></div>
       <div class="painel pessoas">${usuarios.itens.map((p) => linhaPessoa(p, dono)).join("")}</div>
       <form class="painel pad lista-form secao" data-form="convite-pessoa"><b>Convidar pessoa</b><div class="grade-2"><label class="campo"><span>Nome</span><input class="entrada" name="nome" required minlength="2"></label>
-        <label class="campo"><span>O que ela pode fazer</span><select class="entrada" name="papel"><option value="editor">revisar e aprovar</option><option value="leitor">só ver</option><option value="admin">administrar (inclui convidar)</option></select></label></div>
+        <label class="campo"><span>O que ela pode fazer</span><select class="entrada" name="papel"><option value="editor">revisar e aprovar</option><option value="leitor">só ver</option><option value="gravador">só gravar gameplay (filho, tutor): não vê o resto do portal</option><option value="admin">administrar (inclui convidar)</option></select></label></div>
         ${escolherCanais([]).replace("nenhum marcado = todos", "marque ao menos um")}
         <div class="linha-acoes"><button class="botao" type="submit">Gerar convite</button><span class="mudo peq">A pessoa cria a própria senha pelo link (vale 24 h).</span></div><div id="convite-pessoa"></div></form>` : ""}
       <div class="secao-topo secao"><h2>Sua senha</h2></div>
@@ -1391,7 +1415,7 @@ async function verAjustes(tela) {
     </section></div>`;
 }
 
-const PAPEIS = { editor: "editor (revisa e aprova)", leitor: "leitura", admin: "administrador", dono: "dono" };
+const PAPEIS = { editor: "editor (revisa e aprova)", leitor: "leitura", gravador: "só gravação (gameplay)", admin: "administrador", dono: "dono" };
 function opcoesPapel(atual, dono) {
   return Object.entries(PAPEIS).filter(([k]) => k !== "dono" || dono).map(([k, v]) => `<option value="${k}" ${k === atual ? "selected" : ""}>${v}</option>`).join("");
 }
@@ -1682,6 +1706,36 @@ async function escolherOneDrive(clientId) {   // File Picker v8 (OneDrive pessoa
 }
 /* Gameplay (A9): grava a tela do jogo, a câmera e a voz direto no navegador do PC (Chrome/Edge), sem instalar nada.
    Os dois arquivos vão pelo envio comum (link rápido ou canal do app) e o servidor monta o vídeo completo + cortes verticais. */
+const FASE_LOTE = { enviando: "enviando", na_fila: "na fila", processando: "editando", pronto: "pronto na Revisão", erro: "falhou", abandonado: "não terminou de chegar" };
+async function verEdicoes(tela) {
+  tela.innerHTML = `<div class="secao-topo"><h2>Edições</h2><p>O que o Estúdio está editando agora e o que acabou de ficar pronto. Pode navegar à vontade: a edição continua no servidor.</p></div><div id="ed-lista">${esqueleto(4, 64)}</div>`;
+  const grav = estado.eu.papel === "gravador";
+  const linha = (l) => { const pct = Math.round(l.pct || 0), cn = (estado.canais.find((c) => c.id === l.canal) || {}).nome || l.canal;
+    const itens = (l.itens || []).map((it) => `<div class="ed-item" data-iid="${esc(it.id)}"><span>${esc(it.nome)}</span><span class="mudo peq" data-f>${esc(it.estado === "erro" ? "erro: " + (it.erro || "") : it.fase || it.estado)}</span><div class="progresso fina"><i data-b style="width:${Math.round(it.pct || 0)}%"></i></div></div>`).join("");
+    return `<div class="painel pad ed-lote" data-lid="${esc(l.id)}" data-estado="${esc(l.estado)}"><div class="ed-topo"><b>${esc(cn)}</b> <span class="selo" data-e>${esc(FASE_LOTE[l.estado] || l.estado)}</span>
+      <span class="mudo peq">${esc(l.modo)} · ${esc((l.criado_em || "").replace("T", " ").slice(0, 16))}</span>
+      ${l.estado === "pronto" && !grav ? `<a class="botao peq" href="#/revisao">Ver na Revisão</a>` : ""}</div>
+      <div class="progresso"><i data-pct style="width:${pct}%"></i></div><div class="ed-itens">${itens}</div></div>`; };
+  let assin = "";
+  const pintar = async () => {
+    const d = await api("/api/dassh/lotes"), box = $("#ed-lista"); if (!box) return false;
+    const lotes = (d.lotes || []).slice(0, 15), nova = lotes.map((l) => l.id + l.estado + (l.itens || []).length).join("|");
+    if (nova !== assin) { assin = nova;   // mudou a lista: redesenha; senão só mexe nas barras e fases (nada pisca)
+      box.innerHTML = lotes.length ? lotes.map(linha).join("") : vazio("tesoura", "Nada editando agora", grav ? "Grave um gameplay: a edição aparece aqui." : "Envie um vídeo ou grave um gameplay: a edição aparece aqui.");
+    } else for (const l of lotes) {
+      const el = box.querySelector(`[data-lid="${l.id}"]`); if (!el) continue;
+      $("[data-pct]", el).style.width = `${Math.round(l.pct || 0)}%`;
+      for (const it of l.itens || []) { const x = el.querySelector(`[data-iid="${it.id}"]`); if (!x) continue;
+        $("[data-f]", x).textContent = it.estado === "erro" ? "erro: " + (it.erro || "") : it.fase || it.estado; $("[data-b]", x).style.width = `${Math.round(it.pct || 0)}%`; }
+    }
+    return lotes.some((l) => ["enviando", "na_fila", "processando"].includes(l.estado));
+  };
+  let vivo = true, t = null;
+  const ciclo = async () => { let ativo = false; try { ativo = await pintar(); } catch (e) { if (!assin) $("#ed-lista").innerHTML = vazio("erro", "Não deu para carregar as edições", e.message, `<button class="botao" data-acao="tentar-de-novo">Tentar de novo</button>`); }
+    if (vivo) t = setTimeout(ciclo, ativo ? 3000 : 15000); };
+  saindo = () => { vivo = false; clearTimeout(t); };
+  ciclo();
+}
 async function verGameplay(tela) {
   const pode = !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder !== "undefined";
   tela.innerHTML = `<div id="gp-raiz"><div class="secao-topo"><h2>Gameplay</h2><p>Grave a tela do jogo, a sua câmera e a sua voz. O Estúdio monta o vídeo completo para o YouTube e corta os melhores momentos em vertical, com legenda, para Shorts, Reels e TikTok. Tudo vai para a Revisão.</p></div>
@@ -1689,6 +1743,8 @@ async function verGameplay(tela) {
       <div class="gp-palco"><video id="gp-tela" muted playsinline autoplay></video><video id="gp-cam" muted playsinline autoplay hidden></video>
         <div class="gp-vazio" id="gp-vazio">${ic("controle")}<span>Escolha a janela do jogo para começar</span></div></div>
       <div class="gp-opcoes">
+        ${estado.canais.length > 1 ? `<label class="campo gp-canal"><span>Canal</span><select class="entrada" id="gp-canal">${estado.canais.map((c) => `<option value="${esc(c.id)}" ${estado.escopo === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>` : ""}
+        <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-ao-vivo" checked><i></i></span><span><b>Enviar enquanto grava</b><small>A cada 8 MB a gravação já sobe para o Estúdio. Ao parar, falta só o finalzinho, mesmo em gravação de 1 hora</small></span></label>
         <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-cam" checked><i></i></span><span><b>Câmera</b><small>Aparece no canto do vídeo e em cima nos cortes</small></span></label>
         <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-mic" checked><i></i></span><span><b>Microfone</b><small>A sua voz por cima do som do jogo</small></span></label>
       </div>
@@ -1697,15 +1753,16 @@ async function verGameplay(tela) {
         <button class="botao primario" type="button" data-gp="gravar" disabled>${ic("play")} Gravar</button>
         <span class="gp-tempo mudo" id="gp-tempo" aria-live="polite"></span>
       </div>
+      <div class="gp-envio" id="gp-envio" hidden><div class="progresso"><i></i></div><span class="mudo peq" id="gp-envio-txt"></span></div>
       <p class="mudo peq">Dica: na janela de escolha, marque <b>“Compartilhar áudio”</b> para gravar o som do jogo. A gravação fica no seu PC até você enviar.</p>
     </div>` : `<div class="painel pad"><b>Gravar aqui só funciona no computador</b><p class="mudo">No celular o navegador não deixa gravar a tela. Use a gravação de tela do próprio aparelho (ou o OBS no PC) e envie o arquivo abaixo: o Estúdio faz o resto.</p></div>`}
     <div class="painel pad gp-arquivo"><b>Já tem a gravação?</b><p class="mudo peq">Do OBS, do console ou do celular. Se a câmera foi gravada num arquivo separado, escolha os dois (a tela primeiro).</p>
       <button class="botao" type="button" data-gp="arquivo">Enviar gravação pronta</button></div></div>`;
   $("#gp-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gp]"); if (b) acaoGameplay(b.dataset.gp, b); });
-  saindo = () => gp.parar(true);
+  saindo = () => { if (gp.recs.length) gp.terminar(); else gp.parar(true); };   // saiu da tela gravando: não perde a gravação
 }
 const gp = {
-  tela: null, cam: null, recs: [], partes: [[], []], t0: 0, relogio: null,
+  tela: null, cam: null, recs: [], partes: [[], []], t0: 0, relogio: null, vivo: null,
   async escolher() {
     this.parar(true);
     try {
@@ -1727,22 +1784,39 @@ const gp = {
     const m = this.tipo(); this.partes = [[], []];
     const fontes = [this.tela, this.cam].filter(Boolean);
     this.recs = fontes.map((s, i) => { const r = new MediaRecorder(s, { mimeType: m, videoBitsPerSecond: i === 0 ? 5_000_000 : 1_500_000 });
-      r.ondataavailable = (e) => { if (e.data.size) this.partes[i].push(e.data); }; return r; });
+      r.ondataavailable = (e) => { if (e.data.size) { this.partes[i].push(e.data); this.vivo?.add(i, e.data); } }; return r; });
+    const ext = m.includes("mp4") ? "mp4" : "webm", quando = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    this.nomes = fontes.map((_, i) => `gameplay-${quando}-${i === 0 ? "tela" : "camera"}.${ext}`);
+    const cid = $("#gp-canal")?.value || (estado.escopo !== "todos" && estado.canais.some((c) => c.id === estado.escopo) ? estado.escopo : estado.canais[0]?.id);
+    this.vivo = $("#gp-ao-vivo")?.checked && cid ? envioVivo(cid, this.nomes) : null;
     this.recs.forEach((r) => r.start(2000));   // juntos: tela e câmera começam no mesmo instante (o servidor alinha pelo início)
     this.t0 = Date.now();
     const b = $('[data-gp="gravar"]'); b.innerHTML = "■ Parar e enviar"; b.dataset.gp = "parar";
     $('[data-gp="tela"]').disabled = true;
     this.relogio = setInterval(() => { const s = Math.round((Date.now() - this.t0) / 1000), mb = this.partes.flat().reduce((x, p) => x + p.size, 0) / 1048576;
-      const el = $("#gp-tempo"); if (el) el.textContent = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${mb.toFixed(0)} MB`; }, 1000);
+      const el = $("#gp-tempo"); if (el) el.textContent = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${mb.toFixed(0)} MB`;
+      if (this.vivo) this.vivo.pintar(mb * 1048576); }, 1000);
   },
   async terminar() {
     clearInterval(this.relogio);
     await Promise.all(this.recs.map((r) => new Promise((ok) => { if (r.state === "inactive") return ok(); r.onstop = ok; r.stop(); })));
-    const ext = (this.recs[0]?.mimeType || "").includes("mp4") ? "mp4" : "webm", quando = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-    const arqs = this.partes.filter((p) => p.length).map((p, i) => new File(p, `gameplay-${quando}-${i === 0 ? "tela" : "camera"}.${ext}`, { type: p[0].type || "video/webm" }));
+    const arqs = this.partes.map((p, i) => p.length ? new File(p, this.nomes[i], { type: p[0].type || "video/webm" }) : null).filter(Boolean);
+    const vivo = this.vivo; this.vivo = null;
     this.parar(true);
     if (!arqs.length) { toast("A gravação ficou vazia.", "erro"); return; }
+    if (vivo && arqs.length === this.nomes.length) {
+      try { const lote = await vivo.finalizar(); this.reiniciarTela(); acompanhar.add(lote.id, vivo.canalNome);
+        toast("Recebido! O Estúdio já está editando: acompanhe em Edições."); return; }
+      catch (err) { diag("gp-vivo-falhou", err.message); toast(`O envio durante a gravação falhou (${err.message}). A gravação está salva aqui: envie pela tela a seguir.`, "erro"); }
+    }
+    this.reiniciarTela();
     abrirNovoPost({ gameplay: true, arquivos: arqs });
+  },
+  reiniciarTela() {
+    const b = $('[data-gp="parar"]'); if (b) { b.innerHTML = `${ic("play")} Gravar`; b.dataset.gp = "gravar"; b.disabled = true; }
+    const t = $('[data-gp="tela"]'); if (t) t.disabled = false;
+    const v = $("#gp-vazio"); if (v) v.hidden = false;
+    const e = $("#gp-envio"); if (e) e.hidden = true;
   },
   parar(soltar) {
     clearInterval(this.relogio);
@@ -1750,11 +1824,141 @@ const gp = {
     if (soltar) { [this.tela, this.cam].forEach((s) => s?.getTracks().forEach((k) => k.stop())); this.tela = this.cam = null; }
   },
 };
+/* Envio durante a gravação: o MediaRecorder entrega pedacinhos a cada 2 s; a cada 8 MB acumulados uma parte cheia sobe
+   (2 no ar, com nova tentativa sem perder nada). Ao parar: informa o tamanho final, sobe a sobra e fecha o lote. */
+function envioVivo(cid, nomes) {
+  const P = 8 * 1024 * 1024, canalNome = (estado.canais.find((c) => c.id === cid) || {}).nome || "";
+  const s = { lote: null, base: null, fila: [], pend: nomes.map(() => []), pendB: nomes.map(() => 0), n: nomes.map(() => 0), subiu: 0, ativo: 0, falhou: null };
+  const txt = (m) => { const e = $("#gp-envio-txt"); if (e) e.textContent = m; };
+  const pronto = (async () => {
+    s.base = await abrirBaseEnvio((m) => txt(m));
+    s.lote = await rede(s.base, "POST", `/api/dassh/lotes/${encodeURIComponent(cid)}`, { modo: "gameplay", editar: true, ao_vivo: true, titulo: "", descricao: "",
+      arquivos: nomes.map((nome) => ({ nome, tamanho: 0 })) });
+    if (s.lote.parte_bytes !== P) throw new Error("o servidor usa outro tamanho de parte");
+    diag("gp-vivo-lote", s.lote.id); bomba();
+  })();
+  pronto.catch((e) => { s.falhou = e; diag("gp-vivo-sem-lote", e.message); });
+  async function subir(t) {
+    const it = s.lote.itens[t.i];
+    for (let tent = 0; ; tent++) {
+      try {
+        if (!navigator.onLine) await new Promise((ok) => addEventListener("online", ok, { once: true }));
+        await enviarParte(s.base, `/api/dassh/lotes/${s.lote.id}/itens/${it.id}/partes/${t.n}`, t.blob, () => {});
+        s.subiu += t.blob.size; return;
+      } catch (err) {
+        if (err.status && err.status < 500 && err.status !== 408 && err.status !== 429) { s.falhou = err; throw err; }
+        if (!err.status && tent >= 1 && relay.canal && s.base !== PELO_APP) { s.base = PELO_APP; diag("envio-pelo-app", "gravação ao vivo"); continue; }
+        await espera(Math.min(30000, 1000 * 2 ** Math.min(tent, 5)));   // nunca desiste no meio da gravação: o vídeo está guardado
+      }
+    }
+  }
+  function bomba() {
+    while (s.lote && !s.falhou && s.ativo < 2 && s.fila.length) {
+      const t = s.fila.shift(); s.ativo++;
+      subir(t).catch(() => {}).finally(() => { s.ativo--; bomba(); });
+    }
+  }
+  function corta(i) {
+    while (s.pendB[i] >= P) {
+      const b = new Blob(s.pend[i]), resto = b.slice(P);
+      s.fila.push({ i, n: s.n[i]++, blob: b.slice(0, P) }); s.pend[i] = [resto]; s.pendB[i] = resto.size;
+    }
+    bomba();
+  }
+  const esvaziar = async () => { while ((s.fila.length || s.ativo) && !s.falhou) await espera(300); if (s.falhou) throw s.falhou; };
+  return {
+    canalNome,
+    add(i, blob) { s.pend[i].push(blob); s.pendB[i] += blob.size; corta(i); },
+    pintar(gravado) {
+      const e = $("#gp-envio"); if (!e) return; e.hidden = false;
+      $(".progresso i", e).style.width = `${gravado ? Math.min(100, s.subiu * 100 / gravado) : 0}%`;
+      txt(s.falhou ? `Envio parado: ${s.falhou.message}. A gravação continua salva aqui.` : !s.lote ? "Preparando o envio…"
+        : `Já no Estúdio: ${(s.subiu / 1048576).toFixed(0)} de ${(gravado / 1048576).toFixed(0)} MB${s.base === PELO_APP ? " (pelo canal seguro do app)" : ""}`);
+    },
+    async finalizar() {
+      txt("Enviando o finalzinho…");
+      await pronto; if (s.falhou) throw s.falhou;
+      for (let i = 0; i < nomes.length; i++) {
+        const resto = new Blob(s.pend[i]), total = s.n[i] * P + resto.size;
+        if (total < 1000) throw new Error("a gravação ficou vazia");
+        await rede(s.base, "POST", `/api/dassh/lotes/${s.lote.id}/itens/${s.lote.itens[i].id}/tamanho`, { tamanho: total });
+        if (resto.size) s.fila.push({ i, n: s.n[i]++, blob: resto });
+        s.pend[i] = []; s.pendB[i] = 0;
+      }
+      bomba(); await esvaziar();
+      txt("Conferindo…");
+      return rede(s.base, "POST", `/api/dassh/lotes/${s.lote.id}/fechar`);
+    },
+  };
+}
 function acaoGameplay(qual, b) {
   if (qual === "tela") gp.escolher();
   else if (qual === "gravar") gp.gravar();
   else if (qual === "parar") { b.disabled = true; gp.terminar(); }
   else if (qual === "arquivo") abrirNovoPost({ gameplay: true });
+}
+/* Transporte do envio (Novo post e gravação de gameplay ao vivo): link rápido (túnel) com plano B pelo canal cifrado do app. */
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const PELO_APP = "pelo-app";   // plano B: o vídeo vai em pedaços pelo canal cifrado do app (quando o link rápido não abre)
+const PEDACO = 192 * 1024;
+const b64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+async function parteVidaApp(caminho, parte, aoAndar) {
+  const n = Math.max(1, Math.ceil(parte.size / PEDACO)); let feitos = 0, prox = 0;
+  const um = async (k) => {
+    for (let tent = 0; ; tent++) {
+      try { await api(`${caminho}/pedacos/${k}`, { metodo: "POST", corpo: { b64: b64(await parte.slice(k * PEDACO, (k + 1) * PEDACO).arrayBuffer()) } }); break; }
+      catch (err) { if (err.status && err.status < 500 && err.status !== 408 && err.status !== 429) throw err; if (tent >= 5) throw err; await espera(1000 * 2 ** tent); }
+    }
+    feitos++; aoAndar(Math.min(parte.size, feitos * PEDACO));
+  };
+  const trab = async () => { while (prox < n) await um(prox++); };
+  await Promise.all([trab(), trab(), trab(), trab()]);   // 4 pedaços no ar
+  for (let volta = 0; volta < 3; volta++) {
+    const r = await api(`${caminho}/fim`, { metodo: "POST" });
+    if (!r.faltam?.length) return r;
+    for (const k of r.faltam) await um(k);
+  }
+  throw new Error("alguns pedaços não chegaram; toque em Enviar de novo para continuar");
+}
+async function rede(base, metodo, caminho, corpo, json = true) {
+  if (base === PELO_APP) return api(caminho, { metodo, corpo });
+  const h = { "x-estudio": "1" }, tok = localStorage.getItem("dassh-token");
+  if (tok && WEB) h.authorization = `Bearer ${tok}`;
+  if (json && corpo !== undefined) h["content-type"] = "application/json";
+  const r = await fetch(base + caminho, { method: metodo, headers: h, body: json && corpo !== undefined ? JSON.stringify(corpo) : corpo, credentials: WEB ? "omit" : "same-origin" });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error(j.detail || j.erro || `erro ${r.status}`); e.status = r.status; throw e; }
+  return j;
+}
+
+function enviarParte(base, caminho, parte, aoAndar) {   // XHR: o navegador conta os bytes de cada parte enquanto sobem
+  if (base === PELO_APP) return parteVidaApp(caminho, parte, aoAndar);
+  return new Promise((ok, erro) => {
+    const x = new XMLHttpRequest(), tok = localStorage.getItem("dassh-token");
+    x.open("PUT", base + caminho);
+    x.setRequestHeader("x-estudio", "1");
+    if (tok && WEB) x.setRequestHeader("authorization", `Bearer ${tok}`);
+    x.timeout = 180000;
+    x.upload.onprogress = (ev) => aoAndar(ev.loaded);
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {}
+      if (x.status >= 200 && x.status < 300) ok(j); else { const e = new Error(j.detail || j.erro || `erro ${x.status}`); e.status = x.status; erro(e); } };
+    x.onerror = x.ontimeout = () => { aoAndar(0); erro(new Error("a conexão caiu")); };
+    x.send(parte);
+  });
+}
+async function abrirBaseEnvio(passo) {   // devolve a base do envio: "" (no PC), a URL do link rápido ou PELO_APP
+  let base = WEB ? null : "";
+  for (let i = 0; WEB && i < 90 && base === null; i++) {
+    if (relay.canal && i >= 8) { base = PELO_APP; diag("envio-pelo-app", "link rápido não abriu em ~20 s"); break; }   // a Cloudflare grátis falha às vezes (03/12): não deixa a pessoa esperando   // a 1ª abertura do link leva ~20 s (o servidor só entrega quando já responde)
+    const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
+    if (i === 0 || r.url || r.estado === "erro") diag("envio-preparar", `${i} ${r.estado || ""} ${r.url ? "url" : ""} ${r.motivo || ""}`);
+    if (r.url) base = r.url.replace(/\/+$/, "");
+    else if (r.estado === "erro" && i > 0) { if (relay.canal) { base = PELO_APP; break; } throw new Error(r.motivo || "o link seguro não abriu; tente de novo"); }
+    else if (r.motivo) { passo(r.motivo, 1); await espera(2000); }
+    else { passo(i < 3 ? "Abrindo o link seguro com o seu servidor…" : `Abrindo o link seguro (a primeira vez leva uns 20 s)… ${i * 2} s`, 1); await espera(2000); }
+  }
+  if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
+  return base;
 }
 function abrirNovoPost(item = null) {
   fecharFolha();
@@ -1855,54 +2059,6 @@ function abrirNovoPost(item = null) {
   const linha = (i) => lista.querySelector(`.np-item[data-i="${i}"]`);
   const itemPasso = (i, txt, pct, cls) => { const l = linha(i); if (!l) return; if (txt) $("[data-fase]", l).textContent = txt;
     if (pct !== undefined) $("[data-barra]", l).style.width = pct + "%"; if (cls) l.dataset.estado = cls; };
-  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const PELO_APP = "pelo-app";   // plano B: o vídeo vai em pedaços pelo canal cifrado do app (quando o link rápido não abre)
-  const PEDACO = 192 * 1024;
-  const b64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  async function parteVidaApp(caminho, parte, aoAndar) {
-    const n = Math.max(1, Math.ceil(parte.size / PEDACO)); let feitos = 0, prox = 0;
-    const um = async (k) => {
-      for (let tent = 0; ; tent++) {
-        try { await api(`${caminho}/pedacos/${k}`, { metodo: "POST", corpo: { b64: b64(await parte.slice(k * PEDACO, (k + 1) * PEDACO).arrayBuffer()) } }); break; }
-        catch (err) { if (err.status && err.status < 500 && err.status !== 408 && err.status !== 429) throw err; if (tent >= 5) throw err; await espera(1000 * 2 ** tent); }
-      }
-      feitos++; aoAndar(Math.min(parte.size, feitos * PEDACO));
-    };
-    const trab = async () => { while (prox < n) await um(prox++); };
-    await Promise.all([trab(), trab(), trab(), trab()]);   // 4 pedaços no ar
-    for (let volta = 0; volta < 3; volta++) {
-      const r = await api(`${caminho}/fim`, { metodo: "POST" });
-      if (!r.faltam?.length) return r;
-      for (const k of r.faltam) await um(k);
-    }
-    throw new Error("alguns pedaços não chegaram; toque em Enviar de novo para continuar");
-  }
-  async function rede(base, metodo, caminho, corpo, json = true) {
-    if (base === PELO_APP) return api(caminho, { metodo, corpo });
-    const h = { "x-estudio": "1" }, tok = localStorage.getItem("dassh-token");
-    if (tok && WEB) h.authorization = `Bearer ${tok}`;
-    if (json && corpo !== undefined) h["content-type"] = "application/json";
-    const r = await fetch(base + caminho, { method: metodo, headers: h, body: json && corpo !== undefined ? JSON.stringify(corpo) : corpo, credentials: WEB ? "omit" : "same-origin" });
-    let j = {}; try { j = await r.json(); } catch {}
-    if (!r.ok) { const e = new Error(j.detail || j.erro || `erro ${r.status}`); e.status = r.status; throw e; }
-    return j;
-  }
-
-  function enviarParte(base, caminho, parte, aoAndar) {   // XHR: o navegador conta os bytes de cada parte enquanto sobem
-    if (base === PELO_APP) return parteVidaApp(caminho, parte, aoAndar);
-    return new Promise((ok, erro) => {
-      const x = new XMLHttpRequest(), tok = localStorage.getItem("dassh-token");
-      x.open("PUT", base + caminho);
-      x.setRequestHeader("x-estudio", "1");
-      if (tok && WEB) x.setRequestHeader("authorization", `Bearer ${tok}`);
-      x.timeout = 180000;
-      x.upload.onprogress = (ev) => aoAndar(ev.loaded);
-      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {}
-        if (x.status >= 200 && x.status < 300) ok(j); else { const e = new Error(j.detail || j.erro || `erro ${x.status}`); e.status = x.status; erro(e); } };
-      x.onerror = x.ontimeout = () => { aoAndar(0); erro(new Error("a conexão caiu")); };
-      x.send(parte);
-    });
-  }
 
   async function teimoso(fn, rotulo) {   // queda de rede (não erro do servidor): espera e tenta de novo, até ~3 min
     for (let tent = 0; ; tent++) {
@@ -1923,17 +2079,7 @@ function abrirNovoPost(item = null) {
       passo("Preparando o link seguro…", 1);
       $("#np-prog").scrollIntoView({ block: "center", behavior: "smooth" });   // a barra fica abaixo do botão: sem isto parecia que "nada acontece"
       diag("envio-inicio", `${arquivos.length} arq, ${arquivos.reduce((s, f) => s + (f.size || 0), 0)} B, relay=${!!relay.canal}`);
-      let base = WEB ? null : "";
-      for (let i = 0; WEB && i < 90 && base === null; i++) {
-        if (relay.canal && i >= 8) { base = PELO_APP; diag("envio-pelo-app", "link rápido não abriu em ~20 s"); break; }   // a Cloudflare grátis falha às vezes (03/12): não deixa a pessoa esperando   // a 1ª abertura do link leva ~20 s (o servidor só entrega quando já responde)
-        const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
-        if (i === 0 || r.url || r.estado === "erro") diag("envio-preparar", `${i} ${r.estado || ""} ${r.url ? "url" : ""} ${r.motivo || ""}`);
-        if (r.url) base = r.url.replace(/\/+$/, "");
-        else if (r.estado === "erro" && i > 0) { if (relay.canal) { base = PELO_APP; break; } throw new Error(r.motivo || "o link seguro não abriu; tente de novo"); }
-        else if (r.motivo) { passo(r.motivo, 1); await espera(2000); }
-        else { passo(i < 3 ? "Abrindo o link seguro com o seu servidor…" : `Abrindo o link seguro (a primeira vez leva uns 20 s)… ${i * 2} s`, 1); await espera(2000); }
-      }
-      if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
+      let base = await abrirBaseEnvio(passo);
       if (base === PELO_APP) passo("Enviando pelo canal seguro do app (o link rápido não abriu)…", 2);
       const cid = $("#np-canal").value, modo = item?.gameplay ? "gameplay" : arquivos.length > 1 ? $('input[name="np-modo"]:checked').value : "separados";
       const marca = "dassh-lote:" + [cid, modo, ...arquivos.map((f) => `${f.name}|${f.size}|${f.lastModified}`)].join("/");
@@ -2085,7 +2231,7 @@ const acompanhar = {   // edições em andamento (sobrevive a recarregar a pági
   set lista(v) { localStorage.setItem("dassh-editando", JSON.stringify(v.slice(-5))); },
   add(id, canal) { this.lista = [...this.lista.filter((x) => x.id !== id), { id, canal, t: Date.now() }]; this.rodar(); },
   el() { let e = $("#editando"); if (!e) { e = document.createElement("button"); e.id = "editando"; e.type = "button"; e.className = "editando";
-    e.addEventListener("click", () => { location.hash = "#/revisao"; }); document.body.append(e); } return e; },
+    e.addEventListener("click", () => { location.hash = "#/edicoes"; }); document.body.append(e); } return e; },
   _t: null,
   rodar() { clearTimeout(this._t); this.passo(); },
   async passo() {
@@ -2096,7 +2242,7 @@ const acompanhar = {   // edições em andamento (sobrevive a recarregar a pági
       try {
         const r = await api(`/api/dassh/lotes/${x.id}`);
         const it = (r.itens || [])[0] || {}, pct = Math.round(r.pct ?? it.pct ?? 0);
-        if (r.estado === "pronto") { linhas.push(`<b>✓ Pronto na Revisão</b> <span>${esc(x.canal)} · toque para ver</span>`); if (!x.fim) x.fim = Date.now(); if (Date.now() - x.fim < 60e3) ficam.push(x); continue; }
+        if (r.estado === "pronto") { linhas.push(`<b>✓ Pronto${estado.eu.papel === "gravador" ? "" : " na Revisão"}</b> <span>${esc(x.canal)} · toque para ver</span>`); if (!x.fim) x.fim = Date.now(); if (Date.now() - x.fim < 60e3) ficam.push(x); continue; }
         if (r.estado === "erro") { linhas.push(`<b>A edição falhou</b> <span>${esc(r.erro || it.erro || "")}</span>`); if (!x.fim) x.fim = Date.now(); if (Date.now() - x.fim < 120e3) ficam.push(x); continue; }
         linhas.push(`<b>Editando ${esc(x.canal)}</b> <span>${esc(r.estado === "na_fila" ? "na fila" : it.fase || "preparando")} · ${pct}%</span><i style="width:${pct}%"></i>`);
         ficam.push(x);
@@ -2558,6 +2704,11 @@ async function iniciar() {
   const pref = estado.eu.preferencias?.canal;
   await recarregarCanais();
   estado.escopo = pref && estado.canais.some((c) => c.id === pref) ? pref : "todos";
+  if (estado.eu.papel === "gravador") {   // acesso só de gravação (filho, tutor): abre direto no Gameplay, nada mais carrega
+    if (estado.canais.length === 1) estado.escopo = estado.canais[0].id;
+    if (!ROTAS_GRAVADOR.includes(rotaAtual())) history.replaceState(null, "", location.pathname + location.search + "#/gameplay");
+    ir(); return;
+  }
   carregarPulso().then(atualizarBadges).catch(() => {});
   const compartilhado = location.hash === "#compartilhado";   // veio do Compartilhar do celular (CapCut etc.)
   if (compartilhado) history.replaceState(null, "", location.pathname + location.search);
@@ -2566,6 +2717,7 @@ async function iniciar() {
   checkupDeEntrada();
   setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);
 }
+if (localStorage.getItem("dassh-teste") === "1") Object.assign(window, { envioVivo, estado });   // só nos testes de ponta a ponta
 iniciar();
 
 // Importar CSV do fluxo de caixa (lido no navegador; só o texto vai, cifrado, ao seu servidor)

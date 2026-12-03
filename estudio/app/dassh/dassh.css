@@ -819,3 +819,18 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .editando span { color: #aab4cc; font-size: 13px; }
 .editando i { position: absolute; left: 0; bottom: 0; height: 3px; background: #FFB020; transition: width .6s; }
 @media (min-width: 900px) { .editando { bottom: 24px; } }
+
+/* Gameplay ao vivo + tela Edições + acesso só de gravação (03/12) */
+.gp-canal { min-width: 220px; }
+.gp-envio { display: grid; gap: 6px; margin-top: 10px; }
+.ed-lote { display: grid; gap: 10px; margin-bottom: 12px; }
+.ed-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ed-topo .botao { margin-left: auto; }
+.ed-lote[data-estado="pronto"] [data-e] { background: rgba(52, 199, 89, .18); color: #34c759; }
+.ed-lote[data-estado="erro"] [data-e] { background: rgba(225, 29, 72, .18); color: #ff6b8a; }
+.ed-itens { display: grid; gap: 8px; }
+.ed-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; font-size: 14px; }
+.ed-item > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-item .progresso { grid-column: 1 / -1; }
+.progresso.fina { height: 4px; }
+.so-gravacao .lateral .nav a { font-size: 16px; }
