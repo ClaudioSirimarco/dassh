@@ -678,3 +678,6 @@ html { transition: background-color .25s var(--ease); }
 .folha { touch-action: pan-y; }
 button.link-agenda { width: 100%; background: transparent; border: 0; border-top: 1px solid var(--linha); color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 12px 0 0; }
 @media (min-width: 901px) { .folha { left: 50%; right: auto; width: min(560px, 92vw); transform: translate(-50%, 100%); } .folha-aberta .folha { transform: translate(-50%, 0); } }
+
+/* dica de atalhos só onde há teclado e ponteiro fino (02/12/2026) */
+@media (hover: none), (pointer: coarse) { .so-teclado { display: none; } }

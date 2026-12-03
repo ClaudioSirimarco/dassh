@@ -382,7 +382,7 @@ async function carregarListaRev() {
     $("#palco").innerHTML = "";
     return;
   }
-  lista.innerHTML = `<div class="mudo peq" style="padding:10px 14px">${d.total} esperando · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e publica</div>` +
+  lista.innerHTML = `<div class="mudo peq" style="padding:10px 14px">${d.total} esperando<span class="so-teclado"> · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e publica</span></div>` +
     d.itens.map((x) => `<button class="item-rev" role="option" data-acao="abrir-item" data-chave="${esc(x.chave)}" aria-selected="${rev.atual?.chave === x.chave}">
       <span class="mini">${x.rota === "cortes" ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : `<img loading="lazy" alt="" src="/midia/${esc(x.canal)}/aguardando/${esc(x.chave)}/thumb_1.jpg">`}</span>
       <span><b>${esc(x.titulo)}</b><span class="meta"><span class="chip-canal"><span class="canal-cor" ${corCanal(estado.canais.find((c) => c.id === x.canal)?.cor)}></span>${esc(x.nome)}</span>· ${esc(x.tipo)}</span></span></button>`).join("");
