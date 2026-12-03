@@ -740,3 +740,10 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .estudo h3 { margin: 4px 0 0; font-size: 15px; }
 .estudo-receita { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--marfim-2); line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .progresso.fase-edicao i { animation: none; } }
+
+.laudo { border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--linha)); border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--ok) 6%, transparent); }
+.laudo.ruim { border-color: color-mix(in srgb, var(--erro) 45%, var(--linha)); background: color-mix(in srgb, var(--erro) 6%, transparent); }
+.laudo summary { display: flex; gap: 8px; align-items: center; cursor: pointer; list-style: none; }
+.laudo summary svg { width: 18px; height: 18px; }
+.laudo-item { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; font-size: 13px; padding: 3px 0; }
+.laudo-item.ok > span:first-child { color: var(--ok); } .laudo-item.alerta > span:first-child { color: #FFB020; } .laudo-item.falha > span:first-child { color: var(--erro); }

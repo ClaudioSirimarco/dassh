@@ -481,6 +481,16 @@ async function carregarListaRev() {
   $$("#lista-rev img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
   abrirItem(rev.itens.find((x) => x.chave === rev.atual?.chave) || rev.itens[0]);
 }
+// O que o editor automático fez e a autoconferência dele: quem aprova vê que o vídeo foi checado
+function laudoEdicao(e) {
+  const l = e.laudo || {}, itens = l.itens || [], ok = itens.filter((i) => i.ok).length;
+  const feito = [`${num(e.antes_s)} s → ${num(e.depois_s)} s`, e.cortes ? `${e.cortes} cortes de pausa` : "", e.legenda ? "legenda palavra por palavra" : "",
+    e.rosto ? "enquadrado no rosto" : "", e.gancho ? "gancho animado" : "", e.encerramento ? "encerramento" : "", e.volume ? `volume ${e.volume}` : ""].filter(Boolean);
+  return `<details class="laudo ${l.aprovado === false ? "ruim" : ""}"><summary>${ic(l.aprovado === false ? "alerta" : "ok")}<b>Editado pelo Estúdio</b>
+      <span class="mudo peq">${itens.length ? `conferência ${ok} de ${itens.length} ✓` : ""}</span></summary>
+    <p class="peq" style="margin:8px 0">${esc(feito.join(" · "))}</p>
+    ${itens.map((i) => `<div class="laudo-item ${i.ok ? "ok" : i.alerta ? "alerta" : "falha"}"><span>${i.ok ? "✓" : i.alerta ? "!" : "✗"}</span><span>${esc(i.item)}</span><b class="num">${esc(i.valor)}</b></div>`).join("")}</details>`;
+}
 async function abrirItem(x) {
   if (!x) return;
   rev.atual = x;
@@ -503,6 +513,7 @@ async function abrirItem(x) {
       <div class="lista-form">
         <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo">${esc(x.tipo)}</span>${c.cta ? `<span class="selo ok" title="palavra do CTA">CTA ${esc(c.cta)}</span>` : ""}<span class="mudo peq">${quando(c.criado_em)}</span></div>
         ${c.parecido_com ? `<div class="aviso alerta"><span>${ic("alerta")}</span><div><b>Tema parecido com algo que o canal já tem</b> (${Math.round((c.parecido_com.similaridade || 0) * 100)}%):<br>“${esc(c.parecido_com.titulo)}”.<br><span class="peq">Se for o mesmo assunto, recuse com o motivo “repetido”; se for um ângulo novo, aprove normalmente.</span></div></div>` : ""}
+        ${c.edicao ? laudoEdicao(c.edicao) : ""}
         <fieldset class="opcoes-titulo" style="border:0;padding:0;margin:0"><legend class="campo" style="margin-bottom:8px"><span>Título</span></legend>
           ${(c.titulos || []).map((t, i) => `<label class="opcao"><input type="radio" name="titulo" value="${esc(t)}" ${i === 0 ? "checked" : ""}><span>${esc(t)}</span></label>`).join("")}
           <input class="entrada" id="titulo-livre" maxlength="100" placeholder="Ou escreva outro título"></fieldset>
