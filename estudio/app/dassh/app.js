@@ -1752,8 +1752,10 @@ async function verGravar(tela) {
     const m = tipo(), ext = m.includes("mp4") ? "mp4" : "webm", cid = cidGv();
     g.nome = `gravacao-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${ext}`; g.partes = [];
     g.vivo = cid ? envioVivo(cid, [g.nome], { modo: "separados", ia: !!$("#gv-ia")?.checked, ritmo: $("#gv-ritmo").value }) : null;
+    g.guarda = null; g.pendGuarda = [];
+    if (cid) guardado.iniciar(cid, [g.nome], { modo: "separados", ia: !!$("#gv-ia")?.checked, ritmo: $("#gv-ritmo").value }).then((x) => { g.guarda = x; (g.pendGuarda || []).forEach(([i, b]) => x?.add(i, b)); g.pendGuarda = null; });
     g.rec = new MediaRecorder(g.s, { mimeType: m, videoBitsPerSecond: 4_000_000 });
-    g.rec.ondataavailable = (e) => { if (e.data.size) { g.partes.push(e.data); g.vivo?.add(0, e.data); } };
+    g.rec.ondataavailable = (e) => { if (e.data.size) { g.partes.push(e.data); g.vivo?.add(0, e.data); if (g.guarda) g.guarda.add(0, e.data); else g.pendGuarda?.push([0, e.data]); } };
     g.rec.start(2000); g.t0 = Date.now(); $("#gv-rec").hidden = false;
     const b = $('[data-gv="gravar"]'); b.textContent = "■ Parar e enviar"; b.dataset.gv = "parar"; $('[data-gv="virar"]').hidden = true; $('[data-gv="abrir"]').disabled = true;
     g.rel = setInterval(() => { const s = Math.round((Date.now() - g.t0) / 1000), b2 = g.partes.reduce((x, p) => x + p.size, 0);
@@ -1762,13 +1764,14 @@ async function verGravar(tela) {
   const parar = async () => {
     clearInterval(g.rel);
     await new Promise((ok) => { if (!g.rec || g.rec.state === "inactive") return ok(); g.rec.onstop = ok; g.rec.stop(); });
-    const arq = g.partes.length ? new File(g.partes, g.nome, { type: g.partes[0].type || "video/webm" }) : null, vivo = g.vivo; g.vivo = null;
+    const arq = g.partes.length ? new File(g.partes, g.nome, { type: g.partes[0].type || "video/webm" }) : null, vivo = g.vivo, guarda = g.guarda; g.vivo = null; g.guarda = null;
     soltar(); $("#gv-rec").hidden = true;
-    if (!arq) { toast("A gravação ficou vazia.", "erro"); ir(true); return; }
+    if (!arq) { toast("A gravação ficou vazia.", "erro"); guarda?.fim(true); ir(true); return; }
     if (vivo) {
-      try { const lote = await vivo.finalizar(); acompanhar.add(lote.id, vivo.canalNome); toast("Recebido! O robô já está editando: acompanhe em Edições."); location.hash = "#/edicoes"; return; }
-      catch (err) { diag("gv-vivo-falhou", err.message); toast(`O envio durante a gravação falhou (${err.message}). O vídeo está salvo aqui: envie pela tela a seguir.`, "erro"); }
+      try { const lote = await vivo.finalizar(); acompanhar.add(lote.id, vivo.canalNome); guarda?.fim(true); toast("Recebido! O robô já está editando: acompanhe em Edições."); location.hash = "#/edicoes"; return; }
+      catch (err) { diag("gv-vivo-falhou", err.message); }
     }
+    if (guarda) { await guarda.fim(false); toast("Gravação guardada neste computador. Assim que o Estúdio estiver ligado, ela sobe sozinha (é só abrir o portal)."); ir(true); return; }
     abrirNovoPost({ video: arq, editar: true, ia: !!$("#gv-ia")?.checked });
   };
   $("#gv-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gv]"); if (!b) return;
@@ -1910,11 +1913,14 @@ const gp = {
     const m = this.tipo(); this.partes = [[], [], []];
     const fontes = [this.tela, this.cam, this.cam && this.cam2].filter(Boolean);
     this.recs = fontes.map((s, i) => { const r = new MediaRecorder(s, { mimeType: s.getAudioTracks().length ? m : m.replace(/,opus/, ""), videoBitsPerSecond: i === 0 ? 5_000_000 : 1_500_000 });
-      r.ondataavailable = (e) => { if (e.data.size) { this.partes[i].push(e.data); this.vivo?.add(i, e.data); } }; return r; });
+      r.ondataavailable = (e) => { if (e.data.size) { this.partes[i].push(e.data); this.vivo?.add(i, e.data); if (this.guarda) this.guarda.add(i, e.data); else this.pendGuarda?.push([i, e.data]); } }; return r; });
     const ext = m.includes("mp4") ? "mp4" : "webm", quando = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
     this.nomes = fontes.map((_, i) => `gameplay-${quando}-${["tela", "camera", "camera2"][i]}.${ext}`);
     const cid = gpCanal(); this.ia = !!$("#gp-ia")?.checked;
     this.vivo = $("#gp-ao-vivo")?.checked && cid ? envioVivo(cid, this.nomes, { modo: "gameplay", ia: this.ia }) : null;
+    this.guarda = null; const gp0 = this;
+    if (cid) guardado.iniciar(cid, this.nomes, { modo: "gameplay", ia: this.ia }).then((x) => { gp0.guarda = x; (gp0.pendGuarda || []).forEach(([i, b]) => x?.add(i, b)); gp0.pendGuarda = null; });
+    this.pendGuarda = [];
     this.recs.forEach((r) => r.start(2000));   // juntos: tela e câmera começam no mesmo instante (o servidor alinha pelo início)
     this.t0 = Date.now();
     const b = $('[data-gp="gravar"]'); b.innerHTML = "■ Parar e enviar"; b.dataset.gp = "parar";
@@ -1927,14 +1933,16 @@ const gp = {
     clearInterval(this.relogio);
     await Promise.all(this.recs.map((r) => new Promise((ok) => { if (r.state === "inactive") return ok(); r.onstop = ok; r.stop(); })));
     const arqs = this.partes.map((p, i) => p.length ? new File(p, this.nomes[i], { type: p[0].type || "video/webm" }) : null).filter(Boolean);
-    const vivo = this.vivo; this.vivo = null;
+    const vivo = this.vivo, guarda = this.guarda; this.vivo = null; this.guarda = null;
     this.parar(true);
-    if (!arqs.length) { toast("A gravação ficou vazia.", "erro"); return; }
+    if (!arqs.length) { toast("A gravação ficou vazia.", "erro"); guarda?.fim(true); return; }
     if (vivo && arqs.length === this.nomes.length) {
-      try { const lote = await vivo.finalizar(); this.reiniciarTela(); acompanhar.add(lote.id, vivo.canalNome);
+      try { const lote = await vivo.finalizar(); this.reiniciarTela(); acompanhar.add(lote.id, vivo.canalNome); guarda?.fim(true);
         toast("Recebido! O Estúdio já está editando: acompanhe em Edições."); return; }
-      catch (err) { diag("gp-vivo-falhou", err.message); toast(`O envio durante a gravação falhou (${err.message}). A gravação está salva aqui: envie pela tela a seguir.`, "erro"); }
+      catch (err) { diag("gp-vivo-falhou", err.message); }
     }
+    if (guarda) { this.reiniciarTela(); await guarda.fim(false);
+      toast("Gravação guardada neste computador. Assim que o Estúdio estiver ligado, ela sobe sozinha (é só abrir o portal)."); return; }
     this.reiniciarTela();
     abrirNovoPost({ gameplay: true, arquivos: arqs, ia: this.ia });
   },
@@ -2049,6 +2057,80 @@ function envioVivo(cid, nomes, { modo = "gameplay", ia = false, ritmo = "normal"
     },
   };
 }
+/* Gravação guardada no computador (pedido do Claudio, 03/12): cada pedaço de 2 s vai para o disco do navegador (OPFS) enquanto grava.
+   Se o Estúdio estiver desligado, a aba fechar ou a luz cair, nada se perde: ao abrir o portal (e a cada minuto com ele aberto),
+   se o Estúdio responde, tudo o que ficou guardado sobe sozinho e vai para a edição. Só apaga daqui depois que o Estúdio confirmou. */
+const guardado = {
+  CHAVE: "dassh-guardados",
+  get lista() { try { return JSON.parse(localStorage.getItem(this.CHAVE) || "[]"); } catch { return []; } },
+  set lista(v) { localStorage.setItem(this.CHAVE, JSON.stringify(v)); },
+  _mexe(id, f) { this.lista = this.lista.map((g) => g.id === id ? { ...g, ...f(g) } : g); },
+  async _raiz() { if (!navigator.storage?.getDirectory) return null; try { navigator.storage.persist?.(); } catch {} return navigator.storage.getDirectory().then((r) => r.getDirectoryHandle("gravacoes", { create: true })); },
+  async _pasta(id, i, criar = false) { const r = await this._raiz(); if (!r) return null; const g = await r.getDirectoryHandle(id, { create: criar }); return g.getDirectoryHandle(String(i), { create: criar }); },
+  /* começa uma gravação: devolve um gravador de pedaços (ou null se o navegador não tem onde guardar) */
+  async iniciar(cid, nomes, opcoes) {
+    if (!(await this._raiz().catch(() => null))) return null;
+    const id = `g${Date.now().toString(36)}`, seq = nomes.map(() => 0), fila = [Promise.resolve()];
+    this.lista = [...this.lista, { id, cid, nomes, opcoes, criado: new Date().toISOString(), fim: false, lote: null }];
+    return { id,
+      add: (i, blob) => { const n = seq[i]++; fila[0] = fila[0].then(async () => {
+        const d = await this._pasta(id, i, true), a = await d.getFileHandle(String(n).padStart(6, "0"), { create: true }), w = await a.createWritable();
+        await w.write(blob); await w.close(); }).catch((e) => diag("guardar-falhou", e.message)); },
+      fim: async (enviado) => { await fila[0]; if (enviado) await this.apagar(id); else { this._mexe(id, () => ({ fim: true })); this.sincronizar(); } } };
+  },
+  async apagar(id) { this.lista = this.lista.filter((g) => g.id !== id); try { (await this._raiz())?.removeEntry(id, { recursive: true }); } catch {} },
+  async arquivos(g) {
+    const out = [];
+    for (let i = 0; i < g.nomes.length; i++) {
+      const d = await this._pasta(g.id, i).catch(() => null); if (!d) continue;
+      const nomes = []; for await (const [n] of d.entries()) nomes.push(n); nomes.sort();
+      const partes = await Promise.all(nomes.map(async (n) => (await d.getFileHandle(n)).getFile()));
+      if (partes.length) out.push(new File(partes, g.nomes[i], { type: partes[0].type || "video/webm" }));
+    }
+    return out;
+  },
+  _rodando: false,
+  async sincronizar() {
+    if (this._rodando || !estado.eu) return; const pend = this.lista.filter((g) => g.fim || Date.now() - Date.parse(g.criado) > 6 * 3600e3);
+    if (!pend.length) return;
+    try { await apiRede("/api/eu"); } catch { return; }   // direto no servidor (sem a cópia offline): Estúdio desligado: fica guardado, tenta de novo depois
+    this._rodando = true;
+    try {
+      for (const g of pend) {
+        const arqs = await this.arquivos(g);
+        if (!arqs.length || arqs.reduce((s, f) => s + f.size, 0) < 1000) { await this.apagar(g.id); continue; }
+        toast(`Enviando ao Estúdio a gravação guardada no computador (${(arqs.reduce((s, f) => s + f.size, 0) / 1048576).toFixed(0)} MB)…`);
+        const base = await abrirBaseEnvio(() => {});
+        let lote = null;
+        if (g.lote) { try { lote = await rede(base, "GET", `/api/dassh/lotes/${g.lote}`); } catch { lote = null; } }
+        if (!lote || lote.estado === "abandonado") {
+          lote = await rede(base, "POST", `/api/dassh/lotes/${encodeURIComponent(g.cid)}`, { modo: g.opcoes.modo, editar: true, ia: !!g.opcoes.ia, ritmo: g.opcoes.ritmo || "normal",
+            titulo: "", descricao: "", arquivos: arqs.map((f) => ({ nome: f.name, tamanho: f.size })) });
+          this._mexe(g.id, () => ({ lote: lote.id }));
+        }
+        if (lote.estado === "enviando") {
+          const P = lote.parte_bytes;
+          for (let i = 0; i < lote.itens.length; i++) {
+            const it = lote.itens[i], ja = new Set(it.partes_recebidas);
+            for (let n = 0; n < it.partes_total; n++) {
+              if (ja.has(n)) continue;
+              for (let tent = 0; ; tent++) {
+                try { await enviarParte(base, `/api/dassh/lotes/${lote.id}/itens/${it.id}/partes/${n}`, arqs[i].slice(n * P, (n + 1) * P), () => {}); break; }
+                catch (err) { if ((err.status && err.status < 500 && err.status !== 408 && err.status !== 429) || tent >= 6) throw err; await espera(Math.min(30000, 1000 * 2 ** tent)); }
+              }
+            }
+          }
+          lote = await rede(base, "POST", `/api/dassh/lotes/${lote.id}/fechar`);
+        }
+        await this.apagar(g.id);
+        acompanhar.add(lote.id, (estado.canais.find((c) => c.id === g.cid) || {}).nome || "");
+        toast("A gravação guardada chegou ao Estúdio e já está sendo editada.");
+      }
+    } catch (e) { diag("guardado-sync", e.message); }
+    finally { this._rodando = false; }
+  },
+};
+setInterval(() => guardado.sincronizar(), 60000);
 function acaoGameplay(qual, b) {
   if (qual === "tela") gp.escolher();
   else if (qual === "gravar") gp.gravar();
@@ -2843,7 +2925,7 @@ async function parearPeloLink() {
     nuvem.guardar(base, r); toast("Aparelho conectado ao seu Estúdio.");
   } catch (e) { toast(e.message, "erro"); }
 }
-setTimeout(() => acompanhar.rodar(), 4000);   // retoma o aviso de edições depois do login
+setTimeout(() => { acompanhar.rodar(); guardado.sincronizar(); }, 4000);   // retoma o aviso de edições depois do login
 async function iniciar() {
   if (WEB && !DIRETORIO) { try { DIRETORIO = await (await fetch("dassh/servidor.json", { cache: "no-cache" })).json(); } catch { DIRETORIO = {}; } }
   if (WEB && DIRETORIO?.pub) {
