@@ -834,3 +834,19 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .ed-item .progresso { grid-column: 1 / -1; }
 .progresso.fina { height: 4px; }
 .so-gravacao .lateral .nav a { font-size: 16px; }
+
+/* Premium (IA e 2ª câmera) e Gravar vídeo (03/12) */
+.selo.premium { background: linear-gradient(90deg, #FFB020, #ff7a1a); color: #1a1200; font-weight: 800; }
+.opcao-editor.trancada { opacity: .78; cursor: pointer; text-align: left; width: 100%; background: none; border: 1px dashed rgba(255, 176, 32, .45); color: inherit; font: inherit; }
+.opcao-editor.trancada:hover { opacity: 1; border-style: solid; }
+.opcao-editor.trancada .contratar { color: #FFB020; font-weight: 700; }
+.opcao-editor.trancada svg { width: 14px; height: 14px; vertical-align: -2px; }
+.gp-premium { display: contents; }
+.premium-lista ul { display: grid; gap: 10px; padding-left: 18px; }
+.np-gravar { justify-content: center; gap: 8px; }
+.gv-palco { position: relative; aspect-ratio: 9 / 16; max-height: 70vh; margin: 0 auto; background: #05070d; border-radius: 18px; overflow: hidden; display: grid; place-items: center; }
+.gv-palco video { width: 100%; height: 100%; object-fit: cover; }
+.gv-palco .gp-vazio { position: absolute; }
+.gv-rec { position: absolute; top: 12px; left: 12px; background: #e11d48; color: #fff; font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 999px; animation: pulso-rec var(--batida, 1.6s) infinite; }
+@keyframes pulso-rec { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .gv-rec { animation: none; } }

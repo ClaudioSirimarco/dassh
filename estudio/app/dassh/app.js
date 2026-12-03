@@ -52,6 +52,8 @@ const P = {
   erro: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
   alerta: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
   play: '<path d="M7 5v14l11-7z"/>',
+  cadeado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  camera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/>',
   controle: '<path d="M6 11h4M8 9v4"/><path d="M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6.2A3 3 0 0 0 5 18c1 0 1.9-.5 2.4-1.3L9 15h6l1.6 1.7c.5.8 1.4 1.3 2.4 1.3a3 3 0 0 0 3-3.2l-.7-6.2A4 4 0 0 0 17.3 5z"/>',
   sair: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
@@ -390,6 +392,7 @@ const ROTAS = {
   cortes: { titulo: "Cortes", icone: "tesoura", ver: verCortes },
   gameplay: { titulo: "Gameplay", icone: "controle", ver: verGameplay },
   edicoes: { titulo: "Edições", icone: "tesoura", ver: verEdicoes },
+  gravar: { titulo: "Gravar vídeo", icone: "camera", ver: verGravar },
   motores: { titulo: "Motores", icone: "motores", ver: verMotores },
   avisos: { titulo: "Avisos", icone: "avisos", ver: verAvisos },
   ajustes: { titulo: "Ajustes", icone: "ajustes", ver: verAjustes },
@@ -431,7 +434,7 @@ function casca() {
   return `<div class="casca">
     <aside class="lateral" aria-label="Navegação">
       <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "gameplay", "edicoes", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
+      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "gravar", "gameplay", "edicoes", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
       <div class="lateral-pe"><span class="avatar">${esc(sigla(eu.nome))}</span><div class="quem"><b>${esc(eu.nome)}</b><span>${esc(eu.papel)}</span></div>
         <button class="botao fantasma peq" data-acao="sair" title="Sair">${ic("sair")}<span class="sr">Sair</span></button></div>
     </aside>
@@ -1188,6 +1191,10 @@ function kiwifyPainel(kw) {
 // ------------------------------------------------------------------ CANAIS
 async function verCanais(tela) {
   tela.innerHTML = esqueleto(4, 120);
+  tela.addEventListener("change", async (e) => { const s = e.target.closest("[data-plano]"); if (!s) return;
+    s.disabled = true;
+    try { await api(`/api/dassh/planos/${encodeURIComponent(s.dataset.plano)}`, { metodo: "PUT", corpo: { plano: s.value } }); await recarregarCanais(); toast(`Plano ${s.value === "premium" ? "Premium" : "Básico"} ativado.`); ir(true); }
+    catch (err) { s.disabled = false; toast(err.message, "erro"); } });
   const dono = estado.eu.papel === "dono";
   const lista = estado.escopo === "todos" ? estado.canais : estado.canais.filter((c) => c.id === estado.escopo);
   const novoCanal = dono ? `<details class="painel pad secao novo-canal"><summary class="botao peq primario">+ Novo canal</summary>${formCanal("novo-canal", "Criar canal")}</details>` : "";
@@ -1209,6 +1216,8 @@ async function verCanais(tela) {
           <label class="campo"><span>Client secret</span><input class="entrada" name="client_secret" type="password" required minlength="10" autocomplete="off"></label></div>
           <div class="linha-acoes"><button class="botao" type="submit">Salvar app</button><button class="botao fantasma peq" type="button" data-acao="tt-app" data-canal="${esc(c.id)}">Cancelar</button></div></form>
         </div>
+        ${dono && !estado.eu.isolado ? `<div class="conexao"><b>Plano</b><span class="mudo">${c.recursos?.plano === "premium" ? `Premium · IA ${c.recursos.usado_ia_mes}/${c.recursos.cota_ia_mes} no mês` : "Básico (robô sem IA)"}</span>
+          <select class="entrada peq" data-plano="${esc(c.id)}"><option value="basico" ${c.recursos?.plano === "premium" ? "" : "selected"}>Básico</option><option value="premium" ${c.recursos?.plano === "premium" ? "selected" : ""}>Premium</option></select></div>` : ""}
         ${dono ? `<button class="linha-acoes link-agenda" type="button" data-acao="kit" data-canal="${esc(c.id)}"><span><b>Mídia kit</b><br><span class="mudo peq">página pública com os números ao vivo, para agências e marcas</span></span>${ic("seta")}</button>` : ""}
         <a class="linha-acoes link-agenda" href="#/agenda"><span><b>Publicação</b><br><span class="mudo peq">quanto e quando publicar fica na Agenda</span></span>${ic("seta")}</a>
       </article>`; }).join("")}</div>`;
@@ -1706,6 +1715,67 @@ async function escolherOneDrive(clientId) {   // File Picker v8 (OneDrive pessoa
 }
 /* Gameplay (A9): grava a tela do jogo, a câmera e a voz direto no navegador do PC (Chrome/Edge), sem instalar nada.
    Os dois arquivos vão pelo envio comum (link rápido ou canal do app) e o servidor monta o vídeo completo + cortes verticais. */
+async function verGravar(tela) {
+  const pode = !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
+  const opcoes = estado.canais.length > 1 ? `<label class="campo"><span>Canal</span><select class="entrada" id="gv-canal">${estado.canais.map((c) => `<option value="${esc(c.id)}" ${estado.escopo === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>` : "";
+  tela.innerHTML = `<div id="gv-raiz"><div class="secao-topo"><h2>Gravar vídeo</h2><p>Fale para a câmera do celular ou do computador. Enquanto você grava, o vídeo já vai subindo; ao parar, o robô corta as pausas e os “hã”, enquadra no seu rosto, põe legenda palavra por palavra e manda para a Revisão.</p></div>
+    ${pode ? `<div class="painel pad gv">
+      <div class="gv-palco"><video id="gv-video" muted playsinline autoplay></video><div class="gp-vazio" id="gv-vazio">${ic("camera")}<span>Toque em “Abrir a câmera”</span></div><span class="gv-rec" id="gv-rec" hidden>● REC</span></div>
+      <div class="gp-opcoes">${opcoes}
+        <label class="campo"><span>Ritmo</span><select class="entrada" id="gv-ritmo"><option value="calmo">Calmo</option><option value="normal" selected>Normal</option><option value="rapido">Rápido (Reels)</option></select></label>
+        <div id="gv-premium"></div></div>
+      <div class="linha-acoes gp-acoes">
+        <button class="botao" type="button" data-gv="abrir">${ic("camera")} Abrir a câmera</button>
+        <button class="botao fantasma" type="button" data-gv="virar" hidden>Trocar câmera</button>
+        <button class="botao primario" type="button" data-gv="gravar" disabled>● Gravar</button>
+        <span class="gp-tempo mudo" id="gv-tempo" aria-live="polite"></span></div>
+      <div class="gp-envio" id="gp-envio" hidden><div class="progresso"><i></i></div><span class="mudo peq" id="gp-envio-txt"></span></div>
+      <p class="mudo peq">Dica: celular em pé, rosto na altura da câmera, luz de frente. A gravação fica no aparelho até chegar inteira ao Estúdio.</p>
+    </div>` : `<div class="painel pad"><b>Este navegador não grava vídeo</b><p class="mudo">Grave com a câmera do aparelho e envie pelo Novo post: o robô edita do mesmo jeito.</p></div>`}
+    <div class="painel pad gp-arquivo"><b>Já gravou?</b><p class="mudo peq">Vídeo da câmera do celular, do computador ou exportado do CapCut.</p><button class="botao" type="button" data-gv="arquivo">Enviar vídeo pronto</button></div></div>`;
+  const cidGv = () => $("#gv-canal")?.value || (estado.escopo !== "todos" && estado.canais.some((c) => c.id === estado.escopo) ? estado.escopo : estado.canais[0]?.id);
+  const premium = () => { const box = $("#gv-premium"); if (!box) return; const r = recursosDe(cidGv());
+    box.innerHTML = opcaoPremium("gv-ia", "Versão especial com IA", `Além da edição do robô, a IA dirige um vídeo a mais${r.ia_edicao ? ` · ${r.ia_restante} de ${r.cota_ia_mes} neste mês` : ""}`, r.ia_edicao && r.ia_restante > 0); };
+  premium(); $("#gv-canal")?.addEventListener("change", premium);
+  const g = { s: null, rec: null, partes: [], vivo: null, frente: true, t0: 0, rel: null, nome: "" };
+  const soltar = () => { clearInterval(g.rel); try { if (g.rec?.state !== "inactive") g.rec?.stop(); } catch {} g.s?.getTracks().forEach((k) => k.stop()); g.s = null; };
+  const abrir = async () => {
+    soltar();
+    try { g.s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: g.frente ? "user" : "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { toast(e.name === "NotAllowedError" ? "Libere a câmera e o microfone para o DASSH no navegador." : `A câmera não abriu (${e.message}).`, "erro"); return; }
+    $("#gv-video").srcObject = g.s; $("#gv-vazio").hidden = true; $('[data-gv="gravar"]').disabled = false; $('[data-gv="virar"]').hidden = false;
+  };
+  const tipo = () => ["video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+  const gravar = () => {
+    const m = tipo(), ext = m.includes("mp4") ? "mp4" : "webm", cid = cidGv();
+    g.nome = `gravacao-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${ext}`; g.partes = [];
+    g.vivo = cid ? envioVivo(cid, [g.nome], { modo: "separados", ia: !!$("#gv-ia")?.checked, ritmo: $("#gv-ritmo").value }) : null;
+    g.rec = new MediaRecorder(g.s, { mimeType: m, videoBitsPerSecond: 4_000_000 });
+    g.rec.ondataavailable = (e) => { if (e.data.size) { g.partes.push(e.data); g.vivo?.add(0, e.data); } };
+    g.rec.start(2000); g.t0 = Date.now(); $("#gv-rec").hidden = false;
+    const b = $('[data-gv="gravar"]'); b.textContent = "■ Parar e enviar"; b.dataset.gv = "parar"; $('[data-gv="virar"]').hidden = true; $('[data-gv="abrir"]').disabled = true;
+    g.rel = setInterval(() => { const s = Math.round((Date.now() - g.t0) / 1000), b2 = g.partes.reduce((x, p) => x + p.size, 0);
+      const el = $("#gv-tempo"); if (el) el.textContent = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${(b2 / 1048576).toFixed(0)} MB`; g.vivo?.pintar(b2); }, 1000);
+  };
+  const parar = async () => {
+    clearInterval(g.rel);
+    await new Promise((ok) => { if (!g.rec || g.rec.state === "inactive") return ok(); g.rec.onstop = ok; g.rec.stop(); });
+    const arq = g.partes.length ? new File(g.partes, g.nome, { type: g.partes[0].type || "video/webm" }) : null, vivo = g.vivo; g.vivo = null;
+    soltar(); $("#gv-rec").hidden = true;
+    if (!arq) { toast("A gravação ficou vazia.", "erro"); ir(true); return; }
+    if (vivo) {
+      try { const lote = await vivo.finalizar(); acompanhar.add(lote.id, vivo.canalNome); toast("Recebido! O robô já está editando: acompanhe em Edições."); location.hash = "#/edicoes"; return; }
+      catch (err) { diag("gv-vivo-falhou", err.message); toast(`O envio durante a gravação falhou (${err.message}). O vídeo está salvo aqui: envie pela tela a seguir.`, "erro"); }
+    }
+    abrirNovoPost({ video: arq, editar: true, ia: !!$("#gv-ia")?.checked });
+  };
+  $("#gv-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gv]"); if (!b) return;
+    const q = b.dataset.gv;
+    if (q === "abrir") abrir(); else if (q === "virar") { g.frente = !g.frente; abrir(); }
+    else if (q === "gravar") gravar(); else if (q === "parar") { b.disabled = true; parar(); }
+    else if (q === "arquivo") abrirNovoPost({ editar: true }); });
+  saindo = () => { if (g.rec && g.rec.state === "recording") parar(); else soltar(); };
+}
 const FASE_LOTE = { enviando: "enviando", na_fila: "na fila", processando: "editando", pronto: "pronto na Revisão", erro: "falhou", abandonado: "não terminou de chegar" };
 async function verEdicoes(tela) {
   tela.innerHTML = `<div class="secao-topo"><h2>Edições</h2><p>O que o Estúdio está editando agora e o que acabou de ficar pronto. Pode navegar à vontade: a edição continua no servidor.</p></div><div id="ed-lista">${esqueleto(4, 64)}</div>`;
@@ -1744,6 +1814,7 @@ async function verGameplay(tela) {
         <div class="gp-vazio" id="gp-vazio">${ic("controle")}<span>Escolha a janela do jogo para começar</span></div></div>
       <div class="gp-opcoes">
         ${estado.canais.length > 1 ? `<label class="campo gp-canal"><span>Canal</span><select class="entrada" id="gp-canal">${estado.canais.map((c) => `<option value="${esc(c.id)}" ${estado.escopo === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>` : ""}
+        <div id="gp-premium" class="gp-premium"></div>
         <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-ao-vivo" checked><i></i></span><span><b>Enviar enquanto grava</b><small>A cada 8 MB a gravação já sobe para o Estúdio. Ao parar, falta só o finalzinho, mesmo em gravação de 1 hora</small></span></label>
         <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-cam" checked><i></i></span><span><b>Câmera</b><small>Aparece no canto do vídeo e em cima nos cortes</small></span></label>
         <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-mic" checked><i></i></span><span><b>Microfone</b><small>A sua voz por cima do som do jogo</small></span></label>
@@ -1759,10 +1830,25 @@ async function verGameplay(tela) {
     <div class="painel pad gp-arquivo"><b>Já tem a gravação?</b><p class="mudo peq">Do OBS, do console ou do celular. Se a câmera foi gravada num arquivo separado, escolha os dois (a tela primeiro).</p>
       <button class="botao" type="button" data-gp="arquivo">Enviar gravação pronta</button></div></div>`;
   $("#gp-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gp]"); if (b) acaoGameplay(b.dataset.gp, b); });
+  const premium = () => { const box = $("#gp-premium"); if (!box) return; const r = recursosDe(gpCanal());
+    box.innerHTML = opcaoPremium("gp-ia", "Versão especial com IA", `Além dos cortes do robô, a IA dirige um Short a mais, com gancho, textos, zoom, efeitos, trilha e capa${r.ia_edicao ? ` · ${r.ia_restante} de ${r.cota_ia_mes} neste mês` : ""}`, r.ia_edicao && r.ia_restante > 0)
+      + opcaoPremium("gp-cam2", "2ª câmera", "Uma câmera de longe ou um segundo rosto, em flashes na edição", r.multicam, `<select class="entrada peq" id="gp-cam2-disp" hidden></select>`);
+    $("#gp-cam2")?.addEventListener("change", (e) => gp.listarCameras(e.target.checked)); };
+  premium(); $("#gp-canal")?.addEventListener("change", premium);
   saindo = () => { if (gp.recs.length) gp.terminar(); else gp.parar(true); };   // saiu da tela gravando: não perde a gravação
 }
+const gpCanal = () => $("#gp-canal")?.value || (estado.escopo !== "todos" && estado.canais.some((c) => c.id === estado.escopo) ? estado.escopo : estado.canais[0]?.id);
 const gp = {
-  tela: null, cam: null, recs: [], partes: [[], []], t0: 0, relogio: null, vivo: null,
+  async listarCameras(on) {
+    const sel = $("#gp-cam2-disp"); if (!sel) return; sel.hidden = !on; if (!on) return;
+    try {
+      let ds = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      if (ds.length && !ds[0].label) { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach((k) => k.stop()); ds = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); }
+      if (ds.length < 2) { sel.innerHTML = `<option value="">Ligue a 2ª câmera (webcam USB ou o celular como câmera) e toque de novo</option>`; return; }
+      sel.innerHTML = ds.map((d, i) => `<option value="${esc(d.deviceId)}" ${i === 1 ? "selected" : ""}>${esc(d.label || "Câmera " + (i + 1))}</option>`).join("");
+    } catch { sel.innerHTML = `<option value="">Libere a câmera no navegador</option>`; }
+  },
+  tela: null, cam: null, cam2: null, recs: [], partes: [[], []], t0: 0, relogio: null, vivo: null,
   async escolher() {
     this.parar(true);
     try {
@@ -1773,6 +1859,12 @@ const gp = {
       try { this.cam = await navigator.mediaDevices.getUserMedia({ video: querCam ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false, audio: querMic ? { echoCancellation: true, noiseSuppression: true } : false }); }
       catch { toast("A câmera/microfone não foram liberados: grava só a tela.", "erro"); this.cam = null; }
     }
+    const id2 = $("#gp-cam2")?.checked && $("#gp-cam2-disp")?.value;
+    if (id2 && this.cam) {   // 2ª câmera (Premium): só imagem; a voz vem da 1ª
+      try { this.cam2 = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: id2 }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+      catch { toast("A 2ª câmera não abriu: grava com uma só.", "erro"); this.cam2 = null; }
+      const vc = this.cam?.getVideoTracks()[0]?.getSettings().deviceId; if (this.cam2 && vc === id2) { this.cam2.getTracks().forEach((k) => k.stop()); this.cam2 = null; toast("Escolha uma 2ª câmera diferente da principal.", "erro"); }
+    }
     $("#gp-tela").srcObject = this.tela; $("#gp-vazio").hidden = true;
     const vc = $("#gp-cam"); vc.hidden = !this.cam?.getVideoTracks().length; if (this.cam) vc.srcObject = this.cam;
     $('[data-gp="gravar"]').disabled = false;
@@ -1781,14 +1873,14 @@ const gp = {
   },
   tipo() { return ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || ""; },
   gravar() {
-    const m = this.tipo(); this.partes = [[], []];
-    const fontes = [this.tela, this.cam].filter(Boolean);
-    this.recs = fontes.map((s, i) => { const r = new MediaRecorder(s, { mimeType: m, videoBitsPerSecond: i === 0 ? 5_000_000 : 1_500_000 });
+    const m = this.tipo(); this.partes = [[], [], []];
+    const fontes = [this.tela, this.cam, this.cam && this.cam2].filter(Boolean);
+    this.recs = fontes.map((s, i) => { const r = new MediaRecorder(s, { mimeType: s.getAudioTracks().length ? m : m.replace(/,opus/, ""), videoBitsPerSecond: i === 0 ? 5_000_000 : 1_500_000 });
       r.ondataavailable = (e) => { if (e.data.size) { this.partes[i].push(e.data); this.vivo?.add(i, e.data); } }; return r; });
     const ext = m.includes("mp4") ? "mp4" : "webm", quando = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-    this.nomes = fontes.map((_, i) => `gameplay-${quando}-${i === 0 ? "tela" : "camera"}.${ext}`);
-    const cid = $("#gp-canal")?.value || (estado.escopo !== "todos" && estado.canais.some((c) => c.id === estado.escopo) ? estado.escopo : estado.canais[0]?.id);
-    this.vivo = $("#gp-ao-vivo")?.checked && cid ? envioVivo(cid, this.nomes) : null;
+    this.nomes = fontes.map((_, i) => `gameplay-${quando}-${["tela", "camera", "camera2"][i]}.${ext}`);
+    const cid = gpCanal(); this.ia = !!$("#gp-ia")?.checked;
+    this.vivo = $("#gp-ao-vivo")?.checked && cid ? envioVivo(cid, this.nomes, { modo: "gameplay", ia: this.ia }) : null;
     this.recs.forEach((r) => r.start(2000));   // juntos: tela e câmera começam no mesmo instante (o servidor alinha pelo início)
     this.t0 = Date.now();
     const b = $('[data-gp="gravar"]'); b.innerHTML = "■ Parar e enviar"; b.dataset.gp = "parar";
@@ -1810,7 +1902,7 @@ const gp = {
       catch (err) { diag("gp-vivo-falhou", err.message); toast(`O envio durante a gravação falhou (${err.message}). A gravação está salva aqui: envie pela tela a seguir.`, "erro"); }
     }
     this.reiniciarTela();
-    abrirNovoPost({ gameplay: true, arquivos: arqs });
+    abrirNovoPost({ gameplay: true, arquivos: arqs, ia: this.ia });
   },
   reiniciarTela() {
     const b = $('[data-gp="parar"]'); if (b) { b.innerHTML = `${ic("play")} Gravar`; b.dataset.gp = "gravar"; b.disabled = true; }
@@ -1821,18 +1913,50 @@ const gp = {
   parar(soltar) {
     clearInterval(this.relogio);
     this.recs.forEach((r) => { try { if (r.state !== "inactive") r.stop(); } catch {} }); this.recs = [];
-    if (soltar) { [this.tela, this.cam].forEach((s) => s?.getTracks().forEach((k) => k.stop())); this.tela = this.cam = null; }
+    if (soltar) { [this.tela, this.cam, this.cam2].forEach((s) => s?.getTracks().forEach((k) => k.stop())); this.tela = this.cam = this.cam2 = null; }
   },
 };
+/* Planos: o que cada canal pode usar vem do servidor (c.recursos). Recurso fechado aparece com cadeado e leva ao Premium. */
+const recursosDe = (cid) => (estado.canais.find((c) => c.id === cid) || {}).recursos || {};
+function opcaoPremium(id, titulo, texto, liberado, extra = "") {
+  return liberado
+    ? `<label class="opcao-editor"><span class="chave"><input type="checkbox" id="${id}"><i></i></span><span><b>${titulo} <span class="selo premium">Premium</span></b><small>${texto}</small>${extra}</span></label>`
+    : `<button type="button" class="opcao-editor trancada" data-premium="${id}"><span class="chave"><input type="checkbox" disabled><i></i></span><span><b>${ic("cadeado")} ${titulo} <span class="selo premium">Premium</span></b><small>${texto}</small><small class="contratar">Disponível no plano Premium · toque para conhecer</small></span></button>`;
+}
+function abrirPremium(cid, recurso) {
+  fecharFolha();
+  const grav = estado.eu.papel === "gravador";
+  document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Plano Premium">
+    <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Plano Premium <span class="selo premium">Premium</span></b>
+    <div class="folha-lista premium-lista">
+      <p>Tudo o que o robô já faz de graça (vídeo completo, cortes com legenda, títulos) e mais:</p>
+      <ul><li><b>Versão especial com IA</b>: além dos cortes do robô, a IA dirige um vídeo a mais, com gancho, textos de reação, zoom no rosto, efeitos, trilha e capa com arte. Até 30 por mês.</li>
+        <li><b>2ª câmera</b> no Gameplay: uma câmera de longe ou um segundo rosto, que aparece em flashes durante a edição.</li></ul>
+      ${grav ? `<p class="mudo">Peça ao responsável pela conta para contratar.</p>` : `<div class="linha-acoes"><button class="botao primario" type="button" id="premium-quero">Quero o Premium</button></div>
+      <p class="mudo peq">A contratação com pagamento chega junto com os planos de assinatura; por enquanto, a equipe DASSH libera para você.</p>`}
+    </div></div>`);
+  requestAnimationFrame(() => document.body.classList.add("folha-aberta"));
+  $("#premium-quero")?.addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    try { await api(`/api/dassh/planos/${encodeURIComponent(cid)}/interesse`, { metodo: "POST", corpo: { recurso } }); fecharFolha(); toast("Pedido registrado! A equipe DASSH vai liberar o Premium para você."); }
+    catch (err) { e.target.disabled = false; toast(err.message, "erro"); }
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-premium]"); if (!b) return;
+  e.preventDefault();
+  abrirPremium($("#gp-canal")?.value || $("#np-canal")?.value || $("#gv-canal")?.value || (estado.escopo !== "todos" ? estado.escopo : estado.canais[0]?.id), b.dataset.premium);
+});
+
 /* Envio durante a gravação: o MediaRecorder entrega pedacinhos a cada 2 s; a cada 8 MB acumulados uma parte cheia sobe
    (2 no ar, com nova tentativa sem perder nada). Ao parar: informa o tamanho final, sobe a sobra e fecha o lote. */
-function envioVivo(cid, nomes) {
+function envioVivo(cid, nomes, { modo = "gameplay", ia = false, ritmo = "normal" } = {}) {
   const P = 8 * 1024 * 1024, canalNome = (estado.canais.find((c) => c.id === cid) || {}).nome || "";
   const s = { lote: null, base: null, fila: [], pend: nomes.map(() => []), pendB: nomes.map(() => 0), n: nomes.map(() => 0), subiu: 0, ativo: 0, falhou: null };
   const txt = (m) => { const e = $("#gp-envio-txt"); if (e) e.textContent = m; };
   const pronto = (async () => {
     s.base = await abrirBaseEnvio((m) => txt(m));
-    s.lote = await rede(s.base, "POST", `/api/dassh/lotes/${encodeURIComponent(cid)}`, { modo: "gameplay", editar: true, ao_vivo: true, titulo: "", descricao: "",
+    s.lote = await rede(s.base, "POST", `/api/dassh/lotes/${encodeURIComponent(cid)}`, { modo, editar: true, ao_vivo: true, ia, ritmo, titulo: "", descricao: "",
       arquivos: nomes.map((nome) => ({ nome, tamanho: 0 })) });
     if (s.lote.parte_bytes !== P) throw new Error("o servidor usa outro tamanho de parte");
     diag("gp-vivo-lote", s.lote.id); bomba();
@@ -1966,6 +2090,7 @@ function abrirNovoPost(item = null) {
   document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Novo post">
     <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Novo post${estado.escopo !== "todos" && pre ? ` <span class="mudo peq">· ${esc((canais.find((c) => c.id === pre) || {}).nome || "")}</span>` : ""}</b>
     <form class="lista-form folha-lista" id="novo-post">
+      <a class="botao np-gravar" href="#/gravar">${ic("camera")} Gravar agora com a câmera</a>
       <label class="campo" id="np-escolher"><span>Vídeos e fotos (da galeria ou exportados do CapCut). Pode escolher vários.</span>
         <input class="entrada" type="file" accept="video/*,image/*" multiple id="np-arquivo"></label>
       <div class="np-nuvem" id="np-nuvem" role="group" aria-label="Trazer da nuvem"><span class="mudo peq">ou traga direto da nuvem (não gasta a sua internet):</span>
@@ -1986,6 +2111,7 @@ function abrirNovoPost(item = null) {
       <label class="campo"><span>Descrição e hashtags <span class="mudo peq">(opcional)</span></span><textarea class="entrada" id="np-desc" rows="2" maxlength="4900" placeholder="Em branco, o Estúdio escreve a partir do que é dito no vídeo. Você ajusta na Revisão.">${esc(item?.texto || "")}</textarea></label>
       <label class="opcao-editor"><span class="chave"><input type="checkbox" id="np-editar"><i></i></span>
         <span><b>Editar para mim</b><span class="mudo peq">Para vídeo cru, você falando: corta pausas e “hã”, enquadra no seu rosto, dá zoom nos cortes, põe legenda palavra por palavra, gancho animado com o título e encerramento “Seguir”. Confere tudo antes de mandar para a Revisão.</span></span></label>
+      <div id="np-ia-c" style="display:none"></div>
       <label class="campo" id="np-ritmo-c" style="display:none"><span>Ritmo</span><select class="entrada" id="np-ritmo">
         <option value="calmo">Calmo: deixa respiros</option><option value="normal" selected>Normal</option><option value="rapido">Rápido: estilo Reels acelerado</option></select></label>
       <label class="campo" id="np-estilo-c" style="display:none"><span>Estilo</span><select class="entrada" id="np-estilo"><option value="">Padrão DASSH</option></select>
@@ -2034,7 +2160,13 @@ function abrirNovoPost(item = null) {
   });
   if (item?.video) juntar([item.video]);
   $("#np-arquivo").addEventListener("change", (e) => { juntar([...(e.target.files || [])]); e.target.value = ""; });
-  const mostrarEditar = (on) => { $("#np-ritmo-c").style.display = on && !$("#np-estilo").value ? "" : "none"; $("#np-estilo-c").style.display = on ? "" : "none"; };
+  const mostrarEditar = (on) => { $("#np-ritmo-c").style.display = on && !$("#np-estilo").value ? "" : "none"; $("#np-estilo-c").style.display = on ? "" : "none";
+    const box = $("#np-ia-c"); box.style.display = on ? "" : "none";
+    const r = recursosDe($("#np-canal").value), marcado = $("#np-ia")?.checked ?? !!item?.ia;
+    box.innerHTML = opcaoPremium("np-ia", "Versão especial com IA", `Além da edição do robô, a IA dirige um vídeo a mais: gancho, textos nas ideias fortes, zoom no rosto, efeitos, trilha e capa${r.ia_edicao ? ` · ${r.ia_restante} de ${r.cota_ia_mes} neste mês` : ""}`, r.ia_edicao && r.ia_restante > 0);
+    if ($("#np-ia")) $("#np-ia").checked = marcado; };
+  $("#np-canal").addEventListener("change", () => mostrarEditar($("#np-editar").checked));
+  if (item?.editar || item?.gameplay) { $("#np-editar").checked = true; mostrarEditar(true); }
   $("#np-editar").addEventListener("change", (e) => mostrarEditar(e.target.checked));
   $("#np-estilo").addEventListener("change", () => mostrarEditar($("#np-editar").checked));
   api("/api/dassh/estilos").then((r) => {   // o estilo define o ritmo; sem estilo, a pessoa escolhe o ritmo
@@ -2073,7 +2205,7 @@ function abrirNovoPost(item = null) {
   $("#novo-post").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!arquivos.length) { toast("Escolha pelo menos um vídeo ou foto.", "erro"); return; }
-    if (item?.gameplay && arquivos.length > 2) { toast("Gameplay: a gravação da tela e, se tiver, a da câmera (no máximo 2 vídeos).", "erro"); return; }
+    if (item?.gameplay && arquivos.length > (recursosDe($("#np-canal").value).multicam ? 3 : 2)) { toast("Gameplay: a gravação da tela e a da câmera (no Premium, também a 2ª câmera).", "erro"); return; }
     const botao = $("#np-enviar"); botao.disabled = true; enviando = true; lista.classList.add("travada"); botao.textContent = "Enviando…";
     try {
       passo("Preparando o link seguro…", 1);
@@ -2101,7 +2233,7 @@ function abrirNovoPost(item = null) {
       if (salvo) { try { lote = await rede(base, "GET", `/api/dassh/lotes/${salvo}`); } catch { lote = null; } }
       if (!lote || ["abandonado"].includes(lote.estado)) {
         lote = await rede(base, "POST", `/api/dassh/lotes/${encodeURIComponent(cid)}`, { modo, editar: $("#np-editar").checked, ritmo: $("#np-ritmo").value, estilo: $("#np-estilo").value,
-          titulo: $("#np-titulo").value, descricao: $("#np-desc").value, arquivos: arquivos.map((f) => ({ nome: f.name, tamanho: f.size })) });
+          titulo: $("#np-titulo").value, descricao: $("#np-desc").value, ia: !!$("#np-ia")?.checked, arquivos: arquivos.map((f) => ({ nome: f.name, tamanho: f.size })) });
         localStorage.setItem(marca, lote.id);
       }
       if (lote.estado === "enviando") {
@@ -2200,7 +2332,7 @@ async function abrirFolhaKit(cid) {
 }
 function abrirFolhaMais() {
   fecharFolha();
-  const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "referencias", "canais", "gameplay", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
+  const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "referencias", "canais", "gravar", "gameplay", "edicoes", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
   document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Mais telas">
     <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Mais</b>
     <div class="grade-mais">${outras.map((k) => `<a href="#/${k}" class="item-mais" ${r === k ? 'aria-current="page"' : ""}>${ic(ROTAS[k].icone)}<span>${ROTAS[k].titulo}</span></a>`).join("")}</div></div>`);
