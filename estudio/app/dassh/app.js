@@ -197,8 +197,34 @@ const _fila = [], _visivel = "IntersectionObserver" in window ? new Intersection
 }, { rootMargin: "300px" }) : null;
 let _ativos = 0;
 function _proxima() { while (_ativos < 4 && _fila.length) { const f = _fila.shift(); _ativos++; f().finally(() => { _ativos--; _proxima(); }); } }
+let _linkVideo = null;
+async function linkParaVideo() {   // abre (ou reaproveita) o link seguro e a chave de leitura; 1 vez para todos os vídeos da tela
+  if (_linkVideo && Date.now() - _linkVideo.t < 15 * 60e3) return _linkVideo;
+  const { k } = await api("/api/dassh/chave-midia");
+  for (let i = 0; i < 30; i++) {
+    const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
+    if (r.url) return (_linkVideo = { base: r.url.replace(/\/+$/, ""), k, t: Date.now() });
+    if (r.estado === "erro" && i > 2) break;
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+  throw new Error("o link seguro não abriu");
+}
+async function videoPeloLink(el, caminho) {
+  const aviso = document.createElement("div"); aviso.className = "video-abrindo mudo peq"; aviso.textContent = "Abrindo o vídeo com segurança…";
+  el.after(aviso);
+  try {
+    const l = await linkParaVideo();
+    el.src = `${l.base}${caminho}${caminho.includes("?") ? "&" : "?"}k=${encodeURIComponent(l.k)}`;
+    el.addEventListener("loadeddata", () => aviso.remove(), { once: true });
+    el.addEventListener("error", () => { aviso.textContent = "O vídeo não abriu. Toque para tentar de novo."; _linkVideo = null;
+      aviso.onclick = () => { aviso.remove(); videoPeloLink(el, caminho); }; }, { once: true });
+  } catch (e) { aviso.textContent = "Não deu para abrir o vídeo agora (" + e.message + "). Toque para tentar de novo."; aviso.onclick = () => { aviso.remove(); videoPeloLink(el, caminho); }; }
+}
 async function midiaPeloAgente(el, at, caminho) {
-  if (/\.(mp4|mov|webm)(\?|$)/i.test(caminho)) { if (at === "src") el.removeAttribute("src"); return; }   // vídeo não viaja pelo agente
+  if (/\.(mp4|mov|webm)(\?|$)/i.test(caminho)) {   // vídeo não viaja pelo agente: toca direto do servidor pelo link seguro
+    if (at === "src") { el.removeAttribute("src"); videoPeloLink(el, caminho); }
+    return;
+  }
   const leve = /\.(jpe?g|png)(\?|$)/i.test(caminho) ? caminho + (caminho.includes("?") ? "&" : "?") + "mini=1" : caminho;
   el.setAttribute(at, "data:image/gif;base64,R0lGODlhAQABAAAAACw=");
   if (_blobs.has(leve)) { el.setAttribute(at, _blobs.get(leve)); return; }

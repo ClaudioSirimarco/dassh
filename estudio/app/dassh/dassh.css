@@ -811,3 +811,4 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .gp-tempo { font-variant-numeric: tabular-nums; color: #ff5d5d; font-weight: 600; }
 .gp-arquivo { margin-top: 14px; }
 .selo { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(255,176,32,.15); color: #FFB020; vertical-align: middle; }
+.video-abrindo{padding:8px 4px;cursor:pointer}
