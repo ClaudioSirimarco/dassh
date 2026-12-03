@@ -326,7 +326,7 @@ const ROTAS = {
   referencias: { titulo: "Referências", icone: "busca", ver: verReferencias },
   metricas: { titulo: "Métricas", icone: "grafico", ver: verMetricas },
   receita: { titulo: "Receita", icone: "receita", ver: verReceita },
-  canais: { titulo: "Canais", icone: "canais", ver: verCanais },
+  canais: { titulo: "Conexões", icone: "canais", ver: verCanais },
   cortes: { titulo: "Cortes", icone: "tesoura", ver: verCortes },
   motores: { titulo: "Motores", icone: "motores", ver: verMotores },
   avisos: { titulo: "Avisos", icone: "avisos", ver: verAvisos },
@@ -836,11 +836,20 @@ const ORIGEM = { SHORTS: "Feed de Shorts", YT_SEARCH: "Busca do YouTube", SUBSCR
 const pct = (v) => (v === null || v === undefined ? "—" : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const assistido = (v) => (v === null || v === undefined ? "—" : v > 100 ? '<span title="Passa de 100% quando as pessoas reveem o vídeo (comum em Shorts)">100%+ <span class="mudo peq">reveem</span></span>' : pct(v));
 const variacao = (v) => (v === null || v === undefined ? "" : `<span class="var ${v >= 0 ? "sobe" : "desce"}">${v >= 0 ? "▲" : "▼"} ${pct(Math.abs(v))}</span>`);
-function barrasDia(serie) {
+function barrasDia(serie, unidade = "views") {   // área contínua: aguenta 7 ou 365 dias sem amontoar rótulos
   if (!serie?.length) return vazio("pulso", "Ainda sem histórico diário", "O coletor junta um dia de cada vez; em poucos dias aparece o gráfico.");
-  const max = Math.max(...serie.map((d) => d.views || 0), 1);
-  return `<div class="grafico-dias" role="img" aria-label="Views por dia">${serie.map((d) => `<div class="coluna" title="${esc(d.dia)}: ${num(d.views)} views">
-      <span class="val">${curto(d.views)}</span><i style="height:${Math.max(3, Math.round(((d.views || 0) / max) * 100))}%"></i><span class="dia">${esc(d.dia.slice(8, 10))}/${esc(d.dia.slice(5, 7))}</span></div>`).join("")}</div>`;
+  const v = serie.map((d) => Number(d.views) || 0), n = v.length, max = Math.max(...v, 1);
+  const x = (i) => (n === 1 ? 50 : (i / (n - 1)) * 100), y = (val) => 100 - (val / max) * 92;
+  const linha = v.map((val, i) => `${x(i).toFixed(2)},${y(val).toFixed(2)}`).join(" ");
+  const iMax = v.indexOf(Math.max(...v)), iFim = n - 1, data = (d) => `${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}`;
+  const rot = (i, cls) => `<span class="gd-rot ${cls}" style="left:${x(i)}%;bottom:${100 - y(v[i])}%">${curto(v[i])}</span>`;
+  const marcas = [...new Set([0, Math.round((n - 1) * 0.25), Math.round((n - 1) * 0.5), Math.round((n - 1) * 0.75), n - 1])];
+  return `<div class="grafico-dias gd" role="img" aria-label="${esc(unidade)} por dia: pico de ${num(v[iMax])} em ${esc(data(serie[iMax]))}, último dia ${num(v[iFim])}">
+    <div class="gd-area"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points="0,100 ${linha} 100,100" class="gd-preench"/><polyline points="${linha}" class="gd-linha" vector-effect="non-scaling-stroke"/></svg>
+      ${rot(iMax, "pico")}${iFim !== iMax ? rot(iFim, "fim") : ""}
+      <div class="gd-toque">${serie.map((d, i) => `<i title="${esc(data(d))}: ${num(v[i])} ${esc(unidade)}"></i>`).join("")}</div></div>
+    <div class="gd-eixo">${marcas.map((i) => `<span style="left:${x(i)}%">${esc(data(serie[i]))}</span>`).join("")}</div></div>`;
 }
 async function verMetricas(tela) {
   tela.innerHTML = esqueleto(6, 60);
@@ -852,10 +861,10 @@ async function verMetricas(tela) {
       ${comp.map((c) => { const k = estado.canais.find((x) => x.id === c.canal); const pn = c.proximo_nivel || {};
         return `<tr><td><span class="chip-canal"><span class="canal-cor" ${corCanal(k?.cor)}></span><b>${esc(k?.nome || c.canal)}</b></span></td>
           <td class="n">${num(c.inscritos)}</td><td class="n">${curto(c.views_24h)}</td><td class="n">${curto(c.views_28d)} ${variacao(c.views_28d_var)}</td><td class="n">${assistido(c.retencao_pct)}</td>
-          <td>${c.inscritos === null || c.inscritos === undefined ? '<span class="mudo peq">sem métricas: conecte o YouTube em Canais</span>' : `<div class="progresso" title="${esc((pn.faltando || []).join(" · "))}"><i style="width:${Math.min(100, pn.pct || 0)}%"></i></div><span class="mudo peq">${pct(pn.pct)} · falta ${esc((pn.faltando || []).join(" e ") || "—")}</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+          <td>${c.inscritos === null || c.inscritos === undefined ? '<span class="mudo peq">sem métricas: conecte o YouTube em Conexões</span>' : `<div class="progresso" title="${esc((pn.faltando || []).join(" · "))}"><i style="width:${Math.min(100, pn.pct || 0)}%"></i></div><span class="mudo peq">${pct(pn.pct)} · falta ${esc((pn.faltando || []).join(" e ") || "—")}</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
     return;
   }
-  if (!a.tem_dados) { tela.innerHTML = vazio("pulso", "Este canal ainda não tem métricas", "Conecte o YouTube em Canais: o coletor busca os números a cada 30 minutos."); return; }
+  if (!a.tem_dados) { tela.innerHTML = vazio("pulso", "Este canal ainda não tem métricas", "Conecte o YouTube em Mais › Conexões: o coletor busca os números a cada 30 minutos."); return; }
   const ag = a.agora || {}, ps = a.passado || {}, fu = a.futuro || {}, mo = a.monetizacao || {};
   const nivel = (mo.niveis || []).find((n) => n.itens?.some((i) => !i.ok)) || (mo.niveis || [])[0];
   const soma = (l) => (l || []).reduce((s, t) => s + (t.views || 0), 0) || 1;
@@ -883,7 +892,7 @@ async function verMetricas(tela) {
       <section><div class="secao-topo"><h2>Views por dia</h2><p>${esc(fu.taxa_inscritos_dia ? `Tendência: +${num(Math.round(fu.taxa_inscritos_dia * 10) / 10)} inscritos e +${num(fu.taxa_horas_dia)} horas por dia` : "")}</p></div>
         <div class="painel pad">${barrasDia(ps.serie)}</div></section>
       <section><div class="secao-topo"><h2>Horas assistidas por dia</h2><p>Soma do tempo que todo mundo passou nos seus vídeos</p></div>
-        <div class="painel pad">${barrasDia((ps.serie || []).map((d) => ({ dia: d.dia, views: Math.round((d.horas || 0) * 10) / 10 })))}</div></section>
+        <div class="painel pad">${barrasDia((ps.serie || []).map((d) => ({ dia: d.dia, views: Math.round((d.horas || 0) * 10) / 10 })), "horas")}</div></section>
     </div>
     <div class="grade-2 secao">
       <section><div class="secao-topo"><h2>Caminho até monetizar</h2><p>${esc(nivel?.nome || "")}</p></div>
@@ -969,7 +978,7 @@ async function verAgenda(tela) {
     ${ativos.map((a) => { const k = estado.canais.find((x) => x.id === a.canal) || {}; const cfg = a.config;
       return `<article class="painel pad agenda secao" data-canal="${esc(a.canal)}">
         <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(k.cor)}></span><b style="font-size:15px">${esc(k.nome || a.canal)}</b></span>
-          <div class="seg" role="group" style="margin-left:auto" title="Quem aprova o que a fábrica cria">
+          <div class="seg cheio" role="group" title="Quem aprova o que a fábrica cria">
             <button data-acao="modo-dist" data-canal="${esc(a.canal)}" data-v="revisao" aria-pressed="${cfg.modo === "revisao"}" ${dono ? "" : "disabled"}>Eu reviso cada peça</button>
             <button data-acao="modo-dist" data-canal="${esc(a.canal)}" data-v="automatico" aria-pressed="${cfg.modo === "automatico"}" ${dono ? "" : "disabled"}>Aprovar automaticamente</button></div></div>
         <p class="mudo peq" style="margin:8px 0 0">${cfg.modo === "automatico"
@@ -987,7 +996,7 @@ async function verAgenda(tela) {
             <span class="peq ${r.dias_de_estoque !== null && r.dias_de_estoque < 2 ? "cor-erro" : "mudo"}">${num(r.na_fila)} na fila · ${r.dias_de_estoque === null ? "—" : `${num(r.dias_de_estoque)} dia(s) de estoque`}</span></div>`; }).join("")}</div>
         <details class="linha-tempo"><summary>Ver o que sai nos próximos 7 dias</summary>
           ${linhaDoTempo(a)}</details>
-      </article>`; }).join("") || vazio("canais", "Nenhum canal conectado", "Conecte uma rede em Canais para o portal começar a publicar.")}
+      </article>`; }).join("") || vazio("canais", "Nenhum canal conectado", "Conecte uma rede em Conexões para o portal começar a publicar.")}
     ${inativos.length ? `<p class="mudo peq secao">Sem nenhuma rede conectada: ${inativos.map((a) => esc((estado.canais.find((x) => x.id === a.canal) || {}).nome || a.canal)).join(" · ")}.</p>` : ""}`;
 }
 function linhaDoTempo(a) {
@@ -1097,7 +1106,7 @@ async function verCanais(tela) {
   const dono = estado.eu.papel === "dono";
   const lista = estado.escopo === "todos" ? estado.canais : estado.canais.filter((c) => c.id === estado.escopo);
   const novoCanal = dono ? `<details class="painel pad secao novo-canal"><summary class="botao peq primario">+ Novo canal</summary>${formCanal("novo-canal", "Criar canal")}</details>` : "";
-  tela.innerHTML = `${novoCanal}<div class="secao-topo"><h2>Canais</h2><p>${lista.length === 1 ? "Conexões deste canal com as redes." : `${lista.length} canais e as conexões de cada um com as redes.`}</p></div>
+  tela.innerHTML = `${novoCanal}<div class="secao-topo"><h2>Conexões</h2><p>${lista.length === 1 ? "As contas do YouTube, Instagram e TikTok deste canal. O canal você escolhe no topo." : `${lista.length} canais e as conexões de cada um com as redes.`}</p></div>
     <div class="canais">${lista.map((c) => { const cx = c.conexoes || {}, tk = c.token || {};
       return `<article class="painel canal"><div class="canal-topo"><span class="sigla" ${corCanal(c.cor)}>${esc(sigla(c.nome))}</span><div><b>${esc(c.nome)}</b><span>${esc(c.handle || "")}</span></div>
         <span class="selo ${c.cortes_aguardando || c.aguardando ? "alerta" : "ok"}" style="margin-left:auto">${num((c.cortes_aguardando || 0) + (c.aguardando || 0))} a revisar</span></div>
@@ -1171,7 +1180,7 @@ const AJUDA_BLOCOS = {
   "Importar extrato (alternativa manual)": "Sem API? Exporte as vendas em CSV na Kiwify e importe aqui.",
   "O que está funcionando": "O que trouxe mais views, leads e vendas por formato, chamado e horário. A fábrica usa isso no roteiro seguinte.",
   "O que está travando": "Pontos que seguram o crescimento do canal, do mais grave para o menos.",
-  "Canais": "Conexões de cada canal com as redes. Uma rede desconectada não recebe posts.",
+  "Conexões": "As contas das redes ligadas a cada canal. Uma rede desconectada não recebe posts.",
   "WhatsApp": "O portal manda boletins e alertas para uma conversa sua no WhatsApp. Leia o QR uma vez com o celular.",
   "O que o Estúdio te manda": "Liga e desliga cada tipo de aviso e escolhe o horário.",
   "Prévia do boletim": "Como fica a imagem do boletim do dia.",
@@ -1614,7 +1623,7 @@ function abrirNovoPost(item = null) {
   fecharFolha();
   const canais = estado.canais || [], pre = estado.escopo !== "todos" ? estado.escopo : canais[0]?.id;
   document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Novo post">
-    <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Novo post</b>
+    <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Novo post${estado.escopo !== "todos" && pre ? ` <span class="mudo peq">· ${esc((canais.find((c) => c.id === pre) || {}).nome || "")}</span>` : ""}</b>
     <form class="lista-form folha-lista" id="novo-post">
       <label class="campo" id="np-escolher"><span>Vídeos e fotos (da galeria ou exportados do CapCut). Pode escolher vários.</span>
         <input class="entrada" type="file" accept="video/*,image/*" multiple id="np-arquivo"></label>
@@ -1630,9 +1639,10 @@ function abrirNovoPost(item = null) {
         <label><input type="radio" name="np-modo" value="separados" checked> <b>Cada um vira um post</b></label>
         <label><input type="radio" name="np-modo" value="juntar"> <b>Juntar em um vídeo, nesta ordem</b> <span class="mudo peq">(fotos entram com zoom lento, 3 s cada)</span></label>
       </fieldset>
-      <label class="campo"><span>Canal</span><select class="entrada" id="np-canal">${canais.map((c) => `<option value="${esc(c.id)}" ${c.id === pre ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
-      <label class="campo"><span>Título</span><input class="entrada" id="np-titulo" maxlength="100" value="${esc(item?.titulo || "")}" placeholder="O que faz a pessoa parar de rolar?"></label>
-      <label class="campo"><span>Descrição e hashtags</span><textarea class="entrada" id="np-desc" rows="3" maxlength="4900">${esc(item?.texto || "")}</textarea></label>
+      ${estado.escopo !== "todos" && pre ? `<input type="hidden" id="np-canal" value="${esc(pre)}">`   /* o canal já foi escolhido no seletor do topo */
+        : `<label class="campo"><span>Canal</span><select class="entrada" id="np-canal">${canais.map((c) => `<option value="${esc(c.id)}" ${c.id === pre ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>`}
+      <label class="campo"><span>Título <span class="mudo peq">(opcional)</span></span><input class="entrada" id="np-titulo" maxlength="100" value="${esc(item?.titulo || "")}" placeholder="Em branco: o Estúdio sugere"></label>
+      <label class="campo"><span>Descrição e hashtags <span class="mudo peq">(opcional)</span></span><textarea class="entrada" id="np-desc" rows="2" maxlength="4900" placeholder="Em branco, o Estúdio escreve a partir do que é dito no vídeo. Você ajusta na Revisão.">${esc(item?.texto || "")}</textarea></label>
       <label class="opcao-editor"><span class="chave"><input type="checkbox" id="np-editar"><i></i></span>
         <span><b>Editar para mim</b><span class="mudo peq">Para vídeo cru, você falando: corta pausas e “hã”, enquadra no seu rosto, dá zoom nos cortes, põe legenda palavra por palavra, gancho animado com o título e encerramento “Seguir”. Confere tudo antes de mandar para a Revisão.</span></span></label>
       <label class="campo" id="np-ritmo-c" style="display:none"><span>Ritmo</span><select class="entrada" id="np-ritmo">
@@ -1748,6 +1758,8 @@ function abrirNovoPost(item = null) {
       for (let i = 0; WEB && i < 45 && base === null; i++) {   // a 1ª abertura do link leva ~20 s (o servidor só entrega quando já responde)
         const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
         if (r.url) base = r.url.replace(/\/+$/, "");
+        else if (r.estado === "erro" && i > 0) throw new Error(r.motivo || "o link seguro não abriu; tente de novo");
+        else if (r.motivo) { passo(r.motivo, 1); await espera(2000); }
         else { passo(i < 3 ? "Abrindo o link seguro com o seu servidor…" : `Abrindo o link seguro (a primeira vez leva uns 20 s)… ${i * 2} s`, 1); await espera(2000); }
       }
       if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");

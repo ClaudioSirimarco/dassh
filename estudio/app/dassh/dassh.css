@@ -775,3 +775,27 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .np-link { display: flex; gap: .4rem; }
 .np-link .entrada { flex: 1; min-width: 0; }
 .np-nuvem-ic { display: grid; place-items: center; width: 100%; height: 100%; font-style: normal; font-size: 1.6rem; color: #fff; opacity: .85; }
+
+/* Gráfico diário em área (03/12): legível com 7 ou 365 dias */
+.gd { display: block; height: auto; padding-top: 0; }
+.gd-area { position: relative; height: 190px; margin: 22px 4px 0; }
+.gd-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gd-preench { fill: color-mix(in srgb, var(--esmeralda) 22%, transparent); }
+.gd-linha { fill: none; stroke: var(--esmeralda); stroke-width: 2; stroke-linejoin: round; }
+.gd-rot { position: absolute; transform: translate(-50%, -6px); font: 600 11px var(--mono); color: var(--marfim); background: var(--tinta-2, #1a2140); padding: 1px 6px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
+.gd-rot.fim { transform: translate(-100%, -6px); }
+.gd-rot.pico { color: var(--esmeralda); }
+.gd-toque { position: absolute; inset: 0; display: flex; }
+.gd-toque i { flex: 1; } .gd-toque i:hover { background: color-mix(in srgb, var(--marfim) 6%, transparent); }
+.gd-eixo { position: relative; height: 18px; margin: 6px 4px 0; font: 500 10.5px var(--mono); color: var(--cinza); }
+.gd-eixo span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.gd-eixo span:first-child { transform: none; } .gd-eixo span:last-child { transform: translateX(-100%); }
+
+/* Segmentados: o texto nunca sai do botão (03/12) */
+.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { height: auto; min-height: 30px; padding: 6px 12px; line-height: 1.25; white-space: nowrap; flex: none; }
+.seg.cheio { display: flex; width: 100%; margin-top: 10px; }
+.seg.cheio button { flex: 1 1 0; white-space: normal; text-align: center; }
+.botao { max-width: 100%; }
+.botao.peq { white-space: normal; text-align: left; line-height: 1.25; height: auto; min-height: 30px; padding: 5px 10px; }
