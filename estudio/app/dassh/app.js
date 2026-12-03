@@ -1745,9 +1745,10 @@ function abrirNovoPost(item = null) {
     try {
       passo("Preparando o link seguro…", 1);
       let base = WEB ? null : "";
-      for (let i = 0; WEB && i < 25 && base === null; i++) {
+      for (let i = 0; WEB && i < 45 && base === null; i++) {   // a 1ª abertura do link leva ~20 s (o servidor só entrega quando já responde)
         const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
-        if (r.url) base = r.url.replace(/\/+$/, ""); else await espera(2000);
+        if (r.url) base = r.url.replace(/\/+$/, "");
+        else { passo(i < 3 ? "Abrindo o link seguro com o seu servidor…" : `Abrindo o link seguro (a primeira vez leva uns 20 s)… ${i * 2} s`, 1); await espera(2000); }
       }
       if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
       const cid = $("#np-canal").value, modo = arquivos.length > 1 ? $('input[name="np-modo"]:checked').value : "separados";
