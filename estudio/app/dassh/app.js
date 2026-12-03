@@ -1488,7 +1488,7 @@ function abrirNovoPost(item = null) {
       <label class="campo"><span>Título</span><input class="entrada" id="np-titulo" maxlength="100" value="${esc(item?.titulo || "")}" placeholder="O que faz a pessoa parar de rolar?"></label>
       <label class="campo"><span>Descrição e hashtags</span><textarea class="entrada" id="np-desc" rows="3" maxlength="4900">${esc(item?.texto || "")}</textarea></label>
       <label class="opcao-editor"><span class="chave"><input type="checkbox" id="np-editar"><i></i></span>
-        <span><b>Editar para mim</b><span class="mudo peq">Para vídeo cru, você falando: corta pausas e “hã”, põe legenda palavra por palavra, deixa vertical e acerta o volume.</span></span></label>
+        <span><b>Editar para mim</b><span class="mudo peq">Para vídeo cru, você falando: corta pausas e “hã”, enquadra no seu rosto, dá zoom nos cortes, põe legenda palavra por palavra, gancho animado com o título e encerramento “Seguir”. Confere tudo antes de mandar para a Revisão.</span></span></label>
       <label class="campo" id="np-ritmo-c" style="display:none"><span>Ritmo</span><select class="entrada" id="np-ritmo">
         <option value="calmo">Calmo: deixa respiros</option><option value="normal" selected>Normal</option><option value="rapido">Rápido: estilo Reels acelerado</option></select></label>
       <p class="mudo peq">O vídeo vai direto para o seu servidor, por um link seguro temporário (não passa pela DASSH). Ele entra na Revisão; aprovado, cada rede publica no melhor horário.</p>
@@ -1533,7 +1533,8 @@ function abrirNovoPost(item = null) {
       });
       if (resp.editando) {   // o servidor edita em segundo plano: acompanha as fases de verdade
         const FASES = { fila: "Na fila do editor…", preparando: "Preparando…", transcrevendo: "Ouvindo e transcrevendo a fala…", "cortando pausas": "Cortando pausas e “hã”…",
-          legendando: "Criando a legenda palavra por palavra…", finalizando: "Montando o vídeo final (vertical, cor e volume)…" };
+          "achando o rosto": "Achando o rosto para enquadrar…", "animando gancho e final": "Animando o gancho e o encerramento…",
+          legendando: "Criando a legenda palavra por palavra…", finalizando: "Montando o vídeo final (vertical, cor e volume)…", conferindo: "Conferindo formato, volume e quadros…" };
         $("#np-prog .progresso").classList.add("fase-edicao");
         for (;;) {
           await new Promise((ok) => setTimeout(ok, 3000));
