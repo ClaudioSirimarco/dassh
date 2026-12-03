@@ -789,17 +789,44 @@ async function verLeads(tela) {
 }
 
 // ------------------------------------------------------------------ RECEITA: produtos, Kiwify e atribuição por post
+// Fluxo de caixa do criador: fontes sem API pública (CapCut, AdSense, TikTok, publis). Só o próprio usuário vê.
+const moedaFmt = (tot) => Object.entries(tot || {}).map(([m, c]) => m === "BRL" ? brl(c) : `${m} ${(c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`).join(" + ") || brl(0);
+function caixaPainel(cx) {
+  const r = cx.resumo, fontes = r.fontes, hoje = new Date().toISOString().slice(0, 10);
+  const linha = (x) => `<tr><td>${esc(x.recebido_em || x.previsto_em || x.competencia)}</td><td>${esc(fontes[x.fonte] || x.fonte)}</td><td>${esc(x.descricao)}</td>
+    <td class="n">${moedaFmt({ [x.moeda]: x.centavos })}</td>
+    <td>${x.situacao === "recebido" ? '<span class="selo ok">recebido</span>' : x.situacao === "cancelado" ? '<span class="selo">cancelado</span>'
+      : `<span class="selo ${x.previsto_em && x.previsto_em < hoje ? "erro" : ""}">a receber</span> <button class="botao peq" data-acao="caixa-recebido" data-id="${x.id}">Recebi</button>`}</td>
+    <td><button class="botao peq fantasma" data-acao="caixa-apagar" data-id="${x.id}" aria-label="Apagar lançamento">Apagar</button></td></tr>`;
+  return `<section class="secao"><div class="secao-topo"><h2>Fluxo de caixa</h2><p>Ganhos que não chegam por API (CapCut, AdSense, TikTok, publis). Lance à mão ou importe um CSV. Só você vê estes números.</p></div>
+    <dl class="kpis"><div><dt>Recebido no mês</dt><dd>${moedaFmt(r.recebido_mes)}</dd></div><div><dt>A receber</dt><dd>${moedaFmt(r.a_receber)}</dd></div>
+      <div><dt>Atrasados</dt><dd>${num(r.atrasados)}</dd></div><div><dt>Fontes com ganho</dt><dd>${num(Object.keys(r.por_fonte).length)}</dd></div></dl>
+    <form class="painel pad lista-form" data-form="caixa-novo"><div class="grade-2">
+      <label class="campo"><span>Fonte</span><select class="entrada" name="fonte">${Object.entries(fontes).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+      <label class="campo"><span>Valor</span><input class="entrada" name="valor" inputmode="decimal" placeholder="1.234,56" required></label>
+      <label class="campo"><span>Situação</span><select class="entrada" name="situacao"><option value="a_receber">A receber</option><option value="recebido">Recebido</option></select></label>
+      <label class="campo"><span>Data (prevista ou recebida)</span><input class="entrada" name="data" type="date" value="${hoje}"></label>
+      <label class="campo"><span>Mês de referência</span><input class="entrada" name="competencia" type="month" value="${hoje.slice(0, 7)}"></label>
+      <label class="campo"><span>Moeda</span><select class="entrada" name="moeda"><option>BRL</option><option>USD</option><option>EUR</option></select></label>
+      <label class="campo" style="grid-column:1/-1"><span>Descrição</span><input class="entrada" name="descricao" maxlength="200" placeholder="Ex.: templates CapCut de novembro"></label></div>
+      <div class="linha-acoes"><button class="botao primario" type="submit">Lançar</button>
+        <label class="botao fantasma">Importar CSV<input type="file" accept=".csv,text/csv" data-acao-arquivo="caixa-csv" hidden></label>
+        <span class="mudo peq">CSV: data;fonte;valor;descricao (fonte = ${Object.keys(fontes).join(", ")})</span></div></form>
+    <div class="painel tabela-w">${cx.lancamentos.length ? `<table class="tabela"><thead><tr><th>Data</th><th>Fonte</th><th>Descrição</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${cx.lancamentos.map(linha).join("")}</tbody></table>`
+      : vazio("dinheiro", "Nenhum lançamento ainda", "Lance o primeiro ganho do CapCut acima. A Kiwify continua entrando sozinha.")}</div></section>`;
+}
 async function verReceita(tela) {
   const admin = ["dono", "admin"].includes(estado.eu.papel);
   tela.innerHTML = esqueleto(6, 40);
-  const [carteira, atrib, kw] = await Promise.all([api(`/api/comercial/${estado.escopo}`), api(`/api/dassh/atribuicao/${estado.escopo}`),
-    admin ? api("/api/dassh/kiwify").catch(() => null) : null]);
+  const [carteira, atrib, kw, cx] = await Promise.all([api(`/api/comercial/${estado.escopo}`), api(`/api/dassh/atribuicao/${estado.escopo}`),
+    admin ? api("/api/dassh/kiwify").catch(() => null) : null, api("/api/dassh/caixa").catch(() => null)]);
   const pedidos = carteira.reduce((s, c) => s + (c.vendas?.pedidos || 0), 0), centavos = carteira.reduce((s, c) => s + (c.vendas?.centavos || 0), 0);
   const comPost = atrib.filter((a) => a.sck).reduce((s, a) => s + a.pedidos, 0);
   tela.innerHTML = `
     <dl class="kpis"><div><dt>Receita em 30 dias</dt><dd>${brl(centavos)}</dd></div><div><dt>Pedidos pagos</dt><dd>${num(pedidos)}</dd></div>
       <div><dt>Ticket médio</dt><dd>${pedidos ? brl(Math.round(centavos / pedidos)) : "—"}</dd></div><div><dt>Vendas com post identificado</dt><dd>${pedidos ? Math.round((comPost / pedidos) * 100) + "%" : "—"}</dd></div></dl>
     ${admin ? kiwifyPainel(kw) : ""}
+    ${cx ? caixaPainel(cx) : ""}
     <section class="secao"><div class="secao-topo"><h2>Produtos por canal</h2><p>O que cada canal vende e se a oferta está pronta.</p></div>
       <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Canal</th><th>Produto</th><th class="n">Preço</th><th>Order bump</th><th>Checkout</th><th class="n">Pedidos 30d</th><th class="n">Receita 30d</th></tr></thead><tbody>
       ${carteira.map((c) => { const k = estado.canais.find((x) => x.id === c.id); return `<tr><td><span class="chip-canal"><span class="canal-cor" ${corCanal(k?.cor)}></span><b>${esc(c.nome)}</b></span></td>
@@ -1317,6 +1344,8 @@ document.addEventListener("click", async (e) => {
   if (!el || el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "button")) return;
   const a = el.dataset.acao, tela = $("#tela");
   const acoes = {
+    "caixa-recebido": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "PATCH", corpo: { situacao: "recebido" } }); toast("Marcado como recebido."); ir(true); }),
+    "caixa-apagar": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "DELETE" }); el.closest("tr")?.remove(); toast("Lançamento apagado."); }),
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
     paleta,
     "abrir-canais": abrirFolhaCanais,
@@ -1512,6 +1541,11 @@ document.addEventListener("submit", async (e) => {
       } finally { const v = $("#veu-entrando"); if (v) { v.classList.add("saindo"); setTimeout(() => v.remove(), 300); } }
     },
     kiwify: async () => { await api("/api/dassh/kiwify/conectar", { metodo: "POST", corpo: dados }); toast("Kiwify conectada."); verReceita(tela); },
+    "caixa-novo": async () => {
+      const corpo = { ...dados, [dados.situacao === "recebido" ? "recebido_em" : "previsto_em"]: dados.data || null };
+      delete corpo.data;
+      await api("/api/dassh/caixa", { metodo: "POST", corpo }); toast("Lançado."); ir(true);
+    },
     marca: async () => { estado.marca = await api("/api/dassh/marca", { metodo: "PUT", corpo: dados }); toast("Marca salva."); ir(true); },
     kit: async () => {
       await api(`/api/dassh/midiakit/${f.dataset.canal}`, { metodo: "PUT", corpo: { publico: f.querySelector('[name="publico"]').checked, bio: dados.bio, nichos: dados.nichos, contato: dados.contato } });
@@ -1708,3 +1742,15 @@ async function iniciar() {
   setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);
 }
 iniciar();
+
+// Importar CSV do fluxo de caixa (lido no navegador; só o texto vai, cifrado, ao seu servidor)
+document.addEventListener("change", async (e) => {
+  const inp = e.target.closest("[data-acao-arquivo='caixa-csv']");
+  if (!inp || !inp.files?.[0]) return;
+  try {
+    const r = await api("/api/dassh/caixa/importar", { metodo: "POST", corpo: { csv: await inp.files[0].text() } });
+    toast(`${r.importados} lançamento(s) importado(s)` + (r.erros.length ? `; ${r.erros.length} com erro: ${r.erros[0]}` : "."), r.erros.length ? "erro" : undefined);
+    ir(true);
+  } catch (err) { toast(err.message, "erro"); }
+  inp.value = "";
+});
