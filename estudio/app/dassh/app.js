@@ -209,7 +209,30 @@ async function linkParaVideo() {   // abre (ou reaproveita) o link seguro e a ch
   }
   throw new Error("o link seguro não abriu");
 }
+async function videoPeloApp(el, cid, chave, aviso) {   // pedaços pelo canal cifrado; não depende do link rápido
+  const chaveCache = `previa:${cid}/${chave}`;
+  if (_blobs.has(chaveCache)) { el.src = _blobs.get(chaveCache); return; }
+  aviso.textContent = "Preparando o vídeo para assistir…";
+  const pedir = (n) => api(`/api/dassh/previa/${encodeURIComponent(cid)}/${encodeURIComponent(chave)}/${n}`);
+  const primeira = await pedir(0), pedacos = new Array(primeira.partes);
+  pedacos[0] = b64u(primeira.b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+  let prox = 1, feitos = 1;
+  const trab = async () => { while (prox < primeira.partes) { const n = prox++;
+    for (let t = 0; ; t++) { try { const r = await pedir(n); pedacos[n] = b64u(r.b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")); break; }
+      catch (e) { if (t >= 4) throw e; await new Promise((ok) => setTimeout(ok, 800 * (t + 1))); } }
+    feitos++; aviso.textContent = `Carregando o vídeo… ${Math.round(feitos * 100 / primeira.partes)}%`; } };
+  await Promise.all([trab(), trab(), trab(), trab()]);
+  const url = URL.createObjectURL(new Blob(pedacos, { type: "video/mp4" }));
+  _blobs.set(chaveCache, url); el.src = url;
+}
 async function videoPeloLink(el, caminho) {
+  const m = caminho.match(/^\/midia-corte\/([^/]+)\/([^/]+)\/corte\.mp4/);
+  if (m) {
+    const aviso = document.createElement("div"); aviso.className = "video-abrindo mudo peq"; el.after(aviso);
+    try { await videoPeloApp(el, decodeURIComponent(m[1]), decodeURIComponent(m[2]), aviso); aviso.remove(); return; }
+    catch (e) { diag("previa-falhou", e.message); aviso.remove(); }   // segue para o link rápido
+  }
+
   const aviso = document.createElement("div"); aviso.className = "video-abrindo mudo peq"; aviso.textContent = "Abrindo o vídeo com segurança…";
   el.after(aviso);
   try {
