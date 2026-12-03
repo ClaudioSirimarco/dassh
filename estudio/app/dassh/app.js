@@ -154,9 +154,10 @@ const relay = {
       const c = window.mqtt.connect("wss://broker.emqx.io:8084/mqtt", { clientId: `web-${this.id}`, reconnectPeriod: 3000, connectTimeout: 10000, clean: true });
       this.cli = c;
       const t = setTimeout(() => { this.pronto = null; erro(new ErroApi("o retransmissor não respondeu; verifique a internet", 0)); }, 12000);
-      c.on("connect", () => { clearTimeout(t); c.subscribe([`dassh/estudio/${this.canal}/res/${this.id}`, `dassh/estudio/${this.canal}/estado`, `dassh/estudio/${this.canal}/estado-pub`], { qos: 1 }); ok(); });
+      c.on("connect", () => { clearTimeout(t); c.subscribe([`dassh/estudio/${this.canal}/res/${this.id}`, `dassh/estudio/${this.canal}/estado`, `dassh/estudio/${this.canal}/estado-pub`, `dassh/estudio/${this.canal}/batida-pub`], { qos: 1 }); ok(); });
       c.on("message", async (topico, m) => {
         try {
+          if (topico.endsWith("/batida-pub")) { try { this.visto = Date.parse(JSON.parse(new TextDecoder().decode(m)).visto) || null; } catch {} return; }
           if (topico.endsWith("/estado-pub")) { const e = JSON.parse(new TextDecoder().decode(m)); this.online = e.online; this.desde = e.desde; return; }
           const d = await this.decifrar(new Uint8Array(m));
           if (topico.endsWith("/estado")) { this.online = d.online; this.desde = d.desde; return; }
@@ -243,7 +244,10 @@ const offline = {
     if (!liga) { b?.remove(); return; }
     if (!b) { b = document.createElement("div"); b.id = "faixa-offline"; b.setAttribute("role", "status"); document.body.prepend(b); }
     const h = new Date(this.desde).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    b.innerHTML = `<span class="ponto"></span><div><b>Seu servidor está desligado.</b> Você está vendo o que foi salvo em ${h}. Envios, motores e arquivos voltam quando o computador-servidor ligar.</div>
+    const visto = relay.online === false && relay.visto ? new Date(relay.visto) : null;   // último sinal de vida do servidor (batida a cada 60 s)
+    const desde = visto ? (Date.now() - visto < 864e5 ? visto.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      : visto.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })) : "";
+    b.innerHTML = `<span class="ponto"></span><div><b>Seu servidor está desligado${desde ? " desde " + desde : ""}.</b> Você está vendo o que foi salvo em ${h}. Envios, motores e arquivos voltam quando o computador-servidor ligar.</div>
       <button class="botao peq primario" data-acao="reconectar">Reconectar</button>`;
   },
 };
@@ -1498,6 +1502,114 @@ function lerCompartilhado() {
       g.onsuccess = () => { st.delete("ultimo"); ok(g.result || null); }; g.onerror = () => ok(null); };
   });
 }
+/* ---------- Importar da nuvem (A8): o seletor oficial de cada provedor; o servidor baixa direto ---------- */
+const NOME_NUVEM = { gdrive: "Google Drive", gfotos: "Google Fotos", onedrive: "OneDrive", dropbox: "Dropbox", link: "link da nuvem" };
+const TIPOS_NUVEM = "video/mp4,video/quicktime,video/webm,video/x-matroska,video/3gpp,image/jpeg,image/png,image/webp,image/heic,image/heif";
+let _cfgNuvem = null;
+const _scripts = {};
+function carregarScript(src, attrs = {}) {
+  return _scripts[src] ||= new Promise((ok, erro) => { const s = document.createElement("script"); s.src = src; s.async = true;
+    Object.entries(attrs).forEach(([k, v]) => s.setAttribute(k, v)); s.onload = ok; s.onerror = () => { delete _scripts[src]; erro(new Error("não consegui carregar o seletor; confira a internet")); };
+    document.head.appendChild(s); });
+}
+async function tokenGoogle(clientId, escopo) {
+  await carregarScript("https://accounts.google.com/gsi/client");
+  return new Promise((ok, erro) => google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: escopo,
+    callback: (r) => r.error ? erro(new Error(r.error === "access_denied" ? "cancelado" : "o Google recusou: " + r.error)) : ok(r.access_token),
+    error_callback: (e) => erro(new Error(e.type === "popup_closed" ? "cancelado" : "o Google não abriu a janela (libere pop-ups)")) }).requestAccessToken());
+}
+async function escolherNaNuvem(prov) {
+  _cfgNuvem ||= await api("/api/dassh/nuvem/config");
+  const g = _cfgNuvem.google || {}, falta = (o) => { throw new Error(`${NOME_NUVEM[prov]} ainda não foi ligado neste servidor (falta o ${o}). Enquanto isso, use “Colar link”.`); };
+  if (prov === "gdrive") {
+    if (!g.client_id || !g.api_key) falta("ID do app Google");
+    const tok = await tokenGoogle(g.client_id, "https://www.googleapis.com/auth/drive.file");
+    await carregarScript("https://apis.google.com/js/api.js"); await new Promise((ok) => gapi.load("picker", ok));
+    return new Promise((ok, erro) => {
+      const vis = new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes(TIPOS_NUVEM).setIncludeFolders(true);
+      const b = new google.picker.PickerBuilder().addView(vis).setOAuthToken(tok).setDeveloperKey(g.api_key).setLocale("pt-BR")
+        .enableFeature(google.picker.Feature.MULTISELECT_ENABLED).setMaxItems(20)
+        .setCallback((d) => { if (d.action === google.picker.Action.CANCEL) erro(new Error("cancelado"));
+          if (d.action !== google.picker.Action.PICKED) return;
+          ok(d.docs.map((x) => ({ name: x.name, size: Number(x.sizeBytes || 0), type: x.mimeType, _url: x.thumbnails?.[0]?.url || "",
+            _nuvem: { provedor: "gdrive", url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(x.id)}?alt=media`, mime: x.mimeType, token: tok } }))); });
+      if (g.app_id) b.setAppId(g.app_id);
+      b.build().setVisible(true);
+    });
+  }
+  if (prov === "gfotos") {
+    if (!g.client_id) falta("ID do app Google");
+    const tok = await tokenGoogle(g.client_id, "https://www.googleapis.com/auth/photospicker.mediaitems.readonly");
+    const H = { authorization: `Bearer ${tok}` }, P = "https://photospicker.googleapis.com/v1";
+    const s = await (await fetch(`${P}/sessions`, { method: "POST", headers: H })).json();
+    if (!s.pickerUri) throw new Error("o Google Fotos não abriu a seleção");
+    const janela = window.open(s.pickerUri + "/autoclose", "dassh-fotos", "width=900,height=760");
+    toast("Escolha no Google Fotos e toque em Concluído.");
+    for (let i = 0; i < 300; i++) {   // até ~10 min
+      await new Promise((ok) => setTimeout(ok, 2000));
+      const st = await (await fetch(`${P}/sessions/${s.id}`, { headers: H })).json();
+      if (st.mediaItemsSet) break;
+      if (janela?.closed && i > 2) { const fim = await (await fetch(`${P}/sessions/${s.id}`, { headers: H })).json(); if (!fim.mediaItemsSet) throw new Error("cancelado"); break; }
+    }
+    const itens = []; let pag = "";
+    do { const r = await (await fetch(`${P}/mediaItems?sessionId=${s.id}&pageSize=100${pag ? "&pageToken=" + pag : ""}`, { headers: H })).json();
+      itens.push(...(r.mediaItems || [])); pag = r.nextPageToken || ""; } while (pag && itens.length < 20);
+    return itens.slice(0, 20).map((m) => ({ name: m.mediaFile.filename, size: 0, type: m.mediaFile.mimeType, _url: "",
+      _nuvem: { provedor: "gfotos", url: m.mediaFile.baseUrl, mime: m.mediaFile.mimeType, token: tok } }));
+  }
+  if (prov === "dropbox") {
+    const chave = _cfgNuvem.dropbox?.app_key; if (!chave) falta("chave do app Dropbox");
+    await carregarScript("https://www.dropbox.com/static/api/2/dropins.js", { id: "dropboxjs", "data-app-key": chave });
+    return new Promise((ok, erro) => Dropbox.choose({ linkType: "direct", multiselect: true, extensions: ["video", "images"], folderselect: false,
+      success: (fs) => ok(fs.slice(0, 20).map((f) => ({ name: f.name, size: f.bytes || 0, type: "", _url: f.thumbnailLink || "",
+        _nuvem: { provedor: "dropbox", url: f.link } }))), cancel: () => erro(new Error("cancelado")) }));
+  }
+  if (prov === "onedrive") return escolherOneDrive(_cfgNuvem.microsoft?.client_id || falta("ID do app Microsoft"));
+  throw new Error("provedor desconhecido");
+}
+async function escolherOneDrive(clientId) {   // File Picker v8 (OneDrive pessoal) + token do Graph para o servidor baixar
+  await carregarScript("https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js");
+  const app = new msal.PublicClientApplication({ auth: { clientId, authority: "https://login.microsoftonline.com/consumers", redirectUri: location.origin + location.pathname } });
+  await app.initialize?.();
+  const token = async (scopes) => { const conta = app.getAllAccounts()[0];
+    try { if (conta) return (await app.acquireTokenSilent({ scopes, account: conta })).accessToken; } catch {}
+    try { return (await app.acquireTokenPopup({ scopes })).accessToken; } catch (e) { throw new Error(/cancel/i.test(e.errorCode || e.message) ? "cancelado" : "a Microsoft recusou o acesso"); } };
+  const grafo = await token(["Files.Read"]);
+  const canal = crypto.randomUUID(), base = "https://onedrive.live.com/picker";
+  const opcoes = { sdk: "8.0", entry: { oneDrive: { files: {} } }, authentication: {}, messaging: { origin: location.origin, channelId: canal },
+    selection: { mode: "multiple", maxCount: 20 }, typesAndSources: { mode: "files", filters: [".mp4", ".mov", ".m4v", ".webm", ".jpg", ".jpeg", ".png", ".heic"] } };
+  const janela = window.open("", "dassh-onedrive", "width=1000,height=720");
+  if (!janela) throw new Error("libere pop-ups para abrir o OneDrive");
+  const form = janela.document.createElement("form"); form.method = "POST";
+  form.action = `${base}?${new URLSearchParams({ filePicker: JSON.stringify(opcoes), locale: "pt-br" })}`;
+  const campo = janela.document.createElement("input"); campo.type = "hidden"; campo.name = "access_token"; campo.value = await token(["OneDrive.ReadWrite"]);
+  form.appendChild(campo); janela.document.body.appendChild(form); form.submit();
+  return new Promise((ok, erro) => {
+    let porta = null;
+    const vigia = setInterval(() => { if (janela.closed) { clearInterval(vigia); removeEventListener("message", aoIniciar); erro(new Error("cancelado")); } }, 800);
+    const aoIniciar = (ev) => {
+      if (ev.source !== janela || ev.data?.type !== "initialize" || ev.data.channelId !== canal) return;
+      porta = ev.ports[0]; removeEventListener("message", aoIniciar);
+      porta.addEventListener("message", async (m) => {
+        const d = m.data; if (d?.type !== "command") return;
+        porta.postMessage({ type: "acknowledge", id: d.id });
+        const cmd = d.data?.command;
+        if (cmd === "authenticate") {
+          try { porta.postMessage({ type: "result", id: d.id, data: { result: "token", token: await token(["OneDrive.ReadWrite"]) } }); }
+          catch (e) { porta.postMessage({ type: "result", id: d.id, data: { result: "error", error: { code: "unableToObtainToken", message: e.message } } }); }
+        } else if (cmd === "pick") {
+          porta.postMessage({ type: "result", id: d.id, data: { result: "success" } });
+          clearInterval(vigia); janela.close();
+          ok((d.data.items || []).slice(0, 20).map((x) => ({ name: x.name, size: x.size || 0, type: "", _url: "",
+            _nuvem: { provedor: "onedrive", url: `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(x.parentReference?.driveId)}/items/${encodeURIComponent(x.id)}/content`, token: grafo } })));
+        } else if (cmd === "close") { clearInterval(vigia); janela.close(); erro(new Error("cancelado")); }
+        else porta.postMessage({ type: "result", id: d.id, data: { result: "error", error: { code: "unsupportedCommand", message: cmd } } });
+      });
+      porta.start(); porta.postMessage({ type: "activate" });
+    };
+    addEventListener("message", aoIniciar);
+  });
+}
 function abrirNovoPost(item = null) {
   fecharFolha();
   const canais = estado.canais || [], pre = estado.escopo !== "todos" ? estado.escopo : canais[0]?.id;
@@ -1506,6 +1618,13 @@ function abrirNovoPost(item = null) {
     <form class="lista-form folha-lista" id="novo-post">
       <label class="campo" id="np-escolher"><span>Vídeos e fotos (da galeria ou exportados do CapCut). Pode escolher vários.</span>
         <input class="entrada" type="file" accept="video/*,image/*" multiple id="np-arquivo"></label>
+      <div class="np-nuvem" id="np-nuvem" role="group" aria-label="Trazer da nuvem"><span class="mudo peq">ou traga direto da nuvem (não gasta a sua internet):</span>
+        <button type="button" class="botao peq" data-nuvem="gdrive">Google Drive</button><button type="button" class="botao peq" data-nuvem="gfotos">Google Fotos</button>
+        <button type="button" class="botao peq" data-nuvem="onedrive">OneDrive</button><button type="button" class="botao peq" data-nuvem="dropbox">Dropbox</button>
+        <button type="button" class="botao peq fantasma" data-nuvem="link">Colar link</button></div>
+      <div class="np-link" id="np-link" style="display:none"><input class="entrada" id="np-link-url" type="url" inputmode="url" placeholder="Link de compartilhamento do Drive, Dropbox, OneDrive ou iCloud Drive">
+        <button type="button" class="botao peq primario" id="np-link-ok">Adicionar</button></div>
+      <p class="mudo peq" id="np-icloud">No iPhone, “Escolher arquivos” já abre o app Fotos e o iCloud Drive.</p>
       <ol class="np-lista" id="np-lista" aria-label="Arquivos, na ordem"></ol>
       <fieldset class="np-modo" id="np-modo" style="display:none"><legend class="mudo peq">Com vários arquivos</legend>
         <label><input type="radio" name="np-modo" value="separados" checked> <b>Cada um vira um post</b></label>
@@ -1529,17 +1648,33 @@ function abrirNovoPost(item = null) {
   const lista = $("#np-lista"), MB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB";
   const desenhar = () => {   // só quando a lista muda (escolher, ordenar, tirar); o progresso atualiza no lugar
     lista.innerHTML = arquivos.map((f, i) => `<li class="np-item" draggable="true" data-i="${i}">
-      <span class="np-mini">${f.type.startsWith("image/") ? `<img alt="" src="${f._url}">` : `<video muted playsinline preload="metadata" src="${f._url}#t=0.5"></video>`}</span>
-      <span class="np-info"><b>${i + 1}. ${esc(f.name)}</b><span class="mudo peq" data-fase>${f.type.startsWith("image/") ? "foto" : "vídeo"} · ${MB(f.size)}</span>
+      <span class="np-mini">${f._nuvem ? (f._url ? `<img alt="" src="${esc(f._url)}" referrerpolicy="no-referrer">` : `<i class="np-nuvem-ic">☁</i>`) : f.type.startsWith("image/") ? `<img alt="" src="${f._url}">` : `<video muted playsinline preload="metadata" src="${f._url}#t=0.5"></video>`}</span>
+      <span class="np-info"><b>${i + 1}. ${esc(f.name)}</b><span class="mudo peq" data-fase>${f._nuvem ? NOME_NUVEM[f._nuvem.provedor] || "nuvem" : f.type.startsWith("image/") ? "foto" : "vídeo"}${f.size ? " · " + MB(f.size) : ""}</span>
         <span class="progresso"><i data-barra style="width:0%"></i></span></span>
       <span class="np-mover"><button type="button" class="botao peq fantasma" data-np="sobe" aria-label="Subir">↑</button><button type="button" class="botao peq fantasma" data-np="desce" aria-label="Descer">↓</button><button type="button" class="botao peq fantasma" data-np="tira" aria-label="Tirar">×</button></span></li>`).join("");
     $("#np-modo").style.display = arquivos.length > 1 ? "" : "none";
   };
   const juntar = (novos) => {
     for (const f of novos) { if (arquivos.length >= 20) { toast("No máximo 20 arquivos por envio.", "erro"); break; }
-      if (!arquivos.some((a) => a.name === f.name && a.size === f.size)) { f._url = URL.createObjectURL(f); arquivos.push(f); } }
+      if (arquivos.length && !!arquivos[0]._nuvem !== !!f._nuvem) { toast("Envie os arquivos do aparelho e os da nuvem em envios separados.", "erro"); break; }
+      if (!arquivos.some((a) => a.name === f.name && a.size === f.size && (a._nuvem?.url || "") === (f._nuvem?.url || ""))) {
+        if (!f._nuvem) f._url = URL.createObjectURL(f); arquivos.push(f); } }
     desenhar();
   };
+  $("#np-nuvem").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-nuvem]"); if (!b || enviando) return;
+    if (b.dataset.nuvem === "link") { $("#np-link").style.display = ""; $("#np-link-url").focus(); return; }
+    b.disabled = true; const rot = b.textContent; b.textContent = "Abrindo…";
+    try { juntar(await escolherNaNuvem(b.dataset.nuvem)); } catch (err) { if (err.message !== "cancelado") toast(err.message, "erro"); }
+    finally { b.disabled = false; b.textContent = rot; }
+  });
+  $("#np-link-ok").addEventListener("click", () => {
+    const url = $("#np-link-url").value.trim();
+    if (!/^https?:\/\/\S+$/.test(url)) { toast("Cole o link de compartilhamento (começa com https://).", "erro"); return; }   // o servidor confere o resto
+    const nome = decodeURIComponent((url.split("?")[0].split("/").pop() || "arquivo da nuvem")).slice(0, 80);
+    juntar([{ name: nome, size: 0, type: "", _nuvem: { provedor: "link", url } }]);
+    $("#np-link-url").value = ""; $("#np-link").style.display = "none";
+  });
   if (item?.video) juntar([item.video]);
   $("#np-arquivo").addEventListener("change", (e) => { juntar([...(e.target.files || [])]); e.target.value = ""; });
   const mostrarEditar = (on) => { $("#np-ritmo-c").style.display = on && !$("#np-estilo").value ? "" : "none"; $("#np-estilo-c").style.display = on ? "" : "none"; };
@@ -1618,6 +1753,19 @@ function abrirNovoPost(item = null) {
       const cid = $("#np-canal").value, modo = arquivos.length > 1 ? $('input[name="np-modo"]:checked').value : "separados";
       const marca = "dassh-lote:" + [cid, modo, ...arquivos.map((f) => `${f.name}|${f.size}|${f.lastModified}`)].join("/");
       let lote = null;
+      if (arquivos[0]._nuvem) {   // da nuvem: o servidor baixa direto do provedor; aqui só acompanhamos
+        passo("Pedindo ao servidor para baixar da nuvem…", 3);
+        lote = await rede(base, "POST", `/api/dassh/nuvem/${encodeURIComponent(cid)}`, { modo, editar: $("#np-editar").checked, ritmo: $("#np-ritmo").value,
+          estilo: $("#np-estilo").value, titulo: $("#np-titulo").value, descricao: $("#np-desc").value,
+          itens: arquivos.map((f) => ({ ...f._nuvem, nome: f.name, tamanho: f.size || 0 })) });
+        for (let falhas = 0; lote.estado === "baixando"; ) {
+          await espera(1500);
+          try { lote = await rede(base, "GET", `/api/dassh/lotes/${lote.id}`); falhas = 0; } catch { if (++falhas > 40) throw new Error("perdi contato com o servidor; o download continua lá"); continue; }
+          lote.itens.forEach((it, i) => itemPasso(i, it.estado === "erro" ? `erro: ${it.erro || ""}` : it.fase, it.pct, it.estado));
+          const ok = lote.itens.filter((i) => i.estado !== "baixando").length;
+          passo(`Baixando da nuvem: ${ok} de ${lote.itens.length}…`, 3 + (ok / lote.itens.length) * 77);
+        }
+      } else {
       const salvo = localStorage.getItem(marca);   // mesmo envio interrompido antes (queda, app fechado): continua
       if (salvo) { try { lote = await rede(base, "GET", `/api/dassh/lotes/${salvo}`); } catch { lote = null; } }
       if (!lote || ["abandonado"].includes(lote.estado)) {
@@ -1666,6 +1814,7 @@ function abrirNovoPost(item = null) {
         await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
         passo("Conferindo os arquivos no servidor…", 82);
         lote = await teimoso(() => rede(base, "POST", `/api/dassh/lotes/${lote.id}/fechar`), "Conferindo");
+      }
       }
       localStorage.removeItem(marca);
       $("#np-prog .progresso").classList.add("fase-edicao");
