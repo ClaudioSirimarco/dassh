@@ -252,6 +252,13 @@ const offline = {
   },
 };
 const SO_LEITURA_OFFLINE = "Isso precisa do seu servidor ligado. Ligue o computador-servidor e toque em Reconectar.";
+const _diagVisto = new Set();
+function diag(evento, detalhe = "") {   // trilha curta do que aconteceu no aparelho (sem conteúdo do usuário); ajuda a achar falhas que só dão no celular
+  const k = evento + "|" + String(detalhe).slice(0, 120); if (_diagVisto.has(k) || _diagVisto.size > 60) return; _diagVisto.add(k);
+  apiRede("/api/dassh/diag", { metodo: "POST", corpo: { evento: String(evento).slice(0, 60), detalhe: String(detalhe).slice(0, 600), tela: location.hash.slice(0, 40), ua: navigator.userAgent.slice(0, 120) } }).catch(() => {});
+}
+addEventListener("error", (e) => diag("erro-js", `${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
+addEventListener("unhandledrejection", (e) => diag("promessa", e.reason?.message || String(e.reason)));
 async function api(caminho, opcoes = {}) {
   const leitura = (opcoes.metodo || "GET") === "GET" && !opcoes.bruto;
   try {
@@ -1713,7 +1720,29 @@ function abrirNovoPost(item = null) {
   const itemPasso = (i, txt, pct, cls) => { const l = linha(i); if (!l) return; if (txt) $("[data-fase]", l).textContent = txt;
     if (pct !== undefined) $("[data-barra]", l).style.width = pct + "%"; if (cls) l.dataset.estado = cls; };
   const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const PELO_APP = "pelo-app";   // plano B: o vídeo vai em pedaços pelo canal cifrado do app (quando o link rápido não abre)
+  const PEDACO = 192 * 1024;
+  const b64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  async function parteVidaApp(caminho, parte, aoAndar) {
+    const n = Math.max(1, Math.ceil(parte.size / PEDACO)); let feitos = 0, prox = 0;
+    const um = async (k) => {
+      for (let tent = 0; ; tent++) {
+        try { await api(`${caminho}/pedacos/${k}`, { metodo: "POST", corpo: { b64: b64(await parte.slice(k * PEDACO, (k + 1) * PEDACO).arrayBuffer()) } }); break; }
+        catch (err) { if (err.status && err.status < 500 && err.status !== 408 && err.status !== 429) throw err; if (tent >= 5) throw err; await espera(1000 * 2 ** tent); }
+      }
+      feitos++; aoAndar(Math.min(parte.size, feitos * PEDACO));
+    };
+    const trab = async () => { while (prox < n) await um(prox++); };
+    await Promise.all([trab(), trab(), trab(), trab()]);   // 4 pedaços no ar
+    for (let volta = 0; volta < 3; volta++) {
+      const r = await api(`${caminho}/fim`, { metodo: "POST" });
+      if (!r.faltam?.length) return r;
+      for (const k of r.faltam) await um(k);
+    }
+    throw new Error("alguns pedaços não chegaram; toque em Enviar de novo para continuar");
+  }
   async function rede(base, metodo, caminho, corpo, json = true) {
+    if (base === PELO_APP) return api(caminho, { metodo, corpo });
     const h = { "x-estudio": "1" }, tok = localStorage.getItem("dassh-token");
     if (tok && WEB) h.authorization = `Bearer ${tok}`;
     if (json && corpo !== undefined) h["content-type"] = "application/json";
@@ -1724,6 +1753,7 @@ function abrirNovoPost(item = null) {
   }
 
   function enviarParte(base, caminho, parte, aoAndar) {   // XHR: o navegador conta os bytes de cada parte enquanto sobem
+    if (base === PELO_APP) return parteVidaApp(caminho, parte, aoAndar);
     return new Promise((ok, erro) => {
       const x = new XMLHttpRequest(), tok = localStorage.getItem("dassh-token");
       x.open("PUT", base + caminho);
@@ -1751,18 +1781,23 @@ function abrirNovoPost(item = null) {
   $("#novo-post").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!arquivos.length) { toast("Escolha pelo menos um vídeo ou foto.", "erro"); return; }
-    const botao = $("#np-enviar"); botao.disabled = true; enviando = true; lista.classList.add("travada");
+    const botao = $("#np-enviar"); botao.disabled = true; enviando = true; lista.classList.add("travada"); botao.textContent = "Enviando…";
     try {
       passo("Preparando o link seguro…", 1);
+      $("#np-prog").scrollIntoView({ block: "center", behavior: "smooth" });   // a barra fica abaixo do botão: sem isto parecia que "nada acontece"
+      diag("envio-inicio", `${arquivos.length} arq, ${arquivos.reduce((s, f) => s + (f.size || 0), 0)} B, relay=${!!relay.canal}`);
       let base = WEB ? null : "";
-      for (let i = 0; WEB && i < 45 && base === null; i++) {   // a 1ª abertura do link leva ~20 s (o servidor só entrega quando já responde)
+      for (let i = 0; WEB && i < 90 && base === null; i++) {
+        if (relay.canal && i >= 8) { base = PELO_APP; diag("envio-pelo-app", "link rápido não abriu em ~20 s"); break; }   // a Cloudflare grátis falha às vezes (03/12): não deixa a pessoa esperando   // a 1ª abertura do link leva ~20 s (o servidor só entrega quando já responde)
         const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
+        if (i === 0 || r.url || r.estado === "erro") diag("envio-preparar", `${i} ${r.estado || ""} ${r.url ? "url" : ""} ${r.motivo || ""}`);
         if (r.url) base = r.url.replace(/\/+$/, "");
-        else if (r.estado === "erro" && i > 0) throw new Error(r.motivo || "o link seguro não abriu; tente de novo");
+        else if (r.estado === "erro" && i > 0) { if (relay.canal) { base = PELO_APP; break; } throw new Error(r.motivo || "o link seguro não abriu; tente de novo"); }
         else if (r.motivo) { passo(r.motivo, 1); await espera(2000); }
         else { passo(i < 3 ? "Abrindo o link seguro com o seu servidor…" : `Abrindo o link seguro (a primeira vez leva uns 20 s)… ${i * 2} s`, 1); await espera(2000); }
       }
       if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
+      if (base === PELO_APP) passo("Enviando pelo canal seguro do app (o link rápido não abriu)…", 2);
       const cid = $("#np-canal").value, modo = arquivos.length > 1 ? $('input[name="np-modo"]:checked').value : "separados";
       const marca = "dassh-lote:" + [cid, modo, ...arquivos.map((f) => `${f.name}|${f.size}|${f.lastModified}`)].join("/");
       let lote = null;
@@ -1815,6 +1850,7 @@ function abrirNovoPost(item = null) {
               } catch (err) {
                 andando.delete(`${i}:${n}`);
                 if (err.status && err.status < 500 && err.status !== 408 && err.status !== 429) throw err;
+                if (!err.status && tent >= 1 && relay.canal && base !== PELO_APP) { base = PELO_APP; diag("envio-pelo-app", "link rápido falhou no meio"); passo("O link rápido caiu; seguindo pelo canal seguro do app…"); continue; }
                 if (tent >= 7) throw new Error("a conexão está falhando; toque em Enviar de novo para continuar de onde parou");
                 await espera(Math.min(30000, 1000 * 2 ** tent));
               }
@@ -1854,7 +1890,7 @@ function abrirNovoPost(item = null) {
       $("#np-prog .progresso").classList.add("ok");
       toast("Enviado. Aprove na Revisão.");
       setTimeout(() => { fecharFolha(); location.hash = "#/revisao"; }, 1100);
-    } catch (err) { toast(err.message, "erro"); passo("Não foi: " + err.message); botao.disabled = false; enviando = false; lista.classList.remove("travada"); botao.textContent = "Enviar de novo (continua de onde parou)"; }
+    } catch (err) { diag("envio-falhou", err.message); toast(err.message, "erro"); passo("Não foi: " + err.message); $("#np-prog").scrollIntoView({ block: "center" }); botao.disabled = false; enviando = false; lista.classList.remove("travada"); botao.textContent = "Enviar de novo (continua de onde parou)"; }
   });
 }
 async function abrirFolhaKit(cid) {
