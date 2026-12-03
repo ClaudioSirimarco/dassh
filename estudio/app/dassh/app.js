@@ -52,6 +52,7 @@ const P = {
   erro: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
   alerta: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
   play: '<path d="M7 5v14l11-7z"/>',
+  controle: '<path d="M6 11h4M8 9v4"/><path d="M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6.2A3 3 0 0 0 5 18c1 0 1.9-.5 2.4-1.3L9 15h6l1.6 1.7c.5.8 1.4 1.3 2.4 1.3a3 3 0 0 0 3-3.2l-.7-6.2A4 4 0 0 0 17.3 5z"/>',
   sair: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   externo: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -335,6 +336,7 @@ const ROTAS = {
   receita: { titulo: "Receita", icone: "receita", ver: verReceita },
   canais: { titulo: "Conexões", icone: "canais", ver: verCanais },
   cortes: { titulo: "Cortes", icone: "tesoura", ver: verCortes },
+  gameplay: { titulo: "Gameplay", icone: "controle", ver: verGameplay },
   motores: { titulo: "Motores", icone: "motores", ver: verMotores },
   avisos: { titulo: "Avisos", icone: "avisos", ver: verAvisos },
   ajustes: { titulo: "Ajustes", icone: "ajustes", ver: verAjustes },
@@ -354,7 +356,7 @@ function casca() {
   return `<div class="casca">
     <aside class="lateral" aria-label="Navegação">
       <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
+      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "gameplay", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
       <div class="lateral-pe"><span class="avatar">${esc(sigla(eu.nome))}</span><div class="quem"><b>${esc(eu.nome)}</b><span>${esc(eu.papel)}</span></div>
         <button class="botao fantasma peq" data-acao="sair" title="Sair">${ic("sair")}<span class="sr">Sair</span></button></div>
     </aside>
@@ -1626,6 +1628,82 @@ async function escolherOneDrive(clientId) {   // File Picker v8 (OneDrive pessoa
     addEventListener("message", aoIniciar);
   });
 }
+/* Gameplay (A9): grava a tela do jogo, a câmera e a voz direto no navegador do PC (Chrome/Edge), sem instalar nada.
+   Os dois arquivos vão pelo envio comum (link rápido ou canal do app) e o servidor monta o vídeo completo + cortes verticais. */
+async function verGameplay(tela) {
+  const pode = !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder !== "undefined";
+  tela.innerHTML = `<div id="gp-raiz"><div class="secao-topo"><h2>Gameplay</h2><p>Grave a tela do jogo, a sua câmera e a sua voz. O Estúdio monta o vídeo completo para o YouTube e corta os melhores momentos em vertical, com legenda, para Shorts, Reels e TikTok. Tudo vai para a Revisão.</p></div>
+    ${pode ? `<div class="painel pad gp">
+      <div class="gp-palco"><video id="gp-tela" muted playsinline autoplay></video><video id="gp-cam" muted playsinline autoplay hidden></video>
+        <div class="gp-vazio" id="gp-vazio">${ic("controle")}<span>Escolha a janela do jogo para começar</span></div></div>
+      <div class="gp-opcoes">
+        <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-cam" checked><i></i></span><span><b>Câmera</b><small>Aparece no canto do vídeo e em cima nos cortes</small></span></label>
+        <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-mic" checked><i></i></span><span><b>Microfone</b><small>A sua voz por cima do som do jogo</small></span></label>
+      </div>
+      <div class="linha-acoes gp-acoes">
+        <button class="botao" type="button" data-gp="tela">Escolher a tela do jogo</button>
+        <button class="botao primario" type="button" data-gp="gravar" disabled>${ic("play")} Gravar</button>
+        <span class="gp-tempo mudo" id="gp-tempo" aria-live="polite"></span>
+      </div>
+      <p class="mudo peq">Dica: na janela de escolha, marque <b>“Compartilhar áudio”</b> para gravar o som do jogo. A gravação fica no seu PC até você enviar.</p>
+    </div>` : `<div class="painel pad"><b>Gravar aqui só funciona no computador</b><p class="mudo">No celular o navegador não deixa gravar a tela. Use a gravação de tela do próprio aparelho (ou o OBS no PC) e envie o arquivo abaixo: o Estúdio faz o resto.</p></div>`}
+    <div class="painel pad gp-arquivo"><b>Já tem a gravação?</b><p class="mudo peq">Do OBS, do console ou do celular. Se a câmera foi gravada num arquivo separado, escolha os dois (a tela primeiro).</p>
+      <button class="botao" type="button" data-gp="arquivo">Enviar gravação pronta</button></div></div>`;
+  $("#gp-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gp]"); if (b) acaoGameplay(b.dataset.gp, b); });
+  saindo = () => gp.parar(true);
+}
+const gp = {
+  tela: null, cam: null, recs: [], partes: [[], []], t0: 0, relogio: null,
+  async escolher() {
+    this.parar(true);
+    try {
+      this.tela = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true, selfBrowserSurface: "exclude", systemAudio: "include" });
+    } catch { toast("Você não escolheu a tela.", "erro"); return; }
+    const querCam = $("#gp-usar-cam")?.checked, querMic = $("#gp-usar-mic")?.checked;
+    if (querCam || querMic) {
+      try { this.cam = await navigator.mediaDevices.getUserMedia({ video: querCam ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false, audio: querMic ? { echoCancellation: true, noiseSuppression: true } : false }); }
+      catch { toast("A câmera/microfone não foram liberados: grava só a tela.", "erro"); this.cam = null; }
+    }
+    $("#gp-tela").srcObject = this.tela; $("#gp-vazio").hidden = true;
+    const vc = $("#gp-cam"); vc.hidden = !this.cam?.getVideoTracks().length; if (this.cam) vc.srcObject = this.cam;
+    $('[data-gp="gravar"]').disabled = false;
+    if (!this.tela.getAudioTracks().length) toast("Sem som do jogo: na escolha da tela, marque “Compartilhar áudio”.");
+    this.tela.getVideoTracks()[0].addEventListener("ended", () => { if (this.recs.length) this.terminar(); else this.parar(true); });
+  },
+  tipo() { return ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || ""; },
+  gravar() {
+    const m = this.tipo(); this.partes = [[], []];
+    const fontes = [this.tela, this.cam].filter(Boolean);
+    this.recs = fontes.map((s, i) => { const r = new MediaRecorder(s, { mimeType: m, videoBitsPerSecond: i === 0 ? 5_000_000 : 1_500_000 });
+      r.ondataavailable = (e) => { if (e.data.size) this.partes[i].push(e.data); }; return r; });
+    this.recs.forEach((r) => r.start(2000));   // juntos: tela e câmera começam no mesmo instante (o servidor alinha pelo início)
+    this.t0 = Date.now();
+    const b = $('[data-gp="gravar"]'); b.innerHTML = "■ Parar e enviar"; b.dataset.gp = "parar";
+    $('[data-gp="tela"]').disabled = true;
+    this.relogio = setInterval(() => { const s = Math.round((Date.now() - this.t0) / 1000), mb = this.partes.flat().reduce((x, p) => x + p.size, 0) / 1048576;
+      const el = $("#gp-tempo"); if (el) el.textContent = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${mb.toFixed(0)} MB`; }, 1000);
+  },
+  async terminar() {
+    clearInterval(this.relogio);
+    await Promise.all(this.recs.map((r) => new Promise((ok) => { if (r.state === "inactive") return ok(); r.onstop = ok; r.stop(); })));
+    const ext = (this.recs[0]?.mimeType || "").includes("mp4") ? "mp4" : "webm", quando = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    const arqs = this.partes.filter((p) => p.length).map((p, i) => new File(p, `gameplay-${quando}-${i === 0 ? "tela" : "camera"}.${ext}`, { type: p[0].type || "video/webm" }));
+    this.parar(true);
+    if (!arqs.length) { toast("A gravação ficou vazia.", "erro"); return; }
+    abrirNovoPost({ gameplay: true, arquivos: arqs });
+  },
+  parar(soltar) {
+    clearInterval(this.relogio);
+    this.recs.forEach((r) => { try { if (r.state !== "inactive") r.stop(); } catch {} }); this.recs = [];
+    if (soltar) { [this.tela, this.cam].forEach((s) => s?.getTracks().forEach((k) => k.stop())); this.tela = this.cam = null; }
+  },
+};
+function acaoGameplay(qual, b) {
+  if (qual === "tela") gp.escolher();
+  else if (qual === "gravar") gp.gravar();
+  else if (qual === "parar") { b.disabled = true; gp.terminar(); }
+  else if (qual === "arquivo") abrirNovoPost({ gameplay: true });
+}
 function abrirNovoPost(item = null) {
   fecharFolha();
   const canais = estado.canais || [], pre = estado.escopo !== "todos" ? estado.escopo : canais[0]?.id;
@@ -1678,6 +1756,12 @@ function abrirNovoPost(item = null) {
         if (!f._nuvem) f._url = URL.createObjectURL(f); arquivos.push(f); } }
     desenhar();
   };
+  if (item?.gameplay) {   // veio do gravador de gameplay: tela (+ câmera) já escolhidas, edição ligada
+    $("#np-editar").checked = true; $("#np-editar").dispatchEvent(new Event("change"));
+    if (item.arquivos?.length) juntar(item.arquivos);
+    $("#np-modo").style.display = "none";
+    $(".folha-titulo").insertAdjacentHTML("beforeend", ` <span class="selo">gameplay</span>`);
+  }
   $("#np-nuvem").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-nuvem]"); if (!b || enviando) return;
     if (b.dataset.nuvem === "link") { $("#np-link").style.display = ""; $("#np-link-url").focus(); return; }
@@ -1781,6 +1865,7 @@ function abrirNovoPost(item = null) {
   $("#novo-post").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!arquivos.length) { toast("Escolha pelo menos um vídeo ou foto.", "erro"); return; }
+    if (item?.gameplay && arquivos.length > 2) { toast("Gameplay: a gravação da tela e, se tiver, a da câmera (no máximo 2 vídeos).", "erro"); return; }
     const botao = $("#np-enviar"); botao.disabled = true; enviando = true; lista.classList.add("travada"); botao.textContent = "Enviando…";
     try {
       passo("Preparando o link seguro…", 1);
@@ -1798,7 +1883,7 @@ function abrirNovoPost(item = null) {
       }
       if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
       if (base === PELO_APP) passo("Enviando pelo canal seguro do app (o link rápido não abriu)…", 2);
-      const cid = $("#np-canal").value, modo = arquivos.length > 1 ? $('input[name="np-modo"]:checked').value : "separados";
+      const cid = $("#np-canal").value, modo = item?.gameplay ? "gameplay" : arquivos.length > 1 ? $('input[name="np-modo"]:checked').value : "separados";
       const marca = "dassh-lote:" + [cid, modo, ...arquivos.map((f) => `${f.name}|${f.size}|${f.lastModified}`)].join("/");
       let lote = null;
       if (arquivos[0]._nuvem) {   // da nuvem: o servidor baixa direto do provedor; aqui só acompanhamos
@@ -1912,7 +1997,7 @@ async function abrirFolhaKit(cid) {
 }
 function abrirFolhaMais() {
   fecharFolha();
-  const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "referencias", "canais", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
+  const r = rotaAtual(), outras = ["metricas", "leads", "receita", "inteligencia", "referencias", "canais", "gameplay", "cortes", "motores", "avisos", "ajustes"].filter((k) => ROTAS[k]);
   document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Mais telas">
     <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Mais</b>
     <div class="grade-mais">${outras.map((k) => `<a href="#/${k}" class="item-mais" ${r === k ? 'aria-current="page"' : ""}>${ic(ROTAS[k].icone)}<span>${ROTAS[k].titulo}</span></a>`).join("")}</div></div>`);

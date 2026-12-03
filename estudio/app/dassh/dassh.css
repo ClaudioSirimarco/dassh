@@ -799,3 +799,15 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .seg.cheio button { flex: 1 1 0; white-space: normal; text-align: center; }
 .botao { max-width: 100%; }
 .botao.peq { white-space: normal; text-align: left; line-height: 1.25; height: auto; min-height: 30px; padding: 5px 10px; }
+
+/* Gameplay (A9): gravador de tela + câmera */
+.gp-palco { position: relative; aspect-ratio: 16/9; background: #05070d; border-radius: 14px; overflow: hidden; border: 1px solid var(--linha, #22304d); }
+.gp-palco #gp-tela { width: 100%; height: 100%; object-fit: contain; }
+.gp-palco #gp-cam { position: absolute; right: 2.5%; bottom: 3.5%; width: 25%; aspect-ratio: 16/9; object-fit: cover; border: 3px solid #FFB020; border-radius: 10px; }
+.gp-vazio { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--mudo, #8b97b3); }
+.gp-vazio svg { width: 44px; height: 44px; }
+.gp-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 14px 0; }
+.gp-acoes { flex-wrap: wrap; align-items: center; gap: 10px; }
+.gp-tempo { font-variant-numeric: tabular-nums; color: #ff5d5d; font-weight: 600; }
+.gp-arquivo { margin-top: 14px; }
+.selo { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(255,176,32,.15); color: #FFB020; vertical-align: middle; }
