@@ -219,11 +219,12 @@ async function videoPeloApp(el, cid, chave, aviso) {   // pedaços pelo canal ci
   let primeira = await pedir(0);
   for (let i = 0; primeira.preparando && i < 90; i++) { aviso.textContent = `Preparando o vídeo para assistir… ${i * 2} s`; await new Promise((ok) => setTimeout(ok, 2000)); primeira = await pedir(0); }
   if (primeira.preparando) throw new Error("o vídeo ainda está sendo preparado");
+  if (typeof primeira.b64 !== "string" || !primeira.partes) throw new Error("o servidor respondeu sem o vídeo; tente de novo");
   const pedacos = new Array(primeira.partes);
   pedacos[0] = b64u(primeira.b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
   let prox = 1, feitos = 1;
   const trab = async () => { while (prox < primeira.partes) { const n = prox++;
-    for (let t = 0; ; t++) { try { const r = await pedir(n); pedacos[n] = b64u(r.b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")); break; }
+    for (let t = 0; ; t++) { try { const r = await pedir(n); if (typeof r.b64 !== "string") throw new Error("parte do vídeo veio vazia"); pedacos[n] = b64u(r.b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")); break; }
       catch (e) { if (t >= 4) throw e; await new Promise((ok) => setTimeout(ok, 800 * (t + 1))); } }
     feitos++; aviso.textContent = `Carregando o vídeo… ${Math.round(feitos * 100 / primeira.partes)}%`; } };
   await Promise.all([trab(), trab(), trab(), trab()]);
@@ -1806,6 +1807,18 @@ async function verEdicoes(tela) {
   saindo = () => { vivo = false; clearTimeout(t); };
   ciclo();
 }
+// Jogo no celular: o navegador do celular (iPhone e Android) não deixa site nenhum gravar a tela. O caminho é o gravador de
+// tela do próprio aparelho, com o microfone ligado, e depois enviar o arquivo aqui. O rosto pode vir de outro aparelho.
+function gpCelular() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const passos = ios
+    ? ["Abra a Central de Controle (deslize de cima, do canto direito).", "Toque e <b>segure</b> o botão de gravar (●) e ligue o <b>Microfone</b>: assim a sua voz entra.", "Toque em Iniciar Gravação, abra o jogo e jogue.", "Para parar, toque no relógio vermelho no topo. O vídeo vai para o app Fotos.", "Volte aqui e toque em <b>Enviar gravação pronta</b>."]
+    : ["Deslize de cima para baixo duas vezes e toque em <b>Gravar tela</b> (se não aparecer, toque no lápis e arraste o botão para os atalhos).", "Escolha <b>Mídia e microfone</b> (ou “som do aparelho e microfone”): assim entram o jogo e a sua voz.", "Toque em Iniciar, abra o jogo e jogue.", "Para parar, toque na bolinha vermelha ou na notificação. O vídeo vai para a Galeria.", "Volte aqui e toque em <b>Enviar gravação pronta</b>."];
+  return `<div class="painel pad gp-cel"><b>Jogando no celular? Grave com o próprio aparelho</b>
+    <p class="mudo peq">O navegador do celular não deixa nenhum site gravar a tela; o gravador do ${ios ? "iPhone" : "Android"} grava, e o Estúdio faz o resto.</p>
+    <ol class="gp-passos">${passos.map((s) => `<li>${s}</li>`).join("")}</ol>
+    <p class="mudo peq"><b>Quer o seu rosto no vídeo?</b> Enquanto joga, grave a câmera em <b>outro aparelho</b> (outro celular ou o PC, na tela <a href="#/gravar">Gravar vídeo</a>) e depois envie os dois arquivos juntos: a tela primeiro, a câmera depois.</p></div>`;
+}
 async function verGameplay(tela) {
   const pode = !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder !== "undefined";
   tela.innerHTML = `<div id="gp-raiz"><div class="secao-topo"><h2>Gameplay</h2><p>Grave a tela do jogo, a sua câmera e a sua voz. O Estúdio monta o vídeo completo para o YouTube e corta os melhores momentos em vertical, com legenda, para Shorts, Reels e TikTok. Tudo vai para a Revisão.</p></div>
@@ -1825,8 +1838,8 @@ async function verGameplay(tela) {
         <span class="gp-tempo mudo" id="gp-tempo" aria-live="polite"></span>
       </div>
       <div class="gp-envio" id="gp-envio" hidden><div class="progresso"><i></i></div><span class="mudo peq" id="gp-envio-txt"></span></div>
-      <p class="mudo peq">Dica: na janela de escolha, marque <b>“Compartilhar áudio”</b> para gravar o som do jogo. A gravação fica no seu PC até você enviar.</p>
-    </div>` : `<div class="painel pad"><b>Gravar aqui só funciona no computador</b><p class="mudo">No celular o navegador não deixa gravar a tela. Use a gravação de tela do próprio aparelho (ou o OBS no PC) e envie o arquivo abaixo: o Estúdio faz o resto.</p></div>`}
+      <p class="mudo peq"><b>Jogo instalado no PC</b> (Steam, Roblox, Minecraft…): na janela de escolha, pegue <b>“Tela inteira”</b> e marque <b>“Compartilhar áudio do sistema”</b>. Escolhendo só a janela, o som do jogo não vem, e jogo em tela cheia pode sair preto. <b>Jogo no navegador</b>: escolha a aba dele. O Estúdio recorta sozinho só a área do jogo.</p>
+    </div>` : gpCelular()}
     <div class="painel pad gp-arquivo"><b>Já tem a gravação?</b><p class="mudo peq">Do OBS, do console ou do celular. Se a câmera foi gravada num arquivo separado, escolha os dois (a tela primeiro).</p>
       <button class="botao" type="button" data-gp="arquivo">Enviar gravação pronta</button></div></div>`;
   $("#gp-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gp]"); if (b) acaoGameplay(b.dataset.gp, b); });
@@ -2849,6 +2862,13 @@ async function iniciar() {
   checkupDeEntrada();
   setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);
 }
+// capa que não existe (corte sem capa, arquivo apagado): no lugar da imagem quebrada, um quadro neutro com o ícone de vídeo
+document.addEventListener("error", (e) => {
+  const im = e.target;
+  if (im?.tagName !== "IMG" || !im.closest(".mini") || im.dataset.semCapa) return;
+  im.dataset.semCapa = "1"; im.removeAttribute("src");
+  im.insertAdjacentHTML("afterend", `<span class="sem-capa" aria-hidden="true">${ic("play")}</span>`); im.hidden = true;
+}, true);
 if (localStorage.getItem("dassh-teste") === "1") Object.assign(window, { envioVivo, estado });   // só nos testes de ponta a ponta
 iniciar();
 
