@@ -601,7 +601,7 @@ async function abrirItem(x) {
     const conex = canal.conexoes || {};
     const base = `/midia-corte/${esc(x.canal)}/${esc(x.chave)}/`;
     palco.innerHTML = `<div class="palco">
-      <div><div class="midia" id="midia">${slides.length ? `<img src="${base}${slides[0]}" alt="Lâmina 1">` : c._video ? `<video src="${base}corte.mp4" controls playsinline preload="metadata" poster="${c._capa ? base + "capa.jpg" : ""}"></video>` : vazio("vazio", "Sem mídia")}</div>
+      <div><div class="midia${!slides.length && c.formato === "horizontal" ? " horizontal" : ""}" id="midia">${slides.length ? `<img src="${base}${slides[0]}" alt="Lâmina 1">` : c._video ? `<video src="${base}corte.mp4" controls playsinline preload="metadata" poster="${c._capa ? base + "capa.jpg" : ""}"></video>` : vazio("vazio", "Sem mídia")}</div>
         ${slides.length ? `<div class="laminas">${slides.map((s, i) => `<button data-acao="lamina" data-src="${base}${s}" aria-pressed="${i === 0}"><img loading="lazy" src="${base}${s}" alt="Lâmina ${i + 1}"></button>`).join("")}${c._video ? `<button data-acao="lamina" data-video="${base}corte.mp4">${ic("play")}</button>` : ""}</div>` : ""}</div>
       <div class="lista-form">
         <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo">${esc(x.tipo)}</span>${c.cta ? `<span class="selo ok" title="palavra do CTA">CTA ${esc(c.cta)}</span>` : ""}<span class="mudo peq">${quando(c.criado_em)}</span></div>
@@ -779,7 +779,7 @@ async function verEnvios(tela, silencioso = false) {
       <div class="dir">${pendRede.map(([rede, n]) => `<button class="botao peq" data-acao="enviar-pendentes" data-rede="${rede}">${ic("play")}Enviar ${n} pendente(s) no ${NOME_REDE[rede]}</button>`).join("")}</div></div>
     <div class="painel">${lista.length ? lista.map((i) => `<div class="envio">
         <div class="envio-topo"><span class="mini">${i.capa ? `<img loading="lazy" alt="" src="/midia-corte/${esc(i.canal)}/${esc(i.chave)}/capa.jpg">` : ""}</span>
-          <div><b>${esc(i.titulo)}</b><div class="mudo peq"><span class="chip-canal"><span class="canal-cor" ${corCanal(i.cor)}></span>${esc(i.canal_nome)}</span> · ${esc(i.longo ? "vídeo longo" : i.tipo || "corte")} · aprovado ${quando(i.aprovado_em)}</div></div></div>
+          <div><b>${esc(i.titulo)}</b><div class="mudo peq"><span class="chip-canal"><span class="canal-cor" ${corCanal(i.cor)}></span>${esc(i.canal_nome)}</span> · ${esc(i.longo || i.formato === "horizontal" ? "vídeo longo" : i.formato === "vertical" ? "Short · Reel · TikTok" : i.tipo || "vídeo")} · aprovado ${quando(i.aprovado_em)}</div></div></div>
         <div class="destinos">${i.destinos.map((x) => `<div class="destino estado-${x.estado}" data-dest="${esc(chaveDest(i, x))}">
           <div class="linha-acoes"><b>${NOME_REDE[x.rede]}</b><span class="selo ${CLASSE_ESTADO[x.estado]}"><span class="ponto"></span>${ROTULO_ESTADO[x.estado] || x.estado}</span>
             ${x.estado === "no_ar" && x.link ? `<a class="peq" href="${esc(x.link)}" target="_blank" rel="noopener">ver post</a> <span class="mudo peq">${quando(x.quando)}</span>` : ""}
@@ -1074,7 +1074,7 @@ async function verAgenda(tela) {
           ? `Tudo o que a fábrica cria entra aprovado pela sua política (ligada por ${esc(cfg.politica_por || "—")} ${quando(cfg.politica_em)}). Tema parecido com outro do canal fica para você revisar.`
           : `Você aprova na Revisão (${num(a.aguardando_revisao)} esperando agora). Depois de aprovado, o portal escolhe a hora certa de publicar.`}</p>
         <div class="redes-agenda">${["youtube", "instagram", "tiktok"].map((rede) => { const r = a.redes[rede];
-          if (!r.conectado) return `<div class="rede-agenda off"><b>${NOME_REDE[rede]}</b><span class="mudo peq">não conectado</span><a class="botao peq" href="#/canais">Conectar</a></div>`;
+          if (!r.conectado) return `<div class="rede-agenda off"><b>${NOME_REDE[rede]}</b><span class="mudo peq">não conectado</span><a class="botao peq" href="#/canais" aria-label="Conectar ${NOME_REDE[rede]}">Conectar</a></div>`;
           return `<div class="rede-agenda"><div class="linha-acoes" style="justify-content:space-between"><b>${NOME_REDE[rede]}</b>
               <span class="chave"><input type="checkbox" data-acao="rede-dist" data-canal="${esc(a.canal)}" data-rede="${rede}" ${r.ativo ? "checked" : ""} ${dono ? "" : "disabled"} aria-label="Publicar no ${NOME_REDE[rede]}"><i></i></span></div>
             <div class="passo"><button class="botao peq" data-acao="por-dia" data-canal="${esc(a.canal)}" data-rede="${rede}" data-d="-1" ${dono ? "" : "disabled"} aria-label="Menos">−</button>
@@ -1130,7 +1130,7 @@ function caixaPainel(cx) {
     <td>${x.situacao === "recebido" ? '<span class="selo ok">recebido</span>' : x.situacao === "cancelado" ? '<span class="selo">cancelado</span>'
       : `<span class="selo ${x.previsto_em && x.previsto_em < hoje ? "erro" : ""}">a receber</span> <button class="botao peq" data-acao="caixa-recebido" data-id="${x.id}">Recebi</button>`}</td>
     <td><button class="botao peq fantasma" data-acao="caixa-apagar" data-id="${x.id}" aria-label="Apagar lançamento">Apagar</button></td></tr>`;
-  return `<section class="secao"><div class="secao-topo"><h2>Fluxo de caixa</h2><p>Ganhos que não chegam por API (CapCut, AdSense, TikTok, publis). Lance à mão ou importe um CSV. Só você vê estes números.</p></div>
+  return `<section class="secao"><div class="secao-topo"><h2>Fluxo de caixa</h2><p>Ganhos que o Estúdio não busca sozinho (CapCut, AdSense, TikTok, publis). Lance à mão ou importe um CSV. Só você vê estes números.</p></div>
     <dl class="kpis"><div><dt>Recebido no mês</dt><dd>${moedaFmt(r.recebido_mes)}</dd></div><div><dt>A receber</dt><dd>${moedaFmt(r.a_receber)}</dd></div>
       <div><dt>Atrasados</dt><dd>${num(r.atrasados)}</dd></div><div><dt>Fontes com ganho</dt><dd>${num(Object.keys(r.por_fonte).length)}</dd></div></dl>
     <form class="painel pad lista-form" data-form="caixa-novo"><div class="grade-2">
@@ -1205,12 +1205,12 @@ async function verCanais(tela) {
         <span class="selo ${c.cortes_aguardando || c.aguardando ? "alerta" : "ok"}" style="margin-left:auto">${num((c.cortes_aguardando || 0) + (c.aguardando || 0))} a revisar</span></div>
         <div>
         <div class="conexao"><b>YouTube</b><span class="${cx.youtube?.conectado ? "" : "mudo"}">${cx.youtube?.conectado ? esc(cx.youtube.conta || "conectado") + (tk.existe ? ` · vence ${quando(tk.vence_estimado)}` : "") : "não conectado"}</span>
-          ${dono ? `<button class="botao peq ${tk.existe && tk.dias_restantes < 2 ? "primario" : ""}" data-acao="conectar-yt" data-canal="${esc(c.id)}">${cx.youtube?.conectado ? "Reconectar" : "Conectar"}</button>` : ""}</div>
+          ${dono ? `<button class="botao peq ${tk.existe && tk.dias_restantes < 2 ? "primario" : ""}" data-acao="conectar-yt" data-canal="${esc(c.id)}" aria-label="${cx.youtube?.conectado ? "Reconectar" : "Conectar"} o YouTube de ${esc(c.nome)}">${cx.youtube?.conectado ? "Reconectar" : "Conectar"}</button>` : ""}</div>
         <div class="conexao"><b>Instagram</b><span class="${cx.instagram?.conectado ? "" : "mudo"}">${cx.instagram?.conectado ? "@" + esc(cx.instagram.usuario) : "não conectado"}</span>
-          ${dono ? `<button class="botao peq" data-acao="conectar-ig" data-canal="${esc(c.id)}">${cx.instagram?.conectado ? "Trocar token" : "Colar token"}</button>` : ""}</div>
+          ${dono ? `<button class="botao peq" data-acao="conectar-ig" data-canal="${esc(c.id)}" aria-label="${cx.instagram?.conectado ? "Trocar o acesso" : "Conectar"} do Instagram de ${esc(c.nome)}">${cx.instagram?.conectado ? "Trocar acesso" : "Conectar"}</button>` : ""}</div>
         <div class="conexao"><b>TikTok</b><span class="${cx.tiktok?.conectado ? "" : "mudo"}">${cx.tiktok?.conectado ? "@" + esc(cx.tiktok.usuario || "conectado") : cx.tiktok?.app ? "app pronto, falta autorizar" : "não conectado"}</span>
-          ${dono ? (cx.tiktok?.app ? `<button class="botao peq ${cx.tiktok?.conectado ? "" : "primario"}" data-acao="conectar-tt" data-canal="${esc(c.id)}">${cx.tiktok?.conectado ? "Reconectar" : "Autorizar"}</button>`
-            : `<button class="botao peq" data-acao="tt-app" data-canal="${esc(c.id)}">Conectar</button>`) : ""}</div>
+          ${dono ? (cx.tiktok?.app ? `<button class="botao peq ${cx.tiktok?.conectado ? "" : "primario"}" data-acao="conectar-tt" data-canal="${esc(c.id)}" aria-label="${cx.tiktok?.conectado ? "Reconectar" : "Autorizar"} o TikTok de ${esc(c.nome)}">${cx.tiktok?.conectado ? "Reconectar" : "Autorizar"}</button>`
+            : `<button class="botao peq" data-acao="tt-app" data-canal="${esc(c.id)}" aria-label="Conectar o TikTok de ${esc(c.nome)}">Conectar</button>`) : ""}</div>
         <form class="tt-app lista-form" data-form="tiktok-app" data-canal="${esc(c.id)}" hidden>
           <p class="mudo peq">O TikTok exige um app de desenvolvedor seu: em <b>developers.tiktok.com</b> › Manage apps, copie o <b>Client key</b> e o <b>Client secret</b> e cole abaixo. Depois clique em Autorizar e entre com a conta do canal.</p>
           <div class="grade-2"><label class="campo"><span>Client key</span><input class="entrada" name="client_key" required minlength="6" autocomplete="off"></label>
@@ -1312,7 +1312,7 @@ function linhaMotor(m, podeRodar) {
       <span class="selo ${cls}"><span class="ponto"></span>${rotulo}</span>
       <span class="mudo peq">última vez ${quando(m.ultima)}</span>
       <span class="mudo peq">${m.estado === "Disabled" ? "não roda mais sozinho" : `próxima ${quando(m.proxima)}`}</span></div>
-    <div>${podeRodar && m.estado !== "Disabled" && m.estado !== "Running" ? `<button class="botao peq" data-acao="rodar-motor" data-id="${esc(m.id)}">${ic("play")}Rodar agora</button>` : ""}</div>
+    <div>${podeRodar && m.estado !== "Disabled" && m.estado !== "Running" ? `<button class="botao peq" data-acao="rodar-motor" data-id="${esc(m.id)}" aria-label="Rodar agora: ${esc(m.nome_amigavel || m.nome)}">${ic("play")}Rodar agora</button>` : ""}</div>
   </div>`;
 }
 async function verMotores(tela, forcar = false) {
@@ -1369,7 +1369,7 @@ async function verAvisos(tela) {
           <span class="chave"><input type="checkbox" data-acao="regra" data-regra="${k}" ${r.ligado ? "checked" : ""} aria-label="${esc(d.regras_info[k])}"><i></i></span>
           <div><b>${esc(d.regras_info[k])}</b><p>${{ boletim: "Todo dia, com o cartão do funil", revisao: `Todo dia, se houver ${r.minimo}+ peças`, leads: "Conferido a cada 30 min", vendas: "Conferido a cada 30 min, inclusive no silêncio", viral: `Acima de ${num(r.limite)} views em 24 h`, alertas: "No máximo 1x a cada 12 h por item", semanal: "Domingo" }[k]}</p></div>
           ${r.hora ? `<input class="entrada" type="time" value="${esc(r.hora)}" data-acao="regra-hora" data-regra="${k}" aria-label="Horário">` : r.limite ? `<input class="entrada" type="number" min="1000" step="1000" value="${esc(r.limite)}" data-acao="regra-limite" data-regra="${k}" aria-label="Limite de views">` : "<span></span>"}
-          <button class="botao peq fantasma" data-acao="wa-agora" data-regra="${k}" title="Gerar e pôr na fila agora">Enviar agora</button></div>`).join("")}</div>
+          <button class="botao peq fantasma" data-acao="wa-agora" data-regra="${k}" title="Gerar e pôr na fila agora" aria-label="Enviar agora: ${esc(d.regras_info[k])}">Enviar agora</button></div>`).join("")}</div>
       <div class="painel pad lista-form secao"><div class="grade-2"><label class="campo"><span>Link do portal nas mensagens</span><input class="entrada" id="portal" placeholder="https://… (o link externo, se usar)" value="${esc(cfg.portal || "")}"></label>
         <div class="campo"><span>Silêncio (exceto vendas)</span><div class="linha-acoes"><input class="entrada" type="time" id="sil-ini" value="${esc(cfg.silencio[0])}" style="width:110px">até<input class="entrada" type="time" id="sil-fim" value="${esc(cfg.silencio[1])}" style="width:110px"></div></div></div>
         <div class="linha-acoes"><button class="botao" data-acao="avisos-salvar">Salvar</button></div></div>
@@ -1436,7 +1436,7 @@ function linhaPessoa(p, dono) {
   const mexe = dono || p.papel !== "dono";
   return `<div class="pessoa" data-uid="${p.id}"><div class="pessoa-topo"><span class="avatar">${esc(sigla(p.nome))}</span>
       <div><b>${esc(p.nome)}</b> ${p.ativo ? "" : '<span class="selo">desativado</span>'}<div class="mudo peq"><span class="mono">${esc(p.usuario)}</span> · ${esc(PAPEIS[p.papel] || p.papel)} · ${p.canais?.length ? esc(p.canais.map((id) => (estado.canais.find((c) => c.id === id) || {}).nome || id).join(", ")) : "todos os canais"}</div></div>
-      ${mexe ? `<button class="botao peq fantasma" type="button" data-acao="pessoa-editar" style="margin-left:auto">Editar</button>` : ""}</div>
+      ${mexe ? `<button class="botao peq fantasma" type="button" data-acao="pessoa-editar" style="margin-left:auto" aria-label="Editar ${esc(p.nome)}">Editar</button>` : ""}</div>
     ${mexe ? `<form class="lista-form" data-form="pessoa" data-uid="${p.id}" hidden><div class="grade-2">
         <label class="campo"><span>Nome</span><input class="entrada" name="nome" value="${esc(p.nome)}" required minlength="2"></label>
         <label class="campo"><span>Papel</span><select class="entrada" name="papel">${opcoesPapel(p.papel, dono)}</select></label></div>
@@ -1785,7 +1785,7 @@ async function verEdicoes(tela) {
     const itens = (l.itens || []).map((it) => `<div class="ed-item" data-iid="${esc(it.id)}"><span>${esc(it.nome)}</span><span class="mudo peq" data-f>${esc(it.estado === "erro" ? "erro: " + (it.erro || "") : it.fase || it.estado)}</span><div class="progresso fina"><i data-b style="width:${Math.round(it.pct || 0)}%"></i></div></div>`).join("");
     return `<div class="painel pad ed-lote" data-lid="${esc(l.id)}" data-estado="${esc(l.estado)}"><div class="ed-topo"><b>${esc(cn)}</b> <span class="selo" data-e>${esc(FASE_LOTE[l.estado] || l.estado)}</span>
       <span class="mudo peq">${esc(l.modo)} · ${esc((l.criado_em || "").replace("T", " ").slice(0, 16))}</span>
-      ${l.estado === "pronto" && !grav ? `<a class="botao peq" href="#/revisao">Ver na Revisão</a>` : ""}</div>
+      ${l.estado === "pronto" && !grav ? `<a class="botao peq" href="#/revisao" aria-label="Ver na Revisão: ${esc(cn)}, ${esc((l.criado_em || "").replace("T", " ").slice(0, 16))}">Ver na Revisão</a>` : ""}</div>
       <div class="progresso"><i data-pct style="width:${pct}%"></i></div><div class="ed-itens">${itens}</div></div>`; };
   let assin = "";
   const pintar = async () => {
@@ -2863,6 +2863,10 @@ async function iniciar() {
   setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);
 }
 // capa que não existe (corte sem capa, arquivo apagado): no lugar da imagem quebrada, um quadro neutro com o ícone de vídeo
+document.addEventListener("loadedmetadata", (e) => {
+  const v = e.target;
+  if (v?.tagName === "VIDEO" && v.parentElement?.classList.contains("midia")) v.parentElement.classList.toggle("horizontal", v.videoWidth > v.videoHeight);
+}, true);
 document.addEventListener("error", (e) => {
   const im = e.target;
   if (im?.tagName !== "IMG" || !im.closest(".mini") || im.dataset.semCapa) return;
