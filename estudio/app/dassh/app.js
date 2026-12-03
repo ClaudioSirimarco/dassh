@@ -81,7 +81,7 @@ const nuvem = {
   get token() { return WEB ? localStorage.getItem("dassh-token") : null; },
   get chave() { return WEB ? localStorage.getItem("dassh-chave-midia") : null; },
   guardar(base, r) { localStorage.setItem("dassh-servidor", base.replace(/\/+$/, "")); localStorage.setItem("dassh-token", r.token); localStorage.setItem("dassh-chave-midia", r.chave_midia || ""); },
-  esquecer() { localStorage.removeItem("dassh-token"); localStorage.removeItem("dassh-chave-midia"); },
+  esquecer() { localStorage.removeItem("dassh-token"); localStorage.removeItem("dassh-chave-midia"); offline.limpar(); },
 };
 function urlMidia(caminho) {   // <img>/<video> não mandam cabeçalho: no modo web a mídia vai com a chave de leitura
   if (!WEB || !/^\/(midia|midia-corte|midia-longo|api\/dassh\/wa)\//.test(caminho)) return caminho;
@@ -168,6 +168,7 @@ const relay = {
   },
   async pedir(metodo, caminho, corpo) {
     await this.conectar();
+    if (this.online === false) throw new ErroApi("o servidor do seu Estúdio está desligado ou sem internet", 0);   // sabido: não espera 30 s
     const id = crypto.getRandomValues(new Uint32Array(2)).join("");
     const msg = await this.cifrar({ id, cliente: this.id, metodo, caminho, corpo, token: nuvem.token });
     return new Promise((ok, erro) => {
@@ -178,19 +179,91 @@ const relay = {
   },
 };
 const _blobs = new Map();
+// Imagens pelo agente: versão leve (WebP 480 px), só quando aparece na tela, 4 por vez,
+// e guardada neste aparelho: abrir de novo é instantâneo, mesmo com o servidor desligado.
+const midiaLocal = {
+  _db: null,
+  db() {
+    if (!this._db) this._db = new Promise((ok) => { const q = indexedDB.open("dassh-midia", 1); q.onupgradeneeded = () => q.result.createObjectStore("img"); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); });
+    return this._db;
+  },
+  async ler(k) { const db = await this.db(); if (!db) return null; return new Promise((ok) => { try { const g = db.transaction("img").objectStore("img").get(k); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); } catch { ok(null); } }); },
+  async guardar(k, blob) { const db = await this.db(); if (db) try { db.transaction("img", "readwrite").objectStore("img").put({ t: Date.now(), blob }, k); } catch {} },
+};
+const _fila = [], _visivel = "IntersectionObserver" in window ? new IntersectionObserver((es) => {
+  for (const e of es) if (e.isIntersecting) { _visivel.unobserve(e.target); const f = e.target._carregar; delete e.target._carregar; f?.(); }
+}, { rootMargin: "300px" }) : null;
+let _ativos = 0;
+function _proxima() { while (_ativos < 4 && _fila.length) { const f = _fila.shift(); _ativos++; f().finally(() => { _ativos--; _proxima(); }); } }
 async function midiaPeloAgente(el, at, caminho) {
   if (/\.(mp4|mov|webm)(\?|$)/i.test(caminho)) { if (at === "src") el.removeAttribute("src"); return; }   // vídeo não viaja pelo agente
+  const leve = /\.(jpe?g|png)(\?|$)/i.test(caminho) ? caminho + (caminho.includes("?") ? "&" : "?") + "mini=1" : caminho;
   el.setAttribute(at, "data:image/gif;base64,R0lGODlhAQABAAAAACw=");
-  try {
-    if (!_blobs.has(caminho)) {
-      const d = await relay.pedir("GET", caminho);
-      if (d.status !== 200 || !d.b64) return;
-      _blobs.set(caminho, URL.createObjectURL(new Blob([b64u(d.b64)], { type: d.tipo || "image/jpeg" })));
-    }
-    el.setAttribute(at, _blobs.get(caminho));
-  } catch { /* sem miniatura */ }
+  if (_blobs.has(leve)) { el.setAttribute(at, _blobs.get(leve)); return; }
+  const guardada = await midiaLocal.ler(leve);
+  if (guardada) { _blobs.set(leve, URL.createObjectURL(guardada.blob)); el.setAttribute(at, _blobs.get(leve)); if (Date.now() - guardada.t < 864e5) return; }
+  const buscar = () => new Promise((fim) => { _fila.push(async () => {
+    try {
+      const d = await relay.pedir("GET", leve);
+      if (d.status === 200 && d.b64) {
+        const blob = new Blob([b64u(d.b64)], { type: d.tipo || "image/jpeg" });
+        midiaLocal.guardar(leve, blob);
+        _blobs.set(leve, URL.createObjectURL(blob));
+        if (el.isConnected) el.setAttribute(at, _blobs.get(leve));
+      }
+    } catch { /* sem miniatura */ }
+    fim();
+  }); _proxima(); });
+  if (_visivel && !guardada) { el._carregar = buscar; _visivel.observe(el); } else buscar();
 }
-async function api(caminho, { metodo = "GET", corpo, bruto = false } = {}) {
+// ---------- Modo sem servidor: o Estúdio abre sempre; leituras vêm da última cópia salva neste aparelho
+const offline = {
+  ativo: false, desde: null,
+  _db: null,
+  db() {
+    if (this._db) return this._db;
+    this._db = new Promise((ok) => {
+      const q = indexedDB.open("dassh-offline", 1);
+      q.onupgradeneeded = () => q.result.createObjectStore("respostas");
+      q.onsuccess = () => ok(q.result); q.onerror = () => ok(null);
+    });
+    return this._db;
+  },
+  async guardar(k, v) { const db = await this.db(); if (!db) return; try { db.transaction("respostas", "readwrite").objectStore("respostas").put({ t: Date.now(), v }, k); } catch {} },
+  async ler(k) {
+    const db = await this.db(); if (!db) return null;
+    return new Promise((ok) => { try { const g = db.transaction("respostas").objectStore("respostas").get(k); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); } catch { ok(null); } });
+  },
+  async limpar() { const db = await this.db(); if (db) try { db.transaction("respostas", "readwrite").objectStore("respostas").clear(); } catch {} },
+  marcar(liga, t) {
+    if (liga === this.ativo && (!liga || !t || t >= (this.desde || 0))) return;
+    this.ativo = liga; if (liga) this.desde = Math.min(this.desde || Infinity, t || Date.now()); else this.desde = null;
+    document.documentElement.classList.toggle("sem-servidor", liga);
+    let b = document.getElementById("faixa-offline");
+    if (!liga) { b?.remove(); return; }
+    if (!b) { b = document.createElement("div"); b.id = "faixa-offline"; b.setAttribute("role", "status"); document.body.prepend(b); }
+    const h = new Date(this.desde).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    b.innerHTML = `<span class="ponto"></span><div><b>Seu servidor está desligado.</b> Você está vendo o que foi salvo em ${h}. Envios, motores e arquivos voltam quando o computador-servidor ligar.</div>
+      <button class="botao peq primario" data-acao="reconectar">Reconectar</button>`;
+  },
+};
+const SO_LEITURA_OFFLINE = "Isso precisa do seu servidor ligado. Ligue o computador-servidor e toque em Reconectar.";
+async function api(caminho, opcoes = {}) {
+  const leitura = (opcoes.metodo || "GET") === "GET" && !opcoes.bruto;
+  try {
+    const v = await apiRede(caminho, opcoes);
+    if (leitura) { offline.guardar(caminho, v); if (offline.ativo && caminho === "/api/eu") offline.marcar(false); }
+    return v;
+  } catch (e) {
+    if (e.status && ![502, 503, 504].includes(e.status)) throw e;   // erro de verdade do servidor (401, 404, 422…): não mascara
+    if (!leitura) throw new ErroApi(SO_LEITURA_OFFLINE, 0);
+    const c = await offline.ler(caminho);
+    if (!c) throw e;
+    offline.marcar(true, c.t);
+    return c.v;
+  }
+}
+async function apiRede(caminho, { metodo = "GET", corpo, bruto = false } = {}) {
   if (relay.canal) {
     const d = await relay.pedir(metodo, caminho, corpo);
     if (d.status === 401) { if (caminho !== "/api/dassh/parear/trocar") nuvem.esquecer(); estado.eu = null; desenharEntrada(); throw new ErroApi("faça login", 401); }
@@ -277,17 +350,16 @@ function casca() {
       <header class="topo"><h1 id="titulo">${esc(ROTAS[r]?.titulo || "")}</h1>
         <div class="acoes-topo">
           <button class="botao fantasma peq" data-acao="tema" title="Trocar tema claro/escuro" aria-label="Trocar tema">${ic(document.documentElement.dataset.tema === "claro" ? "lua" : "sol")}</button>
-          <button class="botao fantasma peq so-desktop" data-acao="espalhar" title="Abrir Pulso, Envios, Métricas e Agenda, uma em cada monitor">${ic("grafico")}<span class="sr">Espalhar nos monitores</span></button>
-          <button class="botao fantasma peq so-desktop" data-acao="paleta" title="Ir para… (Ctrl+K)">${ic("busca")}<kbd>Ctrl K</kbd></button>
+          <button class="busca-topo so-desktop" data-acao="paleta" aria-label="Buscar telas, canais e ações (Ctrl+K)">${ic("busca")}<span>Buscar ou ir para…</span><kbd>Ctrl K</kbd></button>
           <button class="seletor-canal so-celular" data-acao="abrir-canais" aria-haspopup="dialog" aria-label="Escolher canal">${rotuloCanal()}</button>
           <label class="sr" for="escopo">Escopo</label>
           <select id="escopo" class="entrada" data-acao="escopo">${opcoes.join("")}</select>
         </div></header>
       <main class="conteudo" id="tela"></main>
     </div>
-    <button class="fab-ia" data-acao="ia-abrir" aria-label="Abrir a IA do Estúdio"><span class="orbe">${ORBE}</span><span class="fab-txt">IA</span></button>
+    <button class="fab-ia" data-acao="ia-abrir" aria-label="Abrir o assistente do Estúdio" title="Assistente do Estúdio"><span class="orbe">${ORBE}</span></button>
     <aside class="painel-ia" id="painel-ia" hidden aria-label="IA do Estúdio">
-      <header class="ia-topo"><span class="orbe pequena">${ORBE}</span><div><b>Estúdio IA</b><small id="ia-sub">seu check-up</small></div>
+      <header class="ia-topo"><span class="orbe pequena">${ORBE}</span><div><b>Assistente</b><small id="ia-sub">seu check-up</small></div>
         <span class="mudo peq" id="ia-uso"></span><button class="botao fantasma peq" data-acao="ia-fechar" aria-label="Minimizar">${ic("baixo")}</button></header>
       <div class="ia-msgs" id="ia-msgs"><div id="checkup" class="checkup"></div></div>
       <div class="ia-atalhos" id="ia-atalhos">${["Ideias para hoje", "Quanto falta para monetizar?", "Melhor horário para postar"].map((t) => `<button type="button" class="atalho" data-acao="ia-perguntar" data-p="${t}">${t}</button>`).join("")}</div>
@@ -314,7 +386,7 @@ async function ir(forcar = false) {
     nova.className = "conteudo"; nova.id = "tela"; $("#tela").replaceWith(nova);
     window.scrollTo(0, 0);
   }
-  document.title = `${rota.titulo} · ${estado.marca?.produto || "DASSH Estúdio"}`;
+  document.title = `${rota.titulo} · DASSH Estúdio`;
   requestAnimationFrame(moverGota);
   const tela = $("#tela");
   try { await rota.ver(tela); }
@@ -510,7 +582,7 @@ function atualizarBadges() {
 const NOME_REDE = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok" };
 const ROTULO_ESTADO = { no_ar: "no ar", falhou: "falhou", bloqueado: "bloqueado", pendente: "pendente", na_fila: "na fila", enviando: "enviando" };
 const CLASSE_ESTADO = { no_ar: "ok", falhou: "erro", bloqueado: "alerta", pendente: "", na_fila: "", enviando: "" };
-let filtroEnvio = "atencao";
+let filtroEnvio = "tudo";
 function botoesAcao(item, d) {
   const g = (d.diagnostico || {}).acao, base = `data-canal="${esc(item.canal)}" data-chave="${esc(item.chave)}" data-rede="${d.rede}"`;
   const b = [];
@@ -576,7 +648,9 @@ async function verEnvios(tela, silencioso = false) {
   const abertos = new Set([...tela.querySelectorAll("[data-dest] details[open]")].map((x) => x.closest("[data-dest]").dataset.dest));
   const r = d.resumo;
   const filtros = { atencao: (i) => i.destinos.some((x) => x.estado === "falhou"), pendente: (i) => i.destinos.some((x) => x.estado === "pendente"),
-    fila: (i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)), tudo: () => true };
+    fila: (i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)), enviados: (i) => i.destinos.some((x) => x.estado === "no_ar"),
+    tudo: () => true };
+  const conta = Object.fromEntries(Object.entries(filtros).map(([k, f]) => [k, d.itens.filter(f).length]));
   const lista = d.itens.filter(filtros[filtroEnvio]);
   // bloqueios com a mesma causa viram UMA linha por canal (em vez de repetir o mesmo aviso em dezenas de cartões)
   const grupos = new Map();
@@ -596,7 +670,7 @@ async function verEnvios(tela, silencioso = false) {
       <div class="painel">${bloqueios.map((g) => `<div class="regra"><span class="selo alerta">${num(g.n)}</span>
         <div><b>${esc(NOME_REDE[g.rede])} · <span class="chip-canal"><span class="canal-cor" ${corCanal(g.cor)}></span>${esc(g.nome)}</span></b><p>${esc(g.diag.titulo || "")}. ${esc(g.diag.orientacao || "")}</p></div><span></span>
         ${g.diag.acao === "religar_link" ? `<button class="botao peq primario" data-acao="link-ligar-rapido">Ligar acesso externo</button>` : `<a class="botao peq primario" href="#/canais">Conectar ${esc(NOME_REDE[g.rede])}</a>`}</div>`).join("")}</div></section>` : ""}
-    <div class="secao-topo secao"><div class="seg" role="group">${[["atencao", "Falharam"], ["pendente", "Pendentes"], ["fila", "Na fila"], ["tudo", "Tudo"]].map(([k, t]) => `<button data-acao="filtro-envio" data-v="${k}" aria-pressed="${filtroEnvio === k}">${t}</button>`).join("")}</div>
+    <div class="secao-topo secao"><div class="seg" role="group">${[["tudo", "Tudo"], ["atencao", "Falharam"], ["fila", "Subindo"], ["pendente", "Pendentes"], ["enviados", "Enviados"]].map(([k, t]) => `<button data-acao="filtro-envio" data-v="${k}" aria-pressed="${filtroEnvio === k}">${t}${conta[k] ? ` <span class="mudo">${conta[k]}</span>` : ""}</button>`).join("")}</div>
       <div class="dir">${pendRede.map(([rede, n]) => `<button class="botao peq" data-acao="enviar-pendentes" data-rede="${rede}">${ic("play")}Enviar ${n} pendente(s) no ${NOME_REDE[rede]}</button>`).join("")}</div></div>
     <div class="painel">${lista.length ? lista.map((i) => `<div class="envio">
         <div class="envio-topo"><span class="mini">${i.capa ? `<img loading="lazy" alt="" src="/midia-corte/${esc(i.canal)}/${esc(i.chave)}/capa.jpg">` : ""}</span>
@@ -696,21 +770,43 @@ async function verMetricas(tela) {
   if (!a.tem_dados) { tela.innerHTML = vazio("pulso", "Este canal ainda não tem métricas", "Conecte o YouTube em Canais: o coletor busca os números a cada 30 minutos."); return; }
   const ag = a.agora || {}, ps = a.passado || {}, fu = a.futuro || {}, mo = a.monetizacao || {};
   const nivel = (mo.niveis || []).find((n) => n.itens?.some((i) => !i.ok)) || (mo.niveis || [])[0];
-  const totalTrafego = (ps.trafego || []).reduce((s, t) => s + (t.views || 0), 0) || 1;
+  const soma = (l) => (l || []).reduce((s, t) => s + (t.views || 0), 0) || 1;
+  const totalTrafego = soma(ps.trafego), totalAparelho = soma(ps.aparelhos), totalPais = soma(ps.paises);
+  const ds = ps.desempenho || {};
+  const cen = fu.cenarios || {};
+  const linhaCen = (k, rot) => cen[k] ? `<tr><td>${rot}</td>${[30, 90, 180, 365].map((d) => `<td class="n">${num(cen[k][d]?.inscritos)}<br><span class="mudo peq">${num(cen[k][d]?.horas_12m)} h · ${curto(cen[k][d]?.views_mes)} views/mês</span></td>`).join("")}</tr>` : "";
+  const tabelaDesemp = (lista, rotulo, fmt = (v) => esc(v)) => (lista || []).length ? `<div class="painel tabela-w"><table class="tabela"><thead><tr><th>${rotulo}</th><th class="n">Vídeos</th><th class="n" title="Média de views por dia de cada vídeo">Views/dia</th></tr></thead><tbody>
+      ${lista.map((x, i) => `<tr><td>${i === 0 ? "★ " : ""}${fmt(x.valor)}</td><td class="n">${num(x.videos)}</td><td class="n">${barraIndice(x.views_dia, lista[0].views_dia || 1)} ${num(x.views_dia)}</td></tr>`).join("")}</tbody></table></div>` : vazio("pulso", "Poucos vídeos para comparar ainda");
+  const re = mo.receita_estimada || {};
   tela.innerHTML = `
-    <dl class="kpis kpis-5"><div><dt>Inscritos</dt><dd>${num(ag.inscritos)}</dd><span class="mudo peq">${ag.inscritos_24h ? `+${num(ag.inscritos_24h)} em 24 h` : "sem novos em 24 h"}</span></div>
-      <div><dt>Views nas últimas 24 h</dt><dd>${curto(ag.views_24h)}</dd><span class="mudo peq">${ag.views_por_hora ? `~${num(Math.round(ag.views_por_hora))} por hora agora` : ""}</span></div>
+    <section class="painel pad resumo-claro">${resumoMetricas(a, nivel)}</section>
+    <dl class="kpis kpis-5 secao"><div><dt>Inscritos</dt><dd>${num(ag.inscritos)}</dd><span class="mudo peq">${ag.inscritos_24h ? `+${num(ag.inscritos_24h)} em 24 h` : "sem novos em 24 h"} · ${ag.inscritos_7d ? `+${num(ag.inscritos_7d)} em 7 dias` : "sem novos em 7 dias"}</span></div>
+      <div><dt>Views nas últimas 24 h</dt><dd>${curto(ag.views_24h)}</dd><span class="mudo peq">${ag.views_por_hora ? `~${num(Math.round(ag.views_por_hora))} por hora agora` : ""} · ${curto(ag.views_7d)} em 7 dias</span></div>
       <div><dt>Views em 28 dias</dt><dd>${curto(ps.views_28d)} ${variacao(ps.views_28d_var)}</dd><span class="mudo peq">comparado aos 28 dias anteriores</span></div>
-      <div><dt>Horas assistidas (28 d)</dt><dd>${num(ps.horas_28d)}</dd><span class="mudo peq">o que conta para monetizar</span></div>
-      <div><dt>Quanto do vídeo assistem</dt><dd>${assistido(ps.retencao_pct)}</dd><span class="mudo peq">${ps.duracao_media_s ? `as pessoas ficam ${num(ps.duracao_media_s)} s em média` : ""}</span></div></dl>
+      <div><dt>Horas assistidas (28 d)</dt><dd>${num(ps.horas_28d)} ${variacao(ps.horas_28d_var)}</dd><span class="mudo peq">o que conta para monetizar</span></div>
+      <div><dt>Quanto do vídeo assistem</dt><dd>${assistido(ps.retencao_pct)}</dd><span class="mudo peq">${ps.duracao_media_s ? `as pessoas ficam ${duracaoTexto(ps.duracao_media_s)} em média` : ""}</span></div></dl>
     <div class="grade-2 secao">
-      <section><div class="secao-topo"><h2>Views por dia</h2><p>${esc(fu.metodo ? "Tendência: " + (fu.taxa_inscritos_dia ? `+${num(Math.round(fu.taxa_inscritos_dia))} inscritos por dia` : "estável") : "")}</p></div>
+      <section><div class="secao-topo"><h2>Agora: últimas 48 horas</h2><p>Views acumuladas hora a hora</p></div>
+        <div class="painel pad">${linhaTempo(ag.serie_48h)}</div></section>
+      <section><div class="secao-topo"><h2>Em alta agora</h2><p>Vídeos que mais ganharam views nas últimas 24 h</p></div>
+        <div class="painel">${(ag.em_alta || []).filter((v) => v.v24h > 0).length ? ag.em_alta.filter((v) => v.v24h > 0).map((v) => `<div class="regra"><span class="selo ok">+${curto(v.v24h)}</span><div><a href="https://youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener">${esc((v.titulo || "").replace(/#shorts/i, "").trim())}</a><p class="mudo peq">${curto(v.views)} views no total · ${esc(v.tipo)}</p></div><span></span><span></span></div>`).join("") : vazio("pulso", "Nenhum vídeo ganhando views agora")}</div></section>
+    </div>
+    <div class="grade-2 secao">
+      <section><div class="secao-topo"><h2>Views por dia</h2><p>${esc(fu.taxa_inscritos_dia ? `Tendência: +${num(Math.round(fu.taxa_inscritos_dia * 10) / 10)} inscritos e +${num(fu.taxa_horas_dia)} horas por dia` : "")}</p></div>
         <div class="painel pad">${barrasDia(ps.serie)}</div></section>
+      <section><div class="secao-topo"><h2>Horas assistidas por dia</h2><p>Soma do tempo que todo mundo passou nos seus vídeos</p></div>
+        <div class="painel pad">${barrasDia((ps.serie || []).map((d) => ({ dia: d.dia, views: Math.round((d.horas || 0) * 10) / 10 })))}</div></section>
+    </div>
+    <div class="grade-2 secao">
       <section><div class="secao-topo"><h2>Caminho até monetizar</h2><p>${esc(nivel?.nome || "")}</p></div>
         <div class="painel pad lista-form">${(nivel?.itens || []).map((i) => `<div><div class="linha-acoes" style="justify-content:space-between"><b>${esc(i.nome)}</b>
             <span class="num">${num(i.atual)} de ${num(i.meta)}</span></div><div class="progresso grande ${i.ok ? "ok" : ""}"><i style="width:${Math.min(100, i.pct || 0)}%"></i></div>
-            <span class="mudo peq">${i.ok ? "atingido ✓" : `faltam ${num(i.faltam)} ${esc(i.unidade || "")}${i.eta_dias ? ` · no ritmo atual, em ~${num(Math.round(i.eta_dias))} dias` : ""}`}${i.alternativa ? ` · ${esc(i.alternativa)}` : ""}</span></div>`).join("") || vazio("ok", "Sem dados de monetização")}
-          ${mo.aviso ? `<p class="mudo peq">${esc(mo.aviso)}</p>` : ""}</div></section>
+            <span class="mudo peq">${i.ok ? "atingido ✓" : `faltam ${num(i.faltam)} ${esc(i.unidade || "")}${i.eta_dias ? ` · no ritmo atual, em ~${num(Math.round(i.eta_dias))} dias` : " · no ritmo atual, ainda não dá para prever"}`}${i.alternativa ? ` · ${esc(i.alternativa)}` : ""}</span></div>`).join("") || vazio("ok", "Sem dados de monetização")}
+          ${nivel?.observacao ? `<p class="mudo peq">${esc(nivel.observacao)}</p>` : ""}${mo.aviso ? `<p class="mudo peq">${esc(mo.aviso)}</p>` : ""}</div></section>
+      <section><div class="secao-topo"><h2>Projeção</h2><p>${esc(fu.metodo || "")}</p></div>
+        <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Cenário</th><th class="n">em 30 dias</th><th class="n">em 90 dias</th><th class="n">em 6 meses</th><th class="n">em 1 ano</th></tr></thead><tbody>
+          ${linhaCen("pessimista", "Se cair")}${linhaCen("base", "No ritmo atual")}${linhaCen("otimista", "Se acelerar")}</tbody></table></div>
+        <p class="mudo peq">Inscritos totais · horas nos últimos 12 meses · views por mês. Projeção é estimativa, não promessa.</p></section>
     </div>
     <div class="grade-2 secao">
       <section><div class="secao-topo"><h2>Vídeos que mais renderam</h2><p>Últimos 28 dias</p></div>
@@ -718,10 +814,58 @@ async function verMetricas(tela) {
         ${(ps.top_videos || []).map((v) => `<tr><td><a href="https://youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener">${esc((v.titulo || "").replace(/#shorts/i, "").trim())}</a> <span class="selo">${esc(v.tipo)}</span></td>
           <td class="n">${num(v.views)}</td><td class="n">${num(v.v7d)}</td><td class="n">${assistido(v.retencao)}</td></tr>`).join("")}</tbody></table></div></section>
       <section><div class="secao-topo"><h2>De onde vêm as views</h2><p>Últimos 28 dias</p></div>
-        <div class="painel pad lista-form">${(ps.trafego || []).map((t) => `<div class="linha-ind larga"><span>${esc(ORIGEM[t.chave] || t.chave)}</span>${barraIndice(t.views, totalTrafego)}<b class="num">${pct((t.views / totalTrafego) * 100)}</b></div>`).join("") || vazio("pulso", "Sem dados de origem ainda")}</div>
-        ${(a.recomendacoes || []).length ? `<div class="secao-topo secao"><h2>O que fazer</h2></div><div class="painel">${a.recomendacoes.map((r) => `<div class="regra"><span class="selo ${r.nivel === "alerta" ? "alerta" : "ok"}">${esc(r.nivel)}</span><div><p style="color:var(--marfim)">${esc(r.texto)}</p></div><span></span><span></span></div>`).join("")}</div>` : ""}
-      </section>
-    </div>`;
+        <div class="painel pad lista-form">${(ps.trafego || []).map((t) => `<div class="linha-ind larga"><span>${esc(ORIGEM[t.chave] || t.chave)}</span>${barraIndice(t.views, totalTrafego)}<b class="num">${pct((t.views / totalTrafego) * 100)}</b></div>`).join("") || vazio("pulso", "Sem dados de origem ainda")}</div></section>
+    </div>
+    <div class="grade-2 secao">
+      <section><div class="secao-topo"><h2>Onde assistem</h2><p>Aparelhos, últimos 28 dias</p></div>
+        <div class="painel pad lista-form">${(ps.aparelhos || []).map((t) => `<div class="linha-ind larga"><span>${esc(APARELHO[t.chave] || t.chave)}</span>${barraIndice(t.views, totalAparelho)}<b class="num">${pct((t.views / totalAparelho) * 100)}</b></div>`).join("") || vazio("pulso", "Sem dados de aparelhos ainda")}</div></section>
+      <section><div class="secao-topo"><h2>Países</h2><p>Últimos 28 dias</p></div>
+        <div class="painel pad lista-form">${(ps.paises || []).slice(0, 8).map((t) => `<div class="linha-ind larga"><span>${esc(nomePais(t.chave))}</span>${barraIndice(t.views, totalPais)}<b class="num">${pct((t.views / totalPais) * 100)}</b></div>`).join("") || vazio("pulso", "Sem dados de países ainda", "O YouTube só libera países depois de um volume mínimo de views.")}</div></section>
+    </div>
+    <div class="secao-topo secao"><h2>O que funciona melhor</h2><p>Média de views por dia de cada vídeo, agrupada. ★ = o melhor de cada grupo.</p></div>
+    <div class="grade-3">${tabelaDesemp(ds.nicho, "Tema")}${tabelaDesemp(ds.dia_semana, "Dia de publicação")}${tabelaDesemp(ds.thumb, "Capa escolhida", (v) => esc(String(v).replace(/^thumb_(\d+)\.jpg$/, "opção $1")))}</div>
+    <div class="grade-2 secao">
+      <section><div class="secao-topo"><h2>Dinheiro</h2><p>${esc(re.observacao || "")}</p></div>
+        <div class="painel pad lista-form">${re.views_mes !== undefined ? `<div class="linha-acoes" style="justify-content:space-between"><span>Com ${num(re.views_mes)} views por mês</span><b>${brl(Math.round((re.mes_brl_min || 0) * 100))} a ${brl(Math.round((re.mes_brl_max || 0) * 100))} por mês</b></div>
+          <span class="mudo peq">RPM do nicho: US$ ${esc(re.rpm_usd?.min)} a ${esc(re.rpm_usd?.max)} por mil views · câmbio ${esc(re.cambio)}</span>` : ""}
+          ${(mo.outros_caminhos || []).map((o) => `<div><b>${esc(o.nome)}</b><p class="mudo peq" style="margin:2px 0 0">${esc(o.quando)}</p></div>`).join("")}</div></section>
+      <section><div class="secao-topo"><h2>Riscos para o canal</h2><p>O que pode tirar a monetização</p></div>
+        <div class="painel">${(mo.riscos || []).map((r) => `<div class="regra"><span class="selo alerta">!</span><div><b>${esc(r.titulo)}</b><p>${esc(r.texto)}</p>${r.acao ? `<p class="peq" style="color:var(--marfim)">O que fazer: ${esc(r.acao)}</p>` : ""}</div><span></span><span></span></div>`).join("") || vazio("ok", "Nenhum risco apontado")}</div></section>
+    </div>
+    ${(a.recomendacoes || []).length ? `<div class="secao-topo secao"><h2>O que fazer</h2></div><div class="painel">${a.recomendacoes.map((r) => `<div class="regra"><span class="selo ${r.nivel === "alerta" ? "alerta" : "ok"}">${esc(r.nivel)}</span><div><p style="color:var(--marfim)">${esc(r.texto)}</p></div><span></span><span></span></div>`).join("")}</div>` : ""}
+    <p class="mudo peq secao">Atualizado ${quando(ag.atualizado)} · ${esc(a.coleta?.analytics?.ok === false ? "a coleta detalhada (Analytics) falhou na última tentativa: " + (a.coleta.analytics.detalhe || "") : "números do YouTube Data e Analytics")}</p>`;
+}
+const APARELHO = { MOBILE: "Celular", DESKTOP: "Computador", TV: "TV", TABLET: "Tablet", GAME_CONSOLE: "Videogame", UNKNOWN_PLATFORM: "Outro" };
+function nomePais(c) { try { return new Intl.DisplayNames(["pt-BR"], { type: "region" }).of(c) || c; } catch { return c; } }
+function duracaoTexto(s) { s = Math.round(s || 0); return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`; }
+// Gráfico de linha leve (SVG) para séries curtas, como as últimas 48 h
+function linhaTempo(serie) {
+  const p = (serie || []).filter((x) => x.views !== null && x.views !== undefined);
+  if (p.length < 2) return vazio("pulso", "Ainda juntando pontos", "O coletor mede a cada 30 minutos.");
+  const v = p.map((x) => x.views), min = Math.min(...v), max = Math.max(...v), L = 600, A = 140, rng = max - min || 1;
+  const pts = p.map((x, i) => `${(i / (p.length - 1)) * L},${A - ((x.views - min) / rng) * (A - 16) - 8}`).join(" ");
+  const ganho = v[v.length - 1] - v[0];
+  return `<svg class="linha-svg" viewBox="0 0 ${L} ${A}" preserveAspectRatio="none" role="img" aria-label="Views nas últimas 48 horas">
+      <defs><linearGradient id="lt-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB020" stop-opacity=".35"/><stop offset="1" stop-color="#FFB020" stop-opacity="0"/></linearGradient></defs>
+      <polygon points="0,${A} ${pts} ${L},${A}" fill="url(#lt-g)"/><polyline points="${pts}" fill="none" stroke="#FFB020" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+    <div class="linha-acoes" style="justify-content:space-between"><span class="mudo peq">${quando(p[0].t)}</span><b class="num">+${num(ganho)} views</b><span class="mudo peq">agora</span></div>`;
+}
+// Resumo em português claro: a pessoa entende a situação sem precisar decifrar gráfico
+function resumoMetricas(a, nivel) {
+  const ag = a.agora || {}, ps = a.passado || {}, fu = a.futuro || {};
+  const f = [];
+  const v = ps.views_28d_var;
+  f.push(`Nos últimos 28 dias o canal teve <b>${num(ps.views_28d)} views</b>${v === null || v === undefined ? "" : v >= 0 ? `, <b class="sobe">${pct(v)} a mais</b> que nos 28 dias anteriores` : `, <b class="desce">${pct(Math.abs(v))} a menos</b> que nos 28 dias anteriores`}, e as pessoas assistiram <b>${num(ps.horas_28d)} horas</b>.`);
+  if (ps.retencao_pct !== null && ps.retencao_pct !== undefined) f.push(`Em média, quem abre um vídeo assiste <b>${assistido(ps.retencao_pct)}</b> dele${ps.duracao_media_s ? ` (${duracaoTexto(ps.duracao_media_s)})` : ""}${ps.retencao_pct < 25 ? " — o começo dos vídeos precisa prender mais" : ps.retencao_pct >= 45 ? " — ótimo, o conteúdo segura o público" : ""}.`);
+  const top = (ps.trafego || []).slice().sort((x, y) => (y.views || 0) - (x.views || 0))[0];
+  if (top) f.push(`A maior parte chega por <b>${esc(ORIGEM[top.chave] || top.chave)}</b>.`);
+  if (fu.taxa_inscritos_dia !== undefined) f.push(fu.taxa_inscritos_dia > 0.05 ? `No ritmo atual, o canal ganha cerca de <b>${num(Math.round(fu.taxa_inscritos_dia * 10) / 10)} inscrito(s) por dia</b>.` : `Hoje o canal <b>não está ganhando inscritos</b> de forma constante: o que destrava é acertar o formato que mais segura o público.`);
+  const falta = (nivel?.itens || []).filter((i) => !i.ok);
+  if (falta.length) f.push(`Para ${esc(nivel.nome)}, falta ${falta.map((i) => `<b>${num(i.faltam)} ${esc(i.unidade || i.nome)}</b>${i.eta_dias ? ` (~${num(Math.round(i.eta_dias))} dias no ritmo atual)` : ""}`).join(" e ")}.`);
+  else if (nivel) f.push(`Requisitos de <b>${esc(nivel.nome)}</b> atingidos ✓.`);
+  const melhor = (ps.desempenho?.nicho || [])[0];
+  if (melhor && melhor.views_dia > 0) f.push(`O tema que mais rende é <b>${esc(melhor.valor)}</b>: faça mais dele.`);
+  return `<div class="secao-topo" style="margin:0 0 6px"><h2>Em resumo</h2></div><p class="resumo-texto">${f.join(" ")}</p>`;
 }
 
 // ------------------------------------------------------------------ AGENDA: quanto, quando e onde cada canal publica
@@ -904,8 +1048,11 @@ function sincronizarBatida() {
 new MutationObserver(() => { if (!_sincPendente) { _sincPendente = true; requestAnimationFrame(() => requestAnimationFrame(sincronizarBatida)); } })
   .observe(document.documentElement, { childList: true, subtree: true });
 // Orbe da IA: gradiente ouro com brilho que gira devagar e um núcleo que bate junto com a marca (mesma --batida)
-const ORBE = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="orbe-g" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFF1C9"/><stop offset=".45" stop-color="#FFB020"/><stop offset="1" stop-color="#B86E00"/></radialGradient></defs>'
-  + '<circle cx="24" cy="24" r="22" fill="url(#orbe-g)"/><path class="faisca" d="M24 12l2.6 7.4L34 22l-7.4 2.6L24 32l-2.6-7.4L14 22l7.4-2.6z" fill="#0A1226"/></svg>';
+// Assistente: o mesmo quadrado ouro da marca, com duas faíscas paradas; o conjunto bate como coração (tum-tum), nada gira.
+const ORBE = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="orbe-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD36B"/><stop offset="1" stop-color="#E89400"/></linearGradient></defs>'
+  + '<rect x="3" y="3" width="42" height="42" rx="13" fill="url(#orbe-g)"/>'
+  + '<path d="M21 11.5c.9 5.6 3.4 8.1 9 9-5.6.9-8.1 3.4-9 9-.9-5.6-3.4-8.1-9-9 5.6-.9 8.1-3.4 9-9z" fill="#0A1226"/>'
+  + '<path d="M33 27c.45 2.6 1.4 3.55 4 4-2.6.45-3.55 1.4-4 4-.45-2.6-1.4-3.55-4-4 2.6-.45 3.55-1.4 4-4z" fill="#0A1226"/></svg>';
 let _simbolos = 0;
 function simbolo() {
   const g = `dassh-ouro-${++_simbolos}`;   // id único: várias cópias na página (e uma escondida) não podem compartilhar o gradiente
@@ -941,7 +1088,6 @@ const AJUDA_BLOCOS = {
   "O que o Estúdio te manda": "Liga e desliga cada tipo de aviso e escolhe o horário.",
   "Prévia do boletim": "Como fica a imagem do boletim do dia.",
   "Acesso de fora de casa": "Link seguro e temporário para abrir o portal no celular fora de casa. O Instagram também usa esse link para baixar os vídeos.",
-  "Marca do produto": "Nome e cor que aparecem no portal, para vender com a marca do seu cliente.",
   "Pessoas": "Quem entra no portal. Editor revisa e aprova; leitura só olha; administrador cuida das pessoas.",
   "Sua senha": "Mínimo de 8 caracteres.",
   "Criar cortes": "Escolha um vídeo longo do canal, o trecho e a duração. O corte vertical fica pronto em alguns minutos e vai para a Revisão.",
@@ -1053,7 +1199,6 @@ async function verAjustes(tela) {
   const dono = estado.eu.papel === "dono", admin = dono || estado.eu.papel === "admin";
   tela.innerHTML = esqueleto(6, 40);
   const [link, usuarios] = await Promise.all([api("/api/link-externo"), admin ? api("/api/usuarios?por_pagina=100") : null]);
-  const m = estado.marca;
   const fixada = WEB ? localStorage.getItem("dassh-pub-fixada") : null;
   const seg = WEB ? (fixada ? { codigo: await codigoSeguranca(fixada), local: false } : null) : await api("/api/dassh/seguranca").catch(() => null);
   const segHtml = seg ? `<section class="secao"><div class="secao-topo"><h2>Segurança da conexão</h2><p>${WEB
@@ -1066,15 +1211,7 @@ async function verAjustes(tela) {
         ${link.url ? `<a href="${esc(link.url)}" target="_blank" rel="noopener" class="mono peq">${esc(link.url)}</a><button class="botao peq fantasma" data-acao="copiar" data-texto="${esc(link.url)}">${ic("copiar")}</button>` : ""}</div>
         ${dono ? `<div class="linha-acoes">${link.status === "ok" || link.status === "iniciando" ? `<button class="botao" data-acao="link-desligar">Desligar</button>` : `<select class="entrada" id="link-horas" style="width:140px">${(link.horas_opcoes || [4, 8, 12, 24]).map((h) => `<option value="${h}">${h} ${h === 1 ? "hora" : "horas"}</option>`).join("")}</select><button class="botao primario" data-acao="link-ligar">Ligar</button>`}</div>` : ""}
         ${!link.cloudflared ? '<div class="aviso alerta"><span>' + ic("alerta") + "</span><div>O cloudflared não foi encontrado neste PC.</div></div>" : ""}</div>
-      ${dono ? `<div class="secao-topo secao"><h2>Marca do produto</h2><p>Para vender o Estúdio com o nome e a cor do cliente (white-label).</p></div>
-      <form class="painel pad lista-form" data-form="marca"><div class="grade-2"><label class="campo"><span>Nome do produto</span><input class="entrada" name="produto" value="${esc(m.produto)}" maxlength="60"></label>
-        <label class="campo"><span>Empresa</span><input class="entrada" name="empresa" value="${esc(m.empresa)}" maxlength="60"></label>
-        <label class="campo"><span>Cor de destaque</span><input class="entrada" name="cor" type="color" value="${esc(m.cor)}" style="padding:4px"></label>
-        <label class="campo"><span>Contato de suporte</span><input class="entrada" name="suporte" value="${esc(m.suporte)}" maxlength="120"></label></div>
-        <div class="linha-acoes"><button class="botao" type="submit">Salvar marca</button></div></form>` : ""}
       ${admin ? `<div class="secao-topo secao"><h2>Espaço do servidor</h2><p>O vídeo nasce e morre aqui: depois que está no ar, a rede é o acervo.</p></div><div class="painel pad lista-form" id="espaco"><button class="botao peq" data-acao="ver-espaco">Medir o espaço</button></div>` : ""}
-      ${dono && !estado.eu.isolado ? `<div class="secao-topo secao"><h2>Novo assinante</h2><p>Gera o convite de quem acabou de contratar: ele abre o link, cria a senha e o canal.</p></div>
-      <form class="painel pad lista-form" data-form="assinante"><div class="linha-acoes"><input class="entrada" name="nome" required minlength="2" placeholder="Nome do assinante" style="max-width:280px"><button class="botao" type="submit">Gerar convite</button></div><div id="convite"></div></form>` : ""}
       <div class="secao-topo secao so-instalar"><h2>Aplicativo</h2><p>Instale o Estúdio na tela inicial: abre como app, em tela cheia.</p><div class="dir"><button class="botao peq primario" data-acao="instalar">Instalar aplicativo</button></div></div>
       <div class="secao-topo secao"><h2>Contas vinculadas</h2><p>Entre com Google, Microsoft ou GitHub: todas levam a esta mesma conta.</p></div>
       <div class="painel pad lista-form" id="vinculos"><button class="botao peq" data-acao="ver-vinculos">Ver contas vinculadas</button></div>
@@ -1150,32 +1287,50 @@ async function verCortes(tela) {
 // ------------------------------------------------------------------ paleta de comandos (Ctrl+K)
 function paleta() {
   if ($("#paleta")) return;
-  const itens = [...Object.entries(ROTAS).map(([k, r]) => ({ rot: `Ir para ${r.titulo}`, fazer: () => (location.hash = `#/${k}`) })),
-    { rot: "Escopo: todos os canais", fazer: () => mudarEscopo("todos") },
-    ...estado.canais.map((c) => ({ rot: `Escopo: ${c.nome}`, fazer: () => mudarEscopo(c.id) })),
-    { rot: "Atualizar números", fazer: () => { invalidar(); ir(); } }, { rot: "Interface anterior", fazer: () => (location.href = "/classico") }];
+  const telas = Object.entries(ROTAS).map(([k, r]) => ({ grupo: "Telas", rot: r.titulo, dica: k === rotaAtual() ? "você está aqui" : "", icone: r.icone, fazer: () => (location.hash = `#/${k}`) }));
+  const canais = [{ grupo: "Canais", rot: "Todos os canais", cor: null, dica: estado.escopo === "todos" ? "selecionado" : "", fazer: () => mudarEscopo("todos") },
+    ...estado.canais.map((c) => ({ grupo: "Canais", rot: c.nome, cor: c.cor, dica: estado.escopo === c.id ? "selecionado" : "", fazer: () => mudarEscopo(c.id) }))];
+  const acoes = [{ grupo: "Ações", rot: "Enviar vídeo para a Revisão", icone: "mais", fazer: () => abrirNovoPost() },
+    { grupo: "Ações", rot: "Perguntar ao assistente", icone: "intel", fazer: () => document.querySelector("[data-acao=ia-abrir]")?.click() },
+    { grupo: "Ações", rot: "Atualizar os números", icone: "recarregar", fazer: () => { invalidar(); ir(); } },
+    { grupo: "Ações", rot: "Trocar tema claro/escuro", icone: "sol", fazer: () => document.querySelector("[data-acao=tema]")?.click() }];
+  const itens = [...telas, ...canais, ...acoes];
   const d = document.createElement("dialog");
   d.id = "paleta";
-  d.className = "painel";
-  d.innerHTML = `<div class="busca">${ic("busca")}<input class="entrada" placeholder="Ir para… (canal, tela, ação)" aria-label="Comando"></div><div class="lista-paleta" role="listbox"></div>`;
+  d.innerHTML = `<div class="pal-busca">${ic("busca")}<input placeholder="Buscar telas, canais e ações" aria-label="Buscar" autocomplete="off"><kbd>Esc</kbd></div>
+    <div class="pal-lista" role="listbox"></div><div class="pal-pe"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span></div>`;
   document.body.append(d);
-  const inp = $("input", d), lista = $(".lista-paleta", d);
+  const inp = $("input", d), lista = $(".pal-lista", d);
   let sel = 0, vis = itens;
-  const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const desenhar = () => { const q = norm(inp.value); vis = itens.filter((i) => norm(i.rot).includes(q)).slice(0, 12); sel = Math.min(sel, vis.length - 1);
-    lista.innerHTML = vis.map((i, n) => `<button role="option" aria-selected="${n === sel}" data-n="${n}">${esc(i.rot)}</button>`).join(""); };
+  const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const desenhar = () => {
+    const q = norm(inp.value.trim());
+    vis = itens.filter((i) => !q || norm(`${i.grupo} ${i.rot}`).includes(q));
+    sel = Math.max(0, Math.min(sel, vis.length - 1));
+    let grupo = "", html = "";
+    vis.forEach((i, n) => {
+      if (i.grupo !== grupo) { grupo = i.grupo; html += `<div class="pal-grupo">${grupo}</div>`; }
+      const marca = i.icone ? ic(i.icone) : `<span class="canal-cor" ${i.cor ? corCanal(i.cor) : ""}></span>`;
+      html += `<button type="button" role="option" aria-selected="${n === sel}" data-n="${n}">${marca}<span>${esc(i.rot)}</span>${i.dica ? `<small>${i.dica}</small>` : ""}</button>`;
+    });
+    lista.innerHTML = html || `<p class="pal-vazio">Nada com “${esc(inp.value)}”.</p>`;
+    lista.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  };
   const fechar = () => { d.close(); d.remove(); };
+  const escolher = (i) => { if (!i) return; fechar(); i.fazer(); };
   inp.addEventListener("input", () => { sel = 0; desenhar(); });
   d.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { sel = Math.min(sel + 1, vis.length - 1); desenhar(); e.preventDefault(); }
     else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); desenhar(); e.preventDefault(); }
-    else if (e.key === "Enter" && vis[sel]) { fechar(); vis[sel].fazer(); }
+    else if (e.key === "Enter") { e.preventDefault(); escolher(vis[sel]); }
   });
-  lista.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { fechar(); vis[+b.dataset.n].fazer(); } });
+  lista.addEventListener("click", (e) => { const b = e.target.closest("button[data-n]"); if (b) escolher(vis[+b.dataset.n]); });
+  lista.addEventListener("mousemove", (e) => { const b = e.target.closest("button[data-n]"); if (b && +b.dataset.n !== sel) { sel = +b.dataset.n; $$("[aria-selected]", lista).forEach((x) => x.setAttribute("aria-selected", x === b)); } });
   d.addEventListener("close", () => d.remove());
   d.addEventListener("click", (e) => { if (e.target === d) fechar(); });
   desenhar();
   d.showModal();
+  inp.focus();
 }
 const ABAS_CELULAR = ["", "revisao", "agenda", "envios"];
 // ------------------------------------------------------------------ IA embutida: check-up instantâneo ao entrar; minimiza sozinha
@@ -1412,6 +1567,10 @@ document.addEventListener("click", async (e) => {
   const a = el.dataset.acao, tela = $("#tela");
   const acoes = {
     "novo-post": () => abrirNovoPost(),
+    reconectar: () => ocupado(el, async () => {
+      try { await apiRede("/api/eu"); offline.marcar(false); invalidar(); toast("Servidor de volta. Tudo atualizado."); ir(true); }
+      catch { toast("O servidor ainda não respondeu. Confira se o computador-servidor está ligado e com internet.", "erro"); }
+    }),
     "caixa-recebido": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "PATCH", corpo: { situacao: "recebido" } }); toast("Marcado como recebido."); ir(true); }),
     "caixa-apagar": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "DELETE" }); el.closest("tr")?.remove(); toast("Lançamento apagado."); }),
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
@@ -1787,11 +1946,11 @@ async function iniciar() {
   }
   await parearPeloLink();
   await voltaDoSocial();
-  estado.marca = await api("/api/dassh/marca").catch(() => ({ produto: "DASSH Estúdio", cor: "#FFB020" }));
   if (WEB && !estado.eu) app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div><p>Conectando ao seu Estúdio…</p><div class="barra-prog indef"><i></i></div></div></div>`;
   try { estado.eu = await api("/api/eu"); }
   catch (e) {
     if (e.status === 401) return;   // a tela de entrar já foi desenhada
+    // sem servidor e sem nenhuma cópia salva (primeiro acesso neste aparelho): aí sim só dá para tentar de novo
     app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
       <h1>Não consegui falar com o seu Estúdio</h1><p class="mudo">${esc(e.message)}</p>
       <div class="linha-acoes"><button class="botao primario" data-acao="tentar-de-novo">Tentar de novo</button>${WEB ? '<button class="botao fantasma" data-acao="esquecer-servidor">Entrar em outro servidor</button>' : ""}</div></div></div>`;
@@ -1800,7 +1959,7 @@ async function iniciar() {
   if (estado.eu.trocar_senha) { desenharEntrada(true); return; }
   const pa = await api("/api/dassh/primeiro-acesso").catch(() => ({ pendente: false }));
   if (pa.pendente) { desenharBoasVindas(pa); return; }
-  if (estado.marca.cor && !["#ffb020", "#00c896"].includes(estado.marca.cor.toLowerCase())) document.documentElement.style.setProperty("--esmeralda", estado.marca.cor);
+
   const pref = estado.eu.preferencias?.canal;
   await recarregarCanais();
   estado.escopo = pref && estado.canais.some((c) => c.id === pref) ? pref : "todos";
