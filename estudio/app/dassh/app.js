@@ -396,11 +396,12 @@ async function carregarListaRev() {
   const lista = $("#lista-rev");
   if (!lista) return;
   if (!d.itens.length) {
-    lista.innerHTML = vazio("ok", rev.q ? "Nada com essa busca" : "Fila limpa", rev.q ? "" : "Tudo o que a matriz produziu já passou por você.");
+    lista.innerHTML = vazio("ok", rev.q ? "Nada com essa busca" : "Fila limpa", rev.q ? "" : "Tudo o que a matriz produziu já passou por você.",
+      '<button class="botao primario" data-acao="novo-post">Enviar vídeo do celular</button>');
     $("#palco").innerHTML = "";
     return;
   }
-  lista.innerHTML = `<div class="mudo peq" style="padding:10px 14px">${d.total} esperando<span class="so-teclado"> · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e publica</span></div>` +
+  lista.innerHTML = `<div class="mudo peq" style="padding:10px 14px">${d.total} esperando · <button class="botao peq" data-acao="novo-post">Enviar vídeo</button><span class="so-teclado"> · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e publica</span></div>` +
     d.itens.map((x) => `<button class="item-rev" role="option" data-acao="abrir-item" data-chave="${esc(x.chave)}" aria-selected="${rev.atual?.chave === x.chave}">
       <span class="mini">${x.rota === "cortes" ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : `<img loading="lazy" alt="" src="/midia/${esc(x.canal)}/aguardando/${esc(x.chave)}/thumb_1.jpg">`}</span>
       <span><b>${esc(x.titulo)}</b><span class="meta"><span class="chip-canal"><span class="canal-cor" ${corCanal(estado.canais.find((c) => c.id === x.canal)?.cor)}></span>${esc(x.nome)}</span>· ${esc(x.tipo)}</span></span></button>`).join("");
@@ -793,7 +794,8 @@ async function verLeads(tela) {
 const moedaFmt = (tot) => Object.entries(tot || {}).map(([m, c]) => m === "BRL" ? brl(c) : `${m} ${(c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`).join(" + ") || brl(0);
 function caixaPainel(cx) {
   const r = cx.resumo, fontes = r.fontes, hoje = new Date().toISOString().slice(0, 10);
-  const linha = (x) => `<tr><td>${esc(x.recebido_em || x.previsto_em || x.competencia)}</td><td>${esc(fontes[x.fonte] || x.fonte)}</td><td>${esc(x.descricao)}</td>
+  const dataBr = (s) => (s || "").length === 10 ? s.split("-").reverse().join("/") : (s || "").split("-").reverse().join("/");
+  const linha = (x) => `<tr><td>${esc(dataBr(x.recebido_em || x.previsto_em || x.competencia))}</td><td>${esc(fontes[x.fonte] || x.fonte)}</td><td>${esc(x.descricao)}</td>
     <td class="n">${moedaFmt({ [x.moeda]: x.centavos })}</td>
     <td>${x.situacao === "recebido" ? '<span class="selo ok">recebido</span>' : x.situacao === "cancelado" ? '<span class="selo">cancelado</span>'
       : `<span class="selo ${x.previsto_em && x.previsto_em < hoje ? "erro" : ""}">a receber</span> <button class="botao peq" data-acao="caixa-recebido" data-id="${x.id}">Recebi</button>`}</td>
@@ -1247,6 +1249,71 @@ function arrastavel(folha) {
   });
 }
 const URL_KIT = "https://claudiosirimarco.github.io/dassh/estudio/kit/#";
+// ---------- Novo post vindo do celular (Compartilhar › DASSH Estúdio, ex.: CapCut) ----------
+function lerCompartilhado() {
+  return new Promise((ok) => {
+    const req = indexedDB.open("dassh-compartilhar", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("itens");
+    req.onerror = () => ok(null);
+    req.onsuccess = () => { const tx = req.result.transaction("itens", "readwrite"), st = tx.objectStore("itens"), g = st.get("ultimo");
+      g.onsuccess = () => { st.delete("ultimo"); ok(g.result || null); }; g.onerror = () => ok(null); };
+  });
+}
+function abrirNovoPost(item = null) {
+  fecharFolha();
+  const canais = estado.canais || [], pre = estado.escopo !== "todos" ? estado.escopo : canais[0]?.id;
+  document.body.insertAdjacentHTML("beforeend", `<div class="veu-folha" data-acao="fechar-folha"></div><div class="folha" role="dialog" aria-label="Novo post">
+    <span class="alca" aria-hidden="true"></span><b class="folha-titulo">Novo post</b>
+    <form class="lista-form folha-lista" id="novo-post">
+      <video id="np-previa" playsinline muted controls style="width:100%;max-height:42vh;border-radius:12px;background:#000;display:none"></video>
+      <label class="campo" id="np-escolher"><span>Vídeo (exportado do CapCut ou da galeria)</span><input class="entrada" type="file" accept="video/*" id="np-arquivo"></label>
+      <label class="campo"><span>Canal</span><select class="entrada" id="np-canal">${canais.map((c) => `<option value="${esc(c.id)}" ${c.id === pre ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      <label class="campo"><span>Título</span><input class="entrada" id="np-titulo" maxlength="100" value="${esc(item?.titulo || "")}" placeholder="O que faz a pessoa parar de rolar?"></label>
+      <label class="campo"><span>Descrição e hashtags</span><textarea class="entrada" id="np-desc" rows="3" maxlength="4900">${esc(item?.texto || "")}</textarea></label>
+      <p class="mudo peq">O vídeo vai direto para o seu servidor, por um link seguro temporário (não passa pela DASSH). Ele entra na Revisão; aprovado, cada rede publica no melhor horário.</p>
+      <div id="np-prog" style="display:none"><div class="progresso grande"><i style="width:0%"></i></div><span class="mudo peq" id="np-fase">Na fila…</span></div>
+      <div class="linha-acoes"><button class="botao primario" type="submit" id="np-enviar">Enviar para a Revisão</button></div>
+    </form></div>`);
+  requestAnimationFrame(() => document.body.classList.add("folha-aberta"));
+  let arquivo = null;
+  const previa = $("#np-previa");
+  const mostrar = (f) => { arquivo = f || null; if (f) { previa.src = URL.createObjectURL(f); previa.style.display = ""; } };
+  if (item?.video) { mostrar(item.video); $("#np-escolher").style.display = "none"; }
+  $("#np-arquivo").addEventListener("change", (e) => mostrar(e.target.files?.[0]));
+  $("#novo-post").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!arquivo) { toast("Escolha um vídeo primeiro.", "erro"); return; }
+    const botao = $("#np-enviar"), barra = $("#np-prog i"), fase = $("#np-fase");
+    const passo = (txt, pct) => { $("#np-prog").style.display = ""; fase.textContent = txt; if (pct !== undefined) barra.style.width = pct + "%"; };
+    botao.disabled = true;
+    try {
+      passo("Preparando o link seguro…", 2);
+      let base = WEB ? null : "";
+      for (let i = 0; WEB && i < 25 && base === null; i++) {
+        const r = await api("/api/dassh/compartilhar/preparar", { metodo: "POST" });
+        if (r.url) base = r.url.replace(/\/+$/, ""); else await new Promise((ok) => setTimeout(ok, 2000));
+      }
+      if (base === null) throw new Error("o link seguro do seu servidor não abriu; tente de novo em instantes");
+      const cid = $("#np-canal").value, q = new URLSearchParams({ titulo: $("#np-titulo").value, descricao: $("#np-desc").value });
+      const resp = await new Promise((ok, erro) => {
+        const x = new XMLHttpRequest();
+        x.open("POST", `${base}/api/dassh/compartilhar/${encodeURIComponent(cid)}?${q}`);
+        const tok = localStorage.getItem("dassh-token");
+        if (tok && WEB) x.setRequestHeader("authorization", `Bearer ${tok}`);
+        x.setRequestHeader("x-estudio", "1");
+        x.setRequestHeader("content-type", arquivo.type && arquivo.type.startsWith("video/") ? arquivo.type : "video/mp4");
+        x.upload.onprogress = (ev) => { if (ev.lengthComputable) passo(`Enviando… ${Math.round((ev.loaded / ev.total) * 100)}%`, 5 + (ev.loaded / ev.total) * 85); };
+        x.upload.onload = () => passo("Finalizando no servidor (capa e formato)…", 93);
+        x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} if (x.status < 300) ok(j); else erro(new Error(j.detail || j.erro || `erro ${x.status}`)); };
+        x.onerror = () => erro(new Error("a conexão caiu durante o envio"));
+        x.send(arquivo);
+      });
+      passo("Pronto: está na Revisão.", 100); $("#np-prog .progresso").classList.add("ok");
+      toast(`Recebido: ${resp.titulos?.[0] || "novo post"}. Aprove na Revisão.`);
+      setTimeout(() => { fecharFolha(); location.hash = "#/revisao"; }, 900);
+    } catch (err) { toast(err.message, "erro"); passo("Não foi: " + err.message); botao.disabled = false; }
+  });
+}
 async function abrirFolhaKit(cid) {
   fecharFolha();
   const k = await api(`/api/dassh/midiakit/${cid}`), c = estado.canais.find((x) => x.id === cid) || {};
@@ -1344,6 +1411,7 @@ document.addEventListener("click", async (e) => {
   if (!el || el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "button")) return;
   const a = el.dataset.acao, tela = $("#tela");
   const acoes = {
+    "novo-post": () => abrirNovoPost(),
     "caixa-recebido": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "PATCH", corpo: { situacao: "recebido" } }); toast("Marcado como recebido."); ir(true); }),
     "caixa-apagar": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "DELETE" }); el.closest("tr")?.remove(); toast("Lançamento apagado."); }),
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
@@ -1737,7 +1805,10 @@ async function iniciar() {
   await recarregarCanais();
   estado.escopo = pref && estado.canais.some((c) => c.id === pref) ? pref : "todos";
   carregarPulso().then(atualizarBadges).catch(() => {});
+  const compartilhado = location.hash === "#compartilhado";   // veio do Compartilhar do celular (CapCut etc.)
+  if (compartilhado) history.replaceState(null, "", location.pathname + location.search);
   ir();
+  if (compartilhado) lerCompartilhado().then((item) => abrirNovoPost(item));
   checkupDeEntrada();
   setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);
 }

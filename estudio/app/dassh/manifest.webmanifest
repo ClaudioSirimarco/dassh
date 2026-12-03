@@ -3,7 +3,7 @@
   "short_name": "DASSH Estúdio",
   "description": "Você aprova. A matriz faz o resto.",
   "start_url": "../",
-  "id": "dassh-estudio", "scope": "../", "display": "standalone", "orientation": "portrait",
+  "id": "dassh-estudio", "scope": "../", "display": "standalone", "orientation": "portrait", "share_target": {"action": "../compartilhar", "method": "POST", "enctype": "multipart/form-data", "params": {"title": "title", "text": "text", "files": [{"name": "video", "accept": ["video/*"]}]}},
   "background_color": "#0A1226",
   "theme_color": "#0A1226",
   "lang": "pt-BR",
