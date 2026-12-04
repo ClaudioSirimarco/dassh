@@ -80,12 +80,100 @@
   }
   const dataCurta = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 
+  // ---------- conta DASSH (a mesma do DASSH Code): Google, GitHub ou e-mail e senha ----------
+  // O login devolve a chave do painel guardada na tabela talent_acesso (RLS: cada conta só lê a própria linha).
+  // Os tokens da conta ficam SÓ na memória e são revogados logo depois; no aparelho fica apenas a CryptoKey não extraível.
+  const NUVEM = 'https://hxrdhetvrejiyrfdcfjo.supabase.co', NUVEM_CHAVE = 'sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR';
+  const K_PKCE = 'dassh-talent:pkce', METODO_LS = 'dassh-talent:metodo';
+  const NOME_METODO = { google: 'Google', github: 'GitHub', email: 'e-mail', chave: 'chave de acesso' };
+  const LOGO = {
+    google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.6 9 4.6 12 4.6z"/></svg>',
+    github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>',
+  };
+  const TRADUZ = [['invalid login', 'E-mail ou senha incorretos.'], ['email not confirmed', 'Confirme o e-mail antes de entrar.'], ['rate limit', 'Muitas tentativas. Aguarde um pouco.'], ['user not found', 'Conta não encontrada.']];
+  async function nuvem(metodo, caminho, corpo, token, extra = {}) {
+    let r;
+    try {
+      r = await fetch(NUVEM + caminho, { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo),
+        headers: { apikey: NUVEM_CHAVE, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || NUVEM_CHAVE), ...extra } });
+    } catch (_) { throw new Error('Sem conexão com o servidor de contas. Tente de novo.'); }
+    const tx = await r.text(); let d = null; try { d = tx ? JSON.parse(tx) : null; } catch (_) {}
+    if (!r.ok) {
+      const m = String((d && (d.error_description || d.msg || d.message || d.error)) || '').toLowerCase();
+      const e = new Error((TRADUZ.find(([k]) => m.includes(k)) || [, 'O servidor de contas recusou (' + r.status + ').'])[1]); e.status = r.status; throw e;
+    }
+    return d;
+  }
+  const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function irProvedor(prov) {
+    const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const c = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    sessionStorage.setItem(K_PKCE, JSON.stringify({ v, prov, lembrar: $('#lembrar')?.checked !== false }));
+    veu(true);
+    location.href = NUVEM + '/auth/v1/authorize?' + new URLSearchParams({ provider: prov, redirect_to: location.origin + location.pathname, code_challenge: c, code_challenge_method: 's256' });
+  }
+  async function voltaDoProvedor() {   // ?code=… (PKCE) ou ?error=…: troca o código pela sessão e limpa a barra de endereços
+    const q = new URLSearchParams(location.search), code = q.get('code'), err = q.get('error_description') || q.get('error');
+    if (!code && !err) return null;
+    history.replaceState(null, '', location.pathname);
+    let pk = null; try { pk = JSON.parse(sessionStorage.getItem(K_PKCE) || 'null'); } catch (_) {} sessionStorage.removeItem(K_PKCE);
+    if (err || !pk) return { erro: err ? 'Login não concluído: ' + err : 'Login não concluído. Tente de novo.' };
+    try { return { sessao: await nuvem('POST', '/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: pk.v }), metodo: pk.prov, lembrar: pk.lembrar }; }
+    catch (e) { return { erro: e.message }; }
+  }
+  async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout', {}, s.access_token); } catch (_) {} }
+  // com a sessão da conta: busca a chave do painel; sem linha (ou chave antiga) pede a chave uma única vez para vincular
+  async function entrarComConta(s, metodo, lembrar) {
+    veu(true);
+    let linhas;
+    try { linhas = await nuvem('GET', '/rest/v1/talent_acesso?select=chave', undefined, s.access_token); }
+    catch (e) { veu(false); return telaEntrada(e.message); }
+    const ch = linhas && linhas[0] && linhas[0].chave;
+    if (ch) {
+      try { await entrarComSenha(ch, lembrar); localStorage.setItem(METODO_LS, metodo); sairDaNuvem(s); return; }
+      catch (e) { if (e.name !== 'OperationError') { veu(false); return telaEntrada(e.message); } }
+    }
+    veu(false); telaVincular(s, metodo, lembrar, !!ch);
+  }
+  function telaVincular(s, metodo, lembrar, trocou) {
+    const email = (s.user && s.user.email) || '';
+    raiz.innerHTML = `<main class="entrada so-form"><div class="lado"><form class="form" id="fv">
+      <span class="marca"><img src="../marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></span>
+      <h1>${trocou ? 'A chave mudou' : 'Ligar o painel à sua conta'}</h1>
+      <div class="faint">Conta DASSH: <b>${esc(email)}</b>. ${trocou ? 'Informe a chave de acesso nova.' : 'Informe a chave de acesso uma única vez; depois é só entrar com ' + esc(NOME_METODO[metodo] || 'a conta') + '.'}</div>
+      <label class="rot" for="chv">Chave de acesso</label>
+      <div class="campo-senha"><input class="campo" id="chv" type="password" autocomplete="off" required><button type="button" class="ver" data-ver="chv" aria-pressed="false">ver</button></div>
+      <div class="erro" id="erro" role="alert"></div>
+      <button class="btn ink grande" type="submit">Ligar e entrar</button>
+      <button class="linkbtn" type="button" id="cancelar">Usar outra conta</button></form></div></main>`;
+    ligarVer();
+    $('#cancelar').onclick = () => { sairDaNuvem(s); telaEntrada(); };
+    $('#fv').addEventListener('submit', async ev => {
+      ev.preventDefault(); const chv = $('#chv').value.trim(); if (!chv) return;
+      veu(true);
+      try {
+        env = env || await baixar();
+        await abrir(env, await derivar(chv, env));   // confere antes de gravar
+        await nuvem('POST', '/rest/v1/talent_acesso', { user_id: s.user.id, chave: chv, atualizado: new Date().toISOString() }, s.access_token,
+          { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        await entrarComSenha(chv, lembrar); localStorage.setItem(METODO_LS, metodo); sairDaNuvem(s); toast('Painel ligado à sua conta DASSH');
+      } catch (e) {
+        veu(false);
+        $('#erro').textContent = e.name === 'OperationError' ? 'Chave incorreta.' : e.status === 403 || e.status === 401 ? 'Esta conta ainda não tem um DASSH Talent ativo.' : e.message;
+      }
+    });
+  }
+  function ligarVer() {
+    raiz.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { const i = document.getElementById(b.dataset.ver), v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'ocultar' : 'ver'; b.setAttribute('aria-pressed', v); });
+  }
+
   // ---------- entrada: arte cheia em cima, formulário embaixo ----------
   const ETAPAS = ['Radar', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
   function telaEntrada(msg = '') {
     document.body.classList.remove('fundador', 'dentro');
-    const ult = localStorage.getItem(ULTIMO_LS);
+    const ult = localStorage.getItem(ULTIMO_LS), met = localStorage.getItem(METODO_LS);
     const fita = [...ETAPAS, ...ETAPAS, ...ETAPAS, ...ETAPAS].map(n => `<span class="${n === 'Aprovação' ? 'voce' : ''}">${n === 'Aprovação' ? 'Aprovação · você' : n}</span>`).join('');
+    const social = p => `<button type="button" class="btn social" data-prov="${p}">${LOGO[p]}Continuar com ${NOME_METODO[p]}${met === p ? '<span class="ultimo-uso">último usado</span>' : ''}</button>`;
     raiz.innerHTML = `
     <main class="entrada">
       <div class="arte" aria-hidden="true">
@@ -95,31 +183,47 @@
         <div class="fita">${fita}</div>
       </div>
       <div class="lado">
-        <form class="form" id="f" autocomplete="on">
+        <div class="form" id="f">
           <span class="marca"><img src="../marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></span>
           <h1>Entrar</h1>
-          ${ult ? `<span class="selo-ultimo">último acesso neste aparelho: ${esc(dataCurta(ult))}</span>` : `<div class="faint">Sua busca de emprego, com os agentes trabalhando por você.</div>`}
-          <input type="text" name="username" value="assinante" autocomplete="username" hidden>
-          <label class="rot" for="senha">Senha de acesso</label>
-          <div class="campo-senha"><input class="campo" id="senha" type="password" name="password" autocomplete="current-password" required enterkeyhint="go">
-            <button type="button" class="ver" id="ver" aria-label="Mostrar senha" aria-pressed="false">ver</button></div>
+          ${ult ? `<span class="selo-ultimo">último acesso neste aparelho: ${esc(dataCurta(ult))}${met ? ' · ' + esc(NOME_METODO[met] || '') : ''}</span>` : `<div class="faint">Use a sua conta DASSH, a mesma do DASSH Code.</div>`}
+          <div class="sociais">${social('google')}${social('github')}</div>
+          <div class="ou"><span>ou</span></div>
+          <form id="fe" class="sub-form" ${met === 'email' ? '' : 'hidden'} autocomplete="on">
+            <label class="rot" for="email">E-mail</label>
+            <input class="campo" id="email" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" required>
+            <label class="rot" for="senha">Senha</label>
+            <div class="campo-senha"><input class="campo" id="senha" type="password" name="password" autocomplete="current-password" required enterkeyhint="go">
+              <button type="button" class="ver" data-ver="senha" aria-pressed="false">ver</button></div>
+            <button class="btn ink grande" type="submit">Entrar</button>
+          </form>
+          <form id="fk" class="sub-form" hidden autocomplete="off">
+            <label class="rot" for="chave">Chave de acesso</label>
+            <div class="campo-senha"><input class="campo" id="chave" type="password" required enterkeyhint="go"><button type="button" class="ver" data-ver="chave" aria-pressed="false">ver</button></div>
+            <button class="btn ink grande" type="submit">Abrir com a chave</button>
+          </form>
+          <button type="button" class="btn fantasma" id="abre-email" ${met === 'email' ? 'hidden' : ''}>Entrar com e-mail e senha</button>
           <label class="linha-ck"><input type="checkbox" id="lembrar" checked> Manter conectado neste aparelho</label>
           <div class="erro" id="erro" role="alert">${esc(msg)}</div>
-          <button class="btn ink grande" type="submit">Entrar</button>
-          <p class="nota">A senha não sai deste aparelho e não fica guardada. Os dados chegam cifrados e só abrem aqui.</p>
-        </form>
+          <button type="button" class="linkbtn" id="abre-chave">Tenho uma chave de acesso</button>
+        </div>
         <div class="rodape">Ao entrar você concorda com os <a href="../../termos/">Termos</a> e a <a href="../../privacidade/">Privacidade</a>. <a href="../">Conheça o Talent</a></div>
       </div>
     </main>`;
-    sincronizar();
-    if (!ios) $('#senha').focus();
-    $('#ver').onclick = () => { const s = $('#senha'), v = s.type === 'password'; s.type = v ? 'text' : 'password'; $('#ver').textContent = v ? 'ocultar' : 'ver'; $('#ver').setAttribute('aria-pressed', v); };
-    $('#f').addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const s = $('#senha').value; if (!s.trim()) return;
-      veu(true);
-      try { await entrarComSenha(s.trim(), $('#lembrar').checked); }
-      catch (e) { veu(false); $('#erro').textContent = e.name === 'OperationError' ? 'Senha incorreta. Confira e tente de novo.' : (e.message || 'Não deu para abrir.'); $('#senha').select(); }
+    sincronizar(); ligarVer();
+    const lembrar = () => $('#lembrar').checked, erro = m => { veu(false); $('#erro').textContent = m; };
+    raiz.querySelectorAll('[data-prov]').forEach(b => b.onclick = () => irProvedor(b.dataset.prov).catch(e => erro(e.message)));
+    $('#abre-email').onclick = () => { $('#fe').hidden = false; $('#fk').hidden = true; $('#abre-email').hidden = true; $('#email').focus(); };
+    $('#abre-chave').onclick = () => { $('#fk').hidden = false; $('#fe').hidden = true; $('#abre-email').hidden = false; $('#chave').focus(); };
+    $('#fe').addEventListener('submit', async ev => {
+      ev.preventDefault(); veu(true);
+      try { const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', lembrar()); }
+      catch (e) { erro(e.message); }
+    });
+    $('#fk').addEventListener('submit', async ev => {
+      ev.preventDefault(); const s = $('#chave').value.trim(); if (!s) return; veu(true);
+      try { await entrarComSenha(s, lembrar()); localStorage.setItem(METODO_LS, 'chave'); }
+      catch (e) { erro(e.name === 'OperationError' ? 'Chave incorreta. Confira e tente de novo.' : (e.message || 'Não deu para abrir.')); }
     });
   }
 
@@ -334,7 +438,9 @@
     const h = new URLSearchParams(location.hash.slice(1));
     const doLink = h.get('k'); if (doLink) history.replaceState(null, '', location.pathname);
     const antiga = localStorage.getItem('dassh-talent:k'); if (antiga) localStorage.removeItem('dassh-talent:k');   // a versão 1 guardava a senha: migra e apaga
+    const volta = await voltaDoProvedor();
     try { env = await baixar(); } catch (e) { return telaFalha(e.message || 'Verifique a internet.'); }
+    if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, volta.lembrar) : telaEntrada(volta.erro);
     const senha = doLink || antiga;
     if (senha) {
       veu(true);
