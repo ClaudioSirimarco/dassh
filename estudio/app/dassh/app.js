@@ -54,6 +54,8 @@ const P = {
   play: '<path d="M7 5v14l11-7z"/>',
   cadeado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   camera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/>',
+  monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  celular: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   controle: '<path d="M6 11h4M8 9v4"/><path d="M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6.2A3 3 0 0 0 5 18c1 0 1.9-.5 2.4-1.3L9 15h6l1.6 1.7c.5.8 1.4 1.3 2.4 1.3a3 3 0 0 0 3-3.2l-.7-6.2A4 4 0 0 0 17.3 5z"/>',
   sair: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
@@ -398,6 +400,23 @@ const ROTAS = {
   avisos: { titulo: "Avisos", icone: "avisos", ver: verAvisos },
   ajustes: { titulo: "Ajustes", icone: "ajustes", ver: verAjustes },
 };
+// Agrupamento das telas (docs/MAPA-TELAS-ESTUDIO.md). As rotas não mudam: a lateral ganha grupos e cada tela
+// mostra as "irmãs" do grupo no topo, para trocar entre elas sem procurar na lateral.
+const GRUPOS = [
+  { nome: "Operar", rotas: ["", "revisao", "agenda", "envios"] },
+  { nome: "Criar", rotas: ["gravar", "gameplay", "edicoes", "cortes"] },
+  { nome: "Medir", rotas: ["metricas", "inteligencia", "referencias"] },
+  { nome: "Vender", rotas: ["leads", "receita"] },
+  { nome: "Configurar", rotas: ["canais", "motores", "avisos", "ajustes"] },
+];
+function irmas(r) {
+  const el = document.getElementById("irmas"); if (!el) return;
+  const g = GRUPOS.find((x) => x.rotas.includes(r));
+  const rotas = g ? g.rotas.filter((k) => ROTAS[k]) : [];
+  const html = rotas.length > 1 ? rotas.map((k) => `<a href="#/${k}" ${k === r ? 'aria-current="page"' : ""}>${ROTAS[k].titulo}</a>`).join("") : "";
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // troca só se mudou
+  el.hidden = !html;
+}
 const rotaAtual = () => (location.hash.replace(/^#\/?/, "").split("?")[0] || "");
 let saindo = null;   // limpeza da tela anterior (intervalos, atalhos)
 
@@ -435,7 +454,7 @@ function casca() {
   return `<div class="casca">
     <aside class="lateral" aria-label="Navegação">
       <a class="marca viva" href="#/">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></a>
-      <nav class="nav">${["", "metricas", "revisao", "agenda", "envios", "leads", "receita", "inteligencia", "referencias"].map((k) => link(k)).join("")}<div class="nav-sep"></div>${["canais", "gravar", "gameplay", "edicoes", "cortes", "motores", "avisos", "ajustes"].map((k) => link(k)).join("")}</nav>
+      <nav class="nav">${GRUPOS.map((g) => `<div class="nav-grupo" aria-hidden="true">${g.nome}</div>${g.rotas.filter((k) => ROTAS[k]).map((k) => link(k)).join("")}`).join("")}</nav>
       <div class="lateral-pe"><span class="avatar">${esc(sigla(eu.nome))}</span><div class="quem"><b>${esc(eu.nome)}</b><span>${esc(eu.papel)}</span></div>
         <button class="botao fantasma peq" data-acao="sair" title="Sair">${ic("sair")}<span class="sr">Sair</span></button></div>
     </aside>
@@ -448,6 +467,7 @@ function casca() {
           <label class="sr" for="escopo">Escopo</label>
           <select id="escopo" class="entrada" data-acao="escopo">${opcoes.join("")}</select>
         </div></header>
+      <nav class="irmas" id="irmas" aria-label="Telas do mesmo grupo"></nav>
       <main class="conteudo" id="tela"></main>
     </div>
     <button class="fab-ia" data-acao="ia-abrir" aria-label="Abrir o assistente do Estúdio" title="Assistente do Estúdio"><span class="orbe">${ORBE}</span></button>
@@ -480,6 +500,7 @@ async function ir(forcar = false) {
     nova.className = "conteudo"; nova.id = "tela"; $("#tela").replaceWith(nova);
     window.scrollTo(0, 0);
   }
+  irmas(ROTAS[r] ? r : "");
   document.title = `${rota.titulo} · DASSH Estúdio`;
   requestAnimationFrame(moverGota);
   const tela = $("#tela");
@@ -539,7 +560,7 @@ async function verPulso(tela) {
 }
 
 // ------------------------------------------------------------------ REVISÃO: decidir rápido, com teclado
-const rev = { itens: [], atual: null, q: "", detalhe: null };
+const rev = { itens: [], atual: null, q: "", detalhe: null, selecao: null };   // selecao: Set de chaves com "Selecionar vários" ligado
 async function verRevisao(tela) {
   tela.innerHTML = `<div class="revisao"><div class="painel lista-rev"><div style="padding:12px;border-bottom:1px solid var(--linha)"><div class="busca">${ic("busca")}<input class="entrada" id="busca-rev" placeholder="Buscar por título, canal ou tipo" value="${esc(rev.q)}"></div></div><div id="lista-rev">${esqueleto(6, 52)}</div></div><div id="palco">${esqueleto(3, 300)}</div></div>`;
   $("#busca-rev").addEventListener("input", debounce((e) => { rev.q = e.target.value; carregarListaRev(); }, 250));
@@ -567,9 +588,10 @@ async function carregarListaRev() {
     $("#palco").innerHTML = "";
     return;
   }
-  lista.innerHTML = `<div class="mudo peq" style="padding:10px 14px">${d.total} esperando · <button class="botao peq" data-acao="novo-post">Enviar vídeo</button><span class="so-teclado"> · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e publica</span></div>` +
-    d.itens.map((x) => `<button class="item-rev" role="option" data-acao="abrir-item" data-chave="${esc(x.chave)}" aria-selected="${rev.atual?.chave === x.chave}">
-      <span class="mini">${x.rota === "cortes" ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : `<img loading="lazy" alt="" src="/midia/${esc(x.canal)}/aguardando/${esc(x.chave)}/thumb_1.jpg">`}</span>
+  if (rev.selecao) for (const k of [...rev.selecao]) if (!d.itens.some((x) => x.chave === k)) rev.selecao.delete(k);
+  lista.innerHTML = `${barraSelecao()}<div class="mudo peq" style="padding:10px 14px">${d.total} esperando · <button class="botao peq" data-acao="novo-post">Enviar vídeo</button> · <button class="botao peq" data-acao="rev-selecionar" aria-pressed="${!!rev.selecao}">${rev.selecao ? "Cancelar seleção" : "Selecionar vários"}</button><span class="so-teclado"> · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e envia</span></div>` +
+    d.itens.map((x) => `<button class="item-rev${rev.selecao ? " com-marca" : ""}" role="option" data-acao="abrir-item" data-chave="${esc(x.chave)}" aria-selected="${rev.atual?.chave === x.chave}">
+      ${rev.selecao ? `<span class="marca-sel" aria-hidden="true">${rev.selecao.has(x.chave) ? "✓" : ""}</span>` : ""}<span class="mini">${x.rota === "cortes" ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : `<img loading="lazy" alt="" src="/midia/${esc(x.canal)}/aguardando/${esc(x.chave)}/thumb_1.jpg">`}</span>
       <span><b>${esc(x.titulo)}</b><span class="meta"><span class="chip-canal"><span class="canal-cor" ${corCanal(estado.canais.find((c) => c.id === x.canal)?.cor)}></span>${esc(x.nome)}</span>· ${esc(x.tipo)}</span></span></button>`).join("");
   $$("#lista-rev img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
   abrirItem(rev.itens.find((x) => x.chave === rev.atual?.chave) || rev.itens[0]);
@@ -583,6 +605,38 @@ function laudoEdicao(e) {
       <span class="mudo peq">${itens.length ? `conferência ${ok} de ${itens.length} ✓` : ""}</span></summary>
     <p class="peq" style="margin:8px 0">${esc(feito.join(" · "))}</p>
     ${itens.map((i) => `<div class="laudo-item ${i.ok ? "ok" : i.alerta ? "alerta" : "falha"}"><span>${i.ok ? "✓" : i.alerta ? "!" : "✗"}</span><span>${esc(i.item)}</span><b class="num">${esc(i.valor)}</b></div>`).join("")}</details>`;
+}
+function barraSelecao() {
+  if (!rev.selecao) return "";
+  const n = rev.selecao.size;
+  return `<div class="barra-sel" id="barra-sel"><b>${n} selecionado${n === 1 ? "" : "s"}</b>
+    <button class="botao peq" data-acao="rev-todos">Todos</button>
+    <button class="botao peq primario" data-acao="rev-lote" ${n ? "" : "disabled"} title="Aprova cada peça com o título mais fiel ao conteúdo, público, e envia às redes conectadas">${ic("play")}Aprovar e enviar</button></div>`;
+}
+function alternarSelecao(chave) {
+  if (rev.selecao.has(chave)) rev.selecao.delete(chave); else rev.selecao.add(chave);
+  const b = $(`.item-rev[data-chave="${CSS.escape(chave)}"] .marca-sel`); if (b) b.textContent = rev.selecao.has(chave) ? "✓" : "";
+  const barra = $("#barra-sel"); if (barra) barra.outerHTML = barraSelecao();   // atualiza só a barra
+}
+// Envio em lote: cada peça escolhida pela pessoa é aprovada e enviada (um toque), uma por vez; a lista da Revisão se atualiza.
+async function enviarLote(botao) {
+  const escolhidos = rev.itens.filter((x) => rev.selecao?.has(x.chave));
+  if (!escolhidos.length) return;
+  // 09/12/2026 (Claudio): sem confirmação; o servidor escolhe o título mais fiel ao conteúdo de cada peça.
+  await ocupado(botao, async () => {
+    let ok = 0; const falhas = [];
+    for (const [i, x] of escolhidos.entries()) {
+      botao.innerHTML = `${ic("play")}Enviando ${i + 1} de ${escolhidos.length}…`;
+      const rota = x.rota === "cortes" ? `/api/canal/${x.canal}/cortes/${encodeURIComponent(x.chave)}/um-toque` : `/api/canal/${x.canal}/pacote/${encodeURIComponent(x.chave)}/um-toque`;
+      try { await api(rota, { metodo: "POST" }); ok++; rev.selecao.delete(x.chave); }
+      catch (e) { if (e.status === 401) throw e; falhas.push(`${x.titulo}: ${e.message}`); }
+    }
+    toast(`${ok} aprovada(s) e enviada(s).${falhas.length ? ` ${falhas.length} ficaram na fila: ${falhas[0]}` : ""}`, falhas.length && !ok ? "erro" : "ok");
+    if (!rev.selecao.size) rev.selecao = null;
+    invalidar("pulso:");
+    await carregarListaRev();
+    carregarPulso().then(atualizarBadges).catch(() => {});
+  });
 }
 async function abrirItem(x) {
   if (!x) return;
@@ -604,7 +658,7 @@ async function abrirItem(x) {
       <div><div class="midia${!slides.length && c.formato === "horizontal" ? " horizontal" : ""}" id="midia">${slides.length ? `<img src="${base}${slides[0]}" alt="Lâmina 1">` : c._video ? `<video src="${base}corte.mp4" controls playsinline preload="metadata" poster="${c._capa ? base + "capa.jpg" : ""}"></video>` : vazio("vazio", "Sem mídia")}</div>
         ${slides.length ? `<div class="laminas">${slides.map((s, i) => `<button data-acao="lamina" data-src="${base}${s}" aria-pressed="${i === 0}"><img loading="lazy" src="${base}${s}" alt="Lâmina ${i + 1}"></button>`).join("")}${c._video ? `<button data-acao="lamina" data-video="${base}corte.mp4">${ic("play")}</button>` : ""}</div>` : ""}</div>
       <div class="lista-form">
-        <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo">${esc(x.tipo)}</span>${c.cta ? `<span class="selo ok" title="palavra do CTA">CTA ${esc(c.cta)}</span>` : ""}<span class="mudo peq">${quando(c.criado_em)}</span></div>
+        <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo-auto" data-canal="${esc(x.canal)}"></span><span class="selo">${esc(x.tipo)}</span>${c.cta ? `<span class="selo ok" title="palavra do CTA">CTA ${esc(c.cta)}</span>` : ""}<span class="mudo peq">${quando(c.criado_em)}</span></div>
         ${c.parecido_com ? `<div class="aviso alerta"><span>${ic("alerta")}</span><div><b>Tema parecido com algo que o canal já tem</b> (${Math.round((c.parecido_com.similaridade || 0) * 100)}%):<br>“${esc(c.parecido_com.titulo)}”.<br><span class="peq">Se for o mesmo assunto, recuse com o motivo “repetido”; se for um ângulo novo, aprove normalmente.</span></div></div>` : ""}
         ${c.edicao ? laudoEdicao(c.edicao) : ""}
         <fieldset class="opcoes-titulo" style="border:0;padding:0;margin:0"><legend class="campo" style="margin-bottom:8px"><span>Título</span></legend>
@@ -615,7 +669,7 @@ async function abrirItem(x) {
         ${c.legenda || c.descricao ? `<div class="campo"><span>Legenda</span><div class="texto-legenda">${esc(c.legenda || c.descricao)}</div></div>` : ""}
         <div class="campo"><span>Recusar com motivo (opcional)</span><input class="entrada" id="motivo" maxlength="300" placeholder="Ex.: imagem fora do tema"></div>
         <div class="barra-decisao">
-          <button class="botao primario" data-acao="aprovar-publicar">${ic("play")}Aprovar e publicar <kbd>⇧A</kbd></button>
+          <button class="botao primario" data-acao="aprovar-publicar">${ic("play")}Aprovar e enviar <kbd>⇧A</kbd></button>
           <button class="botao" data-acao="aprovar">Só aprovar <kbd>A</kbd></button>
           <button class="botao perigo" data-acao="recusar">Recusar</button></div>
       </div></div>`;
@@ -626,7 +680,7 @@ async function abrirItem(x) {
     const cats = await cacheado("categorias", () => api("/api/categorias-recusa"), 3600e3);
     palco.innerHTML = `<div class="lista-form">
       <div class="midia horizontal">${d._previa_arquivo ? `<video src="${base}${esc(d._previa_arquivo)}" controls playsinline preload="metadata" poster="${base}thumb_1.jpg"></video>` : `<img src="${base}thumb_1.jpg" alt="">`}</div>
-      <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo">vídeo longo</span>
+      <div class="linha-acoes"><span class="chip-canal"><span class="canal-cor" ${corCanal(canal.cor)}></span><b>${esc(canal.nome)}</b></span><span class="selo-auto" data-canal="${esc(x.canal)}"></span><span class="selo">vídeo longo</span>
         ${d.horas ? `<span class="selo">${esc(d.horas)} h</span>` : ""}${d.qa ? `<span class="selo ${d.qa.resultado === "ok" ? "ok" : "alerta"}">QA ${esc(d.qa.resultado || "—")}</span>` : ""}</div>
       <fieldset class="opcoes-titulo" style="border:0;padding:0;margin:0"><legend class="campo" style="margin-bottom:8px"><span>Título</span></legend>
         ${(d.opcoes || []).map((o, i) => `<label class="opcao"><input type="radio" name="titulo-idx" value="${i + 1}" ${i === 0 ? "checked" : ""}><span>${esc(o.titulo)}</span></label>`).join("")}</fieldset>
@@ -634,9 +688,23 @@ async function abrirItem(x) {
       <div class="grade-2"><label class="campo"><span>Publicar em (opcional)</span><input class="entrada" type="datetime-local" id="publicar-em"></label>
         <div class="campo"><span>Visibilidade</span>${canal.recursos?.so_privado ? `<p class="mudo peq">Este canal está travado em <b>privado</b>: só vocês assistem.</p><button data-acao="priv" data-v="privado" aria-pressed="true" hidden></button>` : `<div class="seg" role="group"><button data-acao="priv" data-v="privado" aria-pressed="true">Privado/agendado</button><button data-acao="priv" data-v="publico" aria-pressed="false">Público agora</button></div>`}</div></div>
       <label class="campo"><span>Se for recusar, por quê</span><select class="entrada" id="categoria">${cats.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
-      <div class="barra-decisao"><button class="botao primario" data-acao="aprovar">Aprovar <kbd>A</kbd></button><button class="botao perigo" data-acao="recusar">Recusar</button></div>
+      <div class="barra-decisao">
+        <button class="botao primario" data-acao="aprovar-publicar" title="Com 1º título, 1ª miniatura, público e sem data, envia agora; com outras escolhas, aprova e o Publicador envia na próxima rodada">${ic("play")}Aprovar e enviar <kbd>⇧A</kbd></button>
+        <button class="botao" data-acao="aprovar">Só aprovar <kbd>A</kbd></button>
+        <button class="botao perigo" data-acao="recusar">Recusar</button></div>
     </div>`;
   }
+  seloAutomatico(x.canal);
+}
+// Mesmo aviso em todo canal: a publicação automática está ligada ou não (muda em Agenda).
+async function seloAutomatico(cid) {
+  try {
+    const a = await cacheado(`auto:${cid}`, () => api(`/api/canal/${cid}/automatico`), 60000);
+    $$(`.selo-auto[data-canal="${CSS.escape(cid)}"]`).forEach((el) => {
+      el.innerHTML = a.automatico ? `<a class="selo ok" href="#/agenda" title="Ligada por ${esc(a.por || "o dono")}">Publicação automática ligada</a>`
+        : '<a class="selo" href="#/agenda" title="Cada peça passa por você">Publicação automática desligada</a>';
+    });
+  } catch { /* sem o selo, a revisão segue normal */ }
 }
 async function decidir(acao, botao) {
   const x = rev.atual, det = rev.detalhe;
@@ -662,12 +730,16 @@ async function decidir(acao, botao) {
       if (acao === "recusar") {
         await api(`/api/canal/${x.canal}/pacote/${encodeURIComponent(x.chave)}/recusar`, { metodo: "POST", corpo: { categoria: $("#categoria").value, texto: "" } });
         toast("Recusado.");
+      } else if (acao === "aprovar-publicar" && Number($('input[name="titulo-idx"]:checked')?.value || 1) === 1
+          && Number($('input[name="thumb"]:checked')?.value || 1) === 1 && priv === "publico" && !$("#publicar-em").value) {
+        await api(`/api/canal/${x.canal}/pacote/${encodeURIComponent(x.chave)}/um-toque`, { metodo: "POST" });
+        toast("Aprovado e enviando ao YouTube (público).");
       } else {
         const quandoPub = $("#publicar-em").value;
         await api(`/api/canal/${x.canal}/pacote/${encodeURIComponent(x.chave)}/aprovar`, { metodo: "POST", corpo: {
           titulo: Number($('input[name="titulo-idx"]:checked')?.value || 1), thumb: Number($('input[name="thumb"]:checked')?.value || 1),
           publicar_em: quandoPub ? quandoPub.replace("T", " ") : null, privacidade: priv } });
-        toast("Aprovado. O Publicador envia na próxima rodada.");
+        toast(acao === "aprovar-publicar" ? "Aprovado com as suas escolhas. O Publicador envia na próxima rodada." : "Aprovado. O Publicador envia na próxima rodada.");
       }
     }
     invalidar("pulso:");
@@ -1170,7 +1242,7 @@ async function verReceita(tela) {
       <div class="painel tabela-w">${atrib.length ? `<table class="tabela"><thead><tr><th>Post</th><th>Canal</th><th class="n">Pedidos</th><th class="n">Receita</th></tr></thead><tbody>${atrib.map((a) => `<tr><td>${a.sck ? esc(a.titulo) : '<span class="mudo">sem post identificado (link sem rastreio, bio ou direto)</span>'}</td><td>${esc(a.canal_nome)}</td><td class="n">${num(a.pedidos)}</td><td class="n">${brl(a.centavos)}</td></tr>`).join("")}</tbody></table>`
         : vazio("dinheiro", "Ainda sem vendas sincronizadas", "Conecte a Kiwify acima. As vendas entram sozinhas a cada 30 minutos.")}</div></section>
     ${admin ? `<section class="secao"><div class="secao-topo"><h2>Importar extrato (alternativa manual)</h2><p>CSV com <span class="mono">pedido;data;valor;situacao</span>. Reimportar atualiza pelo pedido.</p></div>
-      <div class="painel pad lista-form"><div class="grade-2"><label class="campo"><span>Canal</span><select class="entrada" id="csv-canal">${estado.canais.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("")}</select></label>
+      <div class="painel pad lista-form"><div class="grade-2"><label class="campo"><span>Canal</span><select class="entrada" id="csv-canal">${estado.canais.map((c) => `<option value="${esc(c.id)}" ${estado.escopo === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
         <label class="campo"><span>Arquivo</span><input class="entrada" type="file" id="csv-arq" accept=".csv,text/csv" style="padding-top:7px"></label></div>
         <div class="linha-acoes"><button class="botao" data-acao="importar-csv">Importar</button></div></div></section>` : ""}`;
 }
@@ -1182,6 +1254,9 @@ function kiwifyPainel(kw) {
       <label class="campo"><span>account_id</span><input class="entrada" name="conta" required autocomplete="off"></label></div>
       <div class="linha-acoes"><button class="botao primario" type="submit">${ic("conexao")}Conectar</button><span class="mudo peq">Só o dono conecta. A conexão é testada na hora.</span></div></form></section>`;
   const r = kw.ultimo_resultado;
+  // 09/12/2026: só os produtos do(s) canal(is) selecionado(s); os sem vínculo aparecem apenas em "todos".
+  const noEscopo = estado.escopo === "todos" ? null : new Set(estado.escopo.startsWith("multi:") ? estado.escopo.slice(6).split(",") : [estado.escopo]);
+  kw = { ...kw, produtos: (kw.produtos || []).filter((p) => !noEscopo || noEscopo.has(kw.vinculos[p.id])) };
   return `<section class="secao"><div class="secao-topo"><h2>Kiwify</h2><p><span class="selo ok">conectada</span> conta ${esc(kw.conta)} · última sincronia ${quando(kw.ultima_sincronia)}${r ? ` · ${num(r.gravadas)} pedidos gravados${r.sem_canal ? `, <b>${num(r.sem_canal)} sem canal</b>` : ""}` : ""}</p>
     <div class="dir"><button class="botao peq" data-acao="kiwify-produtos">${ic("recarregar")}Ler produtos</button><button class="botao peq primario" data-acao="kiwify-sinc">Sincronizar vendas</button><button class="botao peq fantasma" data-acao="kiwify-sair">Desconectar</button></div></div>
     <div class="painel tabela-w">${kw.produtos.length ? `<table class="tabela"><thead><tr><th>Produto na Kiwify</th><th>Situação</th><th>Vende pelo canal</th></tr></thead><tbody>${kw.produtos.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td><span class="selo ${p.status === "active" ? "ok" : ""}">${esc(p.status || "—")}</span></td>
@@ -1204,10 +1279,10 @@ async function verCanais(tela) {
       return `<article class="painel canal"><div class="canal-topo"><span class="sigla" ${corCanal(c.cor)}>${esc(sigla(c.nome))}</span><div><b>${esc(c.nome)}</b><span>${esc(c.handle || "")}</span></div>
         <span class="selo ${c.cortes_aguardando || c.aguardando ? "alerta" : "ok"}" style="margin-left:auto">${num((c.cortes_aguardando || 0) + (c.aguardando || 0))} a revisar</span></div>
         <div>
-        <div class="conexao"><b>YouTube</b><span class="${cx.youtube?.conectado ? "" : "mudo"}">${cx.youtube?.conectado ? esc(cx.youtube.conta || "conectado") + (tk.existe ? ` · vence ${quando(tk.vence_estimado)}` : "") : "não conectado"}</span>
-          ${dono ? `<button class="botao peq ${tk.existe && tk.dias_restantes < 2 ? "primario" : ""}" data-acao="conectar-yt" data-canal="${esc(c.id)}" aria-label="${cx.youtube?.conectado ? "Reconectar" : "Conectar"} o YouTube de ${esc(c.nome)}">${cx.youtube?.conectado ? "Reconectar" : "Conectar"}</button>` : ""}</div>
+        <div class="conexao"><b>YouTube</b><span class="${cx.youtube?.conectado ? "" : "mudo"}">${cx.youtube?.conectado ? esc(cx.youtube.conta || "conectado") + (tk.existe ? (tk.producao ? " · não vence" : tk.vencido ? " · autorização vencida: reconecte" : ` · vence ${quando(tk.vence_estimado)}`) : "") : "não conectado"}</span>
+          ${dono ? `<button class="botao peq ${tk.existe && tk.dias_restantes !== null && tk.dias_restantes < 2 ? "primario" : ""}" data-acao="conectar-yt" data-canal="${esc(c.id)}" aria-label="${cx.youtube?.conectado ? "Reconectar" : "Conectar"} o YouTube de ${esc(c.nome)}">${cx.youtube?.conectado ? "Reconectar" : "Conectar"}</button>` : ""}</div>
         <div class="conexao"><b>Instagram</b><span class="${cx.instagram?.conectado ? "" : "mudo"}">${cx.instagram?.conectado ? "@" + esc(cx.instagram.usuario) : "não conectado"}</span>
-          ${dono ? `<button class="botao peq" data-acao="conectar-ig" data-canal="${esc(c.id)}" aria-label="${cx.instagram?.conectado ? "Trocar o acesso" : "Conectar"} do Instagram de ${esc(c.nome)}">${cx.instagram?.conectado ? "Trocar acesso" : "Conectar"}</button>` : ""}</div>
+          ${dono ? `<button class="botao peq" data-acao="conectar-ig" data-canal="${esc(c.id)}" aria-label="${cx.instagram?.conectado ? "Trocar o acesso do Instagram" : "Conectar o Instagram"} de ${esc(c.nome)}">${cx.instagram?.conectado ? "Trocar acesso" : "Conectar"}</button>` : ""}</div>
         <div class="conexao"><b>TikTok</b><span class="${cx.tiktok?.conectado ? "" : "mudo"}">${cx.tiktok?.conectado ? "@" + esc(cx.tiktok.usuario || "conectado") : cx.tiktok?.app ? "app pronto, falta autorizar" : "não conectado"}</span>
           ${dono ? (cx.tiktok?.app ? `<button class="botao peq ${cx.tiktok?.conectado ? "" : "primario"}" data-acao="conectar-tt" data-canal="${esc(c.id)}" aria-label="${cx.tiktok?.conectado ? "Reconectar" : "Autorizar"} o TikTok de ${esc(c.nome)}">${cx.tiktok?.conectado ? "Reconectar" : "Autorizar"}</button>`
             : `<button class="botao peq" data-acao="tt-app" data-canal="${esc(c.id)}" aria-label="Conectar o TikTok de ${esc(c.nome)}">Conectar</button>`) : ""}</div>
@@ -1845,28 +1920,41 @@ function gpCelular() {
 }
 async function verGameplay(tela) {
   const pode = !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder !== "undefined";
-  tela.innerHTML = `<div id="gp-raiz"><div class="secao-topo"><h2>Gameplay</h2><p>Grave a tela do jogo, a sua câmera e a sua voz. O Estúdio monta o vídeo completo para o YouTube e corta os melhores momentos em vertical, com legenda, para Shorts, Reels e TikTok. Tudo vai para a Revisão.</p></div>
-    ${pode ? `<div class="painel pad gp">
+  // 09/12/2026: tudo numa tela só, sem rolar. A origem (computador ou celular) é detectada e pode ser trocada.
+  const naoPC = !pode || matchMedia("(pointer: coarse)").matches && innerWidth < 900;
+  const origem = localStorage.getItem("gp-origem") || (naoPC ? "celular" : "pc");
+  const pc = pode && origem === "pc";
+  const op = (id, rot, dica, on = true) => `<label class="opcao-editor compacta" title="${esc(dica)}"><span class="chave"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><i></i></span><span><b>${rot}</b><small>${dica}</small></span></label>`;
+  tela.innerHTML = `<div id="gp-raiz" class="gp-raiz"><div class="gp-cabeca"><h2>Gameplay</h2>
+      <div class="segmentado" role="tablist" aria-label="Onde está o jogo">
+        <button type="button" role="tab" data-gp="origem-pc" aria-selected="${pc}" ${pode ? "" : "disabled title='Este aparelho não grava a tela pelo navegador'"}>${ic("monitor")}No computador</button>
+        <button type="button" role="tab" data-gp="origem-celular" aria-selected="${!pc}">${ic("celular")}No celular</button></div>
+      <span class="mudo peq gp-sub">Vira vídeo completo para o YouTube e cortes verticais com legenda. Tudo vai para a Revisão.</span></div>
+    ${pc ? `<div class="gp">
       <div class="gp-palco"><video id="gp-tela" muted playsinline autoplay></video><video id="gp-cam" muted playsinline autoplay hidden></video>
-        <div class="gp-vazio" id="gp-vazio">${ic("controle")}<span>Escolha a janela do jogo para começar</span></div></div>
-      <div class="gp-opcoes">
+        <div class="gp-vazio" id="gp-vazio">${ic("controle")}<span>Escolha a janela do jogo para começar</span></div>
+        <span class="gp-tempo" id="gp-tempo" aria-live="polite"></span></div>
+      <aside class="gp-lado">
         ${estado.canais.length > 1 ? `<label class="campo gp-canal"><span>Canal</span><select class="entrada" id="gp-canal">${estado.canais.map((c) => `<option value="${esc(c.id)}" ${estado.escopo === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>` : ""}
-        <div id="gp-premium" class="gp-premium"></div>
-        <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-ao-vivo" checked><i></i></span><span><b>Enviar enquanto grava</b><small>A cada 8 MB a gravação já sobe para o Estúdio. Ao parar, falta só o finalzinho, mesmo em gravação de 1 hora</small></span></label>
-        <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-cam" checked><i></i></span><span><b>Câmera</b><small>Aparece no canto do vídeo e em cima nos cortes</small></span></label>
-        <label class="opcao-editor"><span class="chave"><input type="checkbox" id="gp-usar-mic" checked><i></i></span><span><b>Microfone</b><small>A sua voz por cima do som do jogo</small></span></label>
-      </div>
-      <div class="linha-acoes gp-acoes">
-        <button class="botao" type="button" data-gp="tela">Escolher a tela do jogo</button>
-        <button class="botao primario" type="button" data-gp="gravar" disabled>${ic("play")} Gravar</button>
-        <span class="gp-tempo mudo" id="gp-tempo" aria-live="polite"></span>
-      </div>
-      <div class="gp-envio" id="gp-envio" hidden><div class="progresso"><i></i></div><span class="mudo peq" id="gp-envio-txt"></span></div>
-      <p class="mudo peq"><b>Jogo instalado no PC</b> (Steam, Roblox, Minecraft…): na janela de escolha, pegue <b>“Tela inteira”</b> e marque <b>“Compartilhar áudio do sistema”</b>. Escolhendo só a janela, o som do jogo não vem, e jogo em tela cheia pode sair preto. <b>Jogo no navegador</b>: escolha a aba dele. O Estúdio recorta sozinho só a área do jogo.</p>
-    </div>` : gpCelular()}
-    <div class="painel pad gp-arquivo"><b>Já tem a gravação?</b><p class="mudo peq">Do OBS, do console ou do celular. Se a câmera foi gravada num arquivo separado, escolha os dois (a tela primeiro).</p>
-      <button class="botao" type="button" data-gp="arquivo">Enviar gravação pronta</button></div></div>`;
-  $("#gp-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gp]"); if (b) acaoGameplay(b.dataset.gp, b); });
+        <div class="gp-opcoes">
+          ${op("gp-usar-cam", "Câmera", "Aparece no canto do vídeo e em cima nos cortes")}
+          ${op("gp-usar-mic", "Microfone", "A sua voz por cima do som do jogo")}
+          ${op("gp-ao-vivo", "Enviar enquanto grava", "A cada 8 MB a gravação já sobe; ao parar falta só o finalzinho")}
+          <div id="gp-premium" class="gp-premium"></div>
+        </div>
+        <div class="gp-acoes">
+          <button class="botao" type="button" data-gp="tela">Escolher a tela do jogo</button>
+          <button class="botao primario" type="button" data-gp="gravar" disabled>${ic("play")} Gravar</button>
+        </div>
+        <div class="gp-envio" id="gp-envio" hidden><div class="progresso"><i></i></div><span class="mudo peq" id="gp-envio-txt"></span></div>
+        <details class="gp-ajuda"><summary class="mudo peq">Jogo sem som ou tela preta?</summary><p class="mudo peq"><b>Jogo instalado</b> (Steam, Roblox, Minecraft…): escolha <b>“Tela inteira”</b> e marque <b>“Compartilhar áudio do sistema”</b>; só a janela não traz o som, e jogo em tela cheia pode sair preto. <b>Jogo no navegador</b>: escolha a aba dele. O Estúdio recorta sozinho a área do jogo.</p></details>
+        <button class="botao fantasma peq" type="button" data-gp="arquivo" title="Do OBS, do console ou do celular. Câmera em arquivo separado: escolha os dois, a tela primeiro.">Já tenho a gravação: enviar arquivo</button>
+      </aside>
+    </div>` : `<div class="gp gp-celular">${gpCelular()}<aside class="gp-lado"><b>Gravou?</b><p class="mudo peq">Envie o vídeo do celular (e o da câmera, se gravou à parte: a tela primeiro).</p>
+        <button class="botao primario" type="button" data-gp="arquivo">Enviar gravação</button></aside></div>`}</div>`;
+  $("#gp-raiz").addEventListener("click", (e) => { const b = e.target.closest("[data-gp]"); if (!b) return;
+    if (b.dataset.gp.startsWith("origem-")) { if (gp.recs.length) return toast("Pare a gravação antes de trocar.", "erro"); localStorage.setItem("gp-origem", b.dataset.gp.slice(7)); gp.parar(true); return verGameplay(tela); }
+    acaoGameplay(b.dataset.gp, b); });
   const premium = () => { const box = $("#gp-premium"); if (!box) return; const r = recursosDe(gpCanal());
     box.innerHTML = opcaoPremium("gp-ia", "Versão especial com IA", `Além dos cortes do robô, a IA dirige um Short a mais, com gancho, textos, zoom, efeitos, trilha e capa${r.ia_edicao ? ` · ${r.ia_restante} de ${r.cota_ia_mes} neste mês` : ""}`, r.ia_edicao && r.ia_restante > 0)
       + opcaoPremium("gp-cam2", "2ª câmera", "Uma câmera de longe ou um segundo rosto, em flashes na edição", r.multicam, `<select class="entrada peq" id="gp-cam2-disp" hidden></select>`);
@@ -1889,8 +1977,10 @@ const gp = {
   async escolher() {
     this.parar(true);
     try {
-      this.tela = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true, selfBrowserSurface: "exclude", systemAudio: "include" });
+      this.tela = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, min: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true, selfBrowserSurface: "exclude", systemAudio: "include" });
     } catch { toast("Você não escolheu a tela.", "erro"); return; }
+    // 09/12/2026: jogo é movimento. Sem esta dica o Chrome trata a tela como texto e derruba quadros para manter a nitidez.
+    this.tela.getVideoTracks().forEach((k) => { try { k.contentHint = "motion"; } catch {} });
     const querCam = $("#gp-usar-cam")?.checked, querMic = $("#gp-usar-mic")?.checked;
     if (querCam || querMic) {
       try { this.cam = await navigator.mediaDevices.getUserMedia({ video: querCam ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false, audio: querMic ? { echoCancellation: true, noiseSuppression: true } : false }); }
@@ -1908,11 +1998,11 @@ const gp = {
     if (!this.tela.getAudioTracks().length) toast("Sem som do jogo: na escolha da tela, marque “Compartilhar áudio”.");
     this.tela.getVideoTracks()[0].addEventListener("ended", () => { if (this.recs.length) this.terminar(); else this.parar(true); });
   },
-  tipo() { return ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || ""; },
+  tipo() { return ["video/webm;codecs=h264,opus", "video/mp4;codecs=avc1,mp4a", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || ""; },
   gravar() {
     const m = this.tipo(); this.partes = [[], [], []];
     const fontes = [this.tela, this.cam, this.cam && this.cam2].filter(Boolean);
-    this.recs = fontes.map((s, i) => { const r = new MediaRecorder(s, { mimeType: s.getAudioTracks().length ? m : m.replace(/,opus/, ""), videoBitsPerSecond: i === 0 ? 5_000_000 : 1_500_000 });
+    this.recs = fontes.map((s, i) => { const r = new MediaRecorder(s, { mimeType: s.getAudioTracks().length ? m : m.replace(/,opus/, ""), videoBitsPerSecond: i === 0 ? 10_000_000 : 1_500_000 });
       r.ondataavailable = (e) => { if (e.data.size) { this.partes[i].push(e.data); this.vivo?.add(i, e.data); if (this.guarda) this.guarda.add(i, e.data); else this.pendGuarda?.push([i, e.data]); } }; return r; });
     const ext = m.includes("mp4") ? "mp4" : "webm", quando = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
     this.nomes = fontes.map((_, i) => `gameplay-${quando}-${["tela", "camera", "camera2"][i]}.${ext}`);
@@ -2510,7 +2600,7 @@ function moverGota() {   // a gota de vidro desliza (e estica no caminho) até a
   const a = nav.querySelector('[aria-current="page"]'); if (!a) { gota.style.opacity = 0; return; }
   const x = a.offsetLeft, w = a.offsetWidth;
   if (gota.dataset.x && gota.dataset.x !== String(x)) { gota.classList.remove("andando"); void gota.offsetWidth; gota.classList.add("andando"); }
-  gota.style.opacity = 1; gota.style.width = `${w}px`; gota.style.transform = `translateX(${x}px)`; gota.dataset.x = String(x);
+  gota.style.opacity = 1; gota.style.width = `${w}px`; gota.style.translate = `${x}px 0`;   // translate (não transform): o scale da animação estica no próprio centro, igual para os dois lados gota.dataset.x = String(x);
 }
 async function mudarEscopo(v) {
   estado.escopo = v;
@@ -2606,7 +2696,10 @@ document.addEventListener("click", async (e) => {
       api("/api/preferencias", { metodo: "PUT", corpo: { chave: "claro_escuro", valor: novo } }).catch(() => {});
     },
     "atualizar-pulso": () => ocupado(el, async () => { await carregarPulso(true); verPulso(tela); atualizarBadges(); }),
-    "abrir-item": () => abrirItem(rev.itens.find((x) => x.chave === el.dataset.chave)),
+    "abrir-item": () => (rev.selecao ? alternarSelecao(el.dataset.chave) : abrirItem(rev.itens.find((x) => x.chave === el.dataset.chave))),
+    "rev-selecionar": () => { rev.selecao = rev.selecao ? null : new Set(); carregarListaRev(); },
+    "rev-todos": () => { rev.itens.forEach((x) => rev.selecao.add(x.chave)); carregarListaRev(); },
+    "rev-lote": () => enviarLote(el),
     lamina: () => { $$(".laminas button").forEach((b) => b.setAttribute("aria-pressed", b === el)); $("#midia").innerHTML = el.dataset.video ? `<video src="${esc(el.dataset.video)}" controls autoplay playsinline></video>` : `<img src="${esc(el.dataset.src)}" alt="">`; },
     priv: () => { $$('[data-acao="priv"]').forEach((b) => b.setAttribute("aria-pressed", b === el)); },
     aprovar: () => decidir("aprovar", el), "aprovar-publicar": () => decidir("aprovar-publicar", el), recusar: () => decidir("recusar", el),
