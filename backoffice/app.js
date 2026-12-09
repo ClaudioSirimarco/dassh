@@ -15,17 +15,55 @@ function alinhar() {
   document.getAnimations().forEach((a) => { try { a.startTime = Math.floor(document.timeline.currentTime / p) * p; } catch (e) { /* sem suporte */ } });
 }
 
-const operadorEl = $("#operador");
-operadorEl.value = localStorage.getItem("bo_operador") || "";
-operadorEl.addEventListener("change", () => localStorage.setItem("bo_operador", operadorEl.value.trim()));
-
 // No GitHub Pages (homologação) a página fala com o back-office local deste PC; servido pelo próprio servidor, usa o mesmo endereço.
 const BASE = /github\.io$/.test(location.hostname) ? (localStorage.getItem("bo_base") || "http://127.0.0.1:8792") : "";
+// Sessão: todo /api/ exige login (mesma conta do Estúdio; só o dono). Sem sessão, a tela de entrar toma tudo.
+let token = localStorage.getItem("bo_token") || "";
+class SemSessao extends Error {}
 async function api(url, opcoes = {}) {
-  const r = await fetch(BASE + url, { cache: "no-store", ...opcoes, headers: { "Content-Type": "application/json", "X-Operador": operadorEl.value.trim(), ...(opcoes.headers || {}) } });
+  const r = await fetch(BASE + url, { cache: "no-store", ...opcoes,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...(opcoes.headers || {}) } });
+  if (r.status === 401 && url !== "/api/entrar") { sairLocal(); throw new SemSessao("Entre com sua conta para continuar."); }
   if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).detail || m; } catch (e) { /* corpo não-JSON */ } throw new Error(m); }
   return r.json();
 }
+
+function sairLocal() {
+  token = ""; localStorage.removeItem("bo_token");
+  if (relogio) { clearInterval(relogio); relogio = null; }
+  telaAtual = ""; conteudo.innerHTML = ""; delete conteudo.dataset.h;
+  document.body.classList.add("fora"); $("#entrar").hidden = false;
+  const ult = localStorage.getItem("bo_ultimo") || "";
+  $("#ultimo").hidden = !ult; $("#ultimo-nome").textContent = ult;
+  $("#e-usuario").value = ult; (ult ? $("#e-senha") : $("#e-usuario")).focus();
+  $("#veu").classList.remove("on"); alinhar();
+}
+
+function dentro(eu) {
+  document.body.classList.remove("fora"); $("#entrar").hidden = true;
+  $("#quem-nome").textContent = eu.nome || eu.usuario; $("#quem-ini").textContent = (eu.nome || eu.usuario || "?").slice(0, 1).toUpperCase();
+  mostrar(location.hash.slice(1) || "visao", true);
+  if (!relogio) relogio = setInterval(() => { if (!document.hidden && token) mostrar(telaAtual); }, 10000);
+}
+
+$("#form-entrar").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const botao = $("#e-botao"), erro = $("#e-erro");
+  erro.textContent = ""; botao.disabled = true; botao.textContent = "Entrando…";
+  try {
+    const r = await api("/api/entrar", { method: "POST", body: JSON.stringify({ usuario: $("#e-usuario").value, senha: $("#e-senha").value }) });
+    token = r.token; localStorage.setItem("bo_token", token); localStorage.setItem("bo_ultimo", r.usuario.usuario);
+    $("#e-senha").value = ""; $("#veu").classList.add("on"); alinhar();
+    dentro(r.usuario);
+  } catch (e) {
+    erro.textContent = e instanceof TypeError ? "Não consegui falar com o back-office deste PC (127.0.0.1:8792). Ele está ligado?" : e.message;
+  } finally { botao.disabled = false; botao.textContent = "Entrar"; }
+});
+
+$("#sair").addEventListener("click", async () => {
+  try { await api("/api/sair", { method: "POST" }); } catch (e) { /* sai mesmo assim */ }
+  sairLocal();
+});
 
 const esqueleto = (n = 4) => `<div class="cartao">${'<div class="esq"></div>'.repeat(n)}</div>`;
 const falha = (msg) => `<div class="cartao falha"><b class="erro">Não foi possível carregar.</b> <span class="fraco">${esc(msg)}</span> <button data-acao="recarregar">Tentar de novo</button></div>`;
@@ -129,7 +167,7 @@ const telas = {
   },
   async auditoria() {
     const a = await api("/api/auditoria");
-    return `<h1>Auditoria</h1><div class="fraco">Tudo o que cada operador mudou pelo back-office.</div>
+    return `<h1>Auditoria</h1><div class="fraco">Tudo o que cada pessoa mudou pelo back-office, com o nome da sessão (login).</div>
       <div class="cartao"><table><thead><tr><th>Quando</th><th>Operador</th><th>Ação</th><th>Alvo</th></tr></thead><tbody>
       ${a.map((x) => `<tr><td>${hora(x.quando)}</td><td>${esc(x.operador)}</td><td>${esc(x.acao)}</td><td>${esc(x.alvo)}</td></tr>`).join("") || '<tr><td colspan="4" class="fraco">Nada ainda.</td></tr>'}</tbody></table></div>`;
   },
@@ -148,7 +186,7 @@ async function mostrar(tela, comVeu) {
     if (minhaVez !== vez) return;           // resposta atrasada de outra tela
     trocar(html);
   } catch (e) {
-    if (minhaVez !== vez) return;
+    if (minhaVez !== vez || e instanceof SemSessao) return;
     trocar(falha(e.message));
   } finally {
     if (comVeu) $("#veu").classList.remove("on");
@@ -158,7 +196,6 @@ async function mostrar(tela, comVeu) {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button[data-acao]"); if (!b) return;
   if (b.dataset.acao === "recarregar") return mostrar(telaAtual);
-  if (!operadorEl.value.trim()) { operadorEl.focus(); alert("Preencha o operador (fica na auditoria)."); return; }
   b.disabled = true;
   try {
     if (b.dataset.acao === "cmd") {
@@ -175,6 +212,6 @@ document.addEventListener("click", async (ev) => {
   finally { b.disabled = false; mostrar(telaAtual); }
 });
 
-window.addEventListener("hashchange", () => mostrar(location.hash.slice(1)));
-mostrar(location.hash.slice(1) || "visao", true);
-relogio = setInterval(() => { if (!document.hidden) mostrar(telaAtual); }, 10000);
+window.addEventListener("hashchange", () => { if (token) mostrar(location.hash.slice(1)); });
+if (!token) sairLocal();
+else api("/api/eu").then(dentro).catch((e) => { if (!(e instanceof SemSessao)) { dentro({ nome: "?" }); } });

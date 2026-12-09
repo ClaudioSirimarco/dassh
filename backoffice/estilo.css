@@ -6,7 +6,25 @@ nav#lateral { background:var(--lado); border-right:1px solid var(--linha); paddi
 nav .topo { display:flex; gap:10px; align-items:center; padding:4px 8px 14px; }
 nav a { color:var(--texto); text-decoration:none; padding:8px 10px; border-radius:8px; }
 nav a:hover { background:#1d1d24; } nav a.ativo { background:#24242c; box-shadow:inset 3px 0 0 var(--ouro); }
-.operador { margin-top:auto; font-size:12px; color:var(--fraco); display:grid; gap:4px; padding:8px; }
+.quem { margin-top:auto; display:grid; grid-template-columns:32px 1fr auto; gap:8px; align-items:center; padding:10px 8px; border-top:1px solid var(--linha); }
+.avatar { width:32px; height:32px; border-radius:50%; background:#2a2620; color:var(--ouro); display:grid; place-items:center; font-weight:700; }
+body.fora { display:block; } body.fora nav#lateral, body.fora main { display:none; }
+.entrar { min-height:100vh; display:grid; grid-template-rows:minmax(220px,38vh) auto auto; justify-items:center; }
+.arte { position:relative; width:100%; overflow:hidden; display:grid; place-items:center; align-content:center; gap:14px;
+        background:radial-gradient(120% 90% at 50% 0%, #3a2f17 0%, #17140e 45%, var(--fundo) 100%); border-bottom:1px solid var(--linha); }
+.arte .brilho { position:absolute; inset:-40%; background:conic-gradient(from 0deg, transparent, #d6b25e22, transparent 30%); animation:gira calc(var(--batida)*10) linear infinite; }
+@keyframes gira { to { transform:rotate(360deg) } }
+.marca.enorme { width:84px; height:84px; border-radius:24px; font-size:40px; position:relative; box-shadow:0 10px 40px #d6b25e44; }
+.nome-arte { position:relative; font-size:22px; font-weight:800; letter-spacing:.5px; } .nome-arte span { color:var(--ouro); font-weight:600; }
+.form-entrar { width:min(380px, 92vw); display:grid; gap:12px; margin-top:-28px; background:var(--cartao); border:1px solid var(--linha);
+               border-radius:16px; padding:22px; position:relative; box-shadow:0 20px 60px #0008; }
+.form-entrar h1 { font-size:20px; } .form-entrar label { display:grid; gap:6px; font-size:12px; color:var(--fraco); }
+.form-entrar input { padding:10px 12px; font-size:14px; }
+.form-entrar input:focus { outline:none; border-color:var(--ouro); box-shadow:0 0 0 3px #d6b25e33; }
+button.primario { background:var(--ouro); color:#111; border-color:var(--ouro); font-weight:700; font-size:14px; padding:10px; }
+button.primario:hover { filter:brightness(1.08); }
+.ultimo { font-size:12px; color:var(--fraco); background:#1d1a12; border:1px solid #3a3220; border-radius:99px; padding:4px 10px; justify-self:start; }
+.miudo { font-size:11px; margin:0; } .rodape { padding:18px; font-size:12px; }
 input, select, textarea { background:#1b1b21; color:var(--texto); border:1px solid var(--linha); border-radius:8px; padding:6px 8px; font:inherit; }
 .marca { width:28px; height:28px; border-radius:8px; background:var(--ouro); color:#111; font-weight:800; display:grid; place-items:center; }
 .marca.grande { width:64px; height:64px; border-radius:18px; font-size:28px; }
@@ -31,9 +49,9 @@ button:hover { border-color:var(--ouro); } button[disabled] { opacity:.5; cursor
 ul.ev { list-style:none; margin:0; padding:0; max-height:320px; overflow:auto; font-size:12px; } ul.ev li { padding:4px 0; border-bottom:1px solid var(--linha); }
 .falha { border-color:var(--erro); }
 a.lnk { color:var(--ouro); }
-@media (prefers-reduced-motion: reduce) { .pulsa, .esq { animation:none !important; } .veu { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .pulsa, .esq, .arte .brilho { animation:none !important; } .veu { transition:none; } }
 @media (max-width:760px) {
   body { grid-template-columns:1fr; }
   nav#lateral { position:static; height:auto; flex-direction:row; flex-wrap:wrap; }
-  nav .topo, .operador { width:100%; } main { padding:14px; } .some-cel { display:none; }
+  nav .topo, .quem { width:100%; } main { padding:14px; } .some-cel { display:none; }
 }
