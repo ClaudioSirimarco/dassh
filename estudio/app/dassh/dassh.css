@@ -910,3 +910,12 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
   .gp-sub { display: none; }
 }
 .gv-palco { max-height: calc(100dvh - 240px); }
+/* 09/12/2026 (manhã) — Gameplay: Premium também compacto, ações no alto e sem a margem de 80 px no fim da tela */
+.gp-lado .opcao-editor { padding: 7px 10px; }
+.gp-lado .opcao-editor small { display: none; }
+.gp-lado .gp-canal { order: -2; }
+.gp-lado .gp-acoes { order: -1; }
+.gp-lado .gp-opcoes { gap: 5px; }
+#tela:has(.gp-raiz) { padding-bottom: 12px; }
+.gp .gp-palco, .gp-lado { max-height: calc(100dvh - 200px); }
+.gp-lado .gp-canal > span { display: none; }
