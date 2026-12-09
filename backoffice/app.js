@@ -65,11 +65,28 @@ const telas = {
       </section>
       <div class="cartao"><h2>Erros e adiamentos recentes</h2><ul class="ev">${erros.map(evLinha).join("") || '<li class="fraco">Nenhum.</li>'}</ul></div>`;
   },
+  async ambientes() {
+    const am = await api("/api/ambientes");
+    const selo = (x) => x.estado === "no_ar" ? `<span class="selo ok">no ar · ${x.ms} ms</span>` : x.estado === "a_definir" ? `<span class="selo">a definir</span>` : `<span class="selo erro">fora${x.http ? " · HTTP " + x.http : ""}</span>`;
+    const link = (u) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>` : `<span class="fraco">—</span>`;
+    return `<h1>Ambientes</h1><div class="fraco">Homologação e produção rodam ao mesmo tempo. Verificado agora, direto em cada endereço.</div>
+      <section class="grade" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">${Object.entries(am).map(([k, e]) => `<div class="cartao">
+        <h2>${esc(e.nome || k)}</h2>
+        <table class="tabela"><tbody>
+          <tr><td>Estúdio</td><td>${link(e.estudio)}</td><td>${selo(e.sondas.estudio)}</td></tr>
+          <tr><td>Back-office</td><td>${link(e.backoffice)}</td><td>${selo(e.sondas.backoffice)}</td></tr>
+          <tr><td>Banco (${esc(e.banco?.tipo || "")})</td><td>${esc(e.banco?.projeto || "—")}</td><td>${selo(e.sondas.banco)}</td></tr>
+          <tr><td>Pool</td><td colspan="2">${esc(e.pool || "—")}</td></tr>
+          ${Object.entries(e.agentes_estado || {}).map(([a, st]) => `<tr><td>Agente</td><td>${esc(a)}</td><td><span class="selo ${st === "vivo" ? "ok" : "erro"}">${esc(st)}</span></td></tr>`).join("") || `<tr><td>Agentes</td><td colspan="2" class="fraco">nenhum ainda</td></tr>`}
+        </tbody></table></div>`).join("")}</section>`;
+  },
   async agentes() {
     const ag = await api("/api/agentes");
+    const pres = Object.fromEntries(await Promise.all(ag.map(async (a) => [a.agente_id, await api("/api/presenca/" + encodeURIComponent(a.agente_id)).catch(() => null)])));
+    const linhaPres = (p) => !p || p.estado === "desconhecido" ? "" : `<div class="fraco">${p.estado === "vivo" ? "No ar" : "Fora do ar"} desde ${hora(p.desde)} · disponibilidade 24 h <b>${p.disp_24h ?? "—"}%</b> · 7 dias <b>${p.disp_7d ?? "—"}%</b> · fora nas últimas 24 h: <b>${p.fora_24h_min} min</b>${p.quedas.length ? ` · última queda ${hora(p.quedas[0].inicio)} (${p.quedas[0].minutos} min)` : ""}</div>`;
     if (!ag.length) return `<h1>Agentes</h1><div class="cartao fraco">Nenhum agente relatou ainda. No PC do agente: <code>python -m dassh_agente ciclo --simular</code>.</div>`;
     return `<h1>Agentes</h1>` + ag.map((a) => `<div class="cartao">
-      <h2>${esc(a.agente_id)} ${sinal(a)} <span class="fraco">v${esc(a.versao)} · cliente ${esc(a.cliente)} · pool ${esc(a.pool)} · RAM ${a.saude?.ram_livre_mb ?? "?"} MB · disco ${a.saude?.disco_livre_gb ?? "?"} GB · ${a.comandos_aguardando || 0} comando(s) aguardando</span></h2>
+      <h2>${esc(a.agente_id)} ${sinal(a)} <span class="fraco">v${esc(a.versao)} · cliente ${esc(a.cliente)} · pool ${esc(a.pool)} · RAM ${a.saude?.ram_livre_mb ?? "?"} MB · disco ${a.saude?.disco_livre_gb ?? "?"} GB · ${a.comandos_aguardando || 0} comando(s) aguardando</span></h2>${linhaPres(pres[a.agente_id])}
       ${cabAgendas(false)}${(a.agendas || []).map((g) => linhaAgenda(g, a.agente_id, false)).join("")}</tbody></table>
       <div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
         <div><h2>Erros</h2><ul class="ev">${(a.erros || []).slice().reverse().map(evLinha).join("") || '<li class="fraco">Nenhum.</li>'}</ul></div>
