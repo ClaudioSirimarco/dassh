@@ -1328,6 +1328,7 @@ async function verCanais(tela) {
         ${dono && !estado.eu.isolado ? `<div class="conexao"><b>Plano</b><span class="mudo">${c.recursos?.plano === "premium" ? `Premium · IA ${c.recursos.usado_ia_mes}/${c.recursos.cota_ia_mes} no mês` : "Básico (robô sem IA)"}</span>
           <select class="entrada peq" data-plano="${esc(c.id)}"><option value="basico" ${c.recursos?.plano === "premium" ? "" : "selected"}>Básico</option><option value="premium" ${c.recursos?.plano === "premium" ? "selected" : ""}>Premium</option></select></div>` : ""}
         ${dono ? `<button class="linha-acoes link-agenda" type="button" data-acao="kit" data-canal="${esc(c.id)}"><span><b>Mídia kit</b><br><span class="mudo peq">página pública com os números ao vivo, para agências e marcas</span></span>${ic("seta")}</button>` : ""}
+        ${dono ? `<div class="linha-acoes"><button class="botao peq fantasma" type="button" data-acao="canal-desconectar" data-canal="${esc(c.id)}" data-nome="${esc(c.nome)}">Desconectar</button><button class="botao peq fantasma" type="button" data-acao="canal-apagar" data-canal="${esc(c.id)}" data-nome="${esc(c.nome)}">Desconectar e apagar arquivos locais</button></div><p class="mudo peq">Deixa de gerenciar este canal aqui. Não mexe no YouTube, Instagram nem TikTok.</p>` : ""}
         <a class="linha-acoes link-agenda" href="#/agenda"><span><b>Publicação</b><br><span class="mudo peq">quanto e quando publicar fica na Agenda</span></span>${ic("seta")}</a>
       </article>`; }).join("")}</div>`;
 }
@@ -2683,6 +2684,16 @@ document.addEventListener("click", async (e) => {
       catch { toast("O servidor ainda não respondeu. Confira se o computador-servidor está ligado e com internet.", "erro"); }
     }),
     "caixa-recebido": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "PATCH", corpo: { situacao: "recebido" } }); toast("Marcado como recebido."); ir(true); }),
+    "canal-desconectar": () => {
+      if (!window.confirm(`Desconectar "${el.dataset.nome}"?\n\nO canal deixa de ser gerenciado aqui. Os arquivos ficam no PC e nada muda no YouTube/Instagram/TikTok.`)) return;
+      return ocupado(el, async () => { await api(`/api/canais/${encodeURIComponent(el.dataset.canal)}/desconectar`, { metodo: "POST", corpo: { apagar_arquivos: false } }); toast("Canal desconectado."); invalidar(); location.reload(); });
+    },
+    "canal-apagar": () => {
+      const id = el.dataset.canal;
+      const dig = window.prompt(`APAGAR "${el.dataset.nome}" daqui?\n\nRemove o canal, as métricas, os vídeos, o catálogo e a configuração (inclusive as conexões) do PC. NÃO tem volta. Nada muda no YouTube/Instagram/TikTok.\n\nPara confirmar, digite: ${id}`);
+      if (dig === null) return;
+      return ocupado(el, async () => { await api(`/api/canais/${encodeURIComponent(id)}/desconectar`, { metodo: "POST", corpo: { apagar_arquivos: true, confirmar: dig.trim() } }); toast("Canal removido e arquivos apagados."); invalidar(); location.reload(); });
+    },
     "caixa-apagar": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "DELETE" }); el.closest("tr")?.remove(); toast("Lançamento apagado."); }),
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
     paleta,
