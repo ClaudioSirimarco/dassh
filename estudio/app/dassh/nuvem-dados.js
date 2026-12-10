@@ -31,8 +31,20 @@ export async function entrar(provedor) {
   const redirect = location.origin + location.pathname;
   location.href = `${NUVEM.url}/auth/v1/authorize?` + new URLSearchParams({ provider: provedor, redirect_to: redirect, code_challenge: challenge, code_challenge_method: "s256" });
 }
-/** Chamar ao carregar a página: troca ?code=… pela sessão. Devolve true se acabou de entrar. */
+/** Link mágico por e-mail (o mesmo caminho do back-office). O e-mail não vai para a URL: só para a API. */
+export async function entrarPorEmail(email) {
+  const redirect = encodeURIComponent(location.origin + location.pathname);
+  const r = await fetch(`${NUVEM.url}/auth/v1/otp?redirect_to=${redirect}`, { method: "POST", headers: { apikey: NUVEM.chave, "Content-Type": "application/json" }, body: JSON.stringify({ email, create_user: false }) });
+  if (!r.ok) throw new Error("não consegui enviar o link (" + r.status + ")");
+}
+/** Chamar ao carregar a página: troca ?code=… (OAuth) ou #access_token=… (link por e-mail) pela sessão. Devolve true se acabou de entrar. */
 export async function voltaDoLogin() {
+  if (/access_token=/.test(location.hash)) {
+    const h = new URLSearchParams(location.hash.replace(/^#\/?/, ""));
+    history.replaceState(null, "", location.pathname + location.search);
+    guardar({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: +h.get("expires_in") || 3600, user: {} });
+    return true;
+  }
   const q = new URLSearchParams(location.search), code = q.get("code"), verifier = sessionStorage.getItem(PKCE);
   if (!code || !verifier) return false;
   history.replaceState(null, "", location.pathname + location.hash); sessionStorage.removeItem(PKCE);

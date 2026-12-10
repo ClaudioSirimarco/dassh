@@ -318,11 +318,19 @@ function diag(evento, detalhe = "") {   // trilha curta do que aconteceu no apar
 addEventListener("error", (e) => diag("erro-js", `${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
 addEventListener("unhandledrejection", (e) => diag("promessa", e.reason?.message || String(e.reason)));
 // Modo nuvem (opcional, padrão desligado): canais e métricas vêm do Supabase; o cálculo roda aqui mesmo (Pyodide).
-// Ligar: abrir o app com ?nuvem=github ou ?nuvem=google; desligar: ?nuvem=off
+// Ligar: abrir o app com ?nuvem=email (link no e-mail), ?nuvem=github ou ?nuvem=google; desligar: ?nuvem=off
 const NUVEM_MODULOS = "/estudio/app/dassh/";
 async function nuvemPreparar() {
   const q = new URLSearchParams(location.search).get("nuvem");
   if (q === "off") { localStorage.removeItem("dassh-modo-nuvem"); const d = await import(NUVEM_MODULOS + "nuvem-dados.js"); d.sair(); }
+  else if (q === "email") {
+    localStorage.setItem("dassh-modo-nuvem", "1"); const d = await import(NUVEM_MODULOS + "nuvem-dados.js");
+    if (!(await d.logado())) {
+      const e = prompt("Seu e-mail do DASSH para receber o link de entrada:");
+      if (e) { try { await d.entrarPorEmail(e.trim()); alert("Enviei um link para " + e.trim() + ". Abra o e-mail e clique nele."); } catch (x) { alert(x.message); } }
+      return;
+    }
+  }
   else if (q === "github" || q === "google") { localStorage.setItem("dassh-modo-nuvem", "1"); const d = await import(NUVEM_MODULOS + "nuvem-dados.js"); if (!(await d.logado())) return d.entrar(q); }
   if (localStorage.getItem("dassh-modo-nuvem") === "1") { const d = await import(NUVEM_MODULOS + "nuvem-dados.js"); await d.voltaDoLogin(); }
 }
@@ -340,7 +348,7 @@ async function apiNuvem(caminho) {
 async function api(caminho, opcoes = {}) {
   const leitura = (opcoes.metodo || "GET") === "GET" && !opcoes.bruto;
   if (leitura && localStorage.getItem("dassh-modo-nuvem") === "1" && (caminho === "/api/canais" || caminho.startsWith("/api/metricas/"))) {
-    try { const v = await apiNuvem(caminho); if (v !== undefined) return v; } catch (e) { if (e.status === 401) throw new ErroApi("entre na nuvem: abra o app com ?nuvem=github", 401); throw e; }
+    try { const v = await apiNuvem(caminho); if (v !== undefined) return v; } catch (e) { if (e.status === 401) throw new ErroApi("entre na nuvem: abra o app com ?nuvem=email", 401); throw e; }
   }
   try {
     const v = await apiRede(caminho, opcoes);
