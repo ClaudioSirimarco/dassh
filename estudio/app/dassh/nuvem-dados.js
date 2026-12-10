@@ -81,6 +81,15 @@ export async function chamar(funcao, args) {
   return r.status === 204 ? null : r.json();
 }
 
+/** Mesmo formato de GET /api/eu: quem é a conta logada e o papel dela no Estúdio (tabela estudio.membros, por RLS). */
+export async function eu() {
+  const t = await token(); if (!t) { const e = new Error("entre com sua conta"); e.status = 401; throw e; }
+  let email = ""; try { email = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email || ""; } catch { /* sem e-mail no token */ }
+  const m = (await lerTabela("membros"))[0];
+  if (!m || !m.ativo) { const e = new Error("esta conta não tem acesso ao Estúdio"); e.status = 403; throw e; }
+  const prefs = {}; try { for (const p of await lerTabela("preferencias")) prefs[p.chave] = p.valor; } catch { /* sem preferências */ }
+  return { usuario: email, nome: m.nome || email, papel: m.papel, preferencias: prefs, trocar_senha: false, canais: null, papeis: ["dono", "editor", "leitor"], isolado: !!m.isolado };
+}
 /** Mesmo formato de GET /api/canais; o que só o PC conhece (conexões, cortes, recursos) vem neutro. */
 export async function canais() {
   const l = await lerTabela("canais", { ativo: "eq.true" }, "ordem.asc");

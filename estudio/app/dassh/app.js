@@ -337,6 +337,7 @@ async function nuvemPreparar() {
 async function apiNuvem(caminho) {
   const d = await import(NUVEM_MODULOS + "nuvem-dados.js");
   if (caminho === "/api/canais") return d.canais();
+  if (caminho === "/api/eu") return d.eu();
   const m = caminho.match(/^\/api\/metricas\/([^/?]+)$/);
   if (m) {
     const a = await import(NUVEM_MODULOS + "nuvem-analise.js");
@@ -347,8 +348,9 @@ async function apiNuvem(caminho) {
 }
 async function api(caminho, opcoes = {}) {
   const leitura = (opcoes.metodo || "GET") === "GET" && !opcoes.bruto;
-  if (leitura && localStorage.getItem("dassh-modo-nuvem") === "1" && (caminho === "/api/canais" || caminho.startsWith("/api/metricas/"))) {
-    try { const v = await apiNuvem(caminho); if (v !== undefined) return v; } catch (e) { if (e.status === 401) throw new ErroApi("entre na nuvem: abra o app com ?nuvem=email", 401); throw e; }
+  if (leitura && localStorage.getItem("dassh-modo-nuvem") === "1") {
+    try { const v = await apiNuvem(caminho); if (v !== undefined) return v; } catch (e) { if (e.status === 401) { estado.eu = null; throw new ErroApi("entre na nuvem: abra o app com ?nuvem=email", 401); } throw e; }
+    throw new ErroApi("esta parte do Estúdio ainda não foi migrada para a nuvem", 501);
   }
   try {
     const v = await apiRede(caminho, opcoes);
