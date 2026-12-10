@@ -1,7 +1,7 @@
 // DASSH Talent — service worker MÍNIMO (mesmo desenho do DASSH Code): guarda só o "casco" estático para abrir rápido
 // e mostrar a tela sem rede. Rede primeiro; o cache só responde se a rede falhar. NUNCA guarda os dados
 // (painel.enc.json/status.json ficam em outro caminho e nem passam por aqui), nem outras origens, nem métodos ≠ GET.
-const VERSAO = 'talent-casco-v3';
+const VERSAO = 'talent-casco-v4';
 const CASCO = ['./', 'index.html', 'app.js?v=3', 'app.css?v=3', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
   'fontes/PlusJakartaSans-600-latin.woff2', 'fontes/PlusJakartaSans-700-latin.woff2', '../marca/simbolo.svg', '../marca/icone-192.png'];
 const PERMITIDOS = new Set(CASCO.map(p => new URL(p, self.location).href));

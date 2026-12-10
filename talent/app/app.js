@@ -6,8 +6,8 @@
    - tudo que vem dos dados entra na tela por esc() (sem HTML cru), links só http(s), CSP fechada no index.html. */
 (() => {
   'use strict';
-  const DADOS = '/dassh-talent-dados/painel.enc.json';
-  const STATUS = '/dassh-talent-dados/status.json';
+  const DADOS = 'https://claudiosirimarco.github.io/dassh-talent-dados/painel.enc.json';
+  const STATUS = 'https://claudiosirimarco.github.io/dassh-talent-dados/status.json';
   const MODO_LS = 'dassh-talent:modo';
   const ULTIMO_LS = 'dassh-talent:ultimo';
   const DICA_LS = 'dassh-talent:dica-instalar';
