@@ -614,7 +614,7 @@ function paginaConectar() {
   };
   cel.aoMsg = tratarPagina;
   // a interface completa (plataforma web) fica ao lado desta página: no site /dassh/app/, na pasta ui/ index.html
-  const URL_APP = /conectar\.html$/.test(location.pathname) ? "index.html" : "../app/";
+  const URL_APP = /conectar\.html$/.test(location.pathname) ? "index.html" : "/code/app/";
   $("#btn-completa").href = URL_APP + "#celular";
 
   function mostrar(nome) {

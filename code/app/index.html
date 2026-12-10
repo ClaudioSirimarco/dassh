@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self' blob: data:; connect-src ws://127.0.0.1:* ws://localhost:* wss://broker.emqx.io:8084 wss://test.mosquitto.org:8081 https://hxrdhetvrejiyrfdcfjo.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../img/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="DASSH">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="">
+<meta name="color-scheme" content="dark light">
+<title>Plataforma web — DASSH Code</title>
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="app.css">
+<script src="aparencia.js"></script>
+</head>
+<body>
+<div id="splash"><img src="logo.svg" alt=""><b>DASSH Code</b><span>preparando o ambiente…</span><i></i></div>
+<!-- Barra de SISTEMA (plataforma): o que vale para o app inteiro, por função. O que é DE UMA GUIA fica na barra da guia. -->
+<nav class="sistema" id="sistema" aria-label="Plataforma">
+  <div class="marca" role="img" aria-label="DASSH Code" title="DASSH Code"><svg class="logo" id="logo" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--marca-inicio)"/><stop offset="1" stop-color="var(--marca-fim)"/></linearGradient></defs>
+      <rect x="6" y="6" width="88" height="88" rx="22" fill="url(#lg)"/>
+      <polyline points="24,30 46,50 24,70" fill="none" stroke="var(--papel)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect id="logo-cursor" x="52" y="63.5" width="24" height="9" rx="4.5" fill="var(--papel)"/>
+      <circle cx="73" cy="27" r="13" fill="var(--papel)"/>
+      <polyline points="66.5,27.5 71.5,32.5 80,21.5" fill="none" stroke="var(--marca-fim)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg><span class="marca-nome" id="marca-nome" data-texto="DASSH Code" aria-hidden="true"><span class="mn-fantasma">DASSH Code</span><span class="mn-vivo"><span id="mn-digitado">DASSH Code</span><i class="mn-cursor"></i></span></span></div>
+  <div class="ilha-slot" id="ilha-slot" aria-hidden="true"></div><!-- lugar fixo da Ilha DASSH (ui/ilha.js): a pílula mora aqui, a expandida flutua sem mexer no layout -->
+  <button class="sis-menu" id="sis-menu" aria-expanded="false" aria-controls="sis-itens" title="Menu da plataforma: sessões, biblioteca, ferramentas, conta e versão">☰<span class="rot"> Menu</span></button>
+  <div class="sis-itens" id="sis-itens">
+    <div class="sis-grupo" role="group" aria-label="Sessões" title="Sessões: entrar na sessão ao vivo de alguém e o celular conectado">
+      <span class="sis-rot">Sessões</span>
+      <button class="sis-btn" id="btn-entrar" title="Sessão ao vivo: entrar na sessão de outra pessoa com o código que ela passou">🔗<span class="rot"> Entrar</span></button>
+      <button class="sis-btn" id="btn-celular" title="📱 Conectado pelo celular: parear aparelhos e deixar este PC disponível para eles">📱<span class="rot"> Celular</span></button>
+      <span class="cel-chip oculto" id="cel-chip"></span>
+    </div>
+    <div class="sis-grupo" role="group" aria-label="Biblioteca" title="Biblioteca: tudo o que já foi feito, num só lugar">
+      <span class="sis-rot">Biblioteca</span>
+      <button class="sis-btn" id="btn-biblioteca" title="🗂 Biblioteca: sessões, gravações, evidências, logs, relatórios e Skills num só lugar">🗂<span class="rot"> Biblioteca</span></button>
+      <button class="sis-btn" id="btn-historico" title="⏺ Gravações: assistir as sessões gravadas (▶), ver o log e reconectar">⏺<span class="rot"> Gravações</span></button>
+    </div>
+    <div class="sis-grupo" role="group" aria-label="Ferramentas" title="Ferramentas: equipamentos salvos e cofre de senhas">
+      <span class="sis-rot">Ferramentas</span>
+      <button class="sis-btn" id="btn-equip" title="📚 Selecionar, conectar, importar ou exportar equipamentos salvos">📚<span class="rot"> Equipamentos</span></button>
+      <button class="sis-btn" id="btn-cofre" title="🔑 Cofre de usuários e senhas (sugere o login na hora)">🔑<span class="rot"> Cofre</span></button>
+    </div>
+    <div class="sis-grupo" role="group" aria-label="Conta e sistema" title="Conta e sistema: conta, armazenamento, licença e versão">
+      <span class="sis-rot">Sistema</span>
+      <button class="sis-btn oculto" id="btn-conta" title="👤 Conta: entrar, sair e dados do usuário da plataforma">👤<span class="rot"> Conta</span></button>
+      <button class="sis-btn oculto" id="btn-armazenamento" title="☁ Armazenamento: onde os atendimentos e evidências são salvos (Google Drive, OneDrive, Dropbox, iCloud)">☁<span class="rot"> Armazenamento</span></button>
+      <button class="sis-btn" id="btn-licenca" title="🪪 Licença: ver o plano e ativar um convite">🪪<span class="rot"> Licença</span></button>
+      <button class="sis-btn versao" id="btn-versao" title="Versão do DASSH Code — clique para verificar se há atualização">ⓥ<span class="rot" id="versao-txt"> versão</span></button>
+    </div>
+  </div>
+</nav>
+
+<header class="topo">
+  <div class="conexao">
+    <div class="abas" id="abas">
+      <!-- seletor de conexão: categorias sempre à vista (barra segmentada) e, ao lado, os tipos da categoria escolhida -->
+      <div class="cats" role="tablist" aria-label="Categorias de conexão">
+        <div class="cat sel tem-ativo" role="tab" tabindex="0" aria-selected="true" data-cat="equip" title="Serial e Web: conectar direto a uma porta serial ou a um endereço web (os equipamentos salvos ficam em 📚 Equipamentos, no topo)"><span class="ci">🔌</span><span class="cn">Serial/Web</span></div>
+        <div class="cat" role="tab" tabindex="0" data-cat="shell" title="Shell: PowerShell, CMD e SSH"><span class="ci">💻</span><span class="cn">Shell</span></div>
+        <div class="cat" role="tab" tabindex="0" data-cat="nuvem" title="Nuvem: CLIs de nuvem, instalam sozinhas se faltarem"><span class="ci">☁</span><span class="cn">Nuvem</span></div>
+        <div class="cat" role="tab" tabindex="0" data-cat="devops" title="DevOps: Terraform, kubectl, Helm, Docker e PowerShell 7 (instalam sozinhos se faltarem)"><span class="ci">🛠</span><span class="cn">DevOps</span></div>
+        <div class="cat" role="tab" tabindex="0" data-cat="ia" title="IA: assistentes no terminal"><span class="ci">🤖</span><span class="cn">IA</span></div>
+        <div class="cat" role="tab" tabindex="0" data-cat="demos" title="Demonstrações por tema"><span class="ci">🎬</span><span class="cn">Demos</span></div>
+      </div>
+      <div class="tipos" id="tipos">
+        <div class="tipos-grupo" data-cat="equip">
+          <button data-tipo="serial" data-ic="🔌" class="ativa" title="Serial: console de switch/roteador (COM)"><b>Serial</b></button>
+          <button data-tipo="web" data-ic="🌐" title="Web: iDRAC, iLO, iBMC, XClarity, IPMI, firewalls"><b>Web</b></button></div>
+        <div class="tipos-grupo oculto" data-cat="shell">
+          <button data-tipo="powershell" data-ic="💻" data-direto="1" title="Windows PowerShell (abre na hora)"><b>PowerShell</b></button>
+          <button data-tipo="cmd" data-ic="⌨" data-direto="1" title="Prompt de comando (abre na hora)"><b>CMD</b></button>
+          <button data-tipo="ssh" data-ic="🔐" title="SSH: usuario@ip"><b>SSH</b></button></div>
+        <div class="tipos-grupo oculto" data-cat="demos"><select id="escolher-demo" aria-label="Escolher demonstração"><option value="">Escolher demonstração…</option></select></div>
+        <!-- ferramentas:inicio (gerado por tools/gerar_seletor.py; não editar à mão) -->
+        <div class="tipos-grupo oculto" data-cat="nuvem">
+          <button data-tipo="azure" data-ic="☁" data-direto="1" data-livre="Azure CLI — instala sozinho se faltar" title="Azure CLI (instala sozinho se faltar)"><b>Azure</b></button>
+          <button data-tipo="gcp" data-ic="☁" data-direto="1" data-livre="Google Cloud CLI, gcloud — instala sozinho se faltar" title="Google Cloud CLI, gcloud (instala sozinho se faltar)"><b>Google Cloud</b></button>
+          <button data-tipo="aws" data-ic="☁" data-direto="1" data-livre="AWS CLI — instala sozinho se faltar" title="AWS CLI (instala sozinho se faltar)"><b>AWS</b></button>
+          <button data-tipo="oci" data-ic="☁" data-direto="1" data-livre="Oracle Cloud, OCI CLI — instala sozinho se faltar" title="Oracle Cloud, OCI CLI (instala sozinho se faltar)"><b>Oracle Cloud</b></button>
+          <button type="button" class="mais-btn" data-mais="nuvem" aria-haspopup="menu" aria-expanded="false" aria-controls="mais-nuvem" title="Mais opções de Nuvem"><b>Mais</b><i class="mais-seta" aria-hidden="true">▾</i></button>
+          <div class="mais-lista" id="mais-nuvem" role="menu" aria-label="Mais opções de Nuvem" hidden>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="doctl" data-ic="☁" data-direto="1" data-livre="DigitalOcean, doctl — instala sozinho se faltar" title="DigitalOcean, doctl (instala sozinho se faltar)"><b>DigitalOcean</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="ibmcloud" data-ic="☁" data-direto="1" data-livre="IBM Cloud CLI — instala sozinho se faltar" title="IBM Cloud CLI (instala sozinho se faltar)"><b>IBM Cloud</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="wrangler" data-ic="☁" data-direto="1" data-livre="Cloudflare Wrangler — instala via npm se faltar" title="Cloudflare Wrangler (instala via npm se faltar)"><b>Cloudflare</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="cloudflared" data-ic="☁" data-direto="1" data-livre="Cloudflare Tunnel, cloudflared — instala sozinho se faltar" title="Cloudflare Tunnel, cloudflared (instala sozinho se faltar)"><b>Cloudflare Tunnel</b></button>
+          </div></div>
+        <div class="tipos-grupo oculto" data-cat="devops">
+          <button data-tipo="terraform" data-ic="🛠" data-direto="1" data-livre="Terraform, HashiCorp — instala sozinho se faltar" title="Terraform, HashiCorp (instala sozinho se faltar)"><b>Terraform</b></button>
+          <button data-tipo="kubectl" data-ic="🛠" data-direto="1" data-livre="kubectl, Kubernetes — instala sozinho se faltar" title="kubectl, Kubernetes (instala sozinho se faltar)"><b>kubectl</b></button>
+          <button data-tipo="helm" data-ic="🛠" data-direto="1" data-livre="Helm, gerenciador de pacotes do Kubernetes — instala sozinho se faltar" title="Helm, gerenciador de pacotes do Kubernetes (instala sozinho se faltar)"><b>Helm</b></button>
+          <button data-tipo="docker" data-ic="🛠" data-direto="1" data-livre="Docker CLI — instala sozinho se faltar" title="Docker CLI (instala sozinho se faltar)"><b>Docker</b></button>
+          <button data-tipo="pwsh" data-ic="🛠" data-direto="1" data-livre="PowerShell 7 — instala sozinho se faltar" title="PowerShell 7 (instala sozinho se faltar)"><b>PowerShell 7</b></button></div>
+        <div class="tipos-grupo oculto" data-cat="ia">
+          <button data-tipo="claude" data-ic="🤖" data-direto="1" data-livre="Claude Code (Anthropic)" title="Claude Code (Anthropic)"><b>Claude</b><span class="cota-ia">—</span></button>
+          <button data-tipo="codex" data-ic="🤖" data-direto="1" data-livre="Codex (OpenAI / ChatGPT)" title="Codex (OpenAI / ChatGPT)"><b>Codex</b><span class="cota-ia">—</span></button>
+          <button data-tipo="gemini" data-ic="🤖" data-direto="1" data-livre="Gemini CLI (Google)" title="Gemini CLI (Google)"><b>Gemini</b><span class="cota-ia">—</span></button>
+          <button data-tipo="copilot" data-ic="🤖" data-direto="1" data-livre="Copilot CLI (GitHub)" title="Copilot CLI (GitHub)"><b>Copilot</b><span class="cota-ia">—</span></button>
+          <button type="button" class="mais-btn" data-mais="ia" aria-haspopup="menu" aria-expanded="false" aria-controls="mais-ia" title="Mais opções de IA"><b>Mais</b><i class="mais-seta" aria-hidden="true">▾</i></button>
+          <div class="mais-lista" id="mais-ia" role="menu" aria-label="Mais opções de IA" hidden>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="ollama" data-ic="🤖" data-direto="1" data-livre="Ollama, IA local — instala sozinho se faltar" title="Ollama, IA local (instala sozinho se faltar)"><b>Ollama</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="opencode" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="OpenCode: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>OpenCode</b><small>a confirmar</small></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="aider" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="Aider: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>Aider</b><small>a confirmar</small></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="qwen" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="Qwen Code: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>Qwen Code</b><small>a confirmar</small></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="cursor" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="Cursor Agent: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>Cursor Agent</b><small>a confirmar</small></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="amazonq" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="Amazon Q: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>Amazon Q</b><small>a confirmar</small></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="kiro" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="Kiro: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>Kiro</b><small>a confirmar</small></button>
+          </div></div>
+        <!-- ferramentas:fim -->
+      </div>
+    </div>
+    <div class="slot-con" id="slot-con" title="Destino da conexão: fica sempre neste mesmo lugar, qualquer que seja o tipo">
+<div class="campos" id="campos-serial">
+      <select id="porta" title="Porta COM"></select>
+      <button class="icone" id="atualizar-portas" title="Atualizar portas">⟳</button>
+      <button class="icone" id="liberar-porta" title="🔓 Liberar porta travada (“acesso negado”) sem reiniciar o app">🔓</button>
+      <button class="icone" id="diag-cabo" title="Diagnóstico do cabo console (driver, Erro 31, lixo…)">🩺</button>
+      <select id="baud" title="Velocidade">
+        <option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option>
+      </select>
+    </div>
+    <div class="campos oculto" id="campos-ssh">
+      <input id="ssh-destino" placeholder="usuario@ip" spellcheck="false">
+      <button class="icone" data-rede="ssh" title="Rede do equipamento (IP temporário no notebook)">🛜</button>
+    </div>
+    <div class="campos oculto" id="campos-web">
+      <input id="web-url" placeholder="https://IP do iDRAC / iLO / iBMC" spellcheck="false">
+      <button class="icone" data-rede="web" title="Rede do equipamento (IP temporário no notebook)">🛜</button>
+    </div>
+      <div class="campos livre oculto" id="campos-livre"><span id="livre-txt"></span></div>
+    </div>
+    <button class="btn primario" id="conectar">Conectar</button>
+  </div>
+</header>
+
+<main class="corpo">
+  <section class="terminal-card">
+    <div class="term-barra">
+      <div class="abas-sessao" id="abas-sessao"></div>
+      <button class="nova-aba" id="nova-aba" title="Nova aba (Ctrl+Alt+T)">＋</button>
+      <button class="lista-abas oculto" id="lista-abas" title="Todas as abas abertas">▾</button>
+      <button class="nova-aba" id="dividir-guias" title="Dividir guias lado a lado (Ctrl+Alt+D)" aria-label="Dividir guias lado a lado" aria-controls="terminal" aria-keyshortcuts="Control+Alt+D" aria-pressed="false"><span aria-hidden="true">◫</span><span id="divisao-resumo" aria-hidden="true" hidden><span></span><span></span></span></button>
+      <!-- opções DESTA guia (a ativa): cada guia tem as suas -->
+      <div class="guia-barra" id="guia-barra" role="toolbar" aria-label="Opções desta guia">
+        <span class="gb-rot" id="gb-rot" title="Os botões ao lado valem só para a guia ativa — cada guia tem os seus">guia</span>
+        <button class="gb-btn destaque" id="btn-compartilhar" aria-label="Compartilhar guia" title="Compartilhar esta guia"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 11 8-5m-8 7 8 5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="4" r="3"/><circle cx="19" cy="20" r="3"/></svg><span class="rot"> Compartilhar</span></button>
+        <button class="gb-btn tg" id="tg-gravar" title="Gravação desta guia"><span class="selo-rec">REC</span></button>
+        <button class="gb-btn tg" id="tg-ativa" title="⏱ Manter ESTA guia ativa (evita desconexão por inatividade)">⏱</button>
+        <button class="gb-btn tg" id="tg-limpar" title="🧹 Limpar a tela desta guia depois de cada evidência (Salvar/Enviar)">🧹</button>
+        <button class="gb-btn" id="btn-tema" title="🎨 Tema desta guia (cores e fonte do terminal)">🎨</button>
+        <button class="gb-btn" id="btn-roteiro" title="⚡ Skills: procedimentos técnicos (coleta, diagnóstico, configuração, verificação) executados NESTA guia">⚡<span class="rot"> Skills</span></button>
+        <button class="info grande" data-info="abas" title="Guias, conexões e atalhos">i</button>
+      </div>
+    </div>
+    <div class="share-barra oculto" id="share-barra"></div>
+    <div class="roteiro-barra oculto" id="roteiro-barra"></div>
+    <div id="terminal"></div>
+    <div class="sugestao oculto" id="sugestao">
+      <span class="sug-tit" id="sug-tit">🔑 Login detectado</span>
+      <div class="sug-itens" id="sug-itens"></div>
+      <button class="sug-x" id="sug-fechar" title="Ignorar">✕</button>
+    </div>
+    <!-- 💬 chat DESTA aba compartilhada: fica na faixa livre à direita do texto do terminal (fora da evidência, que é o texto do xterm) -->
+    <div class="chat oculto" id="chat" role="complementary" aria-label="Conversa desta sessão compartilhada">
+      <button class="chat-bolha" id="chat-bolha" title="💬 Conversa desta sessão (só quem está nela vê)" aria-expanded="false">
+        <span class="chat-bolha-ic" aria-hidden="true">💬</span><span class="chat-cont oculto" id="chat-cont" aria-label="mensagens novas">0</span></button>
+      <div class="chat-painel" id="chat-painel">
+        <div class="chat-topo">
+          <span class="chat-tit">Conversa <small id="chat-quem"></small></span>
+          <button class="chat-min" id="chat-min" title="Recolher (a conversa continua; avisamos quando chegar mensagem)" aria-label="Recolher">–</button>
+        </div>
+        <div class="chat-lista" id="chat-lista" aria-live="polite"></div>
+        <form class="chat-form" id="chat-form" autocomplete="off">
+          <input id="chat-txt" maxlength="1000" spellcheck="true" placeholder="Mensagem para a sessão…" aria-label="Mensagem" title="Enter envia · Esc volta ao terminal">
+          <button class="chat-env" id="chat-env" title="Enviar (Enter)" aria-label="Enviar">➤</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <aside class="lateral">
+    <div class="card">
+      <div class="card-tit"><span>Atendimento <button class="info" data-info="atendimento" title="Como funciona">i</button> <span class="lat-aba" id="lat-aba"></span></span>
+        <button class="engrenagem" id="trocar-raiz" title="Pasta raiz dos atendimentos">⚙</button></div>
+      <div class="linha-cli">
+        <select id="cliente-sel" title="Cliente"></select>
+        <button class="btn mais" id="novo-cliente" title="Novo cliente">＋</button>
+      </div>
+      <div class="atend">
+        <div class="atend-txt"><div class="visita"><span id="visita-nome">—</span></div>
+          <button class="lapis" id="renomear-visita" title="Dar nome à visita de hoje">✎ dar nome à visita</button><button class="lapis" id="importar-arquivos" title="Traz arquivos do equipamento (ex.: logs do pendrive) para o atendimento; entram no PDF com SHA-256">📥 importar arquivos</button><button class="lapis" id="nova-visita" title="Outro atendimento hoje (ex.: um por equipamento), com pasta e PDF próprios">＋ nova visita</button></div>
+        <div class="proximo"><span>Próxima</span><b id="proximo">Nº --</b></div>
+      </div>
+      <button class="btn largo" id="abrir-pasta">📂 Abrir pasta do atendimento</button>
+    </div>
+
+    <div class="card">
+      <div class="card-tit"><span>Evidência <button class="info" data-info="evidencia" title="Como funciona">i</button></span>
+        <span class="aba-alvo" id="aba-alvo"></span></div>
+      <div class="acoes-2">
+        <button class="acao" id="limpar" title="Limpar a tela da guia ativa"><span>Limpar</span><kbd>Ctrl+Alt+L</kbd></button>
+        <button class="acao" id="salvar" title="Salvar a evidência (PNG) e copiar para colar"><span>Salvar</span><kbd>Ctrl+Alt+P</kbd></button>
+      </div>
+      <button class="acao enviar" id="enviar" title="Salvar e enviar a evidência para o destino desta guia"><span>Enviar evidência</span><kbd>Ctrl+Alt+E</kbd></button>
+      <button class="acao relatorio" id="btn-relatorio" title="📄 Relatório PDF do atendimento: gerar, ver, assinar e enviar (evidências, logs, hashes e assinaturas)"><span>📄 Relatório</span><small>gerar · enviar</small></button>
+    </div>
+
+    <div class="card envio-card" id="card-envio">
+      <div class="card-tit"><span class="envio-tit">Envio <button class="info" data-info="whatsapp" title="Como conectar">i</button>
+        <span class="envio-canais" id="envio-canais" role="radiogroup" aria-label="Canal de envio desta aba">
+          <button type="button" class="envio-canal" data-canal="whatsapp" role="radio" aria-checked="true" title="WhatsApp: enviar as evidências desta aba para uma conversa ou grupo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11.5" r="9" fill="var(--marca-whatsapp)"/><path d="M4.6 21.4l1.3-4.6 3.4 2.6z" fill="var(--marca-whatsapp)"/><path d="M8.6 7.6c.4-.5 1-.5 1.3 0l.9 1.8c.2.4.1.8-.2 1.1l-.5.5c.6 1.3 1.6 2.3 2.9 2.9l.5-.5c.3-.3.7-.4 1.1-.2l1.8.9c.5.3.5.9 0 1.3-.8.8-2 1.1-3.1.6-2.3-1-4.1-2.8-5.1-5.1-.5-1.1-.2-2.3.6-3.1z" fill="var(--papel)"/></svg>
+            <i class="envio-pt" aria-hidden="true"></i></button>
+          <button type="button" class="envio-canal" data-canal="telegram" role="radio" aria-checked="false" title="Telegram: enviar as evidências desta aba para um chat pelo seu bot">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--marca-telegram)"/><path d="M5.6 11.7l10.9-4.3c.5-.2 1 .1.8.9l-1.8 8.6c-.1.6-.6.8-1.1.5l-2.9-2.1-1.4 1.4c-.2.2-.4.2-.5 0l.2-2.9 5.3-4.8c.2-.2 0-.3-.3-.1l-6.6 4.1-2.8-.9c-.6-.2-.6-.6.2-.9z" fill="var(--papel)"/></svg>
+            <i class="envio-pt" aria-hidden="true"></i></button>
+          <button type="button" class="envio-canal" data-canal="email" role="radio" aria-checked="false" title="E-mail: enviar as evidências desta aba para um ou mais destinatários">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="var(--marca-email)"/><path d="M4 7.2l8 5.6 8-5.6" fill="none" stroke="var(--papel)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <i class="envio-pt" aria-hidden="true"></i></button>
+        </span>
+        <button class="btn mini canais-btn" id="btn-canais" title="Configuração avançada dos canais (servidor SMTP, token do bot, testes)">⚙</button></span>
+        <span><span class="status-wa fila oculto" id="wa-fila"></span> <span class="status-wa" id="wa-status">fechado</span></span></div>
+      <div class="conversa" id="conversa" title="Destino das evidências DESTA aba">Nenhuma conversa conectada</div>
+      <button class="wa-andamento oculto" id="wa-andamento" title="Ver a fila de envio"></button>
+      <div class="linha-btn" id="envio-linha-wa">
+        <button class="btn" id="wa-abrir" title="Abrir o WhatsApp Web do app">Abrir<span class="rot2"> WhatsApp</span></button>
+        <button class="btn" id="wa-conectar" title="Usar a conversa aberta no WhatsApp para as evidências DESTA aba (cada aba pode ter a sua)">Conectar<span class="rot2"> conversa</span></button>
+      </div>
+      <div class="linha-btn oculto" id="envio-linha-outro">
+        <button class="btn" id="envio-conectar" title="Conectar o canal e escolher para onde esta aba envia">Conectar</button>
+        <button class="btn" id="envio-desconectar" title="Esta aba deixa de enviar para este destino">Desconectar</button>
+      </div>
+    </div>
+
+    <div class="card historico">
+      <div class="card-tit"><span>Últimas evidências <button class="info" data-info="ultimas" title="Sobre">i</button></span>
+        <button class="btn mini" id="btn-todas-ev" title="Todas as evidências do atendimento: ver, abrir e excluir">🖼 Todas</button></div>
+      <ul id="historico"><li class="vazio">Nenhuma ainda nesta sessão</li></ul>
+    </div>
+  </aside>
+</main>
+
+<!-- Histórico de sessões -->
+<div class="modal oculto" id="modal-hist">
+  <div class="janela">
+    <div class="jan-topo"><b>⏺ Sessões gravadas <button class="info" data-info="historico" title="Como funciona">i</button></b>
+      <span><button class="btn primario" id="hist-ultima">▶ Assistir a última sessão</button>
+      <button class="sug-x" data-fecha>✕</button></span></div>
+    <div class="jan-corpo"><table class="tabela"><thead><tr>
+      <th>Início</th><th>Conexão</th><th>Duração</th><th>Evidências</th><th></th></tr></thead>
+      <tbody id="hist-linhas"></tbody></table><div id="hist-pag"></div></div>
+  </div>
+</div>
+
+<!-- Cofre: a lista e o cadastro estão na seção 🔑 Cofre da 🗂 Biblioteca. Esta janelinha só pede o PIN do cofre
+     quando um fluxo interno precisa dele (ex.: preencher o login sugerido no terminal com o cofre trancado). -->
+<div class="modal oculto" id="modal-pin">
+  <form class="janela pequena" id="pin-form" autocomplete="off">
+    <div class="jan-topo"><b id="pin-tit">🔒 PIN do cofre</b><button type="button" class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo form sem-borda" id="pin-campos"></div>
+    <div class="jan-rodape"><button type="button" class="btn" data-fecha>Cancelar</button>
+      <button type="submit" class="btn primario" id="pin-ok">Destrancar</button></div>
+  </form>
+</div>
+
+<!-- Formulário rápido (novo cliente / nome da visita) -->
+<div class="modal oculto" id="modal-form">
+  <form class="janela pequena" id="form-rapido" autocomplete="off">
+    <div class="jan-topo"><b id="fr-tit"></b><button type="button" class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo form sem-borda" id="fr-campos"></div>
+    <div class="jan-rodape"><button type="button" class="btn" data-fecha>Cancelar</button>
+      <button type="submit" class="btn primario" id="fr-ok">Salvar</button></div>
+  </form>
+</div>
+
+<!-- Roteiros de coleta -->
+<div class="modal oculto" id="modal-roteiro">
+  <div class="janela">
+    <div class="jan-topo"><b>⚡ Skills — coleta e configuração <button class="info" data-info="roteiro" title="Como funciona">i</button></b>
+      <button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo rot-corpo">
+      <div><div class="rot-busca"><input id="rot-busca" placeholder="🔍 Pesquisar (ex.: huawei, inventário, vlan, zoning…)" spellcheck="false">
+        <select id="rot-filtro"><option value="">Todos os fabricantes</option></select>
+        <select id="rot-cat" title="Pesquisar por necessidade"><option value="">Toda finalidade</option></select></div>
+      <ul class="rot-lista" id="rot-lista"></ul></div>
+      <div class="rot-detalhe">
+        <div class="rot-tit" id="rot-tit">Escolha uma Skill</div>
+        <div class="rot-desc" id="rot-desc"></div>
+        <div class="rot-aviso oculto" id="rot-aviso">⚠ ESTA SKILL ALTERA A CONFIGURAÇÃO DO EQUIPAMENTO — revise a prévia antes de aplicar.</div>
+        <form class="rot-form oculto" id="rot-form" autocomplete="off" onsubmit="return false"></form>
+        <div class="rot-sel" id="rot-sel"></div>
+        <ol class="rot-cmds" id="rot-cmds"></ol>
+        <label class="rot-opc rot-ciente oculto" id="rot-ciente-l"><input type="checkbox" id="rot-ciente"> Revisei a prévia e autorizo <b>alterar a configuração</b> deste equipamento</label>
+        <label class="rot-opc"><input type="checkbox" id="rot-enviar"> Enviar cada evidência no WhatsApp (senão só salva)</label>
+        <div class="linha-btn"><button class="btn oculto" id="rot-voltar">← Voltar às perguntas</button>
+          <button class="btn oculto" id="rot-copiar" title="Copia o texto final para colar manualmente">📋 Copiar script</button>
+          <button class="btn primario oculto" id="rot-previa">Ver prévia dos comandos →</button>
+          <button class="btn primario" id="rot-executar" disabled>▶ Executar na aba ativa</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Assistente de rede do equipamento -->
+<div class="modal oculto" id="modal-rede">
+  <div class="janela">
+    <div class="jan-topo"><b>🛜 Rede do equipamento</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo" id="rede-corpo"></div>
+  </div>
+</div>
+
+<!-- Diagnóstico do cabo console -->
+<div class="modal oculto" id="modal-cabo">
+  <div class="janela">
+    <div class="jan-topo"><b>🩺 Diagnóstico do cabo console</b>
+      <span><button class="btn" id="cabo-de-novo">⟳ Testar de novo</button> <button class="sug-x" data-fecha>✕</button></span></div>
+    <div class="jan-corpo" id="cabo-corpo"></div>
+  </div>
+</div>
+
+<!-- Fila de envio -->
+<!-- Todas as evidências do atendimento -->
+<div class="modal oculto" id="modal-evid">
+  <div class="janela larga">
+    <div class="jan-topo"><b>🖼 Evidências do atendimento</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo ev-corpo"><div class="ev-grade" id="ev-grade"></div><div id="ev-pag"></div>
+      <p class="ajuda">Excluir manda a imagem para a <b>Lixeira</b> e registra no manifesto de custódia (o quê, quando, quem e o hash) —
+        o relatório PDF lista as exclusões. A numeração continua de onde parou.</p></div>
+  </div>
+</div>
+
+<!-- Licença / convite -->
+<!-- 📱 Conectado pelo celular -->
+<div class="modal oculto" id="modal-cel">
+  <div class="janela cel-janela">
+    <div class="jan-topo"><b>📱 Conectado pelo celular</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo">
+      <label class="cel-disp"><input type="checkbox" id="cel-disp"> <b>Disponível para meus aparelhos</b>
+        <small>— o celular pareado pode ver as abas deste PC, assumir uma ou abrir outra (serial, PowerShell, SSH). Desligado = ninguém entra.</small></label>
+      <div class="cel-par oculto" id="cel-par">
+        <div class="cel-qr" id="cel-qr"></div>
+        <div><p class="ajuda">No celular, escaneie o QR (abre a página <b>Conectar</b>) ou abra a página e digite o código:</p>
+          <div class="cel-codigo" id="cel-codigo"></div>
+          <p class="ajuda">Vale <b id="cel-expira">5:00</b> e uma vez só. Depois confira o número que aparece no celular com o da lista abaixo.</p>
+          <button class="btn" id="cel-cancelar">Cancelar</button></div>
+      </div>
+      <button class="btn primario" id="cel-parear">📱 Parear celular</button>
+      <h4 class="cel-tit">Aparelhos confiáveis</h4>
+      <div id="cel-aparelhos" class="cel-lista"></div>
+      <h4 class="cel-tit">Registro de acesso remoto (auditoria)</h4>
+      <div id="cel-aud" class="cel-aud"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal oculto" id="modal-lic">
+  <div class="janela">
+    <div class="jan-topo"><b>🪪 Licença</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo">
+      <div class="lic-estado" id="lic-estado"></div>
+      <label class="ajuda" for="lic-token" style="display:block;margin:14px 0 6px">Recebeu um convite? Cole aqui o código (começa com <b>DASSH1.</b>):</label>
+      <textarea id="lic-token" rows="3" spellcheck="false" placeholder="DASSH1.…" style="width:100%;font:12px Consolas,monospace"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn primario" id="lic-ativar">Ativar</button><span id="lic-msg" class="ajuda"></span></div>
+      <p class="ajuda">O código é conferido aqui no seu computador, sem internet. Plano Grátis continua disponível quando o teste ou o convite terminam: seus dados nunca são apagados.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 🗂 Biblioteca: tudo do atendimento num só lugar -->
+<div class="modal oculto" id="modal-bib">
+  <div class="janela bib-janela">
+    <div class="jan-topo"><b>🗂 Biblioteca <small id="bib-sub" style="font-weight:400;color:var(--suave)"></small></b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="bib-corpo">
+      <nav class="bib-nav" id="bib-nav" aria-label="Seções da biblioteca">
+        <span class="bib-nav-sec">Atendimento</span>
+        <button data-sec="evidencias">🖼 Evidências <span class="bib-n"></span></button>
+        <button data-sec="gravacoes">⏺ Gravações <span class="bib-n"></span></button>
+        <button data-sec="logs">📜 Logs <span class="bib-n"></span></button>
+        <button data-sec="relatorios">📄 Relatórios <span class="bib-n"></span></button>
+        <button data-sec="sessoes">🕘 Sessões <span class="bib-n"></span></button>
+        <span class="bib-nav-sec">Cadastros</span>
+        <button data-sec="cofre">🔑 Cofre <span class="bib-n"></span></button>
+        <button data-sec="equipamentos">📚 Equipamentos <span class="bib-n"></span></button>
+        <button data-sec="importar">⇅ Importar e exportar <span class="bib-n"></span></button>
+        <button data-sec="skills">⚡ Skills <span class="bib-n"></span></button>
+      </nav>
+      <section class="bib-conteudo">
+        <!-- MESMO padrão em todas as seções: busca · filtros (tipo / cliente) · "Ordenar por" (lembrado por seção) · ações da seção -->
+        <div class="bib-cab">
+          <div class="bib-cab-tit"><h2 id="bib-tit">Sessões</h2><span id="bib-info" class="bib-info"></span></div>
+          <div class="bib-ferr oculto" data-ferr="equipamentos">
+            <button class="btn mini primario" id="eq-novo">＋ Novo equipamento</button>
+            <button class="btn mini" id="eq-salvar-aba" title="Guarda a conexão da aba atual na lista">＋ Salvar a aba atual</button>
+            <button class="btn mini" id="importarUI-abrir" title="PuTTY, KiTTY, MobaXterm, SecureCRT, mRemoteNG, Termius, WinSCP, Windows Terminal, OpenSSH, Royal TS, RDM · CSV/JSON">⇅ Importar e exportar</button>
+            <select class="btn mini oculto" id="eq-ocultar-origem" aria-label="Ocultar equipamentos por origem"></select></div>
+          <div class="bib-ferr oculto" data-ferr="cofre">
+            <button class="btn mini primario" id="cf-nova">＋ Nova credencial</button>
+            <button class="btn mini" id="cf-trocar-pin" title="Trocar o PIN do cofre">🔢 Trocar PIN</button>
+            <button class="btn mini" id="cf-trancar" title="Tranca o cofre agora (pede o PIN de novo)">🔒 Trancar</button>
+            <button class="info" data-info="cofre" title="Como funciona">i</button></div>
+        </div>
+        <div class="bib-barra"><input id="bib-busca" placeholder="🔍 Pesquisar nesta seção…" spellcheck="false" aria-label="Pesquisar" autocomplete="off">
+          <div class="bib-ord" role="group" aria-label="Ordenar">
+            <button type="button" data-o="data" id="bib-o-data">🕘 Alterados por último</button><button type="button" data-o="nome" id="bib-o-nome">A→Z Ordem alfabética</button></div>
+          <select id="bib-grupo" class="bib-sel oculto" aria-label="Agrupar"></select>
+          <select id="bib-f-cli" class="bib-sel oculto" aria-label="Filtrar por cliente"></select></div>
+        <div class="bib-chips oculto" id="bib-chips"></div>
+        <small class="bib-dica-sec" id="bib-dica"></small>
+        <div class="bib-painel" id="bib-painel">
+          <div class="eq-barra oculto" id="bib-acoes" role="group" aria-label="Ações da seleção"></div>
+          <div class="eq-barra oculto" id="eq-acoes" role="group" aria-label="Ações da seleção de equipamentos">
+            <button type="button" class="btn mini primario" data-eq-acao="conectar" disabled>▶ Conectar</button>
+            <button type="button" class="btn mini" data-eq-acao="editar" disabled>Editar</button>
+            <button type="button" class="btn mini" data-eq-acao="duplicar" disabled>Duplicar</button>
+            <button type="button" class="btn mini" data-eq-acao="mover" disabled>Mover de grupo</button>
+            <button type="button" class="btn mini" data-eq-acao="copiar" disabled>Copiar destino</button>
+            <button type="button" class="btn mini" data-eq-acao="remover" disabled>Remover</button>
+            <button type="button" class="btn mini oculto" data-eq-acao="desfazer" data-desfazer-importacao disabled>Desfazer esta importação</button>
+            <span id="eq-selecao" role="status" aria-atomic="true">0 selecionados</span>
+          </div>
+          <form class="eq-barra eq-lote oculto" id="eq-lote">
+            <label id="eq-lote-grupo" for="eq-grupo-destino">Novo grupo
+              <input id="eq-grupo-destino" placeholder="A/B/C (vazio para sem grupo)" autocomplete="off">
+            </label>
+            <span id="eq-lote-msg"></span>
+            <button type="submit" class="btn mini primario" id="eq-lote-ok" aria-describedby="eq-lote-msg">Confirmar</button>
+            <button type="button" class="btn mini" id="eq-lote-cancelar" aria-describedby="eq-lote-msg">Cancelar</button>
+          </form>
+          <div class="eq-form oculto" id="eq-form">
+            <input id="eq-f-nome" placeholder="Nome (ex.: SW Core andar 3)" aria-label="Nome">
+            <select id="eq-f-tipo" aria-label="Tipo"><option value="ssh">SSH</option><option value="web">Web</option><option value="serial">Serial</option><option value="powershell">PowerShell</option><option value="cmd">CMD</option></select>
+            <input id="eq-f-destino" placeholder="admin@10.0.0.1 · https://10.0.0.20 · COM3:9600" aria-label="Destino">
+            <input id="eq-f-grupo" placeholder="Grupo / cliente" aria-label="Grupo"><input id="eq-f-obs" placeholder="Observação" aria-label="Observação">
+            <button class="btn primario" id="eq-f-ok">Salvar</button><button class="btn" id="eq-f-cancelar">Cancelar</button></div>
+          <div class="importarUI oculto" id="importarUI">
+            <div class="importarUI-topo"><b id="importarUI-titulo">📥 Importar de outra ferramenta</b>
+              <span id="importarUI-cont" class="importarUI-cont"></span>
+              <button class="btn mini" id="importarUI-voltar" title="Voltar à lista de ferramentas">← Ferramentas</button>
+              <button class="btn mini" id="importarUI-fechar" title="Voltar aos equipamentos">✕ Fechar</button></div>
+            <div class="importarUI-fase-ferr" id="importarUI-fase-ferr">
+              <div class="importarUI-sec">Arquivos do DASSH</div>
+              <div class="importarUI-dassh">
+                <div class="importarUI-card achou-dassh"><span class="importarUI-ic" style="--c:var(--verde)">⬇</span>
+                  <div class="importarUI-txt"><b>Planilha CSV ou backup JSON</b><small>Colunas nome, tipo, destino, grupo, obs (Excel, Google Planilhas…)</small></div>
+                  <span class="importarUI-botoes"><button class="btn mini primario" id="eq-importar">Escolher arquivo…</button></span></div>
+                <div class="importarUI-card achou-dassh"><span class="importarUI-ic" style="--c:var(--importacao-azul)">⬆</span>
+                  <div class="importarUI-txt"><b>Exportar equipamentos</b><small>Planilha CSV (abre no Excel) ou backup JSON — sem senhas</small></div>
+                  <span class="importarUI-botoes"><button class="btn mini primario" id="eq-exportar">Exportar…</button></span></div>
+                <div class="importarUI-card achou-dassh bk-card"><span class="importarUI-ic" style="--c:var(--verde)">🗄</span>
+                  <div class="importarUI-txt"><b>Fazer backup dos meus dados</b><small>Equipamentos, preferências, histórico e canais de envio em um ZIP com hash. NÃO leva as senhas do cofre, os tokens das nuvens nem as chaves da conta e do celular: elas dependem do Windows deste computador.</small>
+                    <label class="ti-check"><input type="checkbox" id="bk-atend"> Levar também evidências e logs (pode ser grande)</label></div>
+                  <span class="importarUI-botoes"><button class="btn mini primario" id="bk-fazer">Fazer backup</button></span></div>
+                <div class="importarUI-card achou-dassh bk-card"><span class="importarUI-ic" style="--c:var(--importacao-azul)">♻</span>
+                  <div class="importarUI-txt"><b>Restaurar backup</b><small>Mostra uma prévia antes. O que for substituído é copiado para a pasta de segurança, nunca sobrescrito às cegas.</small></div>
+                  <span class="importarUI-botoes"><button class="btn mini" id="bk-restaurar">Restaurar…</button></span></div>
+                <div id="bk-msg" class="ajuda ti-msg" role="status" aria-live="polite"></div>
+                <div id="bk-area" class="bk-area"></div>
+              </div>
+              <div class="importarUI-sec">Outras ferramentas <small>sem senhas: só nome, tipo, host/porta, usuário, porta serial e pasta</small></div>
+              <div id="importarUI-ferr" class="importarUI-ferr"></div>
+            </div>
+            <div id="importarUI-previa" class="importarUI-previa oculto">
+              <div class="importarUI-sel"><label><input type="checkbox" id="importarUI-todos"> Todos</label>
+                <button class="btn mini" id="importarUI-so-novos">Só os novos</button>
+                <span id="importarUI-conta"></span><span id="importarUI-avisos" class="importarUI-avisos"></span></div>
+              <div class="importarUI-lista"><table class="tabela eq-tab"><thead><tr><th></th><th>Nome</th><th>Tipo</th><th>Destino</th>
+                <th>Grupo / pasta</th><th>Situação</th></tr></thead><tbody id="importarUI-linhas"></tbody></table></div>
+              <div class="importarUI-rodape"><small>Itens existentes conservam os valores preenchidos. A mesclagem aproveita até uma sessão selecionada por host.</small>
+                <button class="btn primario" id="importarUI-ok">Importar selecionados</button></div>
+            </div>
+          </div>
+          <form id="cofre-form" class="cofre-form oculto" autocomplete="off">
+            <b class="form-tit" id="cofre-form-tit">Nova credencial</b>
+            <input type="hidden" id="cf-id">
+            <input id="cf-nome" placeholder="Nome (ex.: Switch BB bancada)" aria-label="Nome" required>
+            <input id="cf-usuario" placeholder="Usuário (vazio se só pede senha)" aria-label="Usuário">
+            <span class="gs-campo"><input id="cf-senha" type="password" placeholder="Senha (vazio = manter)" aria-label="Senha" autocomplete="new-password"><button type="button" class="btn mini" data-gerar-senha="cf-senha" aria-label="Gerar senha para a credencial" aria-haspopup="dialog">🎲</button></span>
+            <input id="cf-alvo" placeholder="Vale para: COM8, 10.0.0.1, switch…" aria-label="Vale para">
+            <button type="submit" class="btn primario">Salvar</button><button type="button" class="btn" id="cf-limpar">Cancelar</button>
+          </form>
+        </div>
+        <div id="bib-lista" class="bib-lista"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="modal oculto" id="modal-fila">
+  <div class="janela">
+    <div class="jan-topo"><b>📤 Fila de envio para o WhatsApp</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo"><div class="fila-agora" id="fila-agora"></div>
+      <table class="tabela"><thead><tr><th>#</th><th>O quê</th><th>Situação</th><th></th></tr></thead><tbody id="fila-linhas"></tbody></table><div id="fila-pag"></div>
+      <p class="ajuda">Os envios vão um por vez, na ordem. Com o WhatsApp fechado a fila espera (fica salva mesmo se fechar o app).
+        Falhou? Tenta de novo 3 vezes no mesmo lugar; depois fica aqui para <b>Reenviar</b>.</p></div>
+  </div>
+</div>
+
+<!-- Evidência ampliada -->
+<div class="modal oculto" id="modal-lb">
+  <div class="janela larga">
+    <div class="jan-topo"><b id="lb-tit">Evidência</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo lb-corpo"><button class="lb-nav lb-ant" id="lb-ant" title="Evidência anterior (←)">‹</button><img id="lb-img" alt=""><button class="lb-nav lb-prox" id="lb-prox" title="Próxima evidência (→)">›</button></div>
+    <div class="jan-rodape"><small id="lb-arq" style="margin-right:auto;color:var(--suave)"></small><small id="lb-pos" style="color:var(--suave)"></small>
+      <button class="btn" id="lb-reenviar">↻ Reenviar no WhatsApp</button>
+      <button class="btn" id="lb-excluir" title="Excluir esta evidência (vai para a Lixeira; fica registrado no manifesto)">🗑 Excluir</button>
+      <button class="btn" id="lb-pasta">📂 Pasta</button><button class="btn primario" id="lb-abrir">Abrir imagem</button></div>
+  </div>
+</div>
+
+<!-- Player de gravação -->
+<div class="modal oculto" id="modal-player">
+  <div class="janela larga">
+    <div class="jan-topo"><b id="pl-tit">▶ Gravação</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo"><div id="pl-term"></div>
+      <div class="pl-ctrl"><button class="btn" id="pl-play">⏸</button>
+        <input type="range" id="pl-pos" min="0" max="1000" value="0"><span id="pl-tempo">0:00 / 0:00</span>
+        <select id="pl-pausa" title="Pausas da sessão"><option value="2" selected>⏩ Pular pausas</option><option value="0">⏱ Tempo real</option></select>
+        <select id="pl-vel"><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="10">10x</option></select></div>
+    </div>
+  </div>
+</div>
+
+<!-- Convite para a sessão ao vivo -->
+<div class="modal oculto" id="modal-convite">
+  <div class="janela">
+    <div class="jan-topo"><b>✉ Convidar para a sessão ao vivo · código <span class="codigo" id="cv-codigo"></span></b>
+      <button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo cv-corpo">
+      <div>
+        <label class="cv-l">Para quem (contato ou grupo do WhatsApp)
+          <input id="cv-para" list="cv-lista" autocomplete="off"><datalist id="cv-lista"></datalist></label>
+        <div class="cv-chips" id="cv-chips"></div>
+        <label class="cv-l">Link de download do DASSH Code <small>(fica salvo para os próximos convites)</small>
+          <input id="cv-link" placeholder="https://github.com/…/releases/latest  ·  link do OneDrive/Drive"></label>
+        <p class="ajuda">O convite pode ir para uma conversa diferente da que recebe as evidências. Quem recebe instala, clica em
+          <b>🔗 Entrar</b> e digita o código; você aprova a entrada e decide quem digita (verde = ativo, amarelo = observando).</p>
+      </div>
+      <div class="cv-prev"><div class="cv-bolha"><textarea id="cv-texto" spellcheck="false"></textarea></div>
+        <small>Prévia — pode editar antes de enviar. *negrito* e _itálico_ como no WhatsApp.</small></div>
+    </div>
+    <div class="jan-rodape"><button class="btn" id="cv-copiar">📋 Copiar texto</button>
+      <button class="btn primario" id="cv-enviar">✉ Enviar pelo WhatsApp</button></div>
+  </div>
+</div>
+
+<!-- Equipamentos salvos: agora é a seção 📚 Equipamentos da 🗂 Biblioteca (busca, filtros, ordenar, importar/exportar) -->
+
+<!-- Relatório PDF: visualizar e assinar dentro do app -->
+<div class="modal oculto" id="modal-pdf">
+  <div class="janela pdf-jan">
+    <div class="jan-topo"><b id="pdf-tit">📄 Relatório</b>
+      <span><button class="btn" id="pdf-fora" title="Abrir no leitor de PDF do Windows (Adobe, gov.br…)">↗ Abrir fora</button>
+      <button class="btn" id="pdf-pasta">📂 Pasta</button><button class="btn" id="pdf-wa">📤 Enviar no WhatsApp</button>
+      <button class="sug-x" data-fecha>✕</button></span></div>
+    <div class="pdf-corpo">
+      <iframe id="pdf-ver" title="Relatório"></iframe>
+      <div class="pdf-lado">
+        <h4>✍ Assinar e datar</h4>
+        <div id="pdf-quadros"></div>
+        <label>Quem assina <select id="pdf-papel"><option value="tecnico">Engenheiro de campo</option>
+          <option value="cliente">Engenheiro remoto (Zoom)</option></select></label>
+        <label>Nome completo <input id="pdf-nome" autocomplete="off" placeholder="Nome de quem assina"></label>
+        <label>Local <input id="pdf-local" autocomplete="off" placeholder="Cidade / unidade (opcional)"></label>
+        <div class="pdf-rub-tit">Rubrica <small>(opcional — desenhe com o mouse ou o dedo)</small>
+          <button class="btn mini" id="pdf-rub-limpar">limpar</button></div>
+        <canvas id="pdf-rub" width="560" height="180"></canvas>
+        <div class="pdf-data">Data e hora: <b id="pdf-agora"></b></div>
+        <button class="btn primario largo" id="pdf-assinar">✍ Assinar e datar</button>
+        <p class="ajuda">Assinatura eletrônica com certificado próprio do DASSH Code (criado para o seu nome; a chave fica
+          protegida pelo Windows). Qualquer alteração no PDF depois de assinado é detectada. Para assinatura
+          <b>gov.br</b> ou <b>ICP-Brasil</b>, use "Abrir fora" — o quadro do outro papel continua livre.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pedidos de entrada / controle (compartilhamento) -->
+<div class="pedidos" id="pedidos"></div>
+
+<!-- Vitrine de temas -->
+<div class="tema-pop oculto" id="tema-pop">
+  <div class="tp-tit">🎨 Tema desta aba <small>— cada aba tem o seu; muda só a tela, a evidência mantém o padrão aprovado</small></div>
+  <div class="tp-grade" id="tp-grade"></div>
+</div>
+
+<div class="menu-abas oculto" id="menu-abas"></div>
+<div class="popover oculto" id="popover"><div class="pop-tit" id="pop-tit"></div><div class="pop-corpo" id="pop-corpo"></div></div>
+<!-- 📨 Canais de envio (e-mail / Telegram) — a senha e o token vão para o cofre DPAPI e nunca voltam à tela -->
+<div class="modal oculto" id="modal-canais">
+  <div class="janela">
+    <div class="jan-topo"><b>📨 Canais de envio</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo canais-corpo">
+      <div class="canais-abas" id="canais-abas">
+        <button class="btn mini ativo" data-canal="email">📧 E-mail</button>
+        <button class="btn mini" data-canal="telegram">✈ Telegram</button>
+        <span class="canais-sit" id="canais-sit"></span>
+      </div>
+      <form class="form" id="cn-email" autocomplete="off" novalidate>
+        <div class="canais-2"><label>Servidor SMTP <input id="cn-em-servidor" placeholder="ex.: smtp.gmail.com" spellcheck="false"></label>
+          <label>Porta <input id="cn-em-porta" type="number" min="1" max="65535" placeholder="587"></label></div>
+        <label>Segurança <select id="cn-em-seguranca"><option value="starttls">STARTTLS (porta 587)</option>
+          <option value="ssl">SSL/TLS direto (porta 465)</option><option value="nenhuma">Nenhuma (só rede interna)</option></select></label>
+        <div class="canais-2"><label>Usuário <input id="cn-em-usuario" placeholder="ex.: tecnico@empresa.com" spellcheck="false"></label>
+          <label>Senha <input id="cn-em-senha" type="password" placeholder="•••••••• (vazio = manter)"></label></div>
+        <div class="canais-2"><label>Remetente <input id="cn-em-remetente" placeholder="vazio = o usuário" spellcheck="false"></label>
+          <label>Nome do remetente <input id="cn-em-nome" placeholder="ex.: DASSH · Suporte"></label></div>
+        <label>Destinatário padrão <input id="cn-em-padrao" placeholder="ex.: cliente@empresa.com, gestor@empresa.com" spellcheck="false"></label>
+        <p class="ajuda">Gmail/Outlook: use uma <b>senha de app</b>. O assunto leva o nº da evidência e o atendimento; o PNG/PDF vai anexo.</p>
+      </form>
+      <form class="form oculto" id="cn-telegram" autocomplete="off" novalidate>
+        <label>Token do bot <input id="cn-tg-token" type="password" placeholder="123456789:AA… (vazio = manter)" spellcheck="false"></label>
+        <label>chat_id padrão <span class="canais-linha"><input id="cn-tg-padrao" placeholder="ex.: 123456789 ou -1001234567890" spellcheck="false">
+          <button type="button" class="btn mini" id="cn-tg-descobrir" title="Lê as últimas mensagens recebidas pelo bot (getUpdates)">🔍 Descobrir</button></span></label>
+        <ul class="canais-chats" id="cn-tg-chats"></ul>
+        <label class="rot-opc"><input type="checkbox" id="cn-tg-arquivo"> Mandar evidências como <b>arquivo</b> (sem recompressão — o hash confere)</label>
+        <p class="ajuda">Crie o bot no <b>@BotFather</b>, mande uma mensagem para ele (ou adicione-o ao grupo) e clique em <b>Descobrir</b>.</p>
+      </form>
+      <div class="canais-teste"><label>Testar enviando para <input id="cn-alvo-teste" placeholder="vazio = só conecta / confere o login" spellcheck="false"></label></div>
+      <div class="canais-msg" id="canais-msg"></div>
+    </div>
+    <div class="jan-rodape"><button type="button" class="btn" id="cn-remover" title="Apaga a configuração e o segredo deste canal">Remover</button>
+      <button type="button" class="btn" id="cn-testar">🧪 Testar</button>
+      <button type="button" class="btn primario" id="cn-salvar">Salvar</button></div>
+  </div>
+</div>
+
+<dialog id="gs-dialog" aria-labelledby="gs-titulo">
+  <h2 id="gs-titulo">Gerador de senha</h2>
+  <div class="gs-opcoes">
+    <label id="gs-tamanho-l">Tamanho <input id="gs-tamanho" type="number" min="10" max="128" value="20" required></label>
+    <label id="gs-simbolos-l"><input id="gs-simbolos" type="checkbox" checked> Incluir símbolos</label>
+    <label><input id="gs-frase" type="checkbox"> Frase-senha (8 palavras compostas)</label>
+  </div>
+  <label for="gs-valor">Senha gerada</label>
+  <input id="gs-valor" type="password" readonly autocomplete="off" spellcheck="false">
+  <div class="gs-acoes">
+    <button type="button" id="gs-gerar" class="btn" autofocus>Gerar outra</button>
+    <button type="button" id="gs-mostrar" class="btn" aria-pressed="false">Mostrar</button>
+    <button type="button" id="gs-copiar" class="btn">Copiar</button>
+    <button type="button" id="gs-usar" class="btn primario">Usar no campo</button>
+  </div>
+  <form id="gs-cofre" class="oculto" autocomplete="off">
+    <label for="gs-nome">Nome da credencial</label>
+    <input id="gs-nome" required maxlength="120">
+    <button type="submit" class="btn">Guardar no Cofre</button>
+  </form>
+  <p id="gs-status" role="status"></p>
+  <button type="button" id="gs-fechar" class="btn">Fechar</button>
+</dialog>
+
+<!-- 👤 Tela de entrada da conta DASSH e proteção local -->
+<div id="conta-tela" class="oculto" role="dialog" aria-modal="true" aria-labelledby="ct-tit">
+  <div class="ct-caixa">
+    <div class="ct-marca"><img src="logo.svg" alt=""><div><b id="ct-tit">DASSH Code</b><small id="ct-sub">Entre na sua conta</small></div></div>
+    <div class="ct-abas" role="tablist" aria-label="Entrar ou criar conta"><button type="button" role="tab" data-ctm="entrar">Entrar</button><button type="button" role="tab" data-ctm="criar">Criar conta</button></div>
+    <div id="ct-sociais">
+      <div class="ct-oauth" id="ct-oauth"></div>
+      <div class="ct-ou"><span>ou com e-mail</span></div>
+    </div>
+    <form id="ct-form" autocomplete="on" novalidate>
+      <label><span id="ct-rot-usuario">E-mail</span> <input id="ct-usuario" name="username" autocomplete="username" spellcheck="false" maxlength="120" required inputmode="email"></label>
+      <label id="ct-l-senha"><span id="ct-rot-senha">Senha</span>
+        <span class="ct-senha-caixa gs-campo"><input id="ct-senha" name="password" type="password" autocomplete="current-password" maxlength="256" required><button type="button" class="ct-olho" id="ct-olho" title="Mostrar a senha" aria-label="Mostrar a senha">👁</button><button type="button" class="btn mini oculto" data-gerar-senha="ct-senha" aria-label="Gerar senha para a conta" aria-haspopup="dialog">🎲</button></span></label>
+      <label id="ct-l-senha2" class="oculto">Repita a senha <input id="ct-senha2" type="password" autocomplete="new-password" maxlength="256"></label>
+      <label id="ct-l-rec" class="oculto">Chave de recuperação <input id="ct-rec" spellcheck="false" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label>
+      <label id="ct-l-local" class="oculto"><span id="ct-rot-local">Senha da conta local deste computador</span> <input id="ct-senha-local" type="password" autocomplete="off" maxlength="256"></label>
+      <div class="ct-linha" id="ct-linha">
+        <label class="ct-lembrar"><input type="checkbox" id="ct-lembrar"> Lembrar de mim neste computador</label>
+        <a href="#" id="ct-esqueci">Esqueci a senha</a>
+      </div>
+      <div id="ct-msg" class="ct-msg" role="status" aria-live="polite"></div>
+      <button type="submit" class="btn primario" id="ct-ir">Entrar</button>
+    </form>
+    <div id="ct-rec-mostra" class="ct-rec oculto">
+      <p><b>Guarde sua chave de recuperação.</b> Ela é a ÚNICA forma de voltar a entrar na conta LOCAL se esquecer a senha.
+        Anote em papel ou num gerenciador de senhas — ela não será mostrada de novo.</p>
+      <code id="ct-rec-cod"></code>
+      <label class="rot-opc"><input type="checkbox" id="ct-rec-ok"> Guardei a chave em lugar seguro</label>
+      <button type="button" class="btn primario" id="ct-rec-seguir" disabled>Continuar</button>
+    </div>
+    <div class="ct-links"><a href="#" id="ct-voltar" class="oculto">← Voltar para Entrar</a></div>
+    <p class="ajuda" id="ct-ajuda"></p>
+  </div>
+</div>
+
+<!-- 👤 Conta: abrirConta() -->
+<div class="modal oculto" id="modal-conta">
+  <div class="janela conta-janela">
+    <div class="jan-topo"><b id="conta-tit">👤 Conta</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo">
+      <div class="conta-info" id="conta-info"></div>
+      <label class="conta-aparencia">Aparência <select data-aparencia><option value="automatico">Automático</option><option value="escuro" selected>Escuro</option><option value="claro">Claro</option></select></label>
+      <div class="conta-acoes" id="conta-acoes"><button class="btn" id="conta-bloquear" title="Tranca a tela; a sessão termina e é preciso a senha para voltar">🔒 Bloquear agora</button>
+        <button class="btn" id="conta-sair-todas" title="Encerra todas as sessões abertas (app e navegador)">Sair de todas as sessões</button></div>
+      <form class="form" id="conta-politica" autocomplete="off" novalidate>
+        <b>Sessão e inatividade</b>
+        <label>Bloquear a tela após <select id="cp-ociosa"><option value="15">15 min sem uso</option><option value="30">30 min sem uso</option><option value="60">1 hora sem uso</option><option value="240">4 horas sem uso</option><option value="0">Nunca</option></select></label>
+        <label>Encerrar a sessão de vez após <select id="cp-idade"><option value="12">12 horas</option><option value="168">7 dias</option><option value="720">30 dias</option><option value="0">Nunca</option></select></label>
+        <label id="cp-senha-bloco" class="oculto">Confirme a senha para desligar a expiração <input id="cp-senha" type="password" autocomplete="current-password"></label>
+        <p class="ajuda">Ao bloquear, as suas conexões continuam abertas e só a senha destranca. "Nunca" deixa o app sem trava neste computador: use só em máquina sua e com a tela do Windows protegida.</p>
+        <div style="display:flex;gap:8px;align-items:center"><button type="submit" class="btn primario">Salvar</button><span id="cp-msg" class="ajuda"></span></div>
+      </form>
+      <form class="form" id="conta-troca" autocomplete="off" novalidate>
+        <b>Trocar senha</b>
+        <label>Senha atual <input id="cs-atual" type="password" autocomplete="current-password"></label>
+        <label>Senha nova <span class="gs-campo"><input id="cs-nova" type="password" autocomplete="new-password"><button type="button" class="btn mini" data-gerar-senha="cs-nova" aria-label="Gerar senha nova" aria-haspopup="dialog">🎲</button></span></label>
+        <label>Repita a senha nova <input id="cs-nova2" type="password" autocomplete="new-password"></label>
+        <div style="display:flex;gap:8px;align-items:center"><button type="submit" class="btn primario">Trocar senha</button><span id="cs-msg" class="ajuda"></span></div>
+      </form>
+      <section class="cm" id="conta-metodos" aria-labelledby="cm-tit">
+        <h4 class="cel-tit" id="cm-tit">Métodos de login</h4>
+        <p class="ajuda" id="cm-ajuda">Uma conta só: vincule Google, GitHub e e-mail e, entrando por qualquer um deles, você cai no mesmo perfil e nos mesmos dados.</p>
+        <div id="cm-lista" class="armaz-lista cm-lista" role="list" aria-label="Métodos de login"></div>
+        <form class="form oculto" id="cm-reaut" autocomplete="off" novalidate>
+          <label>Confirme a sua senha para continuar <input id="cm-senha" type="password" autocomplete="current-password"></label>
+          <div style="display:flex;gap:8px;align-items:center"><button type="submit" class="btn primario">Continuar</button><button type="button" class="btn" id="cm-reaut-cancelar">Cancelar</button></div>
+        </form>
+        <div id="cm-msg" class="ajuda cm-msg" role="status" aria-live="polite"></div>
+      </section>
+      <section class="cm ti" id="conta-titular" aria-labelledby="ti-tit"></section>
+      <h4 class="cel-tit" id="conta-outra-tit">Entrar com outra conta</h4>
+      <div id="conta-oauth" class="conta-oauth"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ☁ Armazenamento conectado: abrirArmazenamento() -->
+<div class="modal oculto" id="modal-armaz">
+  <div class="janela armaz-janela">
+    <div class="jan-topo"><b>☁ Armazenamento <small id="armaz-sub" style="font-weight:400;color:var(--suave)"></small></b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-corpo">
+      <div id="armaz-atual" class="armaz-atual"></div>
+      <label class="rot-opc"><input type="checkbox" id="armaz-so-aba"> Só nesta aba (as outras abas continuam salvando onde estão)</label>
+      <section class="nuv" aria-labelledby="nuv-tit">
+        <h3 id="nuv-tit">Conectar minha nuvem (login)</h3>
+        <p class="ajuda" id="nuv-ajuda"></p>
+        <div id="nuv-lista" class="armaz-lista nuv-lista" role="list" aria-label="Nuvens"></div>
+        <div id="nuv-destino"></div>
+        <div id="nuv-msg" class="ajuda" role="status" aria-live="polite"></div>
+      </section>
+      <h3 style="font-size:14px;margin:6px 0">Pasta sincronizada (aplicativo instalado)</h3>
+      <div id="armaz-lista" class="armaz-lista"></div>
+      <p class="ajuda">Usa o aplicativo de sincronização que já está no computador: o DASSH salva os atendimentos e evidências na pasta
+        escolhida e o próprio Drive/OneDrive/Dropbox/iCloud envia para a nuvem. Nenhuma senha passa pelo DASSH.
+        Para conectar direto pelo login da conta (sem o aplicativo instalado), use o bloco acima.</p>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-serialize.js"></script>
+<script src="pwa-celular.js" defer></script>
+<script src="ilha.js"></script>
+<script src="ponte-agente.js"></script>
+<script src="app.js"></script>
+<script src="demo.js"></script>
+<script src="titular.js"></script>
+</body>
+</html>
