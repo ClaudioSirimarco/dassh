@@ -317,8 +317,31 @@ function diag(evento, detalhe = "") {   // trilha curta do que aconteceu no apar
 }
 addEventListener("error", (e) => diag("erro-js", `${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
 addEventListener("unhandledrejection", (e) => diag("promessa", e.reason?.message || String(e.reason)));
+// Modo nuvem (opcional, padrão desligado): canais e métricas vêm do Supabase; o cálculo roda aqui mesmo (Pyodide).
+// Ligar: abrir o app com ?nuvem=github ou ?nuvem=google; desligar: ?nuvem=off
+const NUVEM_MODULOS = "/estudio/app/dassh/";
+async function nuvemPreparar() {
+  const q = new URLSearchParams(location.search).get("nuvem");
+  if (q === "off") { localStorage.removeItem("dassh-modo-nuvem"); const d = await import(NUVEM_MODULOS + "nuvem-dados.js"); d.sair(); }
+  else if (q === "github" || q === "google") { localStorage.setItem("dassh-modo-nuvem", "1"); const d = await import(NUVEM_MODULOS + "nuvem-dados.js"); if (!(await d.logado())) return d.entrar(q); }
+  if (localStorage.getItem("dassh-modo-nuvem") === "1") { const d = await import(NUVEM_MODULOS + "nuvem-dados.js"); await d.voltaDoLogin(); }
+}
+async function apiNuvem(caminho) {
+  const d = await import(NUVEM_MODULOS + "nuvem-dados.js");
+  if (caminho === "/api/canais") return d.canais();
+  const m = caminho.match(/^\/api\/metricas\/([^/?]+)$/);
+  if (m) {
+    const a = await import(NUVEM_MODULOS + "nuvem-analise.js");
+    const cid = decodeURIComponent(m[1]);
+    return a.analisar(await a.lerMetricas(d.lerTabela, cid), await d.canais(), cid);
+  }
+  return undefined;
+}
 async function api(caminho, opcoes = {}) {
   const leitura = (opcoes.metodo || "GET") === "GET" && !opcoes.bruto;
+  if (leitura && localStorage.getItem("dassh-modo-nuvem") === "1" && (caminho === "/api/canais" || caminho.startsWith("/api/metricas/"))) {
+    try { const v = await apiNuvem(caminho); if (v !== undefined) return v; } catch (e) { if (e.status === 401) throw new ErroApi("entre na nuvem: abra o app com ?nuvem=github", 401); throw e; }
+  }
   try {
     const v = await apiRede(caminho, opcoes);
     if (leitura) { offline.guardar(caminho, v); if (offline.ativo && caminho === "/api/eu") offline.marcar(false); }
@@ -3027,6 +3050,7 @@ async function iniciar() {
     else if (fixada !== DIRETORIO.pub) { await telaChaveTrocada(DIRETORIO.pub); return; }
   }
   await parearPeloLink();
+  try { await nuvemPreparar(); } catch (e) { console.warn("modo nuvem:", e.message); }
   await voltaDoSocial();
   if (WEB && !estado.eu) app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div><p>Conectando ao seu Estúdio…</p><div class="barra-prog indef"><i></i></div></div></div>`;
   try { estado.eu = await api("/api/eu"); }

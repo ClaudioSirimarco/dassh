@@ -1,0 +1,72 @@
+# Regras públicas do YouTube usadas pelo Estúdio nas análises de monetização e crescimento.
+# O agente ANALISTA (semanal) confere fontes públicas e grava uma cópia atualizada em estudio/dados/regras_youtube.yaml
+# (que tem prioridade sobre este arquivo). Tudo aqui é referência pública, não promessa.
+verificado_em: "2026-10-28"
+fontes:
+  - "https://vidiq.com/blog/post/monetize-youtube-guide/ (revisado em 14/08/2026)"
+  - "https://nofilmschool.com/youtube-partner-program-changes (mudanças de 01/02/2027)"
+  - "https://ppc.land/youtube-clarifies-inauthentic-content-policy-changes/ (política de conteúdo inautêntico, 15/07/2025)"
+
+ypp:
+  - id: entrada
+    nome: "YPP nível de entrada (fan funding)"
+    libera: [Membros do canal, Super Thanks, Super Chat, Super Stickers, YouTube Shopping]
+    requisitos: {inscritos: 500, uploads_publicos_90d: 3, horas_12m: 3000, shorts_views_90d: 3000000}
+    observacao: "Disponibilidade varia por país; confira em Studio > Ganhar dinheiro."
+  - id: completo
+    nome: "YPP completo (anúncios + YouTube Premium)"
+    libera: [Receita de anúncios, Receita do YouTube Premium]
+    requisitos: {inscritos: 1000, horas_12m: 4000, shorts_views_90d: 10000000}
+    valido_ate: "2027-01-31"
+  - id: completo_2027
+    nome: "YPP completo a partir de 01/02/2027"
+    libera: [Receita de anúncios, Receita do YouTube Premium]
+    requisitos: {inscritos: 1000, horas_12m: 8000, shorts_views_90d: 20000000}
+    valido_desde: "2027-02-01"
+    observacao: "Anunciado para novos canais; quem já está no YPP mantém o status."
+
+requisitos_gerais:
+  - "Sem advertência ativa das Diretrizes da Comunidade"
+  - "Seguir as políticas de monetização (inclui conteúdo inautêntico / repetitivo)"
+  - "Verificação em duas etapas na conta Google"
+  - "Conta do AdSense vinculada"
+  - "Morar em país onde o YPP está disponível"
+
+riscos_politica:
+  - titulo: "Conteúdo inautêntico (antes 'repetitivo')"
+    texto: "Vídeos produzidos em massa com variação mínima podem perder a monetização do canal inteiro. Os revisores olham temas principais, vídeos mais vistos e recentes, metadados e descrições."
+    acao: "Variar cenas, músicas, temas e títulos; manter curadoria humana (aprovação no Estúdio) e valor próprio em cada vídeo."
+  - titulo: "Música e assets de terceiros"
+    texto: "Content ID pode reivindicar faixas de bibliotecas gratuitas; reivindicação manda a receita para o dono da faixa."
+    acao: "Guardar licença de cada asset no catálogo; contestar com a licença; preferir a Biblioteca de Áudio do YouTube."
+  - titulo: "Mídia sintética realista"
+    texto: "Conteúdo alterado ou sintético realista precisa ser declarado no envio."
+    acao: "O canal zen usa música de biblioteca e frequência por síntese simples (não realista); declarar se um dia usar IA realista."
+
+# Faixas de RPM (receita por mil views para o criador) — referência pública aproximada por nicho, em US$.
+# Use só como ordem de grandeza: varia por país do público, época do ano e duração dos vídeos.
+rpm_usd:
+  natureza_relaxante: {min: 0.4, max: 1.8}
+  musica_relaxante: {min: 0.5, max: 2.2}
+  padrao: {min: 0.5, max: 2.0}
+cambio_brl_usd: 5.4
+
+outros_caminhos:
+  - nome: "Afiliados (Amazon, fones, travesseiros, difusores)"
+    quando: "Desde já (links na descrição; o YouTube Shopping exige o nível de entrada)."
+  - nome: "Patrocínios e publis (apps de meditação, sono, bem-estar)"
+    quando: "Costuma aparecer a partir de alguns milhares de inscritos com público fiel."
+  - nome: "Membros / Super Thanks"
+    quando: "Nível de entrada do YPP."
+  - nome: "Licenciar ambientes próprios (filmagem própria) para spas, clínicas e lojas"
+    quando: "Só com conteúdo 100% próprio (ex.: canal Rio com filmagem do Claudio)."
+  - nome: "Streaming de áudio (Spotify etc.)"
+    quando: "Só com áudio próprio ou licenciado para isso; faixas de bibliotecas gratuitas normalmente NÃO podem ser redistribuídas."
+  - nome: "Shorts/cortes para atrair público aos vídeos longos"
+    quando: "Desde já (a Central/Estúdio gera cortes 9:16)."
+
+boas_praticas:
+  - "Publicar com regularidade (3x por semana) e no mesmo horário ajuda o público a voltar."
+  - "Vídeos longos (2–3 h+) somam muitas horas assistidas por view: é o caminho mais rápido para as horas do YPP."
+  - "Playlists por tema (dormir, ansiedade, estudar) aumentam sessões longas."
+  - "Thumb e título claros sobre o benefício (ex.: DORMIR) tendem a ter mais cliques que o nome do lugar."
