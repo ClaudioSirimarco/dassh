@@ -378,10 +378,11 @@
   function pintarLista() {
     const fund = document.body.classList.contains('fundador');
     const l = filtrar(), vis = l.slice(0, limite);
-    $('#lista').innerHTML = l.length ? `<table><thead><tr><th>Empresa e vaga</th><th>Situação</th><th class="so-largo">Etapa</th><th class="so-largo">Enviada</th>${fund ? '<th class="so-largo">Pretensão</th>' : ''}</tr></thead><tbody>
-      ${vis.map(c => `<tr class="linha" data-link="${esc(linkSeguro(c.link))}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}${fund ? ` · ${esc(c.id)}` : ''}</div><div class="faint so-estreito">${esc(String(c.etapa || c.motivo || '').slice(0, 80))}</div></td>
+    const inscricao = c => String(c.data_hora_inscricao || "").trim() || (c.enviada ? "Data não confirmada" : "Não enviada");
+    $('#lista').innerHTML = l.length ? `<table><thead><tr><th>Empresa e vaga</th><th>Situação</th><th class="so-largo">Etapa</th><th class="so-largo">Data da inscrição</th>${fund ? '<th class="so-largo">Pretensão</th>' : ''}</tr></thead><tbody>
+      ${vis.map(c => `<tr class="linha" data-link="${esc(linkSeguro(c.link))}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}${fund ? ` · ${esc(c.id)}` : ''}</div><div class="faint mono so-estreito">Inscrição: ${esc(inscricao(c))}</div><div class="faint so-estreito">${esc(String(c.etapa || c.motivo || '').slice(0, 80))}</div></td>
         <td><span class="tag ${esc(c.estagio)}">${esc(c.rotulo)}</span></td><td class="so-largo faint">${esc(String(c.etapa || c.motivo || '').slice(0, 90))}</td>
-        <td class="so-largo faint mono">${esc((c.data || '').split('-').reverse().slice(0, 2).join('/'))}</td>${fund ? `<td class="so-largo faint">${esc(c.pretensao)}</td>` : ''}</tr>`).join('')}
+        <td class="so-largo faint mono">${esc(inscricao(c))}</td>${fund ? `<td class="so-largo faint">${esc(c.pretensao)}</td>` : ''}</tr>`).join('')}
       </tbody></table>${l.length > limite ? `<button class="btn mais" id="mais">Mostrar mais (${l.length - limite})</button>` : ''}`
       : '<div class="vazio">Nada com esse filtro.</div>';
     raiz.querySelectorAll('tr.linha').forEach(tr => {
