@@ -109,7 +109,7 @@ window.TalentOps = (function createTalentOps(){
     if(!state.at){root.append(node('div','Entre com sua conta DASSH para consultar os dados atuais da nuvem. O acesso lembrado por chave abre somente o retrato anterior.','vazio'));return;}
     root.append(node('p','Radar e eventos consultados em '+dt(state.at)+' (Brasília). O diário de candidaturas se atualiza automaticamente na tela inicial.','faint small'));
     for(const err of state.errors)root.append(node('p',err,'erro'));
-    if(state.partial||(rows&&rows.length>=1000))root.append(node('p','Limite de leitura atingido: os números desta consulta podem ser parciais.','faint small'));
+    if(state.partial)root.append(node('p','Limite de leitura atingido: os números desta consulta podem ser parciais.','faint small'));
     if(!rows)root.append(node('p','Diário não consultado: não é possível cruzar anúncios e candidaturas.','faint small'));
     const idx=indexRows(rows||[]),allLots=state.events?lots(state.events,idx):null,review=(rows||[]).filter(reason),dis=(rows||[]).filter(isDiscarded);
     const stats=node('div',null,'ops-kpis');

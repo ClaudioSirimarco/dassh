@@ -104,7 +104,7 @@
     if(!hist)rows.sort((a,b)=>(Date.parse(b.data_inscricao||b.updated_at)||0)-(Date.parse(a.data_inscricao||a.updated_at)||0));
     const size=5,pages=Math.max(1,Math.ceil(rows.length/size));
     mobilePage=Math.min(Math.max(0,mobilePage),pages-1);
-    const info=hist?'Histórico de '+dataCurta(publicado):(cloudError||'Diário em nuvem')+(source.length>=1000?' · consulta parcial':'');
+    const info=hist?'Histórico de '+dataCurta(publicado):(cloudError||'Diário em nuvem');
     total.textContent=info+' · '+rows.length+(rows.length===1?' registro':' registros');
     host.innerHTML=rows.slice(mobilePage*size,(mobilePage+1)*size).map(cartaoApp).join('')||'<div class="vazio">Nenhum registro neste filtro.</div>';
     pager.replaceChildren();
@@ -189,7 +189,7 @@
     github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>',
   };
   const TRADUZ = [['invalid login', 'E-mail ou senha incorretos.'], ['email not confirmed', 'Confirme o e-mail antes de entrar.'], ['rate limit', 'Muitas tentativas. Aguarde um pouco.'], ['user not found', 'Conta não encontrada.']];
-  async function nuvem(metodo, caminho, corpo, token, extra = {}) {
+  async function nuvem(metodo, caminho, corpo, token, extra = {}, onHeaders) {
     let r;
     try {
       r = await fetch(NUVEM + caminho, { method: metodo, cache: 'no-store', body: corpo === undefined ? undefined : JSON.stringify(corpo),
@@ -200,6 +200,7 @@
       const m = String((d && (d.error_description || d.msg || d.message || d.error)) || '').toLowerCase();
       const e = new Error((TRADUZ.find(([k]) => m.includes(k)) || [, 'O servidor de contas recusou (' + r.status + ').'])[1]); e.status = r.status; throw e;
     }
+    if(onHeaders)onHeaders(r.headers);
     return d;
   }
   const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -228,9 +229,29 @@
     if(cloudOwner!==s){cloudRows=null;cloudAt='';cloudError='';cloudOwner=s;}
     let ok=false;
     try {
-      const rows=await nuvem('GET','/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,id_vaga,id_candidatura,id_talent,status,data_inscricao,data_verificacao,evidencia_tipo,evidencia_url,dados,updated_at&order=source_key.asc&limit=1000',undefined,s.access_token);
-      if(contaSessao!==s)return false;
-      if(!Array.isArray(rows))throw Error('Resposta inválida');
+      // Uma única leitura paginada alimenta lista e contadores da conta autenticada.
+      // Só trocar a consulta anterior se todas as páginas chegaram completas.
+      const path='/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,id_vaga,id_candidatura,id_talent,status,data_inscricao,data_verificacao,evidencia_tipo,evidencia_url,dados,updated_at&order=source_key.asc';
+      const rows=[],keys=new Set(),size=500;
+      let expected=null;
+      for(;;){
+        const part=await nuvem('GET',path+'&limit='+size+'&offset='+rows.length,undefined,s.access_token,
+          {Prefer:'count=exact'},headers=>{
+            const match=/\/(\d+)$/.exec(headers.get('Content-Range')||'');
+            if(!match)return;
+            const count=Number(match[1]);
+            if(expected!==null&&expected!==count)throw Error('Diário mudou durante a leitura');
+            expected=count;
+          });
+        if(contaSessao!==s)return false;
+        if(!Array.isArray(part))throw Error('Resposta inválida');
+        for(const row of part){
+          if(!row.source_key||keys.has(row.source_key))throw Error('Registro inválido ou repetido');
+          keys.add(row.source_key);rows.push(row);
+        }
+        if(expected===null?part.length<size:rows.length===expected)break;
+        if(!part.length||(expected!==null&&rows.length>expected))throw Error('Consulta incompleta');
+      }
       if(JSON.stringify(rows)!==JSON.stringify(cloudRows))opsNeedsPaint=true;
       cloudRows=rows;cloudAt=new Date().toISOString();cloudError='';ok=true;
     }catch(_){if(contaSessao!==s)return false;cloudError='Falha na atualização. Última consulta mantida, se disponível.';}
@@ -241,26 +262,23 @@
   const horaBrasilia=v=>{if(!v)return 'Data não confirmada';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v).split('-').reverse().join('/');const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):String(v);};
   function enviosNuvem(rows){return (rows||[]).filter(r=>window.TalentOps.isSent(r)).sort((a,b)=>(Date.parse(b.data_inscricao)||0)-(Date.parse(a.data_inscricao)||0));}
   function resumoVivo(){
-    // O resumo histórico e o diário têm registros em comum. Não somar os envios.
-    const m=metricasVagas(dados.candidaturas||[]);
-    const informado=dados.resumo?.sent;
-    const total=/^\d+$/.test(String(informado))?Number(informado):m.enviada;
+    // Cada inscrição confirmada conta uma vez, mesmo quando já foi encerrada.
+    // Um evento, uma data de atualização ou uma vaga no radar não comprovam envio.
+    const sent=cloudRows?.filter(window.TalentOps.isSent);
     const hoje=diaBrasilia(new Date());
-    const sent=enviosNuvem(cloudRows);
-    const dia=cloudRows?sent.filter(r=>diaBrasilia(r.data_inscricao)===hoje).length:'—';
-    const semData=sent.filter(r=>!diaBrasilia(r.data_inscricao)).length;
-    const nota=cloudRows?'Diário consultado às '+horaBrasilia(cloudAt).split(' ').pop()+' (Brasília).':
-      'Entre com sua conta para consultar as inscrições de hoje.';
-    const alerta=total!==m.enviada?'O histórico detalhado contém '+m.enviada+' envios. A diferença está em conferência.':'';
-    return '<div class="kpis">'+
-      '<div class="kpi top"><b>'+total+'</b><span>Total de inscrições</span><small>Histórico de '+esc(dataCurta(publicado)||'data não informada')+'</small></div>'+
-      '<div class="kpi"><b>'+dia+'</b><span>Inscrições de hoje</span><small>Diário em nuvem</small></div></div>'+
-      '<p class="faint small">'+esc(cloudError||nota)+' O total pode ainda não incluir os envios de hoje.</p>'+
-      (alerta?'<p class="small">'+esc(alerta)+'</p>':'')+
-      (cloudRows&&cloudRows.length>=1000?'<p class="small">Consulta parcial do diário.</p>':'')+
-      (cloudRows?'<details class="faint small"><summary>Como são contadas as inscrições?</summary>'+
-        '<p>O total vem do histórico do portal. Hoje considera os envios confirmados com data de hoje em Brasília. As duas bases podem conter as mesmas inscrições.</p>'+
-        '<p>O diário tem '+sent.length+' envios confirmados, dos quais '+semData+' sem data confirmada.</p></details>':'');
+    const dia=sent?.filter(r=>diaBrasilia(r.data_inscricao)===hoje).length;
+    const semData=sent?.filter(r=>!diaBrasilia(r.data_inscricao)).length;
+    const cards='<div class="kpis">'+
+      '<div class="kpi top"><b>'+(sent?.length??'—')+'</b><span>Envios no diário</span><small>Todos os confirmados</small></div>'+
+      '<div class="kpi"><b>'+(dia??'—')+'</b><span>Inscrições de hoje</span><small>Horário de Brasília</small></div></div>';
+    if(!cloudRows)return cards+'<p class="faint small">'+esc(cloudError||'Entre com sua conta para consultar o diário.')+'</p>';
+    return cards+
+      '<p class="small">'+cloudRows.length+' registros no diário · '+(cloudRows.length-sent.length)+' sem envio confirmado</p>'+
+      (cloudError?'<p role="status" class="small">'+esc(cloudError)+'</p>':'')+
+      '<p class="faint small">Última consulta em '+esc(horaBrasilia(cloudAt))+' (Brasília).</p>'+
+      '<details class="faint small"><summary>Como são contadas as inscrições?</summary>'+
+      '<p>Cada registro com envio confirmado conta uma vez, inclusive processos encerrados. O histórico anterior fica separado porque pode repetir inscrições do diário.</p>'+
+      '<p>Hoje considera a data da inscrição. Envios sem data confirmada entram apenas no total do diário ('+semData+').</p></details>';
   }
   function listaViva(){
     if(!cloudRows)return '<p class="faint">Diário em nuvem não consultado.</p>';
@@ -284,7 +302,7 @@
   function painelCloud() {
     if (!cloudRows) return '<p class="faint">'+esc(cloudError || 'Entre novamente com sua conta DASSH para consultar o histórico na nuvem. O acesso por chave mantém apenas o retrato antigo.')+'</p>';
     const sent = cloudRows.filter(window.TalentOps.isSent).length;
-    return '<p><b>'+cloudRows.length+'</b> registros importados · <b>'+sent+'</b> envios registrados no diário · '+cloudRows.filter(x=>x.id_talent).length+' com ID Talent.</p><p class="faint small">Consulta '+esc(dataCurta(cloudAt))+'. Base em conciliação: não somar ao total acima. '+(cloudRows.length===1000?'Limite de consulta atingido; total parcial.':'')+'</p><details><summary>Consultar registros importados</summary><div class="proc">'+cloudRows.map(x=>'<div class="pr"><div><b>'+esc(x.empresa)+'</b><div class="faint">'+esc(x.vaga)+' · '+esc(x.id_talent || x.plataforma)+'</div><div class="faint">'+esc(x.status)+' · Inscrição: '+esc(x.data_inscricao || 'não confirmada')+'</div><div class="faint">'+esc(x.dados?.observacao || '')+'</div></div></div>').join('')+'</div></details>';
+    return '<p><b>'+cloudRows.length+'</b> registros no diário · <b>'+sent+'</b> envios registrados no diário · '+cloudRows.filter(x=>x.id_talent).length+' com ID Talent.</p><p class="faint small">Consulta '+esc(dataCurta(cloudAt))+'. Base em conciliação: não somar ao total acima. '+'</p><details><summary>Consultar registros do diário</summary><div class="proc">'+cloudRows.map(x=>'<div class="pr"><div><b>'+esc(x.empresa)+'</b><div class="faint">'+esc(x.vaga)+' · '+esc(x.id_talent || x.plataforma)+'</div><div class="faint">'+esc(x.status)+' · Inscrição: '+esc(x.data_inscricao || 'não confirmada')+'</div><div class="faint">'+esc(x.dados?.observacao || '')+'</div></div></div>').join('')+'</div></details>';
   }
   const MATCH_INTENT = 'dassh-talent:match-intent';
   let contaSessao=null, matchVisivel=false, perfilVisivel=false, cloudLoading=false, abasObserver=null;
