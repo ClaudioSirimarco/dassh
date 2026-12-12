@@ -13,22 +13,21 @@ function parse(features){
 }
 function attach(input,p){
  let selection=Number.isFinite(p?.origem_lat)&&Number.isFinite(p?.origem_lon)&&p?.origem_geo_id?{label:input.value,lat:p.origem_lat,lon:p.origem_lon,id:p.origem_geo_id}:null;
- let timer=null,controller=null,serial=0,lastAt=0,enabled=false;
+ let timer=null,controller=null,serial=0,lastAt=0;
  input.autocomplete='off';input.placeholder='Ex.: Barra da Tijuca, Rio de Janeiro';
  const box=document.createElement('div');box.className='tg-box';
- const note=document.createElement('p');note.className='faint small';note.textContent='Busque apenas bairro ou cidade. A pesquisa usa Photon/OpenStreetMap e envia o texto digitado ao provedor; não informe endereço residencial completo.';
- const consent=document.createElement('button');consent.type='button';consent.className='btn peq';consent.textContent='Ativar sugestões do mapa';
+ const note=document.createElement('p');note.className='faint small';note.textContent='Bairro ou cidade, sem endereço completo. Sugestões externas do mapa.';
  const status=document.createElement('div');status.className='faint small';status.setAttribute('role','status');
  const list=document.createElement('div');list.className='tg-list';list.setAttribute('aria-label','Sugestões de localização');
- const source=document.createElement('a');source.href='https://www.openstreetmap.org/copyright';source.target='_blank';source.rel='noopener noreferrer';source.className='faint small';source.textContent='Dados © OpenStreetMap contributors · Photon';
- box.append(note,consent,status,list,source);input.closest('label').after(box);
- const refresh=()=>{status.textContent=selection?'Localização confirmada no mapa: '+selection.label:'Escolha uma sugestão para confirmar o ponto de referência.';};
+ const source=document.createElement('a');source.href='https://www.openstreetmap.org/copyright';source.target='_blank';source.rel='noopener noreferrer';source.className='faint small';source.textContent='Mapa: Photon · © OpenStreetMap';
+ box.append(status,list,note,source);input.closest('label').after(box);
+ const refresh=()=>{status.textContent=selection?'✓ Localização confirmada':'';};
  refresh();
  async function search(){
   const q=input.value.trim(),seq=++serial;
   if(controller)controller.abort();
   list.replaceChildren();
-  if(!enabled||q.length<3||q.length>100||/\d{2,}/.test(q))return;
+  if(q.length<3||q.length>100||/\d/.test(q)||/\b(rua|avenida|travessa|alameda|apto|apartamento|cep)\b/i.test(q))return;
   const wait=Math.max(0,1300-(Date.now()-lastAt));if(wait){timer=setTimeout(search,wait);return;}
   controller=new AbortController();lastAt=Date.now();status.textContent='Buscando localidades…';
   try{
@@ -46,8 +45,8 @@ function attach(input,p){
   }catch(e){if(seq===serial&&e.name!=='AbortError')status.textContent='Mapa indisponível no momento. Tente novamente ou mantenha o raio desativado.';}
  }
  function schedule(){clearTimeout(timer);timer=setTimeout(search,850);}
- consent.onclick=()=>{enabled=true;consent.hidden=true;schedule();};
- input.addEventListener('input',()=>{selection=null;serial++;if(controller)controller.abort();clearTimeout(timer);list.replaceChildren();refresh();if(enabled)schedule();});
+ input.addEventListener('input',()=>{selection=null;serial++;if(controller)controller.abort();clearTimeout(timer);list.replaceChildren();refresh();schedule();});
+ input.addEventListener('focus',()=>{if(!selection&&input.value.trim().length>=3)schedule();});
  return {get:()=>selection&&input.value===selection.label?selection:null};
 }
 return {attach,parse};

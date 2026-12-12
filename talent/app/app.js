@@ -144,7 +144,7 @@
   function sessaoValida(s=contaSessao){return !!s?.access_token && Date.now()<s.expira;}
   function finalizarSessaoConta(s) {
     const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
-    contaSessao={access_token:s.access_token,expira};
+    contaSessao={access_token:s.access_token,expira,user_id:s.user?.id};
     sessionStorage.removeItem(MATCH_INTENT);
     matchVisivel=false;perfilVisivel=false;
     history.replaceState(null,'',location.pathname+location.search);
