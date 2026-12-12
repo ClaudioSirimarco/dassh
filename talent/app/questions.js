@@ -19,6 +19,7 @@ window.TalentQuestions=(()=>{
    if(!valid())return;
    const open=latestOpen.size,badge=document.querySelector('[data-s="fazer"] .tq-badge');
    if(badge){badge.textContent=open||'';badge.hidden=!open;}
+   const home=document.getElementById('app-pending-count');if(home)home.textContent=String(open);
    if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
    try{if(typeof navigator.setAppBadge==='function')await navigator.setAppBadge(open);}catch(_){}
   }
@@ -43,7 +44,8 @@ window.TalentQuestions=(()=>{
     }
     const sig=JSON.stringify([questions,answers]);if(!force&&sig===signature)return;
     if(dirty&&!force)return;signature=sig;list.replaceChildren();dirty=false;
-    for(const {r,p} of questions){
+    const mobile=document.body.classList.contains('mobile-product');const ordered=mobile?[...questions].sort((a,b)=>Number(latest.has(key(a.r.source_key,a.p.pergunta_id)))-Number(latest.has(key(b.r.source_key,b.p.pergunta_id)))):questions;
+    for(const {r,p} of ordered){
      const card=n('article',null,'tq-card'),answer=latest.get(key(r.source_key,p.pergunta_id));
      card.append(n('b',r.empresa),n('p',r.vaga,'small'),n('p',p.prazo?'Prazo informado: '+p.prazo:'Prazo não informado','faint small'));
      if(p.link&&/^https:\/\//i.test(p.link)){const a=n('a','Ver anúncio','small');a.href=p.link;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
@@ -78,6 +80,7 @@ window.TalentQuestions=(()=>{
      card.append(save,status);list.append(card);
     }
     if(!questions.length)list.append(n('p','Nenhuma pergunta pendente.','faint'));
+    if(mobile&&ordered.length>2){const cards=[...list.children],pager=n('div',null,'app-pager'),prev=n('button','Anterior','btn peq'),next=n('button','Próxima','btn peq'),label=n('span');prev.type=next.type='button';let page=0;const pages=Math.ceil(cards.length/2);function show(){cards.forEach((c,i)=>c.hidden=Math.floor(i/2)!==page);prev.disabled=page===0;next.disabled=page===pages-1;label.textContent='Página '+(page+1)+' de '+pages;}prev.onclick=()=>{page--;show();};next.onclick=()=>{page++;show();};pager.append(prev,label,next);list.append(pager);show();}
    }catch(e){if(valid())summary.textContent='Não foi possível carregar as perguntas.';}finally{loading=false;}
   }
   refresh.onclick=()=>{if(dirty&&!confirm('Atualizar a lista? Alterações ainda não salvas podem ser perdidas.'))return;dirty=false;load(true);};

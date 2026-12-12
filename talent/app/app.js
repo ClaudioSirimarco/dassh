@@ -17,6 +17,42 @@
   const raiz = $('#raiz');
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // A escolha explícita prevalece; a preferência só guarda o layout, nunca dados pessoais.
+  function modoInicial(){const v=new URLSearchParams(location.search).get('view');if(v==='app'||v==='portal')return v;if(instalado())return 'app';try{const x=sessionStorage.getItem('talent:view');if(x==='app'||x==='portal')return x;}catch(_){}return matchMedia('(max-width:760px)').matches?'app':'portal';}
+  let visualMode=modoInicial(),mobilePage=0,mobileQuery='',mobileFilter='enviadas';
+  const modoApp=()=>visualMode==='app';
+  function salvarModo(){try{sessionStorage.setItem('talent:view',visualMode);}catch(_){}}
+  salvarModo();
+  function mudarModo(){
+    visualMode=modoApp()?'portal':'app';salvarModo();
+    const url=new URL(location.href);url.searchParams.set('view',visualMode);url.hash='#inicio';history.replaceState(null,'',url);
+    if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();
+    montar();if(modoApp())aplicarTelaApp('#inicio');else scrollTo(0,0);
+  }
+  function telaApp(hash){return ({'#fazer':'fazer','#cands':'cands','#operacao':'cands','#ativ-sec':'cands','#match':'match','#perfil':'perfil'})[hash]||'inicio';}
+  function aplicarTelaApp(hash,reset=true){
+    if(!modoApp())return;
+    const page=telaApp(hash);document.body.dataset.appPage=page;
+    raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+    if(reset){const main=$('#conteudo');if(main)main.scrollTop=0;}
+  }
+  function irApp(hash){if(location.hash!==hash)history.pushState(null,'',location.pathname+location.search+hash);navegarHash();}
+  function pintarCandidaturasApp(){
+    const host=$('#app-cands-list'),pager=$('#app-cands-pager'),total=$('#app-cands-count');if(!host||!pager||!total)return;
+    if(!cloudRows){host.innerHTML='<p class="faint">Entre com sua conta para consultar candidaturas atuais.</p>';total.textContent='';pager.replaceChildren();return;}
+    const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const q=normalize(mobileQuery);
+    const rows=cloudRows.filter(r=>(mobileFilter==='todas'||(mobileFilter==='enviadas'?window.TalentOps.isSent(r):!window.TalentOps.isSent(r)&&!window.TalentOps.isDiscarded(r)))&&(!q||normalize([r.empresa,r.vaga,r.id_vaga,r.id_candidatura].join(' ')).includes(q))).sort((a,b)=>(Date.parse(b.data_inscricao||b.updated_at)||0)-(Date.parse(a.data_inscricao||a.updated_at)||0));
+    const size=5,pages=Math.max(1,Math.ceil(rows.length/size));mobilePage=Math.min(Math.max(0,mobilePage),pages-1);
+    total.textContent=rows.length+' registros'+(cloudRows.length>=1000?' · consulta parcial':'');
+    host.innerHTML=rows.slice(mobilePage*size,(mobilePage+1)*size).map(r=>{
+      const sent=window.TalentOps.isSent(r),discarded=window.TalentOps.isDiscarded(r),a=r.dados?.acompanhamento_atual,url=linkSeguro(a?.evidencia_url||r.evidencia_url);
+      const label=sent?(a?.estado==='aguardando_rh'?'Aguardando RH':'Enviada'):discarded?'Descartada / indisponível':'Sem envio confirmado';
+      return '<article class="mobile-job"><div class="mobile-job-top"><b>'+esc(r.empresa)+'</b><span class="tag '+(sent?'avancou':discarded?'encerrada':'analise')+'">'+esc(label)+'</span></div><h3>'+esc(r.vaga)+'</h3><p class="faint small">'+esc(sent?horaBrasilia(r.data_inscricao):'Atualização: '+horaBrasilia(r.updated_at))+(r.id_candidatura?' · '+esc(r.id_candidatura):'')+'</p>'+(url?'<a class="btn peq" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(sent?'Ver processo':'Ver vaga')+'</a>':'')+'</article>';
+    }).join('')||'<div class="vazio">Nenhum registro neste filtro.</div>';
+    pager.innerHTML='<button class="btn peq" type="button" '+(mobilePage===0?'disabled':'')+'>Anterior</button><span>Página '+(mobilePage+1)+' de '+pages+'</span><button class="btn peq" type="button" '+(mobilePage>=pages-1?'disabled':'')+'>Próxima</button>';
+    const buttons=pager.querySelectorAll('button');buttons[0].onclick=()=>{mobilePage--;pintarCandidaturasApp();};buttons[1].onclick=()=>{mobilePage++;pintarCandidaturasApp();};
+  }
   let env = null, dados = null, publicado = null, chave = null, filtro = 'todas', busca = '', limite = 40;
 
   // ---------- batida do coração: todas as animações contínuas na mesma fase ----------
@@ -150,7 +186,7 @@
   function listaViva(){
     if(!cloudRows)return '<p class="faint">Diário em nuvem não consultado.</p>';
     const sent=enviosNuvem(cloudRows);
-    return '<div class="proc">'+(sent.slice(0,8).map(r=>{const url=linkSeguro(r.evidencia_url);return '<div class="pr"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag avancou">Envio registrado</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Comprovante</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhum envio registrado nesta consulta.</p>')+'</div>';
+    return '<div class="proc">'+(sent.slice(0,modoApp()?3:8).map(r=>{const url=linkSeguro(r.evidencia_url);return '<div class="pr"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag avancou">Envio registrado</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Comprovante</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhum envio registrado nesta consulta.</p>')+'</div>';
   }
   function pintarNuvem(){
     const live=$('#resumo-vivo'),list=$('#lista-viva'),hist=$('#cloud-conteudo');
@@ -159,6 +195,7 @@
     if(hist&&!hist.querySelector('details[open]'))hist.innerHTML=painelCloud();
     const op=$('#operacao');
     if(op&&opsNeedsPaint&&!op.contains(document.activeElement)){window.TalentOps.mount(op,cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;}
+    if(modoApp()&&(!$('#app-cands-list')?.contains(document.activeElement)))pintarCandidaturasApp();
     selo();
   }
   function painelCloud() {
@@ -223,7 +260,7 @@
     const intent=sessionStorage.getItem(MATCH_INTENT);sessionStorage.removeItem(MATCH_INTENT);
     const destino=['#match','#perfil','#fazer','#operacao','#cands'].includes(intent)?intent:'';
     history.replaceState(null,'',location.pathname+location.search+destino);
-    if(destino==='#match'||destino==='#perfil')navegarHash();
+    if(modoApp()||destino==='#match'||destino==='#perfil')navegarHash();
     else if(destino)document.getElementById(destino.slice(1))?.scrollIntoView();
   }
   function pedirConta(paraMatch=false) {
@@ -235,7 +272,7 @@
   }
   async function entrarMatch(){
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
-    perfilVisivel=false;window.TalentProfile.clear();$('#perfil-view').hidden=true;matchVisivel=true;dash.hidden=true;pane.hidden=false;document.body.classList.add('tm-mode');
+    perfilVisivel=false;window.TalentProfile.clear();$('#perfil-view').hidden=true;matchVisivel=true;dash.hidden=true;pane.hidden=false;document.body.classList.add('tm-mode');if(modoApp())aplicarTelaApp('#match');
     if(location.hash!=='#match')history.pushState(null,'',location.pathname+location.search+'#match');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='match'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     scrollTo(0,0);
@@ -255,7 +292,7 @@
   }
   async function entrarPerfil(){
     const pane=$('#perfil-view'),dash=$('#conteudo');if(!pane||!dash)return;
-    matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();$('#match-view').hidden=true;perfilVisivel=true;dash.hidden=true;pane.hidden=false;
+    matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();$('#match-view').hidden=true;perfilVisivel=true;dash.hidden=true;pane.hidden=false;if(modoApp())aplicarTelaApp('#perfil');
     if(location.hash!=='#perfil')history.pushState(null,'',location.pathname+location.search+'#perfil');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='perfil'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);
     await renovarSessao();if(!perfilVisivel||!pane.isConnected)return;
@@ -266,6 +303,7 @@
     if(!dados||!$('#match-view'))return;
     if(location.hash==='#match'){entrarMatch();return;}
     if(location.hash==='#perfil'){entrarPerfil();return;}
+    if(modoApp()){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();aplicarTelaApp(location.hash);return;}
     if(matchVisivel||perfilVisivel){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();const id=location.hash.slice(1)||'inicio';const el=document.getElementById(id);if(el)el.scrollIntoView();}
   }
   window.addEventListener('hashchange',navegarHash);
@@ -345,7 +383,7 @@
   const ETAPAS = ['Radar', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
   function telaEntrada(msg = '') {
     loginBusy=false;
-    document.body.classList.remove('fundador', 'dentro','tm-mode');
+    document.body.classList.remove('fundador', 'dentro','tm-mode','mobile-product','portal-product');
     const ult = localStorage.getItem(ULTIMO_LS), met = localStorage.getItem(METODO_LS);
     const fita = [...ETAPAS, ...ETAPAS, ...ETAPAS, ...ETAPAS].map(n => `<span class="${n === 'Aprovação' ? 'voce' : ''}">${n === 'Aprovação' ? 'Aprovação · você' : n}</span>`).join('');
     const social = p => `<button type="button" class="btn social" data-prov="${p}">${LOGO[p]}Continuar com ${NOME_METODO[p]}${met === p ? '<span class="ultimo-uso">último usado</span>' : ''}</button>`;
@@ -621,8 +659,8 @@
   function montar() {
     const matchPane=$('#match-view'),perfilPane=$('#perfil-view');
     const fund = localStorage.getItem(MODO_LS) === 'fundador';
-    document.body.classList.add('dentro');
-    document.body.classList.toggle('fundador', fund);document.body.classList.toggle('tm-mode',matchVisivel);
+    document.body.classList.add('dentro');document.body.classList.toggle('mobile-product',modoApp());document.body.classList.toggle('portal-product',!modoApp());
+    document.body.classList.toggle('fundador', fund&&!modoApp());document.body.classList.toggle('tm-mode',matchVisivel);
     const r = dados.resumo, st = r.stages || {};
     const nAc = (dados.acoes || []).length;
     const m = metricasVagas(dados.candidaturas || []);
@@ -631,14 +669,17 @@
       <a class="marca" href="#inicio" aria-label="DASSH Talent – início"><img class="pulsa" src="../marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></a>
       <span class="esp"></span>
       <span class="selo" id="selo"><i></i><span id="selo-t"></span></span>
+      <button class="btn peq view-toggle" id="view-toggle" title="Alternar experiência">${modoApp()?'Portal':'App'}</button>
       <button class="btn modo" id="modo" aria-pressed="${fund}" title="Ver os dados de desenvolvimento do produto">${fund ? 'Fundador ✓' : 'Fundador'}</button>
       <button class="btn so-largo" id="perfil-topo">Perfil</button>
       <button class="btn so-largo" id="sair" title="Sair deste aparelho">Sair</button>
     </div></header>
     <main class="cont" id="conteudo" ${matchVisivel||perfilVisivel?'hidden':''}>
       <div id="inicio" class="ancora"></div>
-      <h1>Sua busca agora</h1>
-      <section class="card" id="nuvem-atual"><div class="tit-linha"><h2>Candidaturas atuais</h2><button class="btn peq" id="atualizar-vivo">Atualizar</button></div><div id="resumo-vivo">${resumoVivo()}</div><h3>Últimos envios</h3><div id="lista-viva">${listaViva()}</div><button class="btn peq" id="ver-envios">Ver todos os envios na nuvem</button></section>
+      <h1 data-app-screen="inicio">Sua busca agora</h1>
+      <section class="card" id="nuvem-atual" data-app-screen="inicio"><div class="tit-linha"><h2>Candidaturas atuais</h2><button class="btn peq" id="atualizar-vivo">Atualizar</button></div><div id="resumo-vivo">${resumoVivo()}</div><h3>Últimos envios</h3><div id="lista-viva">${listaViva()}</div><button class="btn peq" id="ver-envios">Ver todos os envios na nuvem</button></section>
+      <section class="card app-only" id="app-home-actions" data-app-screen="inicio"><div class="tit-linha"><h2>Ações pendentes</h2><span id="app-pending-count" class="app-count">—</span></div><p class="faint small">Responda às perguntas dos agentes para liberar candidaturas.</p><button class="btn ink grande" id="app-open-tasks">Responder agora</button></section>
+      <section class="app-only" id="app-cands" data-app-screen="cands"><div class="tit-linha"><h1>Candidaturas</h1><button class="btn peq" id="app-cands-refresh">Atualizar</button></div><div class="app-segments" role="group" aria-label="Filtrar candidaturas"><button type="button" data-app-filter="enviadas" aria-pressed="${mobileFilter==='enviadas'}">Enviadas</button><button type="button" data-app-filter="pendentes" aria-pressed="${mobileFilter==='pendentes'}">Em análise</button><button type="button" data-app-filter="todas" aria-pressed="${mobileFilter==='todas'}">Todas</button></div><input class="busca" id="app-cands-search" placeholder="Buscar empresa ou vaga" type="search" aria-label="Buscar candidaturas atuais" value="${esc(mobileQuery)}"><p class="faint small" id="app-cands-count"></p><div id="app-cands-list"></div><div class="app-pager" id="app-cands-pager"></div></section>
        <h2>Histórico anterior</h2><div class="faint">Retrato de ${esc(dataCurta(publicado)||'data não informada')}. Não inclui necessariamente as inscrições novas da nuvem.</div>
       <div id="dica"></div>
       <div class="kpis">
@@ -655,8 +696,8 @@
       <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2><div id="cloud-conteudo">${painelCloud()}</div></section>
       <section class="card" id="operacao"></section>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">As novidades do retrato aparecem aqui. O selo do ícone acompanha perguntas pendentes enquanto o Talent está aberto.</p><h3>Notificações</h3><button class="btn peq" type="button" id="notificacoes-ativar" hidden>Ativar notificações</button><p class="faint small" id="notificacoes-status" role="status"></p></section>
-      <div class="grade">
-        <section class="card" id="fazer"><div id="perguntas-nuvem"></div><hr><h2>Etapas e pendências do retrato anterior</h2><p class="small faint">Confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
+      <div class="grade" data-app-screen="fazer">
+        <section class="card" id="fazer"><h1 class="app-only">Fazer</h1><div id="perguntas-nuvem"></div><div class="legacy-actions"><hr><h2>Etapas e pendências do retrato anterior</h2><p class="small faint">Confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
       <section class="card" id="cands"><p class="faint small">Inscrições novas: <a href="#nuvem-atual">Candidaturas atuais</a>. Os filtros e CSV abaixo ainda são do histórico anterior.</p><div class="tit-linha"><h2>Vagas do histórico anterior</h2><button class="btn peq" id="csv" title="Baixar todas as vagas e motivos (CSV)">Baixar CSV</button></div>
@@ -680,7 +721,7 @@
     <nav class="abas" aria-label="Seções">
       <a href="#inicio" data-s="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
       <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fazer<em class="tq-badge" hidden></em></a>
-      <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
+      <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="app-nav-label">${modoApp()?'Candidaturas':'Vagas'}</span></a>
       <a href="#operacao" data-s="operacao"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></svg>Radar</a>
       <a href="#match" data-s="match"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/></svg>Match</a>
       <a href="#perfil" data-s="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Perfil</a>
@@ -689,11 +730,17 @@
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); configurarNotificacoes();
     window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;
     $('#atualizar-vivo').onclick=()=>atualizarNuvem(false);
-    $('#ver-envios').onclick=()=>{if(!contaSessao)return pedirConta(false);window.TalentOps.openSent($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);location.hash='#operacao';$('#operacao').scrollIntoView();};
+    $('#ver-envios').onclick=()=>{if(!contaSessao)return pedirConta(false);if(modoApp()){mobileFilter='enviadas';mobilePage=0;$('#app-cands').querySelectorAll('[data-app-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.appFilter===mobileFilter)));pintarCandidaturasApp();irApp('#cands');return;}window.TalentOps.openSent($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);location.hash='#operacao';$('#operacao').scrollIntoView();};
+    $('#view-toggle').onclick=mudarModo;
+    $('#app-open-tasks').onclick=()=>irApp('#fazer');
+    $('#app-cands-refresh').onclick=()=>atualizarNuvem(false);
+    $('#app-cands-search').oninput=e=>{mobileQuery=e.target.value;mobilePage=0;pintarCandidaturasApp();};
+    $('#app-cands').querySelectorAll('[data-app-filter]').forEach(b=>b.onclick=()=>{mobileFilter=b.dataset.appFilter;mobilePage=0;$('#app-cands').querySelectorAll('[data-app-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));pintarCandidaturasApp();});
+    pintarCandidaturasApp();if(modoApp())aplicarTelaApp(location.hash,false);
     window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
-    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
+    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(modoApp()){e.preventDefault();irApp('#'+a.dataset.s);return;}if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-    const marca=$('.topo .marca');if(marca)marca.onclick=()=>{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
+    const marca=$('.topo .marca');if(marca)marca.onclick=e=>{if(modoApp()){e.preventDefault();irApp('#inicio');return;}if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
     const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
     $('#perfil-topo').onclick=entrarPerfil;
@@ -707,7 +754,7 @@
   // barra de abas do celular acompanha a rolagem (marca só a seção visível)
   function abasVivas() {
     if(abasObserver)abasObserver.disconnect();
-    if (!('IntersectionObserver' in window)) return;
+    if (modoApp()||!('IntersectionObserver' in window)) return;
     const links = [...raiz.querySelectorAll('.abas a')];
     const io = abasObserver = new IntersectionObserver(es => es.forEach(e => {
       if (matchVisivel||perfilVisivel||!e.isIntersecting) return;
@@ -818,7 +865,7 @@
 
   // ---------- atualização no lugar: só baixa de novo quando o agente publicou ----------
   async function vigiar() {
-    if (!dados || !chave || matchVisivel || perfilVisivel || cloudLoading) return;
+    if (!dados || !chave || modoApp() || matchVisivel || perfilVisivel || cloudLoading) return;
     try {
       const s = await (await fetch(STATUS + '?t=' + Date.now(), { cache: 'no-store' })).json();
       if (s.publicado && s.publicado !== publicado) {
@@ -855,7 +902,7 @@
 
   if ('serviceWorker' in navigator && isSecureContext) {
     navigator.serviceWorker.register('sw.js').then(reg=>reg.getNotifications({tag:'talent-teste-local'})).then(ns=>ns.forEach(n=>n.close())).catch(() => {});
-    navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='talent-notification-open-fazer'&&dados&&document.getElementById('fazer')){location.hash='#fazer';navegarHash();document.getElementById('fazer').scrollIntoView();}});
+    navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='talent-notification-open-fazer'&&dados&&document.getElementById('fazer')){location.hash='#fazer';navegarHash();if(!modoApp())document.getElementById('fazer').scrollIntoView();}});
   }
   setInterval(vigiar, 120000);
   setInterval(()=>atualizarNuvem(true),30000);
