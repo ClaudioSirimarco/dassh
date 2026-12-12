@@ -17,7 +17,7 @@
   const raiz = $('#raiz');
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  let env = null, dados = null, publicado = null, chave = null, filtro = 'ativas', busca = '', limite = 40;
+  let env = null, dados = null, publicado = null, chave = null, filtro = 'todas', busca = '', limite = 40;
 
   // ---------- batida do coração: todas as animações contínuas na mesma fase ----------
   function sincronizar() {
@@ -251,6 +251,28 @@
 
   const contar = st => (dados.candidaturas || []).filter(c => c.estagio === st).length;
 
+  // Contagem de registros do retrato, sem inferir envio de etapa ou ID.
+  function classeVaga(c) {
+    if ([true,1,'true','1'].includes(c.enviada)) return 'enviada';
+    if (c.estagio === 'descartada') return 'descartada';
+    if ([false,0,'false','0'].includes(c.enviada)) return 'nao_enviada';
+    return 'indefinida';
+  }
+
+  function metricasVagas(cs) {
+    const m = {total: cs.length, enviada:0, descartada:0, nao_enviada:0, indefinida:0, idsRepetidos:0};
+    const ids = new Set();
+    for (const c of cs) {
+      m[classeVaga(c)]++;
+      if (c.id) { const id = String(c.id).trim(); if (id && ids.has(id)) m.idsRepetidos++; if (id) ids.add(id); }
+    }
+    return m;
+  }
+
+  function detalheVaga(c) {
+    return c.estagio === 'descartada' ? (c.motivo || c.etapa || c.situacao || 'Motivo não registrado no motor') : (c.etapa || c.motivo || c.situacao || '');
+  }
+
   // ---------- painel ----------
   function montar() {
     const fund = localStorage.getItem(MODO_LS) === 'fundador';
@@ -258,6 +280,7 @@
     document.body.classList.toggle('fundador', fund);
     const r = dados.resumo, st = r.stages || {};
     const nAc = (dados.acoes || []).length;
+    const m = metricasVagas(dados.candidaturas || []);
     raiz.innerHTML = `
     <header class="topo"><div class="cont">
       <a class="marca" href="#inicio" aria-label="DASSH Talent – início"><img class="pulsa" src="../marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></a>
@@ -269,22 +292,27 @@
     <main class="cont" id="conteudo">
       <div id="inicio" class="ancora"></div>
       <h1>Sua busca agora</h1>
-      <div class="faint">${esc(r.sent)} candidaturas enviadas em ${esc(r.companies)} empresas.</div>
+      <div class="faint">Todos os registros de vagas deste retrato, inclusive os descartados. Não é a contagem de inscrições.</div>
       <div id="dica"></div>
       <div class="kpis">
-        <div class="kpi top"><b>${esc(r.sent)}</b><span>candidaturas enviadas</span></div>
-        <div class="kpi"><b>${esc(st.analise || 0)}</b><span>em análise</span></div>
-        <div class="kpi"><b>${esc(st.avancou || 0)}</b><span>avançaram de etapa</span></div>
-        <a class="kpi" href="#fazer"><b>${nAc}</b><span>coisas para você fazer</span></a>
+        <div class="kpi top"><b>${m.total}</b><span>vagas registradas</span></div>
+        <div class="kpi"><b>${m.enviada}</b><span>candidaturas enviadas</span></div>
+        <div class="kpi"><b>${m.descartada}</b><span>descartadas sem envio</span></div>
+        <div class="kpi"><b>${m.nao_enviada}</b><span>outras não enviadas</span></div>
       </div>
+      <div class="faint small" style="margin-bottom:16px">Conferência: ${m.enviada} enviadas + ${m.descartada} descartadas + ${m.nao_enviada} outras não enviadas + ${m.indefinida} sem classificação = ${m.total} registros.<br>
+        Resumo do motor: ${esc(r.sent ?? "—")} envios em ${esc(r.companies ?? "—")} empresas. ${esc(st.analise || 0)} em análise · ${esc(st.avancou || 0)} avançaram · <a href="#fazer">${nAc} ações suas</a>.
+        ${r.sent != null && Number(r.sent) !== m.enviada ? `<br><strong>Conciliação pendente: o resumo do motor e os registros de envio divergem. Não somar os dois números.</strong>` : ""}
+        ${m.idsRepetidos ? `<br><strong>${m.idsRepetidos} registros com ID repetido: revisar no motor.</strong>` : ""}
+        <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
       <div class="grade">
         <section class="card ink" id="fazer"><h2>Faça agora</h2><div id="acoes"></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
-      <section class="card" id="cands"><div class="tit-linha"><h2>Suas candidaturas</h2><button class="btn peq" id="csv" title="Baixar todas as candidaturas (CSV)">Baixar CSV</button></div>
+      <section class="card" id="cands"><div class="tit-linha"><h2>Todas as vagas trabalhadas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas e motivos (CSV)">Baixar CSV</button></div>
         <div class="filtros" role="group" aria-label="Filtrar candidaturas">
-          ${[['ativas', 'Em aberto'], ['avancou', 'Avançou'], ['acao', 'Ação sua'], ['encerrada', 'Encerradas'], ['todas', 'Todas']].map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${filtro === k}">${l}</button>`).join('')}
-          <input class="busca" id="busca" type="search" placeholder="Buscar empresa ou vaga" aria-label="Buscar empresa ou vaga" value="${esc(busca)}" enterkeyhint="search">
+          ${[['todas', `Todas (${m.total})`], ['enviadas', `Enviadas (${m.enviada})`], ['descartadas', `Descartadas (${m.descartada})`], ['nao_enviadas', `Não enviadas (${m.nao_enviada})`], ['indefinidas', `Sem classificação (${m.indefinida})`], ['ativas', 'Em aberto'], ['avancou', 'Avançou'], ['acao', 'Ação sua'], ['encerrada', 'Encerradas']].map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${filtro === k}">${l}</button>`).join('')}
+          <input class="busca" id="busca" type="search" placeholder="Buscar empresa, vaga, ID ou motivo" aria-label="Buscar empresa, vaga, ID ou motivo" value="${esc(busca)}" enterkeyhint="search">
         </div>
         <div id="lista"></div>
       </section>
@@ -332,9 +360,9 @@
   }
 
   function baixarCSV() {
-    const cols = ['id', 'data', 'empresa', 'vaga', 'portal', 'local', 'nivel', 'rotulo', 'etapa', 'situacao', 'prazo', 'pretensao', 'link'];
+    const cols = ['id', 'data', 'empresa', 'vaga', 'portal', 'local', 'nivel', 'rotulo', 'estagio', 'enviada', 'data_hora_inscricao', 'classificacao', 'etapa', 'situacao', 'motivo', 'prazo', 'pretensao', 'link'];
     const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv = '﻿' + [cols.join(';'), ...(dados.candidaturas || []).map(c => cols.map(k => q(c[k])).join(';'))].join('\r\n');
+    const csv = '﻿' + [cols.join(';'), ...(dados.candidaturas || []).map(c => cols.map(k => q(k === 'classificacao' ? classeVaga(c) : c[k])).join(';'))].join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = `dassh-talent-candidaturas-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -369,19 +397,20 @@
     const q = busca.trim().toLowerCase();
     return (dados.candidaturas || []).filter(c => {
       if (filtro === 'ativas' && !(c.estagio === 'analise' || c.estagio === 'avancou' || c.estagio === 'acao')) return false;
-      if (filtro !== 'ativas' && filtro !== 'todas' && c.estagio !== filtro) return false;
-      if (filtro === 'todas' && c.estagio === 'descartada' && !document.body.classList.contains('fundador')) return false;
-      return !q || (c.empresa + ' ' + c.vaga + ' ' + c.id).toLowerCase().includes(q);
+      const classes = {enviadas:'enviada', descartadas:'descartada', nao_enviadas:'nao_enviada', indefinidas:'indefinida'};
+      if (Object.hasOwn(classes, filtro)) { if (classeVaga(c) !== classes[filtro]) return false; }
+      else if (filtro !== 'ativas' && filtro !== 'todas' && c.estagio !== filtro) return false;
+      return !q || [c.empresa, c.vaga, c.id, c.motivo, c.etapa, c.situacao].join(' ').toLowerCase().includes(q);
     });
   }
 
   function pintarLista() {
     const fund = document.body.classList.contains('fundador');
     const l = filtrar(), vis = l.slice(0, limite);
-    const inscricao = c => String(c.data_hora_inscricao || "").trim() || (c.enviada ? "Data não confirmada" : "Não enviada");
-    $('#lista').innerHTML = l.length ? `<table><thead><tr><th>Empresa e vaga</th><th>Situação</th><th class="so-largo">Etapa</th><th class="so-largo">Data da inscrição</th>${fund ? '<th class="so-largo">Pretensão</th>' : ''}</tr></thead><tbody>
-      ${vis.map(c => `<tr class="linha" data-link="${esc(linkSeguro(c.link))}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}${fund ? ` · ${esc(c.id)}` : ''}</div><div class="faint mono so-estreito">Inscrição: ${esc(inscricao(c))}</div><div class="faint so-estreito">${esc(String(c.etapa || c.motivo || '').slice(0, 80))}</div></td>
-        <td><span class="tag ${esc(c.estagio)}">${esc(c.rotulo)}</span></td><td class="so-largo faint">${esc(String(c.etapa || c.motivo || '').slice(0, 90))}</td>
+    const inscricao = c => classeVaga(c) === "enviada" ? (String(c.data_hora_inscricao || "").trim() || "Data não confirmada") : (classeVaga(c) === "indefinida" ? "Envio não confirmado" : "Não enviada");
+    $('#lista').innerHTML = l.length ? `<table><thead><tr><th>Empresa e vaga</th><th>Situação</th><th class="so-largo">Etapa / motivo</th><th class="so-largo">Data da inscrição</th>${fund ? '<th class="so-largo">Pretensão</th>' : ''}</tr></thead><tbody>
+      ${vis.map(c => `<tr class="linha" data-link="${esc(linkSeguro(c.link))}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}${c.id ? ` · ${esc(c.id)}` : ''}</div><div class="faint mono so-estreito">Inscrição: ${esc(inscricao(c))}</div><div class="faint so-estreito">${esc(detalheVaga(c))}</div></td>
+        <td><span class="tag ${esc(c.estagio)}">${esc(c.rotulo)}</span></td><td class="so-largo faint">${esc(detalheVaga(c))}</td>
         <td class="so-largo faint mono">${esc(inscricao(c))}</td>${fund ? `<td class="so-largo faint">${esc(c.pretensao)}</td>` : ''}</tr>`).join('')}
       </tbody></table>${l.length > limite ? `<button class="btn mais" id="mais">Mostrar mais (${l.length - limite})</button>` : ''}`
       : '<div class="vazio">Nada com esse filtro.</div>';
@@ -394,7 +423,7 @@
 
   function pintarAtiv() {
     const fund = document.body.classList.contains('fundador');
-    const a = (dados.atividade || []).filter(e => fund || ['candidatura enviada', 'mudança de status', 'nova pendência sua'].includes(e.o_que)).slice(0, fund ? 30 : 12);
+    const a = (dados.atividade || []).filter(e => fund || ['candidatura enviada', 'mudança de status', 'nova pendência sua', 'descartou'].includes(e.o_que)).slice(0, fund ? 30 : 12);
     $('#ativ').innerHTML = a.length ? a.map(e => `<li><time>${esc(dataCurta(e.quando))}</time><span><b>${esc(e.empresa || e.agente)}</b> · ${esc(e.o_que)}${e.texto ? ` — <span class="faint">${esc(String(e.texto).slice(0, 140))}</span>` : ''}</span></li>`).join('')
       : '<li class="faint">Sem atividade recente.</li>';
   }
