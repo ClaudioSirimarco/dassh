@@ -273,6 +273,115 @@
     return c.estagio === 'descartada' ? (c.motivo || c.etapa || c.situacao || 'Motivo não registrado no motor') : (c.etapa || c.motivo || c.situacao || '');
   }
 
+  // ---------- cartão de evidência (imagem gerada no aparelho) ----------
+  function dataInscricao(c) {
+    if (classeVaga(c) === 'enviada') return String(c.data_hora_inscricao || c.data_inscricao || '').trim() || 'Data de inscrição não confirmada';
+    return classeVaga(c) === 'indefinida' ? 'Envio não confirmado' : 'Não enviada';
+  }
+
+  function camposEvidencia(c, nome) {
+    const v = (...xs) => xs.find(x => typeof x === 'string' && x.trim() || typeof x === 'number' && Number.isFinite(x)) ?? '';
+    const enviada = classeVaga(c) === 'enviada';
+    return {
+      titulo: enviada ? 'Candidatura registrada' : 'Registro de oportunidade',
+      status: enviada ? 'ENVIO REGISTRADO NO TALENT' : 'ENVIO NÃO COMPROVADO',
+      empresa: v(c.empresa) || 'Empresa não informada',
+      vaga: v(c.vaga) || 'Vaga não informada',
+      campos: [
+        ['CANDIDATO', v(nome) || 'Não informado'],
+        ['DATA E HORA DE INSCRIÇÃO', dataInscricao(c)],
+        ['PORTAL / IDENTIFICADOR', [v(c.portal, c.plataforma),v(c.id),v(c.id_vaga) && 'Vaga '+c.id_vaga,v(c.id_candidatura) && 'Inscrição '+c.id_candidatura].filter(Boolean).join(' · ') || 'Não informado'],
+        ['LOCAL / MODALIDADE / JORNADA', [v(c.local),v(c.modalidade),v(c.jornada,c.horario)].filter(Boolean).join(' · ') || 'Não informado'],
+        ['REMUNERAÇÃO ANUNCIADA', v(c.salario_anunciado,c.faixa_salarial,c.remuneracao_anunciada) || 'Não informada no registro'],
+        ['PRETENSÃO REGISTRADA', [v(c.pretensao),!c.pretensao && c.pretensao_brl_mes ? Number(c.pretensao_brl_mes).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' / mês' : '',v(c.regime)].filter(Boolean).join(' · ') || 'Não informada'],
+        ['ETAPA ATUAL', v(c.etapa,c.rotulo,c.situacao) || 'Não informada'],
+        ['ATIVIDADES DA VAGA', v(c.atividades,c.descricao_resumida,c.resumo_vaga) || 'Não informadas no registro'],
+        ['FONTE DA EVIDÊNCIA', v(c.tipo_evidencia,c.fonte_evidencia) || 'Registro interno do Talent']
+      ],
+      rodape: 'Resumo gerado pelo DASSH Talent. Não substitui o recibo oficial do portal. Dados ausentes não foram estimados.'
+    };
+  }
+
+  function linhasCanvas(ctx, valor, largura) {
+    const resultado=[];
+    for (const par of String(valor).split(/\r?\n/)) {
+      let linha='';
+      for (const palavra of par.split(/\s+/).filter(Boolean)) {
+        const proposta=linha ? linha+' '+palavra : palavra;
+        if (ctx.measureText(proposta).width <= largura) { linha=proposta; continue; }
+        if(linha) resultado.push(linha);
+        linha='';
+        for(const letra of palavra) {
+          if(linha && ctx.measureText(linha+letra).width>largura){resultado.push(linha);linha='';}
+          linha+=letra;
+        }
+      }
+      if(linha) resultado.push(linha);
+    }
+    return resultado.length ? resultado : ['—'];
+  }
+
+  async function gerarImagemEvidencia(c,nome) {
+    const d=camposEvidencia(c,nome);
+    const cv=document.createElement('canvas');
+    cv.width=1080;
+    const ctx=cv.getContext('2d');
+    const blocos=[];
+    function bloco(t,f,cor,entrelinha,largura=920) {
+      ctx.font=f;
+      const linhas=linhasCanvas(ctx,t,largura);
+      blocos.push({linhas,f,cor,entrelinha});
+      return linhas.length*entrelinha;
+    }
+    let h=0;
+    h+=bloco(d.vaga,'700 58px system-ui','#141414',74);
+    h+=bloco(d.empresa,'600 37px system-ui','#545454',50)+38;
+    for(const [label,val] of d.campos){
+      h+=bloco(label,'700 23px system-ui','#686868',34);
+      h+=bloco(val,'500 32px system-ui','#141414',44)+23;
+    }
+    h+=bloco(d.rodape,'500 25px system-ui','#545454',36)+50;
+    cv.height=Math.max(1920,h+350);
+    ctx.fillStyle='#f0f0f0';ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.fillStyle='#141414';ctx.fillRect(0,0,1080,220);
+    ctx.fillStyle='#c2f86c';ctx.fillRect(64,64,18,94);
+    ctx.font='700 68px system-ui';ctx.fillText('DASSH',110,130);
+    ctx.fillStyle='#fff';ctx.font='600 30px system-ui';ctx.fillText('TALENT  /  '+d.titulo.toUpperCase(),110,177);
+    ctx.fillStyle=classeVaga(c)==='enviada'?'#c2f86c':'#dedede';ctx.fillRect(64,244,952,65);
+    ctx.fillStyle='#141414';ctx.font='700 27px system-ui';ctx.fillText(d.status,86,286);
+    let y=342;
+    for(let i=0;i<blocos.length;i++){
+      const b=blocos[i];ctx.font=b.f;ctx.fillStyle=b.cor;
+      for(const linha of b.linhas){ctx.fillText(linha,80,y+b.entrelinha*.80);y+=b.entrelinha;}
+      if(i===1)y+=38;else if(i>1 && i%2===1)y+=23;
+    }
+    return new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(new Error('Imagem indisponível')),'image/png'));
+  }
+
+  function abrirEvidencia(c) {
+    const antigo=document.getElementById('dialog-evidencia'); if(antigo) antigo.remove();
+    const dialog=document.createElement('dialog');
+    dialog.id='dialog-evidencia';
+    dialog.className='card';
+    dialog.style.cssText='max-width:min(94vw,480px);width:100%;border:0;max-height:90vh;overflow:auto';
+    dialog.innerHTML='<h2>Gerar evidência</h2><p class="faint">Prévia de um resumo do Talent; não substitui o comprovante do portal. Confira o nome antes de compartilhar.</p><label for="ev-nome">Nome do candidato</label><input class="campo" id="ev-nome" autocomplete="name" maxlength="160"><p><button class="btn ink" id="ev-gerar">Gerar imagem</button> <button class="btn" id="ev-fechar">Fechar</button></p><p id="ev-status" aria-live="polite"></p><img id="ev-previa" alt="Prévia do cartão de evidência" hidden style="width:100%;border-radius:12px"><p id="ev-acoes" hidden><button class="btn ink" id="ev-share">Compartilhar</button> <button class="btn" id="ev-save">Salvar PNG</button> <button class="btn" id="ev-copy">Copiar imagem</button></p>';
+    document.body.append(dialog);
+    const el=id=>dialog.querySelector('#'+id);
+    el('ev-nome').value=String(c.candidato_nome || dados.candidato_nome || dados.perfil?.nome || '');
+    let blob=null,url=null;
+    dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
+    el('ev-fechar').onclick=()=>dialog.close();
+    el('ev-gerar').onclick=async()=>{
+      const nome=el('ev-nome').value.trim();if(!nome){el('ev-status').textContent='Informe o nome que deve constar no cartão.';return;}
+      el('ev-gerar').disabled=true;el('ev-acoes').hidden=true;
+      try{blob=await gerarImagemEvidencia(c,nome);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);el('ev-previa').src=url;el('ev-previa').hidden=false;el('ev-acoes').hidden=false;el('ev-status').textContent='Imagem pronta. Escolha como compartilhar.';}catch(e){el('ev-status').textContent='Não foi possível gerar a imagem.';}finally{el('ev-gerar').disabled=false;}
+    };
+    el('ev-save').onclick=()=>{if(!url)return;const a=document.createElement('a');a.href=url;a.download='dassh-talent-evidencia.png';a.click();};
+    el('ev-share').onclick=async()=>{if(!blob)return;const arquivo=new File([blob],'dassh-talent-evidencia.png',{type:'image/png'});try{if(navigator.canShare?.({files:[arquivo]}))await navigator.share({files:[arquivo],title:'DASSH Talent'});else el('ev-status').textContent='Compartilhamento de arquivos indisponível aqui. Salve o PNG e anexe no WhatsApp ou e-mail.';}catch(e){if(e.name!=='AbortError')el('ev-status').textContent='Não foi possível compartilhar. Use Salvar PNG.';}};
+    el('ev-copy').onclick=async()=>{if(!blob)return;try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);el('ev-status').textContent='Imagem copiada.';}catch(e){el('ev-status').textContent='Cópia indisponível neste navegador. Use Salvar PNG.';}};
+    dialog.showModal();
+  }
+
   // ---------- painel ----------
   function montar() {
     const fund = localStorage.getItem(MODO_LS) === 'fundador';
@@ -407,9 +516,9 @@
   function pintarLista() {
     const fund = document.body.classList.contains('fundador');
     const l = filtrar(), vis = l.slice(0, limite);
-    const inscricao = c => classeVaga(c) === "enviada" ? (String(c.data_hora_inscricao || "").trim() || "Data não confirmada") : (classeVaga(c) === "indefinida" ? "Envio não confirmado" : "Não enviada");
+    const inscricao = dataInscricao;
     $('#lista').innerHTML = l.length ? `<table><thead><tr><th>Empresa e vaga</th><th>Situação</th><th class="so-largo">Etapa / motivo</th><th class="so-largo">Data da inscrição</th>${fund ? '<th class="so-largo">Pretensão</th>' : ''}</tr></thead><tbody>
-      ${vis.map(c => `<tr class="linha" data-link="${esc(linkSeguro(c.link))}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}${c.id ? ` · ${esc(c.id)}` : ''}</div><div class="faint mono so-estreito">Inscrição: ${esc(inscricao(c))}</div><div class="faint so-estreito">${esc(detalheVaga(c))}</div></td>
+      ${vis.map((c, i) => `<tr class="linha" data-link="${esc(linkSeguro(c.link))}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}${c.id ? ` · ${esc(c.id)}` : ''}</div><div class="faint mono so-estreito">Inscrição: ${esc(inscricao(c))}</div><div class="faint so-estreito">${esc(detalheVaga(c))}</div><button type="button" class="btn peq" style="margin-top:8px" data-ev="${i}">Gerar evidência</button></td>
         <td><span class="tag ${esc(c.estagio)}">${esc(c.rotulo)}</span></td><td class="so-largo faint">${esc(detalheVaga(c))}</td>
         <td class="so-largo faint mono">${esc(inscricao(c))}</td>${fund ? `<td class="so-largo faint">${esc(c.pretensao)}</td>` : ''}</tr>`).join('')}
       </tbody></table>${l.length > limite ? `<button class="btn mais" id="mais">Mostrar mais (${l.length - limite})</button>` : ''}`
@@ -418,6 +527,7 @@
       const ir = () => { if (tr.dataset.link) window.open(tr.dataset.link, '_blank', 'noopener,noreferrer'); };
       tr.onclick = ir; tr.onkeydown = e => { if (e.key === 'Enter') ir(); };
     });
+    raiz.querySelectorAll('[data-ev]').forEach(b => { b.onkeydown = e => e.stopPropagation(); b.onclick = e => { e.stopPropagation(); abrirEvidencia(vis[Number(b.dataset.ev)]); }; });
     const m = $('#mais'); if (m) m.onclick = () => { limite += 60; pintarLista(); };
   }
 
