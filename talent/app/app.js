@@ -383,6 +383,53 @@
   }
 
   // ---------- painel ----------
+
+  // Só IDs internos, sem nomes, salários, textos ou links no armazenamento local.
+  const NOVIDADES_LS = 'dassh-talent:ids-vistos-v1';
+  const idsDoRetrato = cs => [...new Set(cs.map(c => String(c.id || '').trim()).filter(id => /^C[0-9]+$/i.test(id)))];
+  function novidadesEntre(atuais, vistos) {
+    const v = new Set(vistos);
+    return atuais.filter(id => !v.has(id)).length;
+  }
+  function idsVistos() {
+    try {
+      const raw = localStorage.getItem(NOVIDADES_LS);
+      if (raw === null) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.every(id => typeof id === 'string' && /^C[0-9]+$/i.test(id)) ? parsed : null;
+    } catch (_) { return null; }
+  }
+  function atualizarContador() {
+    const el = $('#novidades-status'), btn = $('#novidades-ativar'), ler = $('#novidades-lidas');
+    if (!el || !btn || !ler || !dados) return;
+    const atuais = idsDoRetrato(dados.candidaturas || []), vistos = idsVistos();
+    const habilitado = vistos !== null, n = habilitado ? novidadesEntre(atuais, vistos) : 0;
+    el.textContent = habilitado ? n + (n === 1 ? ' vaga nova desde a última leitura' : ' vagas novas desde a última leitura') : 'Contador de novidades desativado neste aparelho.';
+    btn.hidden = habilitado;
+    ler.hidden = !habilitado;
+    if (habilitado) {
+      if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n).catch(()=>{});
+      else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{});
+    }
+    btn.onclick = async () => {
+      try {
+        if ('Notification' in window && navigator.setAppBadge && Notification.permission === 'default') await Notification.requestPermission();
+        localStorage.setItem(NOVIDADES_LS, JSON.stringify(atuais));
+        atualizarContador();
+        if ('Notification' in window && Notification.permission === 'denied') toast('Contador no painel ativo; ícone depende das permissões do aparelho.');
+        else toast('Contador de novidades ativo neste aparelho.');
+      } catch (_) { toast('Não foi possível ativar o contador neste aparelho.'); }
+    };
+    ler.onclick = () => {
+      try { localStorage.setItem(NOVIDADES_LS, JSON.stringify([...new Set([...(idsVistos() || []), ...atuais])])); atualizarContador(); }
+      catch (_) { toast('Não foi possível registrar a leitura.'); }
+    };
+  }
+  function limparContador() {
+    try { localStorage.removeItem(NOVIDADES_LS); } catch (_) {}
+    if (navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{});
+  }
+
   function montar() {
     const fund = localStorage.getItem(MODO_LS) === 'fundador';
     document.body.classList.add('dentro');
@@ -414,8 +461,9 @@
         ${r.sent != null && Number(r.sent) !== m.enviada ? `<br><strong>Conciliação pendente: o resumo do motor e os registros de envio divergem. Não somar os dois números.</strong>` : ""}
         ${m.idsRepetidos ? `<br><strong>${m.idsRepetidos} registros com ID repetido: revisar no motor.</strong>` : ""}
         <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
+      <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">O contador é atualizado quando o aplicativo recebe um novo retrato. No iPhone, o ícone depende da permissão de notificações. Alertas com o app fechado ainda não estão disponíveis.</p></section>
       <div class="grade">
-        <section class="card ink" id="fazer"><h2>Faça agora</h2><div id="acoes"></div></section>
+        <section class="card ink" id="fazer"><h2>Pendências registradas</h2><p class="small">O estado é o do último retrato; confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
       <section class="card" id="cands"><div class="tit-linha"><h2>Todas as vagas trabalhadas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas e motivos (CSV)">Baixar CSV</button></div>
@@ -440,9 +488,9 @@
       <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
       <a href="#ativ-sec" data-s="ativ-sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Agentes</a>
     </nav>`;
-    pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas();
+    pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { await cofre('apagar'); chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { await cofre('apagar'); limparContador(); chave = null; dados = null; telaEntrada(); };
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -489,7 +537,7 @@
   function pintarAcoes() {
     const ac = dados.acoes || [];
     $('#acoes').innerHTML = ac.length ? ac.slice(0, 8).map(a => `<div class="acao"><div style="flex:1"><b>${esc(a.titulo)}</b>
-      <p>${esc(String(a.texto || '').slice(0, 220))}</p><div class="tags">${prazoTag(a)}${(a.ids || []).slice(0, 3).map(i => `<span class="tag">${esc(i)}</span>`).join('')}
+      <p>${esc(String(a.texto || ''))}</p><div class="tags">${prazoTag(a)}${(a.ids || []).slice(0, 3).map(i => `<span class="tag">${esc(i)}</span>`).join('')}
       ${linkSeguro(a.link) ? `<a class="tag lime" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}</div></div></div>`).join('')
       : '<div class="faint">Nada pendente com você. Os agentes seguem trabalhando.</div>';
   }
@@ -556,7 +604,7 @@
     const el = $('#selo'); if (!el) return;
     const velho = publicado && (Date.now() - new Date(publicado)) > 6 * 3600e3;
     el.classList.toggle('velho', !!velho);
-    $('#selo-t').textContent = haQuanto(publicado) + (velho ? ' · PC desligado?' : '');
+    $('#selo-t').textContent = haQuanto(publicado) + (velho ? ' · dados desatualizados' : '');
     el.title = 'Atualizado pelo agente ' + haQuanto(publicado);
   }
 
