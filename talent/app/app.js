@@ -181,13 +181,14 @@
     if(anterior)sairDaNuvem(anterior);
     telaEntrada(paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Entre com sua conta DASSH para consultar a nuvem.');scrollTo(0,0);
   }
-  function entrarMatch(){
+  async function entrarMatch(){
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
     perfilVisivel=false;window.TalentProfile.clear();$('#perfil-view').hidden=true;matchVisivel=true;dash.hidden=true;pane.hidden=false;document.body.classList.add('tm-mode');
     if(location.hash!=='#match')history.pushState(null,'',location.pathname+location.search+'#match');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='match'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     scrollTo(0,0);
-    if(!sessaoValida()){
+    const ok=await renovarSessao();if(!matchVisivel||!pane.isConnected)return;
+    if(!ok){
       window.TalentMatch.stop();pane.replaceChildren();
       const h=document.createElement('h1');h.textContent='Match';
       const p=document.createElement('p');p.className='faint';p.textContent='Para revisar vagas e salvar decisões na nuvem, entre com sua conta DASSH. A chave lembrada abre apenas o retrato anterior.';
@@ -200,11 +201,12 @@
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
     pane.hidden=true;dash.hidden=false;matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();
   }
-  function entrarPerfil(){
+  async function entrarPerfil(){
     const pane=$('#perfil-view'),dash=$('#conteudo');if(!pane||!dash)return;
     matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();$('#match-view').hidden=true;perfilVisivel=true;dash.hidden=true;pane.hidden=false;
     if(location.hash!=='#perfil')history.pushState(null,'',location.pathname+location.search+'#perfil');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='perfil'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);
+    await renovarSessao();if(!perfilVisivel||!pane.isConnected)return;
     window.TalentProfile.mount(pane,contaSessao,nuvem,()=>pedirConta(false),()=>{location.hash='#ativ-sec';navegarHash();});
   }
   function sairPerfil(){perfilVisivel=false;$('#perfil-view').hidden=true;$('#conteudo').hidden=false;window.TalentProfile.clear();}

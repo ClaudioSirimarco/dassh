@@ -243,3 +243,6 @@ body.tm-mode .tm-empty{padding:16px;flex:1;min-height:0;display:grid;place-items
 .tm-dialog h2{font-size:22px;line-height:1.2;margin:12px 0}.tm-dialog h3{font-size:13px;margin:15px 0 5px}.tm-dialog p{overflow-wrap:anywhere}
 @media(max-width:760px){body.tm-mode .abas{position:relative;left:auto;right:auto;bottom:auto}body.tm-mode .tm-head{min-height:28px}}
 @media(max-height:650px){body.tm-mode .tm-card:not(.tm-next){padding:10px;gap:2px}body.tm-mode .tm-card h2{-webkit-line-clamp:2;font-size:18px}body.tm-mode .tm-why{padding:7px;margin:3px 0}body.tm-mode .tm-tags{max-height:22px}body.tm-mode .tm-action{min-height:44px}body.tm-mode .tm-message{font-size:10px}}
+
+/* Conta e conexões */
+.ta-account{margin-top:16px}.ta-account h2{margin:0 0 8px}.ta-account h2:not(:first-child){margin-top:24px}.ta-portals{display:grid;gap:10px;margin-top:12px}.ta-portal{border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--raised)}.ta-portal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.ta-portal-row{display:flex;align-items:end;gap:8px;margin-top:10px}.ta-label{min-width:0;flex:1;display:grid;gap:4px;font-size:12px}.ta-label select{width:100%;min-width:0;font-size:14px}.ta-portal .btn:disabled{opacity:.45}.ta-portal p:empty{display:none}
