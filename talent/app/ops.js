@@ -73,9 +73,10 @@ window.TalentOps = (function createTalentOps(){
     const side=node('div',null,'ops-side');if(status)side.append(node('span',status,'tag '+(kind||'')));
     const a=link('Abrir vaga',url);if(a)side.append(a);row.append(body,side);parent.append(row);
   }
-  function mount(root,rows,refresh){
+  function mount(root,rows,refresh,openMatch){
     if(!root)return;root.replaceChildren();
     const h=node('div',null,'tit-linha ops-heading');h.append(node('h2','Operação na nuvem'),button(state.at?'Atualizar / entrar':'Entrar para consultar',refresh));root.append(h);
+    if(openMatch){const b=button('♥ Abrir Talent Match',openMatch);b.classList.add('tm-launch');root.append(b);}
     root.append(node('p','Radar, triagem e lotes são indicadores separados. Nenhum anúncio encontrado é somado a candidaturas enviadas.','faint small'));
     if(!state.at){root.append(node('div','Entre com sua conta DASSH para consultar os dados atuais da nuvem. O acesso lembrado por chave abre somente o retrato anterior.','vazio'));return;}
     root.append(node('p','Consulta: '+dt(state.at)+' (Brasília). Atualize entrando novamente na conta; os dados ficam apenas nesta sessão.','faint small'));
@@ -88,7 +89,7 @@ window.TalentOps = (function createTalentOps(){
       const k=node('div',null,'kpi');k.append(node('b',v??'—'),node('span',n));stats.append(k);
     }root.append(stats);
     const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['triagem','Triagem'],['fila','Fila / supervisão'],['descartadas','Descartadas'],['repescagem','Repescagem']];
-    for(const [id,label] of tabs){const b=button(label,()=>{tab=id;query='';geo='';limit=30;mount(root,rows,refresh);});b.classList.add('ops-tab');b.setAttribute('aria-pressed',String(tab===id));filters.append(b);}
+    for(const [id,label] of tabs){const b=button(label,()=>{tab=id;query='';geo='';limit=30;mount(root,rows,refresh,openMatch);});b.classList.add('ops-tab');b.setAttribute('aria-pressed',String(tab===id));filters.append(b);}
     const search=node('input',null,'busca');search.type='search';search.placeholder='Buscar empresa, vaga ou ID';search.setAttribute('aria-label','Buscar operação');search.value=query;
     filters.append(search);root.append(filters);
     const region=node('select',null,'ops-select');region.setAttribute('aria-label','Filtro geográfico do radar');
