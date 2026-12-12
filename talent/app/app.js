@@ -82,7 +82,7 @@
 
   // ---------- conta DASSH (a mesma do DASSH Code): Google, GitHub ou e-mail e senha ----------
   // O login devolve a chave do painel guardada na tabela talent_acesso (RLS: cada conta só lê a própria linha).
-  // Tokens só em memória; revogados após leitura, ou ao sair da tela Match; no aparelho fica apenas CryptoKey não extraível.
+  // Sessão da conta compartilhada pelas abas apenas em memória; sem persistir tokens. A chave não extraível continua no cofre.
   const NUVEM = 'https://hxrdhetvrejiyrfdcfjo.supabase.co', NUVEM_CHAVE = 'sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR';
   const K_PKCE = 'dassh-talent:pkce', METODO_LS = 'dassh-talent:metodo';
   const NOME_METODO = { google: 'Google', github: 'GitHub', email: 'e-mail', chave: 'chave de acesso' };
@@ -94,7 +94,7 @@
   async function nuvem(metodo, caminho, corpo, token, extra = {}) {
     let r;
     try {
-      r = await fetch(NUVEM + caminho, { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      r = await fetch(NUVEM + caminho, { method: metodo, cache: 'no-store', body: corpo === undefined ? undefined : JSON.stringify(corpo),
         headers: { apikey: NUVEM_CHAVE, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || NUVEM_CHAVE), ...extra } });
     } catch (_) { throw new Error('Sem conexão com o servidor de contas. Tente de novo.'); }
     const tx = await r.text(); let d = null; try { d = tx ? JSON.parse(tx) : null; } catch (_) {}
@@ -138,18 +138,56 @@
     return '<p><b>'+cloudRows.length+'</b> registros importados · <b>'+sent+'</b> envios registrados no diário · '+cloudRows.filter(x=>x.id_talent).length+' com ID Talent.</p><p class="faint small">Consulta '+esc(dataCurta(cloudAt))+'. Base em conciliação: não somar ao total acima. '+(cloudRows.length===1000?'Limite de consulta atingido; total parcial.':'')+'</p><details><summary>Consultar registros importados</summary><div class="proc">'+cloudRows.map(x=>'<div class="pr"><div><b>'+esc(x.empresa)+'</b><div class="faint">'+esc(x.vaga)+' · '+esc(x.id_talent || x.plataforma)+'</div><div class="faint">'+esc(x.status)+' · Inscrição: '+esc(x.data_inscricao || 'não confirmada')+'</div><div class="faint">'+esc(x.dados?.observacao || '')+'</div></div></div>').join('')+'</div></details>';
   }
   const MATCH_INTENT = 'dassh-talent:match-intent';
-  function entrarMatch() {
-    sessionStorage.setItem(MATCH_INTENT, '1');
-    cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
-    telaEntrada('Entre com sua conta DASSH para registrar escolhas no Talent Match.');scrollTo(0,0);
-  }
+  let contaSessao=null, matchVisivel=false, cloudLoading=false, abasObserver=null;
+  function sessaoValida(s=contaSessao){return !!s?.access_token && Date.now()<s.expira;}
   function finalizarSessaoConta(s) {
-    if (sessionStorage.getItem(MATCH_INTENT)==='1') {
-      sessionStorage.removeItem(MATCH_INTENT);
-      window.TalentMatch.start(s,nuvem,cloudRows,()=>sairDaNuvem(s)).catch(()=>sairDaNuvem(s));
-    } else sairDaNuvem(s);
+    const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
+    contaSessao={access_token:s.access_token,expira};
+    const intent=sessionStorage.getItem(MATCH_INTENT)==='1';
+    sessionStorage.removeItem(MATCH_INTENT);
+    if(intent||location.hash==='#match')entrarMatch();
   }
-  async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout', {}, s.access_token); } catch (_) {} }
+  function pedirConta(paraMatch=false) {
+    if(paraMatch)sessionStorage.setItem(MATCH_INTENT,'1');else sessionStorage.removeItem(MATCH_INTENT);
+    const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();matchVisivel=false;
+    cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
+    if(anterior)sairDaNuvem(anterior);
+    telaEntrada(paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Entre com sua conta DASSH para consultar a nuvem.');scrollTo(0,0);
+  }
+  function entrarMatch(){
+    const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
+    matchVisivel=true;dash.hidden=true;pane.hidden=false;
+    if(location.hash!=='#match')history.pushState(null,'',location.pathname+location.search+'#match');
+    raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='match'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+    scrollTo(0,0);
+    if(!sessaoValida()){
+      window.TalentMatch.stop();pane.replaceChildren();
+      const h=document.createElement('h1');h.textContent='Match';
+      const p=document.createElement('p');p.className='faint';p.textContent='Para revisar vagas e salvar decisões na nuvem, entre com sua conta DASSH. A chave lembrada abre apenas o retrato anterior.';
+      const b=document.createElement('button');b.type='button';b.className='btn lime grande';b.textContent='Entrar com a conta DASSH';b.onclick=()=>pedirConta(true);
+      pane.append(h,p,b);return;
+    }
+    if(!window.TalentMatch.isMounted(pane))window.TalentMatch.start(contaSessao,nuvem,pane,()=>pedirConta(true));
+  }
+  function sairMatch(){
+    const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
+    pane.hidden=true;dash.hidden=false;matchVisivel=false;
+  }
+  function navegarHash(){
+    if(!dados||!$('#match-view'))return;
+    if(location.hash==='#match'){entrarMatch();return;}
+    if(matchVisivel){sairMatch();const id=location.hash.slice(1)||'inicio';const el=document.getElementById(id);if(el)el.scrollIntoView();}
+  }
+  window.addEventListener('hashchange',navegarHash);
+  window.addEventListener('popstate',navegarHash);
+  async function atualizarNuvem(){
+    if(!sessaoValida())return pedirConta(false);
+    if(cloudLoading)return;
+    const s=contaSessao;cloudLoading=true;
+    try{await lerDiarioCloud(s);if(contaSessao===s&&dados){const y=scrollY;montar();scrollTo(0,y);toast('Dados da nuvem atualizados');}}
+    finally{cloudLoading=false;if(contaSessao!==s){cloudRows=null;cloudAt='';cloudError='';window.TalentOps.clear();}}
+  }
+  async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout?scope=local', {}, s.access_token); } catch (_) {} }
   // com a sessão da conta: busca a chave do painel; sem linha (ou chave antiga) pede a chave uma única vez para vincular
   async function entrarComConta(s, metodo, lembrar) {
     veu(true);
@@ -275,6 +313,7 @@
     publicado = env.publicado;
     localStorage.setItem(ULTIMO_LS, new Date().toISOString());
     montar(); veu(false);
+    if(location.hash==='#match'&&sessionStorage.getItem(MATCH_INTENT)!=='1')entrarMatch();
   }
 
   const contar = st => (dados.candidaturas || []).filter(c => c.estagio === st).length;
@@ -463,6 +502,7 @@
   }
 
   function montar() {
+    const matchPane=$('#match-view');
     const fund = localStorage.getItem(MODO_LS) === 'fundador';
     document.body.classList.add('dentro');
     document.body.classList.toggle('fundador', fund);
@@ -477,7 +517,7 @@
       <button class="btn modo" id="modo" aria-pressed="${fund}" title="Ver os dados de desenvolvimento do produto">${fund ? 'Fundador ✓' : 'Fundador'}</button>
       <button class="btn so-largo" id="sair" title="Sair deste aparelho">Sair</button>
     </div></header>
-    <main class="cont" id="conteudo">
+    <main class="cont" id="conteudo" ${matchVisivel?'hidden':''}>
       <div id="inicio" class="ancora"></div>
       <h1>Sua busca agora</h1>
       <div class="faint">Todos os registros de vagas deste retrato, inclusive os descartados. Não é a contagem de inscrições.</div>
@@ -516,17 +556,23 @@
       <div class="rodape fim">O retrato original e a operação na nuvem são fontes distintas; a data de cada consulta está indicada no painel.<br>
         <a href="../../privacidade/">Privacidade</a><a href="../../termos/">Termos</a><button class="linkbtn" id="sair2">Sair deste aparelho</button></div>
     </main>
+    <main class="cont match-view" id="match-view" ${matchVisivel?'':'hidden'}></main>
     <nav class="abas" aria-label="Seções">
       <a href="#inicio" data-s="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
       <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fazer${nAc ? `<em>${nAc}</em>` : ''}</a>
       <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
       <a href="#operacao" data-s="operacao"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></svg>Radar</a>
+      <a href="#match" data-s="match"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/></svg>Match</a>
       <a href="#ativ-sec" data-s="ativ-sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Agentes</a>
     </nav>`;
+    if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.hidden=!matchVisivel;}
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
-    window.TalentOps.mount($('#operacao'),cloudRows,()=>{cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;telaEntrada('Entre com sua conta DASSH para atualizar os dados da nuvem.');scrollTo(0,0);},entrarMatch);
+    window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);
+    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(matchVisivel){sairMatch();}});
+    if(matchVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='match'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+    const marca=$('.topo .marca');if(marca)marca.onclick=()=>{if(matchVisivel)sairMatch();};
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();matchVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -536,10 +582,11 @@
 
   // barra de abas do celular acompanha a rolagem (marca só a seção visível)
   function abasVivas() {
+    if(abasObserver)abasObserver.disconnect();
     if (!('IntersectionObserver' in window)) return;
     const links = [...raiz.querySelectorAll('.abas a')];
-    const io = new IntersectionObserver(es => es.forEach(e => {
-      if (!e.isIntersecting) return;
+    const io = abasObserver = new IntersectionObserver(es => es.forEach(e => {
+      if (matchVisivel||!e.isIntersecting) return;
       links.forEach(a => a.dataset.s === e.target.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     }), { rootMargin: '-40% 0px -55% 0px' });
     ['inicio', 'fazer', 'cands', 'operacao', 'ativ-sec'].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
@@ -646,7 +693,7 @@
 
   // ---------- atualização no lugar: só baixa de novo quando o agente publicou ----------
   async function vigiar() {
-    if (!dados || !chave) return;
+    if (!dados || !chave || matchVisivel || cloudLoading) return;
     try {
       const s = await (await fetch(STATUS + '?t=' + Date.now(), { cache: 'no-store' })).json();
       if (s.publicado && s.publicado !== publicado) {
@@ -659,14 +706,14 @@
 
   async function iniciar() {
     // link pronto do dono (#k=…): usa a senha uma vez, guarda só a chave e limpa o endereço
-    if(location.hash==='#match'){sessionStorage.setItem(MATCH_INTENT,'1');history.replaceState(null,'',location.pathname+location.search);}
+    if(location.hash==='#match')sessionStorage.setItem(MATCH_INTENT,'1');
     const h = new URLSearchParams(location.hash.slice(1));
     const doLink = h.get('k'); if (doLink) history.replaceState(null, '', location.pathname);
     const antiga = localStorage.getItem('dassh-talent:k'); if (antiga) localStorage.removeItem('dassh-talent:k');   // a versão 1 guardava a senha: migra e apaga
     const volta = await voltaDoProvedor();
     try { env = await baixar(); } catch (e) { return telaFalha(e.message || 'Verifique a internet.'); }
     if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, volta.lembrar) : telaEntrada(volta.erro);
-    if(sessionStorage.getItem(MATCH_INTENT)==='1')return telaEntrada('Entre com sua conta DASSH para abrir o Talent Match.');
+    // Uma chave lembrada ainda pode abrir o painel; o Match solicitará a conta apenas se necessário.
     const senha = doLink || antiga;
     if (senha) {
       veu(true);
@@ -676,7 +723,7 @@
     if (!guardada) return telaEntrada();
     if (guardada.sal !== env.sal || guardada.iter !== env.iter) { await cofre('apagar'); return telaEntrada('A chave de acesso mudou. Entre de novo.'); }
     veu(true);
-    try { dados = await abrir(env, guardada.k); chave = guardada.k; entrou(); }
+    try { dados = await abrir(env, guardada.k); chave = guardada.k; entrou(); if(sessionStorage.getItem(MATCH_INTENT)==='1')entrarMatch(); }
     catch (_) { veu(false); await cofre('apagar'); telaEntrada('A senha mudou. Entre de novo.'); }
   }
 
