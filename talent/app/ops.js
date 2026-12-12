@@ -48,8 +48,8 @@ window.TalentOps = (function createTalentOps(){
     }
     return [...assigned.entries()].map(([k,e])=>({e,p:progress.get(k),r:idx.byKey.get(e.source_key)})).sort((a,b)=>String(b.e.dados.lote_id).localeCompare(String(a.e.dados.lote_id))||Number(a.e.dados.ordem)-Number(b.e.dados.ordem));
   }
-  let generation=0,state={radar:null,events:null,engine:null,queue:null,finops:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=30;
-  function clear(){generation++;state={radar:null,events:null,engine:null,queue:null,finops:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=30;}
+  let generation=0,state={radar:null,events:null,engine:null,queue:null,finops:null,prechecks:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=30;
+  function clear(){generation++;state={radar:null,events:null,engine:null,queue:null,finops:null,prechecks:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=30;}
   async function pages(nuvem,path,token){
     let rows=[]; const size=500;
     for(let offset=0;offset<10000;offset+=size){const a=await nuvem('GET',path+'&limit='+size+'&offset='+offset,undefined,token);if(!Array.isArray(a))throw Error('Resposta inválida');rows.push(...a);if(a.length<size)return {rows,partial:false};}
@@ -70,6 +70,7 @@ window.TalentOps = (function createTalentOps(){
       if(state.engine?.perfil_revisao){try{
         const q=await pages(nuvem,'/rest/v1/talent_engine_triagem?select=source_key,prioridade,estado,tentativas,disponivel_em,resultado,atualizado_em&perfil_revisao=eq.'+encodeURIComponent(state.engine.perfil_revisao)+'&order=prioridade.asc,source_key.asc',s.access_token);
         if(g!==generation)return;state.queue=q.rows;state.partial||=q.partial;
+        try{const pre=await pages(nuvem,'/rest/v1/talent_engine_precheck?select=source_key,estado_fonte,resumo,observado_em&perfil_revisao=eq.'+encodeURIComponent(state.engine.perfil_revisao)+'&order=observado_em.desc,check_id.desc',s.access_token);if(g!==generation)return;state.prechecks=pre.rows;state.partial||=pre.partial;}catch(_){if(g!==generation)return;state.errors.push('Evidências preliminares indisponíveis.');}
       }catch(_){if(g!==generation)return;state.errors.push('Fila do motor indisponível.');}}
     }else state.errors.push('Saúde do motor indisponível.');
     if(g!==generation)return;
@@ -136,9 +137,10 @@ window.TalentOps = (function createTalentOps(){
       }else if(tab==='motor'){
         if(!state.queue){count.textContent='Fila persistente ainda não disponível para esta conta.';more.hidden=true;return;}
         const lookup=new Map((state.radar||[]).map(j=>[j.source_key,j]));
+        const pre=new Map();for(const x of state.prechecks||[]){if(!pre.has(x.source_key))pre.set(x.source_key,x);}
         const labels={pendente:'Aguardando análise',em_analise:'Reservada para análise',concluida:'Análise registrada',esgotada:'Tentativas esgotadas',superada:'Superada / conciliada'};
         data=state.queue.filter(x=>{const j=lookup.get(x.source_key);return match([j?.empresa,j?.vaga,j?.id_vaga,x.source_key,x.estado]);});
-        for(const x of data.slice(0,limit)){const j=lookup.get(x.source_key);card(list,j?.empresa||'Anúncio',j?.vaga||x.source_key,labels[x.estado]||words(x.estado),x.estado==='esgotada'?'acao':'analise',['Prioridade '+x.prioridade+' · '+x.tentativas+' tentativa(s)',x.resultado?words(x.resultado):'',x.estado==='pendente'?'Disponível a partir de: '+dt(x.disponivel_em):'Atualização: '+dt(x.atualizado_em)],j?.link);}
+        for(const x of data.slice(0,limit)){const j=lookup.get(x.source_key);card(list,j?.empresa||'Anúncio',j?.vaga||x.source_key,labels[x.estado]||words(x.estado),x.estado==='esgotada'?'acao':'analise',['Prioridade '+x.prioridade+' · '+x.tentativas+' tentativa(s)',x.resultado?words(x.resultado):'',x.estado==='pendente'?'Disponível a partir de: '+dt(x.disponivel_em):'Atualização: '+dt(x.atualizado_em),pre.has(x.source_key)?'Evidência preliminar ('+dt(pre.get(x.source_key).observado_em)+'): '+pre.get(x.source_key).resumo:''],j?.link);}
       }else if(tab==='fila'){
         if(!allLots){count.textContent='Eventos indisponíveis.';more.hidden=true;return;}
         data=allLots.filter(x=>match([x.e.dados.empresa,x.e.dados.vaga,x.e.dados.lote_id,x.r?.empresa,x.r?.vaga,x.r?.id_vaga]));
