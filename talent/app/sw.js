@@ -1,12 +1,12 @@
 // DASSH Talent — service worker MÍNIMO (mesmo desenho do DASSH Code): guarda só o "casco" estático para abrir rápido
 // e mostrar a tela sem rede. Rede primeiro; o cache só responde se a rede falhar. NUNCA guarda os dados
 // (painel.enc.json/status.json ficam em outro caminho e nem passam por aqui), nem outras origens, nem métodos ≠ GET.
-const VERSAO = 'talent-casco-v19';
-const CASCO = ['./', 'index.html', 'brand.js?v=1', 'ops.js?v=4', 'match.js?v=3', 'geo.js?v=2', 'cv.js?v=1', 'profile.js?v=4', 'pilot.js?v=1', 'questions.js?v=2', 'app.js?v=18', 'app.css?v=12', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
+const VERSAO = 'talent-casco-v20';
+const CASCO = ['./', 'index.html', 'brand.js?v=1', 'ops.js?v=4', 'match.js?v=3', 'geo.js?v=2', 'cv.js?v=1', 'profile.js?v=4', 'pilot.js?v=1', 'questions.js?v=3', 'app.js?v=19', 'app.css?v=12', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
   'fontes/PlusJakartaSans-600-latin.woff2', 'fontes/PlusJakartaSans-700-latin.woff2', '../marca/simbolo.svg', '../marca/icone-192.png'];
 const PERMITIDOS = new Set(CASCO.map(p => new URL(p, self.location).href));
 self.addEventListener('install', ev => { self.skipWaiting(); ev.waitUntil(caches.open(VERSAO).then(c => Promise.all(CASCO.map(p => c.add(new Request(p, { cache: 'reload' })).catch(() => {}))))); });
-self.addEventListener('activate', ev => { ev.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('talent-casco-') && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', ev => { ev.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('talent-casco-') && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.registration.getNotifications({tag:'talent-teste-local'})).then(ns=>ns.forEach(n=>n.close())).catch(()=>{}).then(() => self.clients.claim())); });
 self.addEventListener('fetch', ev => {
   const req = ev.request;
   if (req.method !== 'GET' || !PERMITIDOS.has(req.url)) return;
@@ -14,7 +14,7 @@ self.addEventListener('fetch', ev => {
     .catch(() => caches.match(req)));
 });
 
-// Cliques em notificações locais de teste: somente destinos internos fixos.
+// Cliques em alertas do Talent: somente destinos internos fixos.
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
   const dest=new URL('./#fazer',self.location.href).href;

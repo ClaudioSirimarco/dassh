@@ -6,17 +6,24 @@ window.TalentQuestions=(()=>{
  const exclusive=v=>/^(Nenhum(a)? (desses|dessas)|Não tenho certeza)$/i.test(v);
  function choose(old,v,multi){if(!multi)return [v];if(old.includes(v))return old.filter(x=>x!==v);return exclusive(v)?[v]:[...old.filter(x=>!exclusive(x)),v];}
  function pending(rows){return (rows||[]).flatMap(r=>(Array.isArray(r.dados?.pendencias_candidato)?r.dados.pendencias_candidato:[]).filter(p=>p.status==='aguardando'&&typeof p.pergunta_id==='string').map(p=>({r,p}))).sort((a,b)=>(a.p.prazo||'9999').localeCompare(b.p.prazo||'9999'));}
- let stop=null;
- function clear(){if(stop)stop();stop=null;}
+ let stop=null,seenAccount=null,seenOpen=null;
+ function clear(reset=false){if(stop)stop();stop=null;if(reset){seenAccount=null;seenOpen=null;}}
  async function mount(host,session,api,reauth){
-  clear();let closed=false,timer=null,loading=false,dirty=false,sending=false,signature=null;stop=()=>{closed=true;clearInterval(timer);};
+  clear();if(seenAccount!==session?.user_id){seenAccount=session?.user_id;seenOpen=null;}let closed=false,timer=null,loading=false,dirty=false,sending=false,signature=null,latestOpen=new Set();stop=()=>{closed=true;clearInterval(timer);};
   const title=n('h2','Responda aos agentes'),summary=n('p','Consultando pendências…','faint small'),list=n('div',null,'tq-list'),refresh=n('button','Atualizar','btn peq');refresh.type='button';
   host.replaceChildren(title,summary,refresh,list);
   const valid=()=>!closed&&host.isConnected;
   const request=(method,url,body,extra)=>api(method,url,body,session.access_token,extra);
   if(!session){summary.textContent='Entre com sua conta para responder às perguntas.';refresh.textContent='Entrar';refresh.onclick=reauth;return;}
+  async function applyCount(){
+   if(!valid())return;
+   const open=latestOpen.size,badge=document.querySelector('[data-s="fazer"] .tq-badge');
+   if(badge){badge.textContent=open||'';badge.hidden=!open;}
+   if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+   try{if(typeof navigator.setAppBadge==='function')await navigator.setAppBadge(open);}catch(_){}
+  }
   async function load(force=false){
-   if(!valid()||loading||sending||(!force&&dirty))return;
+   if(!valid()||loading||sending)return;
    if(Date.now()>=session.expira){summary.textContent='Sessão expirada. Entre novamente.';refresh.textContent='Entrar';refresh.onclick=reauth;return;}
    loading=true;
    try{
@@ -25,12 +32,17 @@ window.TalentQuestions=(()=>{
     if(!valid())return;if(!Array.isArray(rows)||!Array.isArray(answers))throw Error();
     const questions=pending(rows),latest=new Map();
     for(const a of answers){const k=key(a.source_key,a.pergunta_id);if(!latest.has(k))latest.set(k,a);}
-    const open=questions.filter(({r,p})=>!latest.has(key(r.source_key,p.pergunta_id))).length;
+    latestOpen=new Set(questions.filter(({r,p})=>!latest.has(key(r.source_key,p.pergunta_id))).map(({r,p})=>key(r.source_key,p.pergunta_id)));
+    const open=latestOpen.size;
     summary.textContent=open+' aguardando sua resposta · '+(questions.length-open)+' respondidas, aguardando análise'+(rows.length===500||answers.length===1000?' · consulta parcial':'');
-    const badge=document.querySelector('[data-s="fazer"] .tq-badge');if(badge){badge.textContent=open||'';badge.hidden=!open;}
-    if(typeof navigator.setAppBadge==='function'&&typeof Notification!=='undefined'&&Notification.permission==='granted'){try{await navigator.setAppBadge(open);}catch(_){}}
-    const sig=JSON.stringify([questions,answers]);if(!force&&sig===signature)return;signature=sig;
-    if(dirty&&!force)return;list.replaceChildren();dirty=false;
+    const added=seenOpen===null?0:[...latestOpen].filter(k=>!seenOpen.has(k)).length;
+    seenOpen=new Set(latestOpen);
+    await applyCount();
+    if(added&&valid()&&typeof Notification!=='undefined'&&Notification.permission==='granted'&&navigator.serviceWorker){
+      try{const reg=await navigator.serviceWorker.getRegistration();if(reg&&valid())await reg.showNotification('DASSH Talent',{body:added===1?'Nova pergunta dos agentes. Abra a aba Fazer para responder.':added+' novas perguntas dos agentes. Abra a aba Fazer para responder.',tag:'talent-perguntas',data:{talent:'fazer'}});}catch(_){}
+    }
+    const sig=JSON.stringify([questions,answers]);if(!force&&sig===signature)return;
+    if(dirty&&!force)return;signature=sig;list.replaceChildren();dirty=false;
     for(const {r,p} of questions){
      const card=n('article',null,'tq-card'),answer=latest.get(key(r.source_key,p.pergunta_id));
      card.append(n('b',r.empresa),n('p',r.vaga,'small'),n('p',p.prazo?'Prazo informado: '+p.prazo:'Prazo não informado','faint small'));
@@ -60,7 +72,7 @@ window.TalentQuestions=(()=>{
       try{
        let res;try{res=await request('POST',endpoint,data,{Prefer:'return=representation'});}catch(e){res=await request('GET',endpoint+'?select=resposta_id&resposta_id=eq.'+retry.id);if(!res?.length)throw e;}
        if(!res?.some(x=>x.resposta_id===retry.id))throw Error();
-       retry=null;status.textContent='Resposta gravada. Aguardando revisão pelo agente.';save.textContent='Atualizar resposta';dirty=true;signature=null;
+       retry=null;status.textContent='Resposta gravada. Aguardando revisão pelo agente.';save.textContent='Atualizar resposta';dirty=true;signature=null;const k=key(r.source_key,p.pergunta_id);latestOpen.delete(k);seenOpen?.delete(k);await applyCount();
       }catch(e){status.textContent='Não foi possível confirmar a gravação. Tente novamente.';}finally{sending=false;save.disabled=false;}
      };
      card.append(save,status);list.append(card);
@@ -69,7 +81,7 @@ window.TalentQuestions=(()=>{
    }catch(e){if(valid())summary.textContent='Não foi possível carregar as perguntas.';}finally{loading=false;}
   }
   refresh.onclick=()=>{if(dirty&&!confirm('Atualizar a lista? Alterações ainda não salvas podem ser perdidas.'))return;dirty=false;load(true);};
-  await load(true);timer=setInterval(()=>{if(!valid()){clearInterval(timer);return;}if(!document.hidden)load();},90000);
+  await load(true);if(valid())timer=setInterval(()=>{if(!valid()){clearInterval(timer);return;}if(!document.hidden)load();},90000);
  }
  return {mount,clear,pending,choose};
 })();
