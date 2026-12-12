@@ -438,3 +438,7 @@ body.portal-product .tp-menu .tp-list:nth-of-type(4){grid-area:6/2}}
 .ta-portal .ta-other summary{display:flex;align-items:center;justify-content:space-between}
 .ta-portal[open] .ta-other:not([open])>summary::after{content:'+'}
 .tp-shell .ta-test-actions .btn:not(:first-child):not(.ta-start){background:var(--bg)}
+
+/* Feedback do gesto no topo da área rolável do app. */
+.puxar-atualizar{position:fixed;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;white-space:nowrap;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--raised);color:var(--ink);box-shadow:0 3px 12px #0002;font-size:.82rem;font-weight:700}
+.puxar-atualizar[hidden]{display:none}
