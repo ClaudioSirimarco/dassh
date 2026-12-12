@@ -262,23 +262,33 @@
   const horaBrasilia=v=>{if(!v)return 'Data não confirmada';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v).split('-').reverse().join('/');const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):String(v);};
   function enviosNuvem(rows){return (rows||[]).filter(r=>window.TalentOps.isSent(r)).sort((a,b)=>(Date.parse(b.data_inscricao)||0)-(Date.parse(a.data_inscricao)||0));}
   function resumoVivo(){
-    // Cada inscrição confirmada conta uma vez, mesmo quando já foi encerrada.
-    // Um evento, uma data de atualização ou uma vaga no radar não comprovam envio.
     const sent=cloudRows?.filter(window.TalentOps.isSent);
+    const history=(dados.candidaturas||[]).filter(r=>classeVaga(r)==='enviada');
+    if(!window.TalentReconcile)return '<p role="status">Contagem indisponível. Reabra o aplicativo com conexão à internet.</p>';
+    const summary=window.TalentReconcile.count(history,sent||[],publicado);
     const hoje=diaBrasilia(new Date());
-    const dia=sent?.filter(r=>diaBrasilia(r.data_inscricao)===hoje).length;
-    const semData=sent?.filter(r=>!diaBrasilia(r.data_inscricao)).length;
+    const todayRows=sent?.filter(r=>diaBrasilia(r.data_inscricao)===hoje);
+    const dia=todayRows?window.TalentReconcile.count([],todayRows,publicado).total:null;
+    const pending=summary.review.length;
+    const title=!sent?'Histórico anterior':pending?'Total conciliado':'Total de inscrições';
     const cards='<div class="kpis">'+
-      '<div class="kpi top"><b>'+(sent?.length??'—')+'</b><span>Envios no diário</span><small>Todos os confirmados</small></div>'+
-      '<div class="kpi"><b>'+(dia??'—')+'</b><span>Inscrições de hoje</span><small>Horário de Brasília</small></div></div>';
-    if(!cloudRows)return cards+'<p class="faint small">'+esc(cloudError||'Entre com sua conta para consultar o diário.')+'</p>';
+      '<div class="kpi top"><b>'+summary.total+'</b><span>'+title+'</span><small>'+(sent?'Histórico e diário':'Somente histórico')+'</small></div>'+
+      '<div class="kpi"><b>'+(dia??'—')+'</b><span>Inscrições de hoje</span><small>Diário · Brasília</small></div></div>';
+    if(!sent)return cards+'<p class="faint small">'+esc(cloudError||'Entre com sua conta para atualizar o total com o diário.')+'</p>';
+    const describe=r=>esc([r.empresa,r.vaga,r.id_candidatura||r.id_vaga||r.id].filter(Boolean).join(' · ')||'Registro sem identificação');
     return cards+
-      '<p class="small">'+cloudRows.length+' registros no diário · '+(cloudRows.length-sent.length)+' sem envio confirmado</p>'+
+      '<p class="small">'+summary.base+' do histórico + '+summary.added.length+' do diário sem repetição.</p>'+
+      (pending?'<p class="small">'+pending+(pending===1?' registro a conferir, fora do total.':' registros a conferir, fora do total.')+'</p>':'')+
       (cloudError?'<p role="status" class="small">'+esc(cloudError)+'</p>':'')+
       '<p class="faint small">Última consulta em '+esc(horaBrasilia(cloudAt))+' (Brasília).</p>'+
-      '<details class="faint small"><summary>Como são contadas as inscrições?</summary>'+
-      '<p>Cada registro com envio confirmado conta uma vez, inclusive processos encerrados. O histórico anterior fica separado porque pode repetir inscrições do diário.</p>'+
-      '<p>Hoje considera a data da inscrição. Envios sem data confirmada entram apenas no total do diário ('+semData+').</p></details>';
+      '<details class="faint small"><summary>Conferir a contagem</summary>'+
+      '<p>Histórico de '+esc(dataCurta(publicado))+' · '+history.length+' marcadas como enviadas · '+summary.repeated+' repetições.</p>'+
+      '<p>'+cloudRows.length+' registros no diário · '+sent.length+' envios confirmados · '+(cloudRows.length-sent.length)+' sem envio confirmado.</p>'+
+      '<p>'+summary.linked+' envios do diário já contados. Conferimos os IDs da candidatura, da vaga no portal e do Talent. Envios antigos sem vínculo seguro ficam separados.</p>'+
+      '<p>Hoje usa a data de inscrição no diário, mesmo que o envio já conste no histórico. Não some os dois cartões.</p>'+
+      (summary.added.length?'<h3>Incluídos pelo diário</h3><ul>'+summary.added.map(r=>'<li>'+describe(r)+'</li>').join('')+'</ul>':'')+
+      (pending?'<h3>A conferir</h3><ul>'+summary.review.map(x=>'<li>'+ (x.legacy?'Histórico':'Diário')+' · '+describe(x.row)+' — '+esc(x.reason)+'</li>').join('')+'</ul>':'')+
+      '</details>';
   }
   function listaViva(){
     if(!cloudRows)return '<p class="faint">Diário em nuvem não consultado.</p>';
