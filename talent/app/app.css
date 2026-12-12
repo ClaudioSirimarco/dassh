@@ -194,3 +194,6 @@ a.kpi{text-decoration:none;color:inherit}
 
 /* Perfil — componentes oficiais Talent */
 .tp-form{max-width:760px;margin:0 auto;display:grid;gap:8px}.tp-form section{margin:4px 0}.tp-label{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:600;color:var(--t2)}.tp-label .campo{width:100%;font:inherit;color:var(--ink)}.tp-label textarea{min-height:80px;resize:vertical}.tp-chips{display:flex;flex-wrap:wrap;gap:7px}.tp-form h3{font-size:14px;margin:14px 0 8px}.tp-form input[type=range]{width:100%;accent-color:var(--lime-d)}.tp-form input[type=checkbox]{accent-color:var(--lime-d)}#perfil-view{max-width:790px}#perfil-view>.btn{margin-top:12px}
+
+/* Autocomplete geográfico — identidade Talent */
+.tg-box{margin:-5px 0 16px;display:grid;gap:8px}.tg-box p{margin:0}.tg-list{display:grid;gap:4px}.tg-option{border:1px solid var(--line);background:var(--raised);border-radius:12px;text-align:left;padding:12px;color:var(--ink);font:inherit}.tg-option:focus-visible,.tg-option:hover{background:var(--lime-soft)}.tg-box>.btn{justify-self:start}

@@ -105,7 +105,9 @@
     return d;
   }
   const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let loginBusy=false;
   async function irProvedor(prov) {
+    if(loginBusy)return;loginBusy=true;
     const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
     const c = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
     sessionStorage.setItem(K_PKCE, JSON.stringify({ v, prov, lembrar: $('#lembrar')?.checked !== false }));
@@ -143,12 +145,12 @@
   function finalizarSessaoConta(s) {
     const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
     contaSessao={access_token:s.access_token,expira};
-    const intent=sessionStorage.getItem(MATCH_INTENT)==='1';
     sessionStorage.removeItem(MATCH_INTENT);
-    if(location.hash==='#perfil')entrarPerfil();else if(intent||location.hash==='#match')entrarMatch();
+    matchVisivel=false;perfilVisivel=false;
+    history.replaceState(null,'',location.pathname+location.search);
   }
   function pedirConta(paraMatch=false) {
-    if(paraMatch)sessionStorage.setItem(MATCH_INTENT,'1');else sessionStorage.removeItem(MATCH_INTENT);
+    sessionStorage.removeItem(MATCH_INTENT);history.replaceState(null,'',location.pathname+location.search);
     const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();matchVisivel=false;perfilVisivel=false;
     cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
     if(anterior)sairDaNuvem(anterior);
@@ -199,13 +201,13 @@
   async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout?scope=local', {}, s.access_token); } catch (_) {} }
   // com a sessão da conta: busca a chave do painel; sem linha (ou chave antiga) pede a chave uma única vez para vincular
   async function entrarComConta(s, metodo, lembrar) {
-    veu(true);
+    if(!$('#veu'))veu(true);
     let linhas;
     try { linhas = await nuvem('GET', '/rest/v1/talent_acesso?select=chave', undefined, s.access_token); }
     catch (e) { veu(false); return telaEntrada(e.message); }
     const ch = linhas && linhas[0] && linhas[0].chave;
     if (ch) {
-      try { await lerDiarioCloud(s); await entrarComSenha(ch, lembrar); localStorage.setItem(METODO_LS, metodo); finalizarSessaoConta(s); return; }
+      try { await lerDiarioCloud(s); await entrarComSenha(ch, lembrar,s); localStorage.setItem(METODO_LS, metodo); return; }
       catch (e) { if (e.name !== 'OperationError') { veu(false); return telaEntrada(e.message); } }
     }
     veu(false); telaVincular(s, metodo, lembrar, !!ch);
@@ -231,7 +233,7 @@
         await abrir(env, await derivar(chv, env));   // confere antes de gravar
         await nuvem('POST', '/rest/v1/talent_acesso', { user_id: s.user.id, chave: chv, atualizado: new Date().toISOString() }, s.access_token,
           { Prefer: 'resolution=merge-duplicates,return=minimal' });
-        await lerDiarioCloud(s); await entrarComSenha(chv, lembrar); localStorage.setItem(METODO_LS, metodo); finalizarSessaoConta(s); toast('Painel ligado à sua conta DASSH');
+        await lerDiarioCloud(s); await entrarComSenha(chv, lembrar,s); localStorage.setItem(METODO_LS, metodo); toast('Painel ligado à sua conta DASSH');
       } catch (e) {
         veu(false);
         $('#erro').textContent = e.name === 'OperationError' ? 'Chave incorreta.' : e.status === 403 || e.status === 401 ? 'Esta conta ainda não tem um DASSH Talent ativo.' : e.message;
@@ -245,6 +247,7 @@
   // ---------- entrada: arte cheia em cima, formulário embaixo ----------
   const ETAPAS = ['Radar', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
   function telaEntrada(msg = '') {
+    loginBusy=false;
     document.body.classList.remove('fundador', 'dentro');
     const ult = localStorage.getItem(ULTIMO_LS), met = localStorage.getItem(METODO_LS);
     const fita = [...ETAPAS, ...ETAPAS, ...ETAPAS, ...ETAPAS].map(n => `<span class="${n === 'Aprovação' ? 'voce' : ''}">${n === 'Aprovação' ? 'Aprovação · você' : n}</span>`).join('');
@@ -286,12 +289,12 @@
       </div>
     </main>`;
     sincronizar(); ligarVer();
-    const lembrar = () => $('#lembrar').checked, erro = m => { veu(false); $('#erro').textContent = m; };
+    const lembrar = () => $('#lembrar').checked, erro = m => { loginBusy=false;veu(false); if($('#erro'))$('#erro').textContent = m; };
     raiz.querySelectorAll('[data-prov]').forEach(b => b.onclick = () => irProvedor(b.dataset.prov).catch(e => erro(e.message)));
     $('#abre-email').onclick = () => { $('#fe').hidden = false; $('#fk').hidden = true; $('#abre-email').hidden = true; $('#email').focus(); };
     $('#abre-chave').onclick = () => { $('#fk').hidden = false; $('#fe').hidden = true; $('#abre-email').hidden = false; $('#chave').focus(); };
     $('#fe').addEventListener('submit', async ev => {
-      ev.preventDefault(); veu(true);
+      ev.preventDefault(); if(loginBusy)return;loginBusy=true;veu(true);
       try { const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', lembrar()); }
       catch (e) { erro(e.message); }
     });
@@ -310,19 +313,20 @@
     $('#denovo').onclick = iniciar;
   }
 
-  async function entrarComSenha(senha, lembrar) {
+  async function entrarComSenha(senha, lembrar, sessaoConta=null) {
     env = env || await baixar();
     const k = await derivar(senha, env);
     dados = await abrir(env, k);           // senha errada falha aqui (OperationError) e nada é guardado
     chave = k;
     if (lembrar) await cofre('gravar', { k, sal: env.sal, iter: env.iter }); else await cofre('apagar');
+    if(sessaoConta)finalizarSessaoConta(sessaoConta);
     entrou();
   }
   function entrou() {
     publicado = env.publicado;
     localStorage.setItem(ULTIMO_LS, new Date().toISOString());
     montar(); veu(false);
-    if(location.hash==='#match'&&sessionStorage.getItem(MATCH_INTENT)!=='1')entrarMatch();
+    loginBusy=false;
   }
 
   const contar = st => (dados.candidaturas || []).filter(c => c.estagio === st).length;
@@ -718,7 +722,8 @@
 
   async function iniciar() {
     // link pronto do dono (#k=…): usa a senha uma vez, guarda só a chave e limpa o endereço
-    if(location.hash==='#match')sessionStorage.setItem(MATCH_INTENT,'1');
+    sessionStorage.removeItem(MATCH_INTENT);
+    if(['#match','#perfil'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
     const h = new URLSearchParams(location.hash.slice(1));
     const doLink = h.get('k'); if (doLink) history.replaceState(null, '', location.pathname);
     const antiga = localStorage.getItem('dassh-talent:k'); if (antiga) localStorage.removeItem('dassh-talent:k');   // a versão 1 guardava a senha: migra e apaga
@@ -736,7 +741,7 @@
     if (!guardada) return telaEntrada();
     if (guardada.sal !== env.sal || guardada.iter !== env.iter) { await cofre('apagar'); return telaEntrada('A chave de acesso mudou. Entre de novo.'); }
     veu(true);
-    try { dados = await abrir(env, guardada.k); chave = guardada.k; entrou(); if(sessionStorage.getItem(MATCH_INTENT)==='1')entrarMatch(); }
+    try { dados = await abrir(env, guardada.k); chave = guardada.k; entrou(); }
     catch (_) { veu(false); await cofre('apagar'); telaEntrada('A senha mudou. Entre de novo.'); }
   }
 
