@@ -191,3 +191,6 @@ a.kpi{text-decoration:none;color:inherit}
 .tm-empty{border-radius:var(--r);padding:40px 20px;background:var(--raised);text-align:center;font-size:18px;font-weight:600}
 .tm-stage{min-width:0}.tm-foot{display:grid;gap:6px}
 @media(max-height:700px){.tm-card{min-height:260px;padding:16px}.tm-card h2{font-size:22px}.tm-why{margin:10px 0}}
+
+/* Perfil — componentes oficiais Talent */
+.tp-form{max-width:760px;margin:0 auto;display:grid;gap:8px}.tp-form section{margin:4px 0}.tp-label{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:600;color:var(--t2)}.tp-label .campo{width:100%;font:inherit;color:var(--ink)}.tp-label textarea{min-height:80px;resize:vertical}.tp-chips{display:flex;flex-wrap:wrap;gap:7px}.tp-form h3{font-size:14px;margin:14px 0 8px}.tp-form input[type=range]{width:100%;accent-color:var(--lime-d)}.tp-form input[type=checkbox]{accent-color:var(--lime-d)}#perfil-view{max-width:790px}#perfil-view>.btn{margin-top:12px}

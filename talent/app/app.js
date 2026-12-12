@@ -138,25 +138,25 @@
     return '<p><b>'+cloudRows.length+'</b> registros importados · <b>'+sent+'</b> envios registrados no diário · '+cloudRows.filter(x=>x.id_talent).length+' com ID Talent.</p><p class="faint small">Consulta '+esc(dataCurta(cloudAt))+'. Base em conciliação: não somar ao total acima. '+(cloudRows.length===1000?'Limite de consulta atingido; total parcial.':'')+'</p><details><summary>Consultar registros importados</summary><div class="proc">'+cloudRows.map(x=>'<div class="pr"><div><b>'+esc(x.empresa)+'</b><div class="faint">'+esc(x.vaga)+' · '+esc(x.id_talent || x.plataforma)+'</div><div class="faint">'+esc(x.status)+' · Inscrição: '+esc(x.data_inscricao || 'não confirmada')+'</div><div class="faint">'+esc(x.dados?.observacao || '')+'</div></div></div>').join('')+'</div></details>';
   }
   const MATCH_INTENT = 'dassh-talent:match-intent';
-  let contaSessao=null, matchVisivel=false, cloudLoading=false, abasObserver=null;
+  let contaSessao=null, matchVisivel=false, perfilVisivel=false, cloudLoading=false, abasObserver=null;
   function sessaoValida(s=contaSessao){return !!s?.access_token && Date.now()<s.expira;}
   function finalizarSessaoConta(s) {
     const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
     contaSessao={access_token:s.access_token,expira};
     const intent=sessionStorage.getItem(MATCH_INTENT)==='1';
     sessionStorage.removeItem(MATCH_INTENT);
-    if(intent||location.hash==='#match')entrarMatch();
+    if(location.hash==='#perfil')entrarPerfil();else if(intent||location.hash==='#match')entrarMatch();
   }
   function pedirConta(paraMatch=false) {
     if(paraMatch)sessionStorage.setItem(MATCH_INTENT,'1');else sessionStorage.removeItem(MATCH_INTENT);
-    const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();matchVisivel=false;
+    const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();matchVisivel=false;perfilVisivel=false;
     cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
     if(anterior)sairDaNuvem(anterior);
     telaEntrada(paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Entre com sua conta DASSH para consultar a nuvem.');scrollTo(0,0);
   }
   function entrarMatch(){
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
-    matchVisivel=true;dash.hidden=true;pane.hidden=false;
+    perfilVisivel=false;$('#perfil-view').hidden=true;matchVisivel=true;dash.hidden=true;pane.hidden=false;
     if(location.hash!=='#match')history.pushState(null,'',location.pathname+location.search+'#match');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='match'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     scrollTo(0,0);
@@ -173,10 +173,19 @@
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
     pane.hidden=true;dash.hidden=false;matchVisivel=false;
   }
+  function entrarPerfil(){
+    const pane=$('#perfil-view'),dash=$('#conteudo');if(!pane||!dash)return;
+    matchVisivel=false;$('#match-view').hidden=true;perfilVisivel=true;dash.hidden=true;pane.hidden=false;
+    if(location.hash!=='#perfil')history.pushState(null,'',location.pathname+location.search+'#perfil');
+    raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='perfil'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);
+    window.TalentProfile.mount(pane,contaSessao,nuvem,()=>pedirConta(false),()=>{location.hash='#ativ-sec';navegarHash();});
+  }
+  function sairPerfil(){perfilVisivel=false;$('#perfil-view').hidden=true;$('#conteudo').hidden=false;window.TalentProfile.clear();}
   function navegarHash(){
     if(!dados||!$('#match-view'))return;
     if(location.hash==='#match'){entrarMatch();return;}
-    if(matchVisivel){sairMatch();const id=location.hash.slice(1)||'inicio';const el=document.getElementById(id);if(el)el.scrollIntoView();}
+    if(location.hash==='#perfil'){entrarPerfil();return;}
+    if(matchVisivel||perfilVisivel){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();const id=location.hash.slice(1)||'inicio';const el=document.getElementById(id);if(el)el.scrollIntoView();}
   }
   window.addEventListener('hashchange',navegarHash);
   window.addEventListener('popstate',navegarHash);
@@ -502,7 +511,7 @@
   }
 
   function montar() {
-    const matchPane=$('#match-view');
+    const matchPane=$('#match-view'),perfilPane=$('#perfil-view');
     const fund = localStorage.getItem(MODO_LS) === 'fundador';
     document.body.classList.add('dentro');
     document.body.classList.toggle('fundador', fund);
@@ -515,9 +524,10 @@
       <span class="esp"></span>
       <span class="selo" id="selo"><i></i><span id="selo-t"></span></span>
       <button class="btn modo" id="modo" aria-pressed="${fund}" title="Ver os dados de desenvolvimento do produto">${fund ? 'Fundador ✓' : 'Fundador'}</button>
+      <button class="btn so-largo" id="perfil-topo">Perfil</button>
       <button class="btn so-largo" id="sair" title="Sair deste aparelho">Sair</button>
     </div></header>
-    <main class="cont" id="conteudo" ${matchVisivel?'hidden':''}>
+    <main class="cont" id="conteudo" ${matchVisivel||perfilVisivel?'hidden':''}>
       <div id="inicio" class="ancora"></div>
       <h1>Sua busca agora</h1>
       <div class="faint">Todos os registros de vagas deste retrato, inclusive os descartados. Não é a contagem de inscrições.</div>
@@ -557,22 +567,24 @@
         <a href="../../privacidade/">Privacidade</a><a href="../../termos/">Termos</a><button class="linkbtn" id="sair2">Sair deste aparelho</button></div>
     </main>
     <main class="cont match-view" id="match-view" ${matchVisivel?'':'hidden'}></main>
+    <main class="cont" id="perfil-view" ${perfilVisivel?'':'hidden'}></main>
     <nav class="abas" aria-label="Seções">
       <a href="#inicio" data-s="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
       <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fazer${nAc ? `<em>${nAc}</em>` : ''}</a>
       <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
       <a href="#operacao" data-s="operacao"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></svg>Radar</a>
       <a href="#match" data-s="match"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/></svg>Match</a>
-      <a href="#ativ-sec" data-s="ativ-sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Agentes</a>
+      <a href="#perfil" data-s="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Perfil</a>
     </nav>`;
-    if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.hidden=!matchVisivel;}
+    if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.hidden=!matchVisivel;}if(perfilPane){$('#perfil-view').replaceWith(perfilPane);perfilPane.hidden=!perfilVisivel;}
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
     window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);
-    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(matchVisivel){sairMatch();}});
-    if(matchVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='match'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-    const marca=$('.topo .marca');if(marca)marca.onclick=()=>{if(matchVisivel)sairMatch();};
+    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
+    if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+    const marca=$('.topo .marca');if(marca)marca.onclick=()=>{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();matchVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
+    $('#perfil-topo').onclick=entrarPerfil;
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -586,7 +598,7 @@
     if (!('IntersectionObserver' in window)) return;
     const links = [...raiz.querySelectorAll('.abas a')];
     const io = abasObserver = new IntersectionObserver(es => es.forEach(e => {
-      if (matchVisivel||!e.isIntersecting) return;
+      if (matchVisivel||perfilVisivel||!e.isIntersecting) return;
       links.forEach(a => a.dataset.s === e.target.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     }), { rootMargin: '-40% 0px -55% 0px' });
     ['inicio', 'fazer', 'cands', 'operacao', 'ativ-sec'].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
@@ -693,7 +705,7 @@
 
   // ---------- atualização no lugar: só baixa de novo quando o agente publicou ----------
   async function vigiar() {
-    if (!dados || !chave || matchVisivel || cloudLoading) return;
+    if (!dados || !chave || matchVisivel || perfilVisivel || cloudLoading) return;
     try {
       const s = await (await fetch(STATUS + '?t=' + Date.now(), { cache: 'no-store' })).json();
       if (s.publicado && s.publicado !== publicado) {
@@ -719,6 +731,7 @@
       veu(true);
       try { return await entrarComSenha(senha, true); } catch (_) { veu(false); return telaEntrada('Entre com a senha de acesso.'); }
     }
+    if(localStorage.getItem(METODO_LS)!=='chave')return telaEntrada('Entre com sua conta DASSH para usar todas as áreas em uma única sessão.');
     const guardada = await cofre('ler');
     if (!guardada) return telaEntrada();
     if (guardada.sal !== env.sal || guardada.iter !== env.iter) { await cofre('apagar'); return telaEntrada('A chave de acesso mudou. Entre de novo.'); }
