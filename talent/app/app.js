@@ -126,10 +126,11 @@
   async function lerDiarioCloud(s) {
     cloudRows = null; cloudError = ''; cloudAt = '';
     try {
-      const rows = await nuvem('GET', '/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,id_talent,status,data_inscricao,data_verificacao,evidencia_tipo,dados,updated_at&order=source_key.asc&limit=1000', undefined, s.access_token);
+      const rows = await nuvem('GET', '/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,id_vaga,id_candidatura,id_talent,status,data_inscricao,data_verificacao,evidencia_tipo,evidencia_url,dados,updated_at&order=source_key.asc&limit=1000', undefined, s.access_token);
       if (!Array.isArray(rows)) throw new Error('Resposta inválida');
       cloudRows = rows; cloudAt = new Date().toISOString();
     } catch (_) { cloudError = 'Não foi possível consultar o diário na nuvem nesta sessão.'; }
+    await window.TalentOps.load(s,nuvem);
   }
   function painelCloud() {
     if (!cloudRows) return '<p class="faint">'+esc(cloudError || 'Entre novamente com sua conta DASSH para consultar o histórico na nuvem. O acesso por chave mantém apenas o retrato antigo.')+'</p>';
@@ -477,6 +478,7 @@
         ${m.idsRepetidos ? `<br><strong>${m.idsRepetidos} registros com ID repetido: revisar no motor.</strong>` : ""}
         <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
       <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2>${painelCloud()}</section>
+      <section class="card" id="operacao"></section>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">O contador é atualizado quando o aplicativo recebe um novo retrato. No iPhone, o ícone depende da permissão de notificações. Alertas com o app fechado ainda não estão disponíveis.</p></section>
       <div class="grade">
         <section class="card ink" id="fazer"><h2>Pendências registradas</h2><p class="small">O estado é o do último retrato; confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
@@ -495,18 +497,20 @@
         <section class="card"><h2>Motor</h2><div id="motor"></div></section>
       </div>
       <section class="card fund"><h2>Diário dos agentes</h2><ul class="diario" id="diario"></ul></section>
-      <div class="rodape fim">Os dados são atualizados pelo agente quando o computador está ligado; o site continua no ar com o último retrato.<br>
+      <div class="rodape fim">O retrato original e a operação na nuvem são fontes distintas; a data de cada consulta está indicada no painel.<br>
         <a href="../../privacidade/">Privacidade</a><a href="../../termos/">Termos</a><button class="linkbtn" id="sair2">Sair deste aparelho</button></div>
     </main>
     <nav class="abas" aria-label="Seções">
       <a href="#inicio" data-s="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
       <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fazer${nAc ? `<em>${nAc}</em>` : ''}</a>
       <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
+      <a href="#operacao" data-s="operacao"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></svg>Radar</a>
       <a href="#ativ-sec" data-s="ativ-sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Agentes</a>
     </nav>`;
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
+    window.TalentOps.mount($('#operacao'),cloudRows,()=>{cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;telaEntrada('Entre com sua conta DASSH para atualizar os dados da nuvem.');scrollTo(0,0);});
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -522,7 +526,7 @@
       if (!e.isIntersecting) return;
       links.forEach(a => a.dataset.s === e.target.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     }), { rootMargin: '-40% 0px -55% 0px' });
-    ['inicio', 'fazer', 'cands', 'ativ-sec'].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
+    ['inicio', 'fazer', 'cands', 'operacao', 'ativ-sec'].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
   }
 
   function dicaInstalar() {
