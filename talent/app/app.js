@@ -494,6 +494,31 @@
       return Array.isArray(parsed) && parsed.every(id => typeof id === 'string' && /^C[0-9]+$/i.test(id)) ? parsed : null;
     } catch (_) { return null; }
   }
+  // Teste LOCAL: usa as APIs reais do iPhone, não simula entrega remota.
+  function ligarTesteNotificacao() {
+    const b=$('#notificacoes-teste'),msg=$('#notificacoes-status');
+    if(!b||!msg)return;
+    const disponivel=()=>('Notification' in window)&&('serviceWorker' in navigator);
+    const status=()=>!disponivel()?'Notificações indisponíveis neste navegador. Abra o Talent pelo ícone da tela de início.':'Permissão: '+({granted:'concedida',denied:'negada',default:'não solicitada'}[Notification.permission]||'desconhecida')+' · contador: '+(typeof navigator.setAppBadge==='function'?'API disponível':'API indisponível')+'.';
+    msg.textContent=status();
+    b.onclick=async()=>{
+      if(b.disabled)return;
+      if(!disponivel()){msg.textContent=status();return;}
+      b.disabled=true;
+      try{
+        const permission=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
+        if(permission!=='granted'){msg.textContent='Permissão não concedida. Confira Ajustes > Notificações > Talent.';return;}
+        const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Service worker não está pronto. Reabra o aplicativo.')),7000))]);
+        await reg.showNotification('DASSH Talent — teste',{body:'Notificação local de homologação. Abra o Talent para consultar suas pendências.',icon:new URL('../marca/icone-192.png',location.href).href,tag:'talent-teste-local',data:{talent:'fazer'}});
+        let badge='API de contador indisponível.';
+        if(typeof navigator.setAppBadge==='function'){
+          try{await navigator.setAppBadge(3);badge='Contador de teste 3 solicitado ao iOS.';}catch(_){badge='O iOS recusou o contador.';}
+        }
+        msg.textContent='Notificação local solicitada ao iOS. '+badge+' Confira a Central de Notificações e a tela de início. Não é push remoto.';
+      }catch(e){msg.textContent='Falha no teste local: '+String(e.message||'verifique permissões e reabra o aplicativo.');}
+      finally{b.disabled=false;}
+    };
+  }
   function atualizarContador() {
     const el = $('#novidades-status'), btn = $('#novidades-ativar'), ler = $('#novidades-lidas');
     if (!el || !btn || !ler || !dados) return;
@@ -502,10 +527,8 @@
     el.textContent = habilitado ? n + (n === 1 ? ' vaga nova desde a última leitura' : ' vagas novas desde a última leitura') : 'Contador de novidades desativado neste aparelho.';
     btn.hidden = habilitado;
     ler.hidden = !habilitado;
-    if (habilitado) {
-      if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n).catch(()=>{});
-      else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{});
-    }
+    // Selo do ícone agora é responsabilidade exclusiva das perguntas da nuvem.
+    // O contador de vagas antigas fica apenas no painel.
     btn.onclick = async () => {
       try {
         if ('Notification' in window && navigator.setAppBadge && Notification.permission === 'default') await Notification.requestPermission();
@@ -560,7 +583,7 @@
         <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
       <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2>${painelCloud()}</section>
       <section class="card" id="operacao"></section>
-      <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">O contador é atualizado quando o aplicativo recebe um novo retrato. No iPhone, o ícone depende da permissão de notificações. Alertas com o app fechado ainda não estão disponíveis.</p></section>
+      <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">As novidades do retrato aparecem aqui. O selo do ícone acompanha perguntas pendentes enquanto o Talent está aberto.</p><h3>Notificações</h3><button class="btn lime" type="button" id="notificacoes-teste">Testar notificação e contador</button><p class="faint small" id="notificacoes-status" role="status" aria-live="polite"></p><p class="faint small">Teste local no aparelho. Push remoto com o aplicativo fechado ainda não está integrado.</p></section>
       <div class="grade">
         <section class="card" id="fazer"><div id="perguntas-nuvem"></div><hr><h2>Etapas e pendências do retrato anterior</h2><p class="small faint">Confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
@@ -592,7 +615,7 @@
       <a href="#perfil" data-s="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Perfil</a>
     </nav>`;
     if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.hidden=!matchVisivel;}if(perfilPane){$('#perfil-view').replaceWith(perfilPane);perfilPane.hidden=!perfilVisivel;}
-    pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
+    pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); ligarTesteNotificacao();
     window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);
     window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
@@ -757,7 +780,10 @@
     catch (_) { veu(false); await cofre('apagar'); telaEntrada('A senha mudou. Entre de novo.'); }
   }
 
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='talent-notification-open-fazer'&&dados&&document.getElementById('fazer')){location.hash='#fazer';navegarHash();document.getElementById('fazer').scrollIntoView();}});
+  }
   setInterval(vigiar, 120000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) vigiar(); });
   iniciar();

@@ -28,6 +28,7 @@ window.TalentQuestions=(()=>{
     const open=questions.filter(({r,p})=>!latest.has(key(r.source_key,p.pergunta_id))).length;
     summary.textContent=open+' aguardando sua resposta · '+(questions.length-open)+' respondidas, aguardando análise'+(rows.length===500||answers.length===1000?' · consulta parcial':'');
     const badge=document.querySelector('[data-s="fazer"] .tq-badge');if(badge){badge.textContent=open||'';badge.hidden=!open;}
+    if(typeof navigator.setAppBadge==='function'&&typeof Notification!=='undefined'&&Notification.permission==='granted'){try{await navigator.setAppBadge(open);}catch(_){}}
     const sig=JSON.stringify([questions,answers]);if(!force&&sig===signature)return;signature=sig;
     if(dirty&&!force)return;list.replaceChildren();dirty=false;
     for(const {r,p} of questions){

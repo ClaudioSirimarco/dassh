@@ -1,8 +1,8 @@
 // DASSH Talent — service worker MÍNIMO (mesmo desenho do DASSH Code): guarda só o "casco" estático para abrir rápido
 // e mostrar a tela sem rede. Rede primeiro; o cache só responde se a rede falhar. NUNCA guarda os dados
 // (painel.enc.json/status.json ficam em outro caminho e nem passam por aqui), nem outras origens, nem métodos ≠ GET.
-const VERSAO = 'talent-casco-v18';
-const CASCO = ['./', 'index.html', 'brand.js?v=1', 'ops.js?v=4', 'match.js?v=3', 'geo.js?v=2', 'cv.js?v=1', 'profile.js?v=4', 'pilot.js?v=1', 'questions.js?v=1', 'app.js?v=17', 'app.css?v=12', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
+const VERSAO = 'talent-casco-v19';
+const CASCO = ['./', 'index.html', 'brand.js?v=1', 'ops.js?v=4', 'match.js?v=3', 'geo.js?v=2', 'cv.js?v=1', 'profile.js?v=4', 'pilot.js?v=1', 'questions.js?v=2', 'app.js?v=18', 'app.css?v=12', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
   'fontes/PlusJakartaSans-600-latin.woff2', 'fontes/PlusJakartaSans-700-latin.woff2', '../marca/simbolo.svg', '../marca/icone-192.png'];
 const PERMITIDOS = new Set(CASCO.map(p => new URL(p, self.location).href));
 self.addEventListener('install', ev => { self.skipWaiting(); ev.waitUntil(caches.open(VERSAO).then(c => Promise.all(CASCO.map(p => c.add(new Request(p, { cache: 'reload' })).catch(() => {}))))); });
@@ -12,4 +12,16 @@ self.addEventListener('fetch', ev => {
   if (req.method !== 'GET' || !PERMITIDOS.has(req.url)) return;
   ev.respondWith(fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(VERSAO).then(x => x.put(req, c)); } return r; })
     .catch(() => caches.match(req)));
+});
+
+// Cliques em notificações locais de teste: somente destinos internos fixos.
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  const dest=new URL('./#fazer',self.location.href).href;
+  event.waitUntil((async()=>{
+    const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const own=tabs.find(c=>c.url.startsWith(new URL('./',self.location.href).href));
+    if(own){await own.focus();own.postMessage({type:'talent-notification-open-fazer'});return;}
+    await self.clients.openWindow(dest);
+  })());
 });
