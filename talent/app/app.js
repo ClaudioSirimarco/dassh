@@ -31,7 +31,7 @@
     if (on) {
       if (!v) { v = document.createElement('div'); v.id = 'veu'; v.className = 'veu'; v.innerHTML = '<img class="pulsa" src="../marca/simbolo.svg" alt=""><span>Abrindo com segurança…</span>'; document.body.append(v); }
       v.classList.remove('sai'); sincronizar();
-    } else if (v) { v.classList.add('sai'); setTimeout(() => v.remove(), 340); }
+    } else if (v) { v.classList.add('sai'); setTimeout(() => {if(v.classList.contains('sai'))v.remove();}, 340); }
   }
 
   // ---------- cofre do aparelho: CryptoKey não extraível no IndexedDB ----------
@@ -132,7 +132,7 @@
       if (!Array.isArray(rows)) throw new Error('Resposta inválida');
       cloudRows = rows; cloudAt = new Date().toISOString();
     } catch (_) { cloudError = 'Não foi possível consultar o diário na nuvem nesta sessão.'; }
-    await window.TalentOps.load(s,nuvem);
+    try{await window.TalentOps.load(s,nuvem);}catch(_){window.TalentOps.clear();}
   }
   function painelCloud() {
     if (!cloudRows) return '<p class="faint">'+esc(cloudError || 'Entre novamente com sua conta DASSH para consultar o histórico na nuvem. O acesso por chave mantém apenas o retrato antigo.')+'</p>';
@@ -142,15 +142,40 @@
   const MATCH_INTENT = 'dassh-talent:match-intent';
   let contaSessao=null, matchVisivel=false, perfilVisivel=false, cloudLoading=false, abasObserver=null;
   function sessaoValida(s=contaSessao){return !!s?.access_token && Date.now()<s.expira;}
+  let renovacao=null;
   function finalizarSessaoConta(s) {
     const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
-    contaSessao={access_token:s.access_token,expira,user_id:s.user?.id};
-    sessionStorage.removeItem(MATCH_INTENT);
-    matchVisivel=false;perfilVisivel=false;
-    history.replaceState(null,'',location.pathname+location.search);
+    if(!s.access_token||!s.user?.id||expira<=Date.now())throw Error('Sessão inválida. Entre novamente.');
+    contaSessao={access_token:s.access_token,refresh_token:s.refresh_token||null,expira,user_id:s.user.id};
+    matchVisivel=false;perfilVisivel=false;document.body.classList.remove('tm-mode');
+  }
+  // Refresh token somente em memória, nunca em localStorage, IndexedDB ou URL.
+  async function renovarSessao(){
+    const s=contaSessao;if(!s)return false;
+    if(s.expira-Date.now()>120000)return true;
+    if(!s.refresh_token)return sessaoValida(s);
+    if(renovacao?.sessao===s)return renovacao.promise;
+    const promise=(async()=>{
+      try{
+        const novo=await nuvem('POST','/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh_token});
+        if(contaSessao!==s||novo?.user?.id!==s.user_id||!novo.access_token||!novo.refresh_token)return false;
+        const expira=Number(novo.expires_at)>0?Number(novo.expires_at)*1000:Date.now()+Math.max(0,Number(novo.expires_in)||0)*1000;
+        if(expira<=Date.now())return false;
+        s.access_token=novo.access_token;s.refresh_token=novo.refresh_token;s.expira=expira;return true;
+      }catch(e){return contaSessao===s&&sessaoValida(s);}
+    })();
+    renovacao={sessao:s,promise};
+    try{return await promise;}finally{if(renovacao?.promise===promise)renovacao=null;}
+  }
+  function retomarDestino(){
+    const intent=sessionStorage.getItem(MATCH_INTENT);sessionStorage.removeItem(MATCH_INTENT);
+    const destino=['#match','#perfil','#fazer','#operacao','#cands'].includes(intent)?intent:'';
+    history.replaceState(null,'',location.pathname+location.search+destino);
+    if(destino==='#match'||destino==='#perfil')navegarHash();
+    else if(destino)document.getElementById(destino.slice(1))?.scrollIntoView();
   }
   function pedirConta(paraMatch=false) {
-    sessionStorage.removeItem(MATCH_INTENT);history.replaceState(null,'',location.pathname+location.search);
+    sessionStorage.setItem(MATCH_INTENT,paraMatch?'#match':perfilVisivel?'#perfil':(['#fazer','#operacao','#cands'].includes(location.hash)?location.hash:'#inicio'));history.replaceState(null,'',location.pathname+location.search);
     const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
     cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
     if(anterior)sairDaNuvem(anterior);
@@ -158,7 +183,7 @@
   }
   function entrarMatch(){
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
-    perfilVisivel=false;$('#perfil-view').hidden=true;matchVisivel=true;dash.hidden=true;pane.hidden=false;
+    perfilVisivel=false;window.TalentProfile.clear();$('#perfil-view').hidden=true;matchVisivel=true;dash.hidden=true;pane.hidden=false;document.body.classList.add('tm-mode');
     if(location.hash!=='#match')history.pushState(null,'',location.pathname+location.search+'#match');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='match'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     scrollTo(0,0);
@@ -173,11 +198,11 @@
   }
   function sairMatch(){
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
-    pane.hidden=true;dash.hidden=false;matchVisivel=false;
+    pane.hidden=true;dash.hidden=false;matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();
   }
   function entrarPerfil(){
     const pane=$('#perfil-view'),dash=$('#conteudo');if(!pane||!dash)return;
-    matchVisivel=false;$('#match-view').hidden=true;perfilVisivel=true;dash.hidden=true;pane.hidden=false;
+    matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();$('#match-view').hidden=true;perfilVisivel=true;dash.hidden=true;pane.hidden=false;
     if(location.hash!=='#perfil')history.pushState(null,'',location.pathname+location.search+'#perfil');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='perfil'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);
     window.TalentProfile.mount(pane,contaSessao,nuvem,()=>pedirConta(false),()=>{location.hash='#ativ-sec';navegarHash();});
@@ -192,7 +217,7 @@
   window.addEventListener('hashchange',navegarHash);
   window.addEventListener('popstate',navegarHash);
   async function atualizarNuvem(){
-    if(!sessaoValida())return pedirConta(false);
+    if(!await renovarSessao())return pedirConta(false);
     if(cloudLoading)return;
     const s=contaSessao;cloudLoading=true;
     try{await lerDiarioCloud(s);if(contaSessao===s&&dados){const y=scrollY;montar();scrollTo(0,y);toast('Dados da nuvem atualizados');}}
@@ -218,8 +243,8 @@
       await sairDaNuvem(s);veu(false);return telaEntrada('O acesso antecipado do Talent é por convite. Esta conta ainda não foi habilitada.');
     }
     if (ch) {
-      try { await lerDiarioCloud(s); await entrarComSenha(ch, lembrar,s); localStorage.setItem(METODO_LS, metodo); return; }
-      catch (e) { if (e.name !== 'OperationError') { veu(false); return telaEntrada(e.message); } }
+      try { finalizarSessaoConta(s);await lerDiarioCloud(contaSessao); await entrarComSenha(ch, lembrar); localStorage.setItem(METODO_LS, metodo);retomarDestino(); return; }
+      catch (e) { contaSessao=null;if (e.name !== 'OperationError') { await sairDaNuvem(s);veu(false); return telaEntrada(e.message); } }
     }
     veu(false); telaVincular(s, metodo, lembrar, !!ch);
   }
@@ -234,20 +259,20 @@
       <div class="erro" id="erro" role="alert"></div>
       <button class="btn ink grande" type="submit">Ligar e entrar</button>
       <button class="linkbtn" type="button" id="cancelar">Usar outra conta</button></form></div></main>`;
-    ligarVer();
+    loginBusy=false;ligarVer();
     $('#cancelar').onclick = () => { sairDaNuvem(s); telaEntrada(); };
     $('#fv').addEventListener('submit', async ev => {
-      ev.preventDefault(); const chv = $('#chv').value.trim(); if (!chv) return;
+      ev.preventDefault();if(loginBusy)return; const chv = $('#chv').value.trim(); if (!chv) return;loginBusy=true;
       veu(true);
       try {
         env = env || await baixar();
         await abrir(env, await derivar(chv, env));   // confere antes de gravar
         await nuvem('POST', '/rest/v1/talent_acesso', { user_id: s.user.id, chave: chv, atualizado: new Date().toISOString() }, s.access_token,
           { Prefer: 'resolution=merge-duplicates,return=minimal' });
-        await lerDiarioCloud(s); await entrarComSenha(chv, lembrar,s); localStorage.setItem(METODO_LS, metodo); toast('Painel ligado à sua conta DASSH');
+        finalizarSessaoConta(s);await lerDiarioCloud(contaSessao); await entrarComSenha(chv, lembrar); localStorage.setItem(METODO_LS, metodo);retomarDestino(); toast('Painel ligado à sua conta DASSH');
       } catch (e) {
         veu(false);
-        $('#erro').textContent = e.name === 'OperationError' ? 'Chave incorreta.' : e.status === 403 || e.status === 401 ? 'Esta conta ainda não tem um DASSH Talent ativo.' : e.message;
+        loginBusy=false;$('#erro').textContent = e.name === 'OperationError' ? 'Chave incorreta.' : e.status === 403 || e.status === 401 ? 'Esta conta ainda não tem um DASSH Talent ativo.' : e.message;
       }
     });
   }
@@ -259,7 +284,7 @@
   const ETAPAS = ['Radar', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
   function telaEntrada(msg = '') {
     loginBusy=false;
-    document.body.classList.remove('fundador', 'dentro');
+    document.body.classList.remove('fundador', 'dentro','tm-mode');
     const ult = localStorage.getItem(ULTIMO_LS), met = localStorage.getItem(METODO_LS);
     const fita = [...ETAPAS, ...ETAPAS, ...ETAPAS, ...ETAPAS].map(n => `<span class="${n === 'Aprovação' ? 'voce' : ''}">${n === 'Aprovação' ? 'Aprovação · você' : n}</span>`).join('');
     const social = p => `<button type="button" class="btn social" data-prov="${p}">${LOGO[p]}Continuar com ${NOME_METODO[p]}${met === p ? '<span class="ultimo-uso">último usado</span>' : ''}</button>`;
@@ -310,7 +335,7 @@
       catch (e) { erro(e.message); }
     });
     $('#fk').addEventListener('submit', async ev => {
-      ev.preventDefault(); const s = $('#chave').value.trim(); if (!s) return; veu(true);
+      ev.preventDefault(); if(loginBusy)return;const s = $('#chave').value.trim(); if (!s) return;loginBusy=true;veu(true);
       try { await entrarComSenha(s, lembrar()); localStorage.setItem(METODO_LS, 'chave'); }
       catch (e) { erro(e.name === 'OperationError' ? 'Chave incorreta. Confira e tente de novo.' : (e.message || 'Não deu para abrir.')); }
     });
@@ -536,7 +561,7 @@
     const matchPane=$('#match-view'),perfilPane=$('#perfil-view');
     const fund = localStorage.getItem(MODO_LS) === 'fundador';
     document.body.classList.add('dentro');
-    document.body.classList.toggle('fundador', fund);
+    document.body.classList.toggle('fundador', fund);document.body.classList.toggle('tm-mode',matchVisivel);
     const r = dados.resumo, st = r.stages || {};
     const nAc = (dados.acoes || []).length;
     const m = metricasVagas(dados.candidaturas || []);
@@ -741,8 +766,7 @@
 
   async function iniciar() {
     // link pronto do dono (#k=…): usa a senha uma vez, guarda só a chave e limpa o endereço
-    sessionStorage.removeItem(MATCH_INTENT);
-    if(['#match','#perfil'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
+    if(['#match','#perfil','#fazer','#operacao','#cands'].includes(location.hash)){sessionStorage.setItem(MATCH_INTENT,location.hash);history.replaceState(null,'',location.pathname+location.search);}
     const h = new URLSearchParams(location.hash.slice(1));
     const doLink = h.get('k'); if (doLink) history.replaceState(null, '', location.pathname);
     const antiga = localStorage.getItem('dassh-talent:k'); if (antiga) localStorage.removeItem('dassh-talent:k');   // a versão 1 guardava a senha: migra e apaga
@@ -769,6 +793,7 @@
     navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='talent-notification-open-fazer'&&dados&&document.getElementById('fazer')){location.hash='#fazer';navegarHash();document.getElementById('fazer').scrollIntoView();}});
   }
   setInterval(vigiar, 120000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) vigiar(); });
+  setInterval(()=>{if(!document.hidden&&contaSessao)renovarSessao();},60000);
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden){if(contaSessao)await renovarSessao();vigiar();} });
   iniciar();
 })();

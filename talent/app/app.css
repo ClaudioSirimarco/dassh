@@ -206,3 +206,40 @@ a.kpi{text-decoration:none;color:inherit}
 
 /* Perguntas ao candidato */
 .tq-list{display:grid;gap:12px;margin:12px 0}.tq-card{border:1px solid var(--line);border-radius:var(--r);background:var(--raised);padding:16px}.tq-card p{margin:6px 0}.tq-field{margin:14px 0}.tq-label{font-weight:600;font-size:14px}.tq-choices{display:flex;flex-wrap:wrap;gap:6px}.tq-option{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:10px 12px;text-align:left}.tq-option[aria-pressed=true]{background:var(--lime);border-color:var(--lime-d);font-weight:600}.tq-card textarea{width:100%}.tq-card>.btn{margin-top:10px}.tq-badge[hidden]{display:none!important}
+
+/* Match: tela fixa, sem rolagem vertical da página; detalhes em diálogo independente. */
+html:has(body.tm-mode),body.tm-mode{height:100%;overflow:hidden;overscroll-behavior:none}
+body.tm-mode #raiz{height:100dvh;max-height:100dvh;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+body.tm-mode .topo{flex:0 0 auto;position:relative;top:auto}
+body.tm-mode #match-view{flex:1 1 0;min-height:0;overflow:hidden;padding:0 14px!important;width:100%;display:flex;flex-direction:column}
+body.tm-mode .abas{flex:0 0 auto}
+body.tm-mode .tm-shell{flex:1;min-height:0;padding:6px 0 8px;display:flex;flex-direction:column}
+body.tm-mode .tm-page{width:min(100%,480px);flex:1;min-height:0;gap:6px}
+body.tm-mode .tm-head{flex:0 0 auto;min-height:32px}.tm-brand h1{font-size:23px;line-height:1.15;margin:0}
+.tm-undo-icon{width:36px;height:36px;justify-content:center;padding:0;font-size:21px}
+body.tm-mode .tm-stage{display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden}
+body.tm-mode .tm-meter{flex:0 0 auto;margin:0 0 7px;font-size:11px;line-height:1.3}
+body.tm-mode .tm-stack{flex:1 1 0;min-height:0;padding-bottom:10px;touch-action:none}
+body.tm-mode .tm-card:not(.tm-next){height:100%;min-height:0;display:flex;flex-direction:column;padding:clamp(12px,2.2vh,20px);overflow:hidden;gap:4px}
+body.tm-mode .tm-card.tm-next{min-height:0;bottom:10px}
+body.tm-mode .tm-card h2{font-size:clamp(19px,2.8vh,25px);margin:3px 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:0 0 auto}
+body.tm-mode .tm-company{margin-top:3px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 0 auto}
+body.tm-mode .tm-eyebrow{font-size:10px;letter-spacing:.09em;flex:0 0 auto}
+body.tm-mode .tm-meta{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 0 auto}
+body.tm-mode .tm-why{margin:5px 0;padding:10px;min-height:0;flex:1 1 auto;overflow:hidden;display:flex;flex-direction:column}
+body.tm-mode .tm-why p{font-size:clamp(12px,1.8vh,14px);line-height:1.35;margin:4px 0 0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5}
+body.tm-mode .tm-tags{flex:0 0 auto;max-height:36px;overflow:hidden;gap:4px}
+body.tm-mode .tm-tags .tag{font-size:10px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.tm-mode .tm-detailbtn{flex:0 0 auto;margin:2px 0 0;min-height:34px;font-size:12px;padding:6px 12px}
+body.tm-mode .tm-foot{flex:0 0 auto;gap:4px}
+body.tm-mode .tm-action{min-height:48px;padding:10px 12px;font-size:14px}
+body.tm-mode .tm-message{flex:0 0 auto;font-size:11px;line-height:1.3;max-height:3.9em;overflow:hidden}
+body.tm-mode .tm-empty{padding:16px;flex:1;min-height:0;display:grid;place-items:center;font-size:15px}
+.tm-stamp{z-index:5;pointer-events:none;top:14px;font-size:15px;padding:6px}
+.tm-stamp.yes{left:14px;right:auto;transform:rotate(-12deg)}
+.tm-stamp.no{right:14px;left:auto;transform:rotate(12deg)}
+.tm-dialog{width:min(92vw,480px);max-height:82dvh;overflow:auto;overscroll-behavior:contain;background:var(--raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.tm-dialog::backdrop{background:rgba(20,20,20,.50)}.tm-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tm-dialog h2{font-size:22px;line-height:1.2;margin:12px 0}.tm-dialog h3{font-size:13px;margin:15px 0 5px}.tm-dialog p{overflow-wrap:anywhere}
+@media(max-width:760px){body.tm-mode .abas{position:relative;left:auto;right:auto;bottom:auto}body.tm-mode .tm-head{min-height:28px}}
+@media(max-height:650px){body.tm-mode .tm-card:not(.tm-next){padding:10px;gap:2px}body.tm-mode .tm-card h2{-webkit-line-clamp:2;font-size:18px}body.tm-mode .tm-why{padding:7px;margin:3px 0}body.tm-mode .tm-tags{max-height:22px}body.tm-mode .tm-action{min-height:44px}body.tm-mode .tm-message{font-size:10px}}
