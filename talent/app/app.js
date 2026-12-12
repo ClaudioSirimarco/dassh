@@ -53,10 +53,11 @@
     const closed=hist?['descartada','encerrada'].includes(r.estagio):ops.isDiscarded(r)||r.status==='enviada_e_encerrada';
     const label=hist?(r.rotulo||r.estagio||'Sem classificação'):ops.statusLabel(r);
     const url=linkSeguro(hist?r.link:r.dados?.acompanhamento_atual?.evidencia_url||r.evidencia_url);
-    const meta=hist?[r.portal||r.plataforma,r.id,dataInscricao(r)]:[
-      r.plataforma,r.id_vaga?'Vaga '+r.id_vaga:'',r.id_candidatura?'Processo '+r.id_candidatura:'',
-      sent?'Inscrição em '+horaBrasilia(r.data_inscricao):'Atualizado em '+horaBrasilia(r.updated_at)
+    const meta=hist?[r.portal||r.plataforma,dataInscricao(r)]:[
+      r.plataforma,sent?(r.data_inscricao?'Inscrição em '+horaBrasilia(r.data_inscricao):'Data de inscrição não informada'):
+      (r.updated_at?'Atualizado em '+horaBrasilia(r.updated_at):'')
     ];
+    const ids=hist?[r.id]:[r.id_vaga?'Vaga '+r.id_vaga:'',r.id_candidatura?'Candidatura '+r.id_candidatura:''];
     const lines=hist?[detalheVaga(r),r.atividades||r.descricao_resumida||r.resumo_vaga,r.prazo?'Prazo '+r.prazo:'']:[
       !sent&&r.dados?.observacao,...ops.followUp(r)
     ];
@@ -64,6 +65,7 @@
       '</b><span class="tag '+(closed?'encerrada':sent?'avancou':'analise')+'">'+esc(label)+'</span></div>'+
       '<h3>'+esc(r.vaga||'Vaga não informada')+'</h3><p class="faint small">'+esc(meta.filter(Boolean).join(' · '))+'</p>'+
       lines.filter(Boolean).map(t=>'<p class="small">'+esc(t)+'</p>').join('')+
+      (ids.some(Boolean)?'<details class="small faint"><summary>Identificadores</summary>'+esc(ids.filter(Boolean).join(' · '))+'</details>':'')+
       (url?'<a class="btn peq" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(sent?'Ver processo':'Ver vaga')+'</a>':'')+'</article>';
   }
   function pintarCandidaturasApp(){
@@ -74,20 +76,21 @@
     $('#app-cands-refresh').hidden=hist;
     $('#app-cands').querySelectorAll('[data-source]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.source==='history')===hist)));
     const select=$('#app-filter');
+    const today=diaBrasilia(new Date());
     const filters=hist?[
       ['todas','Todas as vagas'],['enviadas','Enviadas',r=>classeVaga(r)==='enviada'],
       ['descartadas','Descartadas sem envio',r=>classeVaga(r)==='descartada'],
       ['outras','Outras não enviadas',r=>classeVaga(r)==='nao_enviada'],
       ['indefinidas','Sem classificação',r=>classeVaga(r)==='indefinida']
     ]:[
-      ['todas','Todos os registros'],['enviadas','Enviadas',ops.isSent],
+      ['todas','Todas as vagas'],['enviadas','Enviadas',ops.isSent],['hoje','Enviadas hoje',r=>enviadaHoje(r,today)],
       ['pendentes','Sem envio confirmado',ops.isUnconfirmed],
       ['descartadas','Descartadas ou indisponíveis',ops.isDiscarded]
     ];
     select.disabled=!source;
     if(!source){
       select.replaceChildren();
-      host.innerHTML='<p class="faint">'+esc(cloudError||'Entre com sua conta para consultar o diário.')+'</p>';
+      host.innerHTML='<p class="faint">'+esc(cloudError||'Entre com sua conta para ver as candidaturas.')+'</p>';
       total.textContent='';pager.replaceChildren();return;
     }
     const options=filters.map(([key,title,test])=>new Option(title+' ('+(test?source.filter(test).length:source.length)+')',key));
@@ -104,8 +107,8 @@
     if(!hist)rows.sort((a,b)=>(Date.parse(b.data_inscricao||b.updated_at)||0)-(Date.parse(a.data_inscricao||a.updated_at)||0));
     const size=5,pages=Math.max(1,Math.ceil(rows.length/size));
     mobilePage=Math.min(Math.max(0,mobilePage),pages-1);
-    const info=hist?'Histórico de '+dataCurta(publicado):(cloudError||'Diário em nuvem');
-    total.textContent=info+' · '+rows.length+(rows.length===1?' registro':' registros');
+    const info=hist?'Histórico até '+dataCurta(publicado):(cloudError||'Atualizado às '+formatTime(cloudAt));
+    total.textContent=info+' · '+rows.length+(rows.length===1?' resultado':' resultados');
     host.innerHTML=rows.slice(mobilePage*size,(mobilePage+1)*size).map(cartaoApp).join('')||'<div class="vazio">Nenhum registro neste filtro.</div>';
     pager.replaceChildren();
     if(pages<=1)return;
@@ -261,36 +264,78 @@
   const diaBrasilia=v=>{if(!v)return '';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v);const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';};
   const horaBrasilia=v=>{if(!v)return 'Data não confirmada';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v).split('-').reverse().join('/');const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):String(v);};
   function enviosNuvem(rows){return (rows||[]).filter(r=>window.TalentOps.isSent(r)).sort((a,b)=>(Date.parse(b.data_inscricao)||0)-(Date.parse(a.data_inscricao)||0));}
+  const chevron='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg>';
+  const formatTime=value=>new Date(value).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
+  const enviadaHoje=(row,day)=>window.TalentOps.isSent(row)&&diaBrasilia(row.data_inscricao)===day;
+  function resumoApp(){
+    const today=diaBrasilia(new Date());
+    const count=cloudRows?.filter(r=>enviadaHoje(r,today)).length;
+    const stamp=cloudError?'Falha ao atualizar':cloudAt?'Atualizado às '+formatTime(cloudAt):'';
+    return '<button class="today-row" type="button" data-open="today">'+
+      '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 3 3 10l8 3 3 8zM11 13 21 3"/></svg>'+
+      '<span>'+(count==null?(contaSessao?'Tentar novamente':'Entrar para ver os envios'):
+        '<b>'+count+'</b> '+(count===1?'inscrição hoje':'inscrições hoje'))+'</span>'+chevron+'</button>'+
+      (stamp?'<div class="sync-time" role="status">'+esc(stamp)+(cloudError&&cloudAt?' · Dados das '+formatTime(cloudAt):'')+'</div>':'');
+  }
+  function listaApp(){
+    if(!cloudRows)return '<p class="small faint">'+(contaSessao?'Não foi possível carregar as candidaturas.':'Entre com sua conta para acompanhar as candidaturas.')+'</p>';
+    const today=diaBrasilia(new Date());
+    const latest=enviosNuvem(cloudRows).slice(0,4);
+    if(!latest.length)return '<p class="small faint">Suas candidaturas aparecerão aqui assim que forem enviadas.</p>';
+    return latest.map(r=>{
+      const company=r.empresa||'Empresa não informada',date=diaBrasilia(r.data_inscricao);
+      const when=!date?'Data não informada':date===today?
+        ('Hoje'+(String(r.data_inscricao).length>10?' às '+formatTime(r.data_inscricao):'')):date.split('-').reverse().join('/');
+      const url=linkSeguro(r.dados?.acompanhamento_atual?.evidencia_url||r.evidencia_url);
+      const badge=r.status==='enviada_e_encerrada'?'Encerrada':r.dados?.acompanhamento_atual?.estado==='aguardando_rh'?'Aguardando RH':'Enviada';
+      const body='<span class="company-mark" aria-hidden="true">'+esc(Array.from(company.trim())[0]?.toUpperCase()||'•')+'</span>'+
+        '<span class="job-copy"><b>'+esc(company)+'</b><span>'+esc(r.vaga||'Vaga não informada')+'</span>'+
+        '<small><span class="'+(badge==='Encerrada'?'closed':'sent')+'">'+badge+'</span> · '+esc(when)+'</small></span>';
+      return url?'<a class="recent-job" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+body+chevron+'</a>':'<div class="recent-job">'+body+'</div>';
+    }).join('');
+  }
+  function homeApp(m){
+    return `<div id="inicio" data-app-screen="inicio">
+      <div class="home-title"><h1>Minhas candidaturas</h1>
+      <button id="atualizar-vivo" type="button" aria-label="Atualizar candidaturas"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button></div>
+      <section class="home-stats">
+        <div class="home-caption">Histórico <span>${publicado?'até '+esc(dataCurta(publicado)):''}</span></div>
+        <div class="home-values">
+          <button type="button" id="all-history"><strong>${m.total}</strong>Vagas registradas ${chevron}</button>
+          <button type="button" id="sent-history"><strong>${m.enviada}</strong>Inscrições ${chevron}</button>
+        </div>
+        <div id="resumo-vivo">${resumoApp()}</div>
+      </section>
+      <button type="button" id="app-open-tasks" class="tasks-row" hidden>
+        <span id="app-pending-count"></span><span id="app-pending-text"></span>${chevron}
+      </button>
+      <section class="recent"><div class="recent-title"><h2>Últimos envios</h2><button id="ver-envios" type="button">Ver todos ${chevron}</button></div>
+        <div id="lista-viva">${listaApp()}</div>
+      </section>
+    </div>`;
+  }
   function resumoVivo(){
+    if(modoApp())return resumoApp();
+    // Cada inscrição confirmada conta uma vez, mesmo quando já foi encerrada.
+    // Um evento, uma data de atualização ou uma vaga no radar não comprovam envio.
     const sent=cloudRows?.filter(window.TalentOps.isSent);
-    const history=(dados.candidaturas||[]).filter(r=>classeVaga(r)==='enviada');
-    if(!window.TalentReconcile)return '<p role="status">Contagem indisponível. Reabra o aplicativo com conexão à internet.</p>';
-    const summary=window.TalentReconcile.count(history,sent||[],publicado);
     const hoje=diaBrasilia(new Date());
-    const todayRows=sent?.filter(r=>diaBrasilia(r.data_inscricao)===hoje);
-    const dia=todayRows?window.TalentReconcile.count([],todayRows,publicado).total:null;
-    const pending=summary.review.length;
-    const title=!sent?'Histórico anterior':pending?'Total conciliado':'Total de inscrições';
+    const dia=sent?.filter(r=>diaBrasilia(r.data_inscricao)===hoje).length;
+    const semData=sent?.filter(r=>!diaBrasilia(r.data_inscricao)).length;
     const cards='<div class="kpis">'+
-      '<div class="kpi top"><b>'+summary.total+'</b><span>'+title+'</span><small>'+(sent?'Histórico e diário':'Somente histórico')+'</small></div>'+
-      '<div class="kpi"><b>'+(dia??'—')+'</b><span>Inscrições de hoje</span><small>Diário · Brasília</small></div></div>';
-    if(!sent)return cards+'<p class="faint small">'+esc(cloudError||'Entre com sua conta para atualizar o total com o diário.')+'</p>';
-    const describe=r=>esc([r.empresa,r.vaga,r.id_candidatura||r.id_vaga||r.id].filter(Boolean).join(' · ')||'Registro sem identificação');
+      '<div class="kpi top"><b>'+(sent?.length??'—')+'</b><span>Envios no diário</span><small>Todos os confirmados</small></div>'+
+      '<div class="kpi"><b>'+(dia??'—')+'</b><span>Inscrições de hoje</span><small>Horário de Brasília</small></div></div>';
+    if(!cloudRows)return cards+'<p class="faint small">'+esc(cloudError||'Entre com sua conta para ver as candidaturas.')+'</p>';
     return cards+
-      '<p class="small">'+summary.base+' do histórico + '+summary.added.length+' do diário sem repetição.</p>'+
-      (pending?'<p class="small">'+pending+(pending===1?' registro a conferir, fora do total.':' registros a conferir, fora do total.')+'</p>':'')+
+      '<p class="small">'+cloudRows.length+' registros no diário · '+(cloudRows.length-sent.length)+' sem envio confirmado</p>'+
       (cloudError?'<p role="status" class="small">'+esc(cloudError)+'</p>':'')+
       '<p class="faint small">Última consulta em '+esc(horaBrasilia(cloudAt))+' (Brasília).</p>'+
-      '<details class="faint small"><summary>Conferir a contagem</summary>'+
-      '<p>Histórico de '+esc(dataCurta(publicado))+' · '+history.length+' marcadas como enviadas · '+summary.repeated+' repetições.</p>'+
-      '<p>'+cloudRows.length+' registros no diário · '+sent.length+' envios confirmados · '+(cloudRows.length-sent.length)+' sem envio confirmado.</p>'+
-      '<p>'+summary.linked+' envios do diário já contados. Conferimos os IDs da candidatura, da vaga no portal e do Talent. Envios antigos sem vínculo seguro ficam separados.</p>'+
-      '<p>Hoje usa a data de inscrição no diário, mesmo que o envio já conste no histórico. Não some os dois cartões.</p>'+
-      (summary.added.length?'<h3>Incluídos pelo diário</h3><ul>'+summary.added.map(r=>'<li>'+describe(r)+'</li>').join('')+'</ul>':'')+
-      (pending?'<h3>A conferir</h3><ul>'+summary.review.map(x=>'<li>'+ (x.legacy?'Histórico':'Diário')+' · '+describe(x.row)+' — '+esc(x.reason)+'</li>').join('')+'</ul>':'')+
-      '</details>';
+      '<details class="faint small"><summary>Como são contadas as inscrições?</summary>'+
+      '<p>Cada registro com envio confirmado conta uma vez, inclusive processos encerrados. O histórico anterior fica separado porque pode repetir inscrições do diário.</p>'+
+      '<p>Hoje considera a data da inscrição. Envios sem data confirmada entram apenas no total do diário ('+semData+').</p></details>';
   }
   function listaViva(){
+    if(modoApp())return listaApp();
     if(!cloudRows)return '<p class="faint">Diário em nuvem não consultado.</p>';
     const sent=enviosNuvem(cloudRows);
     return '<div class="proc">'+(sent.slice(0,modoApp()?3:8).map(r=>{const url=linkSeguro(r.dados?.acompanhamento_atual?.evidencia_url||r.evidencia_url);return '<div class="pr"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag '+(r.status==='enviada_e_encerrada'?'encerrada':'avancou')+'">'+esc(window.TalentOps.statusLabel(r))+'</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Ver processo</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhum envio registrado nesta consulta.</p>')+'</div>';
@@ -298,15 +343,17 @@
   function pintarNuvem(){
     const live=$('#resumo-vivo'),list=$('#lista-viva'),hist=$('#cloud-conteudo');
     if(live){
+      const focused=live.contains(document.activeElement);
       const expanded=live.querySelector('details[open]');
       live.innerHTML=resumoVivo();
+      if(focused)live.querySelector('button,summary')?.focus({preventScroll:true});
       if(expanded&&live.querySelector('details'))live.querySelector('details').open=true;
     }
     if(list&&!list.contains(document.activeElement))list.innerHTML=listaViva();
     if(hist&&!hist.querySelector('details[open]'))hist.innerHTML=painelCloud();
     const op=$('#operacao');
     if(op&&opsNeedsPaint&&!op.contains(document.activeElement)){window.TalentOps.mount(op,cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;}
-    if(modoApp()&&!mobileHistory&&!$('#app-cands-list')?.contains(document.activeElement))pintarCandidaturasApp();
+    if(modoApp()&&!mobileHistory&&!$('#app-cands-list details[open]')&&!$('#app-cands-list')?.contains(document.activeElement))pintarCandidaturasApp();
     selo();
   }
   function painelCloud() {
@@ -430,7 +477,7 @@
         return;
       }
       const ok=await lerDiarioCloud(s,automatico!==true);
-      if(contaSessao===s&&dados){if(automatico!==true)document.activeElement?.blur();pintarNuvem();if(automatico!==true)toast(ok?'Diário atualizado':'Não foi possível atualizar o diário');}
+      if(contaSessao===s&&dados){if(automatico!==true)document.activeElement?.blur();pintarNuvem();if(automatico!==true)toast(ok?'Candidaturas atualizadas':'Não foi possível atualizar as candidaturas');}
     }finally{cloudLoading=false;}
   }
   async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout?scope=local', {}, s.access_token); } catch (_) {} }
@@ -788,18 +835,17 @@
       <button class="btn so-largo" id="sair" title="Sair deste aparelho">Sair</button>
     </div></header>
     <main class="cont" id="conteudo" ${matchVisivel||perfilVisivel?'hidden':''}>
-      <div id="inicio" class="ancora"></div>
+      ${modoApp()?homeApp(m):`<div id="inicio" class="ancora"></div>
       <h1 data-app-screen="inicio">Sua busca agora</h1>
-      <section class="card" id="nuvem-atual" data-app-screen="inicio"><div class="tit-linha"><h2>Inscrições</h2><button class="btn peq" id="atualizar-vivo">Atualizar</button></div><div id="resumo-vivo">${resumoVivo()}</div><h3>Últimos envios do diário</h3><div id="lista-viva">${listaViva()}</div><button class="btn peq" id="ver-envios">Ver envios do diário</button></section>
-      <section class="card app-only" id="app-home-actions" data-app-screen="inicio"><div class="tit-linha"><h2>Perguntas sem resposta</h2><span id="app-pending-count" class="app-count">—</span></div><p class="faint small" id="app-pending-text">Consulte suas perguntas na aba Fazer.</p><button class="btn ink grande" id="app-open-tasks">Ver perguntas</button></section>
+      <section class="card" id="nuvem-atual" data-app-screen="inicio"><div class="tit-linha"><h2>Inscrições</h2><button class="btn peq" id="atualizar-vivo">Atualizar</button></div><div id="resumo-vivo">${resumoVivo()}</div><h3>Últimos envios do diário</h3><div id="lista-viva">${listaViva()}</div><button class="btn peq" id="ver-envios">Ver envios do diário</button></section>`}
       <section class="app-only" id="app-cands" data-app-screen="cands"><div class="tit-linha"><h1>Candidaturas</h1><button class="btn peq" id="app-cands-refresh">Atualizar</button></div><div class="app-segments" role="group" aria-label="Fonte das vagas">
-        <button type="button" data-source="cloud">Diário em nuvem</button>
-        <button type="button" data-source="history">Histórico anterior</button>
+        <button type="button" data-source="cloud">Recentes</button>
+        <button type="button" data-source="history">Histórico</button>
       </div>
       <select id="app-filter" class="busca" aria-label="Filtrar por situação"></select>
       <input class="busca" id="app-cands-search" placeholder="Empresa, vaga, ID ou motivo" type="search" aria-label="Buscar candidaturas" value="${esc(mobileQuery)}">
       <p class="faint small" id="app-cands-count" role="status"></p><div id="app-cands-list"></div><div class="app-pager" id="app-cands-pager"></div></section>
-      <section id="historico-resumo" data-app-screen="inicio">
+      <section id="historico-resumo">
       <h2>Histórico anterior</h2><div class="faint">Retrato de ${esc(dataCurta(publicado)||'data não informada')}. Não inclui necessariamente as inscrições novas da nuvem.</div>
       <div id="dica" class="portal-only"></div>
       <div class="kpis">
@@ -814,7 +860,7 @@
         ${m.idsRepetidos ? `<br><strong>${m.idsRepetidos} registros com ID repetido: revisar no motor.</strong>` : ""}
         <span class="portal-only"><br>Vagas ainda não publicadas pelo motor não estão incluídas.</span>
         ${m.indefinida?'<span class="app-only">'+m.indefinida+' sem classificação</span>':''}</div>
-      <button class="app-only btn peq" id="ver-historico">Ver vagas do histórico</button>
+
       </section>
       <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2><div id="cloud-conteudo">${painelCloud()}</div></section>
       <section class="card" id="operacao"></section>
@@ -853,7 +899,16 @@
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); configurarNotificacoes();
     window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;
     $('#atualizar-vivo').onclick=()=>atualizarNuvem(false);
-    $('#ver-historico').onclick=()=>abrirListaApp(true,'todas');
+    if(modoApp()){
+      $('#all-history').onclick=()=>abrirListaApp(true,'todas');
+      $('#sent-history').onclick=()=>abrirListaApp(true,'enviadas');
+      $('#resumo-vivo').onclick=e=>{
+        if(!e.target.closest('[data-open="today"]'))return;
+        if(!cloudRows)return atualizarNuvem(false);
+        abrirListaApp(false,'hoje');
+      };
+      $('#app-open-tasks').onclick=()=>irApp('#fazer');
+    }
     $('#ver-envios').onclick=()=>{
       if(!contaSessao)return pedirConta(false);
       if(modoApp())return abrirListaApp(false,'enviadas');
@@ -861,7 +916,6 @@
       location.hash='#operacao';$('#operacao').scrollIntoView();
     };
     $('#view-toggle').onclick=mudarModo;
-    $('#app-open-tasks').onclick=()=>irApp('#fazer');
     $('#app-cands-refresh').onclick=()=>atualizarNuvem(false);
     $('#app-cands-search').oninput=e=>{mobileQuery=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     $('#app-cands').querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>abrirListaApp(b.dataset.source==='history','todas'));
