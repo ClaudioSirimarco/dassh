@@ -121,6 +121,21 @@
     try { return { sessao: await nuvem('POST', '/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: pk.v }), metodo: pk.prov, lembrar: pk.lembrar }; }
     catch (e) { return { erro: e.message }; }
   }
+  // Registro de transição: leitura autenticada, sem persistir tokens ou somar bases sobrepostas.
+  let cloudRows = null, cloudError = '', cloudAt = '';
+  async function lerDiarioCloud(s) {
+    cloudRows = null; cloudError = ''; cloudAt = '';
+    try {
+      const rows = await nuvem('GET', '/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,id_talent,status,data_inscricao,data_verificacao,evidencia_tipo,dados,updated_at&order=source_key.asc&limit=1000', undefined, s.access_token);
+      if (!Array.isArray(rows)) throw new Error('Resposta inválida');
+      cloudRows = rows; cloudAt = new Date().toISOString();
+    } catch (_) { cloudError = 'Não foi possível consultar o diário na nuvem nesta sessão.'; }
+  }
+  function painelCloud() {
+    if (!cloudRows) return '<p class="faint">'+esc(cloudError || 'Entre novamente com sua conta DASSH para consultar o histórico na nuvem. O acesso por chave mantém apenas o retrato antigo.')+'</p>';
+    const sent = cloudRows.filter(x => ['envio_confirmado','enviada_confirmada','enviada_e_encerrada'].includes(x.status)).length;
+    return '<p><b>'+cloudRows.length+'</b> registros importados · <b>'+sent+'</b> envios registrados no diário · '+cloudRows.filter(x=>x.id_talent).length+' com ID Talent.</p><p class="faint small">Consulta '+esc(dataCurta(cloudAt))+'. Base em conciliação: não somar ao total acima. '+(cloudRows.length===1000?'Limite de consulta atingido; total parcial.':'')+'</p><details><summary>Consultar registros importados</summary><div class="proc">'+cloudRows.map(x=>'<div class="pr"><div><b>'+esc(x.empresa)+'</b><div class="faint">'+esc(x.vaga)+' · '+esc(x.id_talent || x.plataforma)+'</div><div class="faint">'+esc(x.status)+' · Inscrição: '+esc(x.data_inscricao || 'não confirmada')+'</div><div class="faint">'+esc(x.dados?.observacao || '')+'</div></div></div>').join('')+'</div></details>';
+  }
   async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout', {}, s.access_token); } catch (_) {} }
   // com a sessão da conta: busca a chave do painel; sem linha (ou chave antiga) pede a chave uma única vez para vincular
   async function entrarComConta(s, metodo, lembrar) {
@@ -130,7 +145,7 @@
     catch (e) { veu(false); return telaEntrada(e.message); }
     const ch = linhas && linhas[0] && linhas[0].chave;
     if (ch) {
-      try { await entrarComSenha(ch, lembrar); localStorage.setItem(METODO_LS, metodo); sairDaNuvem(s); return; }
+      try { await lerDiarioCloud(s); await entrarComSenha(ch, lembrar); localStorage.setItem(METODO_LS, metodo); sairDaNuvem(s); return; }
       catch (e) { if (e.name !== 'OperationError') { veu(false); return telaEntrada(e.message); } }
     }
     veu(false); telaVincular(s, metodo, lembrar, !!ch);
@@ -156,7 +171,7 @@
         await abrir(env, await derivar(chv, env));   // confere antes de gravar
         await nuvem('POST', '/rest/v1/talent_acesso', { user_id: s.user.id, chave: chv, atualizado: new Date().toISOString() }, s.access_token,
           { Prefer: 'resolution=merge-duplicates,return=minimal' });
-        await entrarComSenha(chv, lembrar); localStorage.setItem(METODO_LS, metodo); sairDaNuvem(s); toast('Painel ligado à sua conta DASSH');
+        await lerDiarioCloud(s); await entrarComSenha(chv, lembrar); localStorage.setItem(METODO_LS, metodo); sairDaNuvem(s); toast('Painel ligado à sua conta DASSH');
       } catch (e) {
         veu(false);
         $('#erro').textContent = e.name === 'OperationError' ? 'Chave incorreta.' : e.status === 403 || e.status === 401 ? 'Esta conta ainda não tem um DASSH Talent ativo.' : e.message;
@@ -461,6 +476,7 @@
         ${r.sent != null && Number(r.sent) !== m.enviada ? `<br><strong>Conciliação pendente: o resumo do motor e os registros de envio divergem. Não somar os dois números.</strong>` : ""}
         ${m.idsRepetidos ? `<br><strong>${m.idsRepetidos} registros com ID repetido: revisar no motor.</strong>` : ""}
         <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
+      <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2>${painelCloud()}</section>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">O contador é atualizado quando o aplicativo recebe um novo retrato. No iPhone, o ícone depende da permissão de notificações. Alertas com o app fechado ainda não estão disponíveis.</p></section>
       <div class="grade">
         <section class="card ink" id="fazer"><h2>Pendências registradas</h2><p class="small">O estado é o do último retrato; confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
@@ -490,7 +506,7 @@
     </nav>`;
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { await cofre('apagar'); limparContador(); chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; chave = null; dados = null; telaEntrada(); };
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
