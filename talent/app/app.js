@@ -206,6 +206,17 @@
     try { linhas = await nuvem('GET', '/rest/v1/talent_acesso?select=chave', undefined, s.access_token); }
     catch (e) { veu(false); return telaEntrada(e.message); }
     const ch = linhas && linhas[0] && linhas[0].chave;
+    if (!ch) {
+      try {
+        const piloto=await nuvem('GET','/rest/v1/talent_piloto_acesso?select=ativo&ativo=eq.true&limit=1',undefined,s.access_token);
+        if(piloto?.[0]?.ativo===true){
+          await cofre('apagar');env=null;dados=null;chave=null;cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();
+          finalizarSessaoConta(s);localStorage.setItem(METODO_LS,metodo);loginBusy=false;veu(false);
+          return window.TalentPilot.start(raiz,contaSessao,nuvem,async()=>{const anterior=contaSessao;contaSessao=null;await sairDaNuvem(anterior);telaEntrada();});
+        }
+      }catch(e){await sairDaNuvem(s);veu(false);return telaEntrada('Não foi possível verificar o acesso à conta.');}
+      await sairDaNuvem(s);veu(false);return telaEntrada('Esta conta ainda não tem acesso ao piloto Talent.');
+    }
     if (ch) {
       try { await lerDiarioCloud(s); await entrarComSenha(ch, lembrar,s); localStorage.setItem(METODO_LS, metodo); return; }
       catch (e) { if (e.name !== 'OperationError') { veu(false); return telaEntrada(e.message); } }
@@ -728,7 +739,6 @@
     const doLink = h.get('k'); if (doLink) history.replaceState(null, '', location.pathname);
     const antiga = localStorage.getItem('dassh-talent:k'); if (antiga) localStorage.removeItem('dassh-talent:k');   // a versão 1 guardava a senha: migra e apaga
     const volta = await voltaDoProvedor();
-    try { env = await baixar(); } catch (e) { return telaFalha(e.message || 'Verifique a internet.'); }
     if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, volta.lembrar) : telaEntrada(volta.erro);
     // Uma chave lembrada ainda pode abrir o painel; o Match solicitará a conta apenas se necessário.
     const senha = doLink || antiga;
@@ -739,6 +749,7 @@
     if(localStorage.getItem(METODO_LS)!=='chave')return telaEntrada('Entre com sua conta DASSH para usar todas as áreas em uma única sessão.');
     const guardada = await cofre('ler');
     if (!guardada) return telaEntrada();
+    try { env=await baixar(); } catch(e) {return telaFalha(e.message||'Verifique a internet.');}
     if (guardada.sal !== env.sal || guardada.iter !== env.iter) { await cofre('apagar'); return telaEntrada('A chave de acesso mudou. Entre de novo.'); }
     veu(true);
     try { dados = await abrir(env, guardada.k); chave = guardada.k; entrou(); }
