@@ -37,21 +37,83 @@
     if(reset){const main=$('#conteudo');if(main)main.scrollTop=0;}
   }
   function irApp(hash){if(location.hash!==hash)history.pushState(null,'',location.pathname+location.search+hash);navegarHash();}
+  let mobileHistory=false;
+  function abrirListaApp(historyMode,filter){
+    mobileHistory=historyMode;
+    mobileFilter=filter;
+    mobileQuery='';
+    $('#app-cands-search').value='';
+    mobilePage=0;
+    pintarCandidaturasApp();
+    irApp('#cands');
+  }
+  function cartaoApp(r){
+    const ops=window.TalentOps, hist=mobileHistory;
+    const sent=hist?classeVaga(r)==='enviada':ops.isSent(r);
+    const closed=hist?['descartada','encerrada'].includes(r.estagio):ops.isDiscarded(r)||r.status==='enviada_e_encerrada';
+    const label=hist?(r.rotulo||r.estagio||'Sem classificação'):ops.statusLabel(r);
+    const url=linkSeguro(hist?r.link:r.dados?.acompanhamento_atual?.evidencia_url||r.evidencia_url);
+    const meta=hist?[r.portal||r.plataforma,r.id,dataInscricao(r)]:[
+      r.plataforma,r.id_vaga?'Vaga '+r.id_vaga:'',r.id_candidatura?'Processo '+r.id_candidatura:'',
+      sent?'Inscrição em '+horaBrasilia(r.data_inscricao):'Atualizado em '+horaBrasilia(r.updated_at)
+    ];
+    const lines=hist?[detalheVaga(r),r.atividades||r.descricao_resumida||r.resumo_vaga,r.prazo?'Prazo '+r.prazo:'']:[
+      !sent&&r.dados?.observacao,...ops.followUp(r)
+    ];
+    return '<article class="mobile-job"><div class="mobile-job-top"><b>'+esc(r.empresa||'Empresa não informada')+
+      '</b><span class="tag '+(closed?'encerrada':sent?'avancou':'analise')+'">'+esc(label)+'</span></div>'+
+      '<h3>'+esc(r.vaga||'Vaga não informada')+'</h3><p class="faint small">'+esc(meta.filter(Boolean).join(' · '))+'</p>'+
+      lines.filter(Boolean).map(t=>'<p class="small">'+esc(t)+'</p>').join('')+
+      (url?'<a class="btn peq" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(sent?'Ver processo':'Ver vaga')+'</a>':'')+'</article>';
+  }
   function pintarCandidaturasApp(){
-    const host=$('#app-cands-list'),pager=$('#app-cands-pager'),total=$('#app-cands-count');if(!host||!pager||!total)return;
-    if(!cloudRows){host.innerHTML='<p class="faint">Entre com sua conta para consultar candidaturas atuais.</p>';total.textContent='';pager.replaceChildren();return;}
+    const host=$('#app-cands-list'),pager=$('#app-cands-pager'),total=$('#app-cands-count');
+    if(!host||!pager||!total)return;
+    const ops=window.TalentOps,hist=mobileHistory;
+    const source=hist?(dados.candidaturas||[]):cloudRows;
+    $('#app-cands-refresh').hidden=hist;
+    $('#app-cands').querySelectorAll('[data-source]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.source==='history')===hist)));
+    const select=$('#app-filter');
+    const filters=hist?[
+      ['todas','Todas as vagas'],['enviadas','Enviadas',r=>classeVaga(r)==='enviada'],
+      ['descartadas','Descartadas sem envio',r=>classeVaga(r)==='descartada'],
+      ['outras','Outras não enviadas',r=>classeVaga(r)==='nao_enviada'],
+      ['indefinidas','Sem classificação',r=>classeVaga(r)==='indefinida']
+    ]:[
+      ['todas','Todos os registros'],['enviadas','Enviadas',ops.isSent],
+      ['pendentes','Sem envio confirmado',ops.isUnconfirmed],
+      ['descartadas','Descartadas ou indisponíveis',ops.isDiscarded]
+    ];
+    select.disabled=!source;
+    if(!source){
+      select.replaceChildren();
+      host.innerHTML='<p class="faint">'+esc(cloudError||'Entre com sua conta para consultar o diário.')+'</p>';
+      total.textContent='';pager.replaceChildren();return;
+    }
+    const options=filters.map(([key,title,test])=>new Option(title+' ('+(test?source.filter(test).length:source.length)+')',key));
+    select.replaceChildren(...options);
+    select.value=mobileFilter;
+    const test=filters.find(([key])=>key===mobileFilter)?.[2];
     const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    const q=normalize(mobileQuery);
-    const rows=cloudRows.filter(r=>(mobileFilter==='todas'||(mobileFilter==='enviadas'?window.TalentOps.isSent(r):!window.TalentOps.isSent(r)&&!window.TalentOps.isDiscarded(r)))&&(!q||normalize([r.empresa,r.vaga,r.id_vaga,r.id_candidatura].join(' ')).includes(q))).sort((a,b)=>(Date.parse(b.data_inscricao||b.updated_at)||0)-(Date.parse(a.data_inscricao||a.updated_at)||0));
-    const size=5,pages=Math.max(1,Math.ceil(rows.length/size));mobilePage=Math.min(Math.max(0,mobilePage),pages-1);
-    total.textContent=rows.length+' registros'+(cloudRows.length>=1000?' · consulta parcial':'');
-    host.innerHTML=rows.slice(mobilePage*size,(mobilePage+1)*size).map(r=>{
-      const sent=window.TalentOps.isSent(r),discarded=window.TalentOps.isDiscarded(r),a=r.dados?.acompanhamento_atual,url=linkSeguro(a?.evidencia_url||r.evidencia_url);
-      const label=sent?(a?.estado==='aguardando_rh'?'Aguardando RH':'Enviada'):discarded?'Descartada / indisponível':'Sem envio confirmado';
-      return '<article class="mobile-job"><div class="mobile-job-top"><b>'+esc(r.empresa)+'</b><span class="tag '+(sent?'avancou':discarded?'encerrada':'analise')+'">'+esc(label)+'</span></div><h3>'+esc(r.vaga)+'</h3><p class="faint small">'+esc(sent?horaBrasilia(r.data_inscricao):'Atualização: '+horaBrasilia(r.updated_at))+(r.id_candidatura?' · '+esc(r.id_candidatura):'')+'</p>'+(url?'<a class="btn peq" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(sent?'Ver processo':'Ver vaga')+'</a>':'')+'</article>';
-    }).join('')||'<div class="vazio">Nenhum registro neste filtro.</div>';
-    pager.innerHTML='<button class="btn peq" type="button" '+(mobilePage===0?'disabled':'')+'>Anterior</button><span>Página '+(mobilePage+1)+' de '+pages+'</span><button class="btn peq" type="button" '+(mobilePage>=pages-1?'disabled':'')+'>Próxima</button>';
-    const buttons=pager.querySelectorAll('button');buttons[0].onclick=()=>{mobilePage--;pintarCandidaturasApp();};buttons[1].onclick=()=>{mobilePage++;pintarCandidaturasApp();};
+    const q=normalize(mobileQuery.trim());
+    const rows=source.filter(r=>{
+      if(test&&!test(r))return false;
+      const fields=hist?[r.id,r.motivo,r.etapa,r.situacao,r.rotulo]:[r.id_vaga,r.id_candidatura,r.plataforma,ops.statusLabel(r),r.dados?.observacao,r.dados?.proxima_acao];
+      return !q||normalize([r.empresa,r.vaga,...fields].join(' ')).includes(q);
+    });
+    if(!hist)rows.sort((a,b)=>(Date.parse(b.data_inscricao||b.updated_at)||0)-(Date.parse(a.data_inscricao||a.updated_at)||0));
+    const size=5,pages=Math.max(1,Math.ceil(rows.length/size));
+    mobilePage=Math.min(Math.max(0,mobilePage),pages-1);
+    const info=hist?'Histórico de '+dataCurta(publicado):(cloudError||'Diário em nuvem')+(source.length>=1000?' · consulta parcial':'');
+    total.textContent=info+' · '+rows.length+(rows.length===1?' registro':' registros');
+    host.innerHTML=rows.slice(mobilePage*size,(mobilePage+1)*size).map(cartaoApp).join('')||'<div class="vazio">Nenhum registro neste filtro.</div>';
+    pager.replaceChildren();
+    if(pages<=1)return;
+    pager.innerHTML='<button class="btn peq" type="button">Anterior</button><span>Página '+(mobilePage+1)+' de '+pages+'</span><button class="btn peq" type="button">Próxima</button>';
+    pager.querySelectorAll('button').forEach((button,i)=>{
+      button.disabled=i?mobilePage===pages-1:mobilePage===0;
+      button.onclick=()=>{mobilePage+=i?1:-1;pintarCandidaturasApp();$('#conteudo').scrollTop=0;};
+    });
   }
   let env = null, dados = null, publicado = null, chave = null, filtro = 'todas', busca = '', limite = 40;
 
@@ -179,28 +241,49 @@
   const horaBrasilia=v=>{if(!v)return 'Data não confirmada';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v).split('-').reverse().join('/');const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):String(v);};
   function enviosNuvem(rows){return (rows||[]).filter(r=>window.TalentOps.isSent(r)).sort((a,b)=>(Date.parse(b.data_inscricao)||0)-(Date.parse(a.data_inscricao)||0));}
   function resumoVivo(){
-    if(!cloudRows)return '<p class="faint">'+esc(cloudError||'Entre com sua conta DASSH para consultar as inscrições atuais.')+'</p>';
-    const sent=enviosNuvem(cloudRows),hoje=sent.filter(r=>diaBrasilia(r.data_inscricao)===diaBrasilia(new Date()));
-    return '<div class="kpis"><div class="kpi top"><b>'+hoje.length+'</b><span>envios registrados hoje</span></div><div class="kpi"><b>'+sent.length+'</b><span>envios no diário em nuvem</span></div></div><p class="faint small">'+esc((cloudError?cloudError+' ':'')+'Última consulta: '+horaBrasilia(cloudAt)+' (Brasília). Atualização automática a cada 30 segundos enquanto o painel está aberto.')+' Base em conciliação; não somar ao histórico anterior. '+(cloudRows.length>=1000?'Consulta parcial.':'')+'</p>';
+    // O resumo histórico e o diário têm registros em comum. Não somar os envios.
+    const m=metricasVagas(dados.candidaturas||[]);
+    const informado=dados.resumo?.sent;
+    const total=/^\d+$/.test(String(informado))?Number(informado):m.enviada;
+    const hoje=diaBrasilia(new Date());
+    const sent=enviosNuvem(cloudRows);
+    const dia=cloudRows?sent.filter(r=>diaBrasilia(r.data_inscricao)===hoje).length:'—';
+    const semData=sent.filter(r=>!diaBrasilia(r.data_inscricao)).length;
+    const nota=cloudRows?'Diário consultado às '+horaBrasilia(cloudAt).split(' ').pop()+' (Brasília).':
+      'Entre com sua conta para consultar as inscrições de hoje.';
+    const alerta=total!==m.enviada?'O histórico detalhado contém '+m.enviada+' envios. A diferença está em conferência.':'';
+    return '<div class="kpis">'+
+      '<div class="kpi top"><b>'+total+'</b><span>Total de inscrições</span><small>Histórico de '+esc(dataCurta(publicado)||'data não informada')+'</small></div>'+
+      '<div class="kpi"><b>'+dia+'</b><span>Inscrições de hoje</span><small>Diário em nuvem</small></div></div>'+
+      '<p class="faint small">'+esc(cloudError||nota)+' O total pode ainda não incluir os envios de hoje.</p>'+
+      (alerta?'<p class="small">'+esc(alerta)+'</p>':'')+
+      (cloudRows&&cloudRows.length>=1000?'<p class="small">Consulta parcial do diário.</p>':'')+
+      (cloudRows?'<details class="faint small"><summary>Como são contadas as inscrições?</summary>'+
+        '<p>O total vem do histórico do portal. Hoje considera os envios confirmados com data de hoje em Brasília. As duas bases podem conter as mesmas inscrições.</p>'+
+        '<p>O diário tem '+sent.length+' envios confirmados, dos quais '+semData+' sem data confirmada.</p></details>':'');
   }
   function listaViva(){
     if(!cloudRows)return '<p class="faint">Diário em nuvem não consultado.</p>';
     const sent=enviosNuvem(cloudRows);
-    return '<div class="proc">'+(sent.slice(0,modoApp()?3:8).map(r=>{const url=linkSeguro(r.evidencia_url);return '<div class="pr"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag avancou">Envio registrado</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Comprovante</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhum envio registrado nesta consulta.</p>')+'</div>';
+    return '<div class="proc">'+(sent.slice(0,modoApp()?3:8).map(r=>{const url=linkSeguro(r.dados?.acompanhamento_atual?.evidencia_url||r.evidencia_url);return '<div class="pr"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag '+(r.status==='enviada_e_encerrada'?'encerrada':'avancou')+'">'+esc(window.TalentOps.statusLabel(r))+'</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Ver processo</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhum envio registrado nesta consulta.</p>')+'</div>';
   }
   function pintarNuvem(){
     const live=$('#resumo-vivo'),list=$('#lista-viva'),hist=$('#cloud-conteudo');
-    if(live)live.innerHTML=resumoVivo();
+    if(live){
+      const expanded=live.querySelector('details[open]');
+      live.innerHTML=resumoVivo();
+      if(expanded&&live.querySelector('details'))live.querySelector('details').open=true;
+    }
     if(list&&!list.contains(document.activeElement))list.innerHTML=listaViva();
     if(hist&&!hist.querySelector('details[open]'))hist.innerHTML=painelCloud();
     const op=$('#operacao');
     if(op&&opsNeedsPaint&&!op.contains(document.activeElement)){window.TalentOps.mount(op,cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;}
-    if(modoApp()&&(!$('#app-cands-list')?.contains(document.activeElement)))pintarCandidaturasApp();
+    if(modoApp()&&!mobileHistory&&!$('#app-cands-list')?.contains(document.activeElement))pintarCandidaturasApp();
     selo();
   }
   function painelCloud() {
     if (!cloudRows) return '<p class="faint">'+esc(cloudError || 'Entre novamente com sua conta DASSH para consultar o histórico na nuvem. O acesso por chave mantém apenas o retrato antigo.')+'</p>';
-    const sent = cloudRows.filter(x => ['envio_confirmado','enviada_confirmada','enviada_e_encerrada'].includes(x.status)).length;
+    const sent = cloudRows.filter(window.TalentOps.isSent).length;
     return '<p><b>'+cloudRows.length+'</b> registros importados · <b>'+sent+'</b> envios registrados no diário · '+cloudRows.filter(x=>x.id_talent).length+' com ID Talent.</p><p class="faint small">Consulta '+esc(dataCurta(cloudAt))+'. Base em conciliação: não somar ao total acima. '+(cloudRows.length===1000?'Limite de consulta atingido; total parcial.':'')+'</p><details><summary>Consultar registros importados</summary><div class="proc">'+cloudRows.map(x=>'<div class="pr"><div><b>'+esc(x.empresa)+'</b><div class="faint">'+esc(x.vaga)+' · '+esc(x.id_talent || x.plataforma)+'</div><div class="faint">'+esc(x.status)+' · Inscrição: '+esc(x.data_inscricao || 'não confirmada')+'</div><div class="faint">'+esc(x.dados?.observacao || '')+'</div></div></div>').join('')+'</div></details>';
   }
   const MATCH_INTENT = 'dassh-talent:match-intent';
@@ -458,6 +541,8 @@
     entrou();
   }
   function entrou() {
+    mobileHistory=!contaSessao;
+    mobileFilter=mobileHistory?'todas':'enviadas';mobilePage=0;mobileQuery='';
     publicado = env.publicado;
     localStorage.setItem(ULTIMO_LS, new Date().toISOString());
     montar(); veu(false);
@@ -677,22 +762,32 @@
     <main class="cont" id="conteudo" ${matchVisivel||perfilVisivel?'hidden':''}>
       <div id="inicio" class="ancora"></div>
       <h1 data-app-screen="inicio">Sua busca agora</h1>
-      <section class="card" id="nuvem-atual" data-app-screen="inicio"><div class="tit-linha"><h2>Candidaturas atuais</h2><button class="btn peq" id="atualizar-vivo">Atualizar</button></div><div id="resumo-vivo">${resumoVivo()}</div><h3>Últimos envios</h3><div id="lista-viva">${listaViva()}</div><button class="btn peq" id="ver-envios">Ver todos os envios na nuvem</button></section>
-      <section class="card app-only" id="app-home-actions" data-app-screen="inicio"><div class="tit-linha"><h2>Ações pendentes</h2><span id="app-pending-count" class="app-count">—</span></div><p class="faint small">Responda às perguntas dos agentes para liberar candidaturas.</p><button class="btn ink grande" id="app-open-tasks">Responder agora</button></section>
-      <section class="app-only" id="app-cands" data-app-screen="cands"><div class="tit-linha"><h1>Candidaturas</h1><button class="btn peq" id="app-cands-refresh">Atualizar</button></div><div class="app-segments" role="group" aria-label="Filtrar candidaturas"><button type="button" data-app-filter="enviadas" aria-pressed="${mobileFilter==='enviadas'}">Enviadas</button><button type="button" data-app-filter="pendentes" aria-pressed="${mobileFilter==='pendentes'}">Em análise</button><button type="button" data-app-filter="todas" aria-pressed="${mobileFilter==='todas'}">Todas</button></div><input class="busca" id="app-cands-search" placeholder="Buscar empresa ou vaga" type="search" aria-label="Buscar candidaturas atuais" value="${esc(mobileQuery)}"><p class="faint small" id="app-cands-count"></p><div id="app-cands-list"></div><div class="app-pager" id="app-cands-pager"></div></section>
-       <h2>Histórico anterior</h2><div class="faint">Retrato de ${esc(dataCurta(publicado)||'data não informada')}. Não inclui necessariamente as inscrições novas da nuvem.</div>
-      <div id="dica"></div>
+      <section class="card" id="nuvem-atual" data-app-screen="inicio"><div class="tit-linha"><h2>Inscrições</h2><button class="btn peq" id="atualizar-vivo">Atualizar</button></div><div id="resumo-vivo">${resumoVivo()}</div><h3>Últimos envios do diário</h3><div id="lista-viva">${listaViva()}</div><button class="btn peq" id="ver-envios">Ver envios do diário</button></section>
+      <section class="card app-only" id="app-home-actions" data-app-screen="inicio"><div class="tit-linha"><h2>Perguntas sem resposta</h2><span id="app-pending-count" class="app-count">—</span></div><p class="faint small" id="app-pending-text">Consulte suas perguntas na aba Fazer.</p><button class="btn ink grande" id="app-open-tasks">Ver perguntas</button></section>
+      <section class="app-only" id="app-cands" data-app-screen="cands"><div class="tit-linha"><h1>Candidaturas</h1><button class="btn peq" id="app-cands-refresh">Atualizar</button></div><div class="app-segments" role="group" aria-label="Fonte das vagas">
+        <button type="button" data-source="cloud">Diário em nuvem</button>
+        <button type="button" data-source="history">Histórico anterior</button>
+      </div>
+      <select id="app-filter" class="busca" aria-label="Filtrar por situação"></select>
+      <input class="busca" id="app-cands-search" placeholder="Empresa, vaga, ID ou motivo" type="search" aria-label="Buscar candidaturas" value="${esc(mobileQuery)}">
+      <p class="faint small" id="app-cands-count" role="status"></p><div id="app-cands-list"></div><div class="app-pager" id="app-cands-pager"></div></section>
+      <section id="historico-resumo" data-app-screen="inicio">
+      <h2>Histórico anterior</h2><div class="faint">Retrato de ${esc(dataCurta(publicado)||'data não informada')}. Não inclui necessariamente as inscrições novas da nuvem.</div>
+      <div id="dica" class="portal-only"></div>
       <div class="kpis">
         <div class="kpi top"><b>${m.total}</b><span>vagas registradas</span></div>
         <div class="kpi"><b>${m.enviada}</b><span>candidaturas enviadas</span></div>
         <div class="kpi"><b>${m.descartada}</b><span>descartadas sem envio</span></div>
         <div class="kpi"><b>${m.nao_enviada}</b><span>outras não enviadas</span></div>
       </div>
-      <div class="faint small" style="margin-bottom:16px">Conferência: ${m.enviada} enviadas + ${m.descartada} descartadas + ${m.nao_enviada} outras não enviadas + ${m.indefinida} sem classificação = ${m.total} registros.<br>
-        Resumo do motor: ${esc(r.sent ?? "—")} envios em ${esc(r.companies ?? "—")} empresas. ${esc(st.analise || 0)} em análise · ${esc(st.avancou || 0)} avançaram · <a href="#fazer">${nAc} ações suas</a>.
+      <div class="faint small" style="margin-bottom:16px"><span class="portal-only">Conferência: ${m.enviada} enviadas + ${m.descartada} descartadas + ${m.nao_enviada} outras não enviadas + ${m.indefinida} sem classificação = ${m.total} registros.<br>
+        Resumo do motor: ${esc(r.sent ?? "—")} envios em ${esc(r.companies ?? "—")} empresas. ${esc(st.analise || 0)} em análise · ${esc(st.avancou || 0)} avançaram · <a href="#fazer">${nAc} ações suas</a>.</span>
         ${r.sent != null && Number(r.sent) !== m.enviada ? `<br><strong>Conciliação pendente: o resumo do motor e os registros de envio divergem. Não somar os dois números.</strong>` : ""}
         ${m.idsRepetidos ? `<br><strong>${m.idsRepetidos} registros com ID repetido: revisar no motor.</strong>` : ""}
-        <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
+        <span class="portal-only"><br>Vagas ainda não publicadas pelo motor não estão incluídas.</span>
+        ${m.indefinida?'<span class="app-only">'+m.indefinida+' sem classificação</span>':''}</div>
+      <button class="app-only btn peq" id="ver-historico">Ver vagas do histórico</button>
+      </section>
       <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2><div id="cloud-conteudo">${painelCloud()}</div></section>
       <section class="card" id="operacao"></section>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">As novidades do retrato aparecem aqui. O selo do ícone acompanha perguntas pendentes enquanto o Talent está aberto.</p><h3>Notificações</h3><button class="btn peq" type="button" id="notificacoes-ativar" hidden>Ativar notificações</button><p class="faint small" id="notificacoes-status" role="status"></p></section>
@@ -730,12 +825,19 @@
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); configurarNotificacoes();
     window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;
     $('#atualizar-vivo').onclick=()=>atualizarNuvem(false);
-    $('#ver-envios').onclick=()=>{if(!contaSessao)return pedirConta(false);if(modoApp()){mobileFilter='enviadas';mobilePage=0;$('#app-cands').querySelectorAll('[data-app-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.appFilter===mobileFilter)));pintarCandidaturasApp();irApp('#cands');return;}window.TalentOps.openSent($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);location.hash='#operacao';$('#operacao').scrollIntoView();};
+    $('#ver-historico').onclick=()=>abrirListaApp(true,'todas');
+    $('#ver-envios').onclick=()=>{
+      if(!contaSessao)return pedirConta(false);
+      if(modoApp())return abrirListaApp(false,'enviadas');
+      window.TalentOps.openSent($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);
+      location.hash='#operacao';$('#operacao').scrollIntoView();
+    };
     $('#view-toggle').onclick=mudarModo;
     $('#app-open-tasks').onclick=()=>irApp('#fazer');
     $('#app-cands-refresh').onclick=()=>atualizarNuvem(false);
     $('#app-cands-search').oninput=e=>{mobileQuery=e.target.value;mobilePage=0;pintarCandidaturasApp();};
-    $('#app-cands').querySelectorAll('[data-app-filter]').forEach(b=>b.onclick=()=>{mobileFilter=b.dataset.appFilter;mobilePage=0;$('#app-cands').querySelectorAll('[data-app-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));pintarCandidaturasApp();});
+    $('#app-cands').querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>abrirListaApp(b.dataset.source==='history','todas'));
+    $('#app-filter').onchange=e=>{mobileFilter=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     pintarCandidaturasApp();if(modoApp())aplicarTelaApp(location.hash,false);
     window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(modoApp()){e.preventDefault();irApp('#'+a.dataset.s);return;}if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});

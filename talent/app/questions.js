@@ -38,6 +38,8 @@ window.TalentQuestions=(()=>{
     summary.textContent=open+' aguardando sua resposta · '+(questions.length-open)+' respondidas, aguardando análise'+(rows.length===500||answers.length===1000?' · consulta parcial':'');
     const added=seenOpen===null?0:[...latestOpen].filter(k=>!seenOpen.has(k)).length;
     seenOpen=new Set(latestOpen);
+    const info=document.getElementById('app-pending-text');
+    if(info)info.textContent=open?'Abra a aba Fazer para responder.':questions.length?'Respostas registradas, aguardando análise.':'Nenhuma pergunta pendente.';
     await applyCount();
     if(added&&valid()&&typeof Notification!=='undefined'&&Notification.permission==='granted'&&navigator.serviceWorker){
       try{const reg=await navigator.serviceWorker.getRegistration();if(reg&&valid())await reg.showNotification('DASSH Talent',{body:added===1?'Nova pergunta dos agentes. Abra a aba Fazer para responder.':added+' novas perguntas dos agentes. Abra a aba Fazer para responder.',tag:'talent-perguntas',data:{talent:'fazer'}});}catch(_){}

@@ -276,15 +276,15 @@ body.mobile-product .abas em{position:absolute;top:1px;left:calc(50% + 7px);back
 body.mobile-product h1{font-size:26px;line-height:1.15;margin:10px 0 15px}
 body.mobile-product h2{font-size:17px}
 body.mobile-product .card{padding:16px;margin:0 0 12px}
-body.mobile-product #nuvem-atual .kpis{grid-template-columns:1fr 1fr;margin:10px 0;gap:8px}
-body.mobile-product #nuvem-atual .kpi{padding:12px;min-width:0}
-body.mobile-product #nuvem-atual .kpi b{font-size:28px}
+body.mobile-product :is(#nuvem-atual,#historico-resumo) .kpis{grid-template-columns:1fr 1fr;margin:10px 0;gap:8px}
+body.mobile-product :is(#nuvem-atual,#historico-resumo) .kpi{padding:12px;min-width:0}
+body.mobile-product :is(#nuvem-atual,#historico-resumo) .kpi b{font-size:28px}
 body.mobile-product #lista-viva .pr{padding:8px 0;gap:8px;font-size:12px}
 body.mobile-product #lista-viva .pr .tag{white-space:normal;font-size:10px}
 body.mobile-product #lista-viva .pr>div:first-child{min-width:0;overflow-wrap:anywhere}
 body.mobile-product #app-home-actions .btn{width:100%}
 .app-count{font-weight:700;color:var(--lime-d);font-size:24px}
-.app-segments{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin-bottom:12px}
+.app-segments{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:14px;margin-bottom:12px}
 .app-segments button{font:inherit;font-size:12px;font-weight:600;padding:10px 3px;border:0;border-radius:10px;color:var(--t2);background:transparent}
 .app-segments button[aria-pressed=true]{background:var(--raised);color:var(--ink)}
 .mobile-job{background:var(--raised);border-radius:16px;padding:13px;margin-bottom:8px;overflow-wrap:anywhere}
@@ -304,3 +304,21 @@ body.portal-product.tm-mode .abas{display:none!important}
 body.portal-product.tm-mode #match-view{margin:0 auto;width:min(600px,100%);padding-bottom:16px!important}
 body.portal-product #nuvem-atual .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+body.mobile-product .portal-only{display:none!important}
+body.mobile-product #historico-resumo{margin:0 0 16px}
+body.mobile-product #historico-resumo .kpi span{display:block;font-size:12px;line-height:1.3;margin-top:5px}
+body.mobile-product #ver-historico{width:100%}
+body.mobile-product #app-filter{margin-bottom:8px;color:var(--ink)}
+body.mobile-product #app-cands .busca{font-size:16px;min-height:44px}
+body.mobile-product .mobile-job-top>*{min-width:0;max-width:60%}
+body.mobile-product #lista-viva .pr>div:last-child{max-width:40%}
+body.mobile-product #nuvem-atual .tit-linha{flex-wrap:wrap}
+body.mobile-product #app-home-actions .tit-linha{gap:8px}
+#resumo-vivo .kpi:not(.top){background:var(--card)}
+#resumo-vivo .kpi b{line-height:1.15;font-size:36px}
+#resumo-vivo .kpi span,#resumo-vivo .kpi small{display:block;line-height:1.35;margin-top:5px}
+#resumo-vivo .kpi span{color:var(--ink);font-weight:600}
+#resumo-vivo .kpi small{font-size:11px;color:var(--t2)}
+#resumo-vivo summary{cursor:pointer}
+@media(max-width:760px){#resumo-vivo .kpi{padding:12px}#resumo-vivo .kpi span{font-size:12px}}

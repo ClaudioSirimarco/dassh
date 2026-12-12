@@ -9,6 +9,33 @@ window.TalentOps = (function createTalentOps(){
   const safe=u=>typeof u==='string'&&/^https:\/\//i.test(u)?u:'';
   const isSent=r=>confirmed.has(r?.status);
   const isDiscarded=r=>discarded.has(r?.status);
+  const isUnconfirmed=r=>!isSent(r)&&!isDiscarded(r);
+  const statuses={
+    enviada_e_encerrada:'Enviada e encerrada', sem_acao_no_portal:'Sem ação no portal',
+    triagem_requisito_nao_confirmado:'Requisito a confirmar', requisito_nao_confirmado:'Requisito a confirmar',
+    mapeada_sem_envio:'Mapeada sem envio', triada_sem_envio:'Triada sem envio',
+    etapa_verificada:'Etapa verificada', tentativa_sem_recibo:'Tentativa sem recibo',
+    aguarda_confirmacao_experiencia:'Experiência a confirmar', acao_do_candidato:'Ação sua',
+    formulario_pendente:'Formulário pendente', etapa_pessoal_pendente:'Etapa pessoal pendente',
+    anuncio_encerrado:'Anúncio encerrado', anuncio_indisponivel:'Anúncio indisponível',
+    triagem_pendente_validacao_portal:'Validação pendente no portal',
+    aguarda_validacao_historico:'Histórico a conferir', em_andamento:'Em andamento',
+    fora_do_recorte_geografico:'Fora da região', contato_recrutador:'Contato do recrutador'
+  };
+  function statusLabel(r){
+    if(r.status==='enviada_e_encerrada')return statuses[r.status];
+    const state=r.dados?.acompanhamento_atual?.estado;
+    if(isSent(r))return state==='aguardando_rh'?'Aguardando RH':'Envio confirmado';
+    if(state==='processo_existente_sem_novo_envio')return 'Processo existente sem novo envio';
+    const text=words(r.status);
+    return statuses[r.status]||text.charAt(0).toUpperCase()+text.slice(1)||'Situação não informada';
+  }
+  function followUp(r){
+    const a=r.dados?.acompanhamento_atual;
+    return [a?.verificado_em?'Verificado em '+dt(a.verificado_em):'',
+      a?.acao_candidato===false?'Nenhuma ação necessária neste momento.':'',
+      r.dados?.proxima_acao].filter(Boolean);
+  }
   function reason(r){
     if(!r||isSent(r)||/^(etapa_|acao_do_candidato|em_andamento|contato_recrutador|tentativa_sem_recibo|envio_relato_sem_recibo|curriculo_recebido|iniciada_sem_envio)/.test(r.status||''))return '';
     if(r.dados?.repescagem?.motivo)return String(r.dados.repescagem.motivo);
@@ -89,7 +116,7 @@ window.TalentOps = (function createTalentOps(){
     for(const [n,v] of [['Anúncios no radar',state.radar?.length],['Atividades registradas',allLots?.length],['Descartes / indisponíveis',rows?dis.length:null],['Para reavaliar',rows?review.length:null]]){
       const k=node('div',null,'kpi');k.append(node('b',v??'—'),node('span',n));stats.append(k);
     }root.append(stats);
-    const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['triagem','Em análise'],['enviadas','Enviadas'],['fila','Atividade'],['descartadas','Descartadas'],['repescagem','Repescagem']];
+    const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['triagem','Sem envio confirmado'],['enviadas','Enviadas'],['fila','Atividade'],['descartadas','Descartadas'],['repescagem','Repescagem']];
     for(const [id,label] of tabs){const b=button(label,()=>{tab=id;query='';geo='';limit=30;mount(root,rows,refresh,openMatch);});b.classList.add('ops-tab');b.setAttribute('aria-pressed',String(tab===id));filters.append(b);}
     const search=node('input',null,'busca');search.type='search';search.placeholder='Buscar empresa, vaga ou ID';search.setAttribute('aria-label','Buscar operação');search.value=query;
     filters.append(search);root.append(filters);
@@ -108,19 +135,23 @@ window.TalentOps = (function createTalentOps(){
         if(!rows){count.textContent='Histórico indisponível.';more.hidden=true;return;}
         data=rows.filter(isSent).filter(r=>match([r.empresa,r.vaga,r.id_vaga,r.id_candidatura,r.dados?.acompanhamento_atual?.estado]));
         data.sort((a,b)=>String(b.dados?.acompanhamento_atual?.verificado_em||b.data_inscricao||'').localeCompare(String(a.dados?.acompanhamento_atual?.verificado_em||a.data_inscricao||'')));
-        const labels={aguardando_rh:'Aguardando RH'};
-        for(const r of data.slice(0,limit)){const a=r.dados?.acompanhamento_atual;card(list,r.empresa,r.vaga,a?(labels[a.estado]||'Acompanhamento registrado'):'Envio registrado','avancou',[r.data_inscricao?'Inscrição: '+r.data_inscricao:'Data de inscrição não confirmada',r.id_candidatura?'ID: '+r.id_candidatura:'',a?'Atualização: '+dt(a.verificado_em):'',a?.acao_candidato===false?'Nenhuma ação necessária neste momento.':'',a?r.dados?.proxima_acao:''],a?.evidencia_url||r.evidencia_url);}
+        for(const r of data.slice(0,limit)){
+          card(list,r.empresa,r.vaga,statusLabel(r),r.status==='enviada_e_encerrada'?'encerrada':'avancou',
+            [r.data_inscricao?'Inscrição: '+r.data_inscricao:'Data de inscrição não confirmada',
+             r.id_candidatura?'ID: '+r.id_candidatura:'', ...followUp(r)],
+            r.dados?.acompanhamento_atual?.evidencia_url||r.evidencia_url);
+        }
       }else if(tab==='fila'){
         if(!allLots){count.textContent='Eventos indisponíveis.';more.hidden=true;return;}
         data=allLots.filter(x=>match([x.e.dados.empresa,x.e.dados.vaga,x.e.dados.lote_id,x.r?.empresa,x.r?.vaga,x.r?.id_vaga]));
         for(const x of data.slice(0,limit)){const d=x.e.dados,p=x.p?.dados||{},label=x.p?(p.resultado?words(p.resultado):'Iniciada'):'Atribuída · sem resultado';card(list,d.empresa||x.r?.empresa,d.vaga||x.r?.vaga,label,p.resultado==='enviada_comprovada'?'avancou':'analise',['Atividade registrada',p.motivo||d.motivo_prioridade,p.proxima_acao,p.id_candidatura?'ID candidatura: '+p.id_candidatura:'',x.p?'Atualização: '+dt(x.p.created_at):'Atribuição: '+dt(x.e.created_at)],d.link||x.r?.evidencia_url);}
       }else{
         if(!rows){count.textContent='Diário indisponível.';more.hidden=true;return;}
-        data=(tab==='descartadas'?dis:tab==='repescagem'?review:rows.filter(r=>!isSent(r))).filter(r=>match([r.empresa,r.vaga,r.id_vaga,r.status,r.dados?.observacao]));
+        data=(tab==='descartadas'?dis:tab==='repescagem'?review:rows.filter(isUnconfirmed)).filter(r=>match([r.empresa,r.vaga,r.id_vaga,r.status,r.dados?.observacao]));
         data.sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));
         for(const r of data.slice(0,limit)){
           const rep=r.dados?.repescagem,dec=r.dados?.decisao_salarial;
-          card(list,r.empresa,r.vaga+' · '+r.plataforma+' · '+(r.id_vaga||'ID não informado'),words(r.status),isDiscarded(r)?'encerrada':'acao',[r.dados?.observacao,r.dados?.proxima_acao,tab==='repescagem'?reason(r):'',rep?.proxima_revisao?'Próxima revisão: '+dt(rep.proxima_revisao):'',rep?.ultima_revisao?'Última revisão: '+dt(rep.ultima_revisao):'',dec?.valor_sugerido!=null?'Pretensão sugerida: '+dec.valor_sugerido+' '+(dec.moeda||'')+' · '+(dec.regime||''):''],r.evidencia_url);
+          card(list,r.empresa,r.vaga+' · '+r.plataforma+' · '+(r.id_vaga||'ID não informado'),statusLabel(r),isDiscarded(r)?'encerrada':'acao',[r.dados?.observacao,r.dados?.proxima_acao,tab==='repescagem'?reason(r):'',rep?.proxima_revisao?'Próxima revisão: '+dt(rep.proxima_revisao):'',rep?.ultima_revisao?'Última revisão: '+dt(rep.ultima_revisao):'',dec?.valor_sugerido!=null?'Pretensão sugerida: '+dec.valor_sugerido+' '+(dec.moeda||'')+' · '+(dec.regime||''):''],r.evidencia_url);
         }
       }
       count.textContent=data.length+' registros nesta visão'+(tab==='repescagem'?' · candidatos a reavaliação, não novas inscrições.':tab==='fila'?' · atribuições registradas, não total de envios.':'.');
@@ -129,5 +160,5 @@ window.TalentOps = (function createTalentOps(){
     search.oninput=()=>{query=search.value;limit=30;paint();};region.onchange=()=>{geo=region.value;limit=30;paint();};paint();
   }
   function openSent(root,rows,refresh,openMatch){tab='enviadas';query='';geo='';limit=30;mount(root,rows,refresh,openMatch);}
-  return {load,mount,openSent,clear,reason,indexRows,radarState,lots,isDiscarded,isSent};
+  return {load,mount,openSent,clear,reason,indexRows,radarState,lots,isDiscarded,isSent,isUnconfirmed,statusLabel,followUp};
 })();
