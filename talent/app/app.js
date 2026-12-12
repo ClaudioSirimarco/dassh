@@ -151,7 +151,7 @@
   }
   function pedirConta(paraMatch=false) {
     sessionStorage.removeItem(MATCH_INTENT);history.replaceState(null,'',location.pathname+location.search);
-    const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();matchVisivel=false;perfilVisivel=false;
+    const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear();matchVisivel=false;perfilVisivel=false;
     cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
     if(anterior)sairDaNuvem(anterior);
     telaEntrada(paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Entre com sua conta DASSH para consultar a nuvem.');scrollTo(0,0);
@@ -562,7 +562,7 @@
       <section class="card" id="operacao"></section>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">O contador é atualizado quando o aplicativo recebe um novo retrato. No iPhone, o ícone depende da permissão de notificações. Alertas com o app fechado ainda não estão disponíveis.</p></section>
       <div class="grade">
-        <section class="card ink" id="fazer"><h2>Pendências registradas</h2><p class="small">O estado é o do último retrato; confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
+        <section class="card" id="fazer"><div id="perguntas-nuvem"></div><hr><h2>Etapas e pendências do retrato anterior</h2><p class="small faint">Confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
       <section class="card" id="cands"><div class="tit-linha"><h2>Todas as vagas trabalhadas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas e motivos (CSV)">Baixar CSV</button></div>
@@ -585,7 +585,7 @@
     <main class="cont" id="perfil-view" ${perfilVisivel?'':'hidden'}></main>
     <nav class="abas" aria-label="Seções">
       <a href="#inicio" data-s="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
-      <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fazer${nAc ? `<em>${nAc}</em>` : ''}</a>
+      <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fazer<em class="tq-badge" hidden></em></a>
       <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
       <a href="#operacao" data-s="operacao"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></svg>Radar</a>
       <a href="#match" data-s="match"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/></svg>Match</a>
@@ -594,11 +594,12 @@
     if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.hidden=!matchVisivel;}if(perfilPane){$('#perfil-view').replaceWith(perfilPane);perfilPane.hidden=!perfilVisivel;}
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
     window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     const marca=$('.topo .marca');if(marca)marca.onclick=()=>{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear();matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
     $('#perfil-topo').onclick=entrarPerfil;
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
