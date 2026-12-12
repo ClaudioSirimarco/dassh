@@ -75,11 +75,11 @@ window.TalentOps = (function createTalentOps(){
   }
   function mount(root,rows,refresh,openMatch){
     if(!root)return;root.replaceChildren();
-    const h=node('div',null,'tit-linha ops-heading');h.append(node('h2','Operação na nuvem'),button(state.at?'Atualizar / entrar':'Entrar para consultar',refresh));root.append(h);
-    if(openMatch){const b=button('♥ Abrir Talent Match',openMatch);b.classList.add('tm-launch','lime');root.append(b);}
+    const h=node('div',null,'tit-linha ops-heading');h.append(node('h2','Operação na nuvem'),button(state.at?'Atualizar':'Entrar / atualizar',refresh));root.append(h);
+    if(openMatch){const b=button('♥ Abrir Talent Match',openMatch);b.classList.add('tm-launch','lime','so-largo');root.append(b);}
     root.append(node('p','Radar, triagem e lotes são indicadores separados. Nenhum anúncio encontrado é somado a candidaturas enviadas.','faint small'));
     if(!state.at){root.append(node('div','Entre com sua conta DASSH para consultar os dados atuais da nuvem. O acesso lembrado por chave abre somente o retrato anterior.','vazio'));return;}
-    root.append(node('p','Consulta: '+dt(state.at)+' (Brasília). Atualize entrando novamente na conta; os dados ficam apenas nesta sessão.','faint small'));
+    root.append(node('p','Consulta: '+dt(state.at)+' (Brasília). Atualize com a sessão de conta ativa; se ela expirar, será solicitado novo login.','faint small'));
     for(const err of state.errors)root.append(node('p',err,'erro'));
     if(state.partial||(rows&&rows.length>=1000))root.append(node('p','Limite de leitura atingido: os números desta consulta podem ser parciais.','faint small'));
     if(!rows)root.append(node('p','Diário não consultado: não é possível cruzar anúncios e candidaturas.','faint small'));
