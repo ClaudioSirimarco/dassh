@@ -115,7 +115,7 @@ tr.linha{cursor:pointer}tr.linha:hover td{background:#FAFAFA}
   body.dentro main.cont{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
   .so-largo{display:none}
   .topo .cont{padding:calc(8px + env(safe-area-inset-top)) 0 8px}
-  .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
+  body.dentro .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
 }
 @media(min-width:701px){.so-estreito{display:none}}
 .ancora{scroll-margin-top:80px}section[id]{scroll-margin-top:72px}
@@ -132,7 +132,7 @@ a.kpi{text-decoration:none;color:inherit}
 .esq{border-radius:14px;background:linear-gradient(90deg,#E9E9E9 0,#F7F7F7 50%,#E9E9E9 100%);background-size:200% 100%;animation:brilho var(--batida) linear infinite}
 @keyframes brilho{from{background-position:200% 0}to{background-position:0 0}}
 .falha{max-width:520px;margin:12vh auto;text-align:center;padding:0 16px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;z-index:60;opacity:0;transition:opacity .2s}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;z-index:60;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:899px){.arte .fita{bottom:54px}.arte .simb{margin-bottom:80px}.arte .colunas{bottom:100px}.form .marca{display:none}}
@@ -429,3 +429,12 @@ body.portal-product .tp-menu .tp-caption:nth-of-type(2){grid-area:3/2}
 body.portal-product .tp-menu .tp-list:nth-of-type(3){grid-area:4/2}
 body.portal-product .tp-menu .tp-caption:nth-of-type(3){grid-area:5/2}
 body.portal-product .tp-menu .tp-list:nth-of-type(4){grid-area:6/2}}
+
+.ta-test,.ta-other{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;overflow-wrap:anywhere}
+.ta-test strong,.ta-other summary{font-size:14px;font-weight:700}
+.ta-test-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ta-test-actions button{max-width:100%}
+.ta-proof{display:block;margin-top:8px}
+.ta-portal .ta-other summary{display:flex;align-items:center;justify-content:space-between}
+.ta-portal[open] .ta-other:not([open])>summary::after{content:'+'}
+.tp-shell .ta-test-actions .btn:not(:first-child):not(.ta-start){background:var(--bg)}
