@@ -1,8 +1,8 @@
 // DASSH Talent — service worker MÍNIMO (mesmo desenho do DASSH Code): guarda só o "casco" estático para abrir rápido
 // e mostrar a tela sem rede. Rede primeiro; o cache só responde se a rede falhar. NUNCA guarda os dados
 // (painel.enc.json/status.json ficam em outro caminho e nem passam por aqui), nem outras origens, nem métodos ≠ GET.
-const VERSAO = 'talent-casco-v20';
-const CASCO = ['./', 'index.html', 'brand.js?v=1', 'ops.js?v=4', 'match.js?v=3', 'geo.js?v=2', 'cv.js?v=1', 'profile.js?v=4', 'pilot.js?v=1', 'questions.js?v=3', 'app.js?v=19', 'app.css?v=12', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
+const VERSAO = 'talent-casco-v21';
+const CASCO = ['./', 'index.html', 'brand.js?v=1', 'ops.js?v=4', 'match.js?v=3', 'geo.js?v=2', 'cv.js?v=1', 'profile.js?v=5', 'pilot.js?v=2', 'questions.js?v=3', 'app.js?v=20', 'app.css?v=12', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
   'fontes/PlusJakartaSans-600-latin.woff2', 'fontes/PlusJakartaSans-700-latin.woff2', '../marca/simbolo.svg', '../marca/icone-192.png'];
 const PERMITIDOS = new Set(CASCO.map(p => new URL(p, self.location).href));
 self.addEventListener('install', ev => { self.skipWaiting(); ev.waitUntil(caches.open(VERSAO).then(c => Promise.all(CASCO.map(p => c.add(new Request(p, { cache: 'reload' })).catch(() => {}))))); });

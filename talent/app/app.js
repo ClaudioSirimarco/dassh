@@ -215,7 +215,7 @@
           return window.TalentPilot.start(raiz,contaSessao,nuvem,async()=>{const anterior=contaSessao;contaSessao=null;await sairDaNuvem(anterior);telaEntrada();});
         }
       }catch(e){await sairDaNuvem(s);veu(false);return telaEntrada('Não foi possível verificar o acesso à conta.');}
-      await sairDaNuvem(s);veu(false);return telaEntrada('Esta conta ainda não tem acesso ao piloto Talent.');
+      await sairDaNuvem(s);veu(false);return telaEntrada('O acesso antecipado do Talent é por convite. Esta conta ainda não foi habilitada.');
     }
     if (ch) {
       try { await lerDiarioCloud(s); await entrarComSenha(ch, lembrar,s); localStorage.setItem(METODO_LS, metodo); return; }
@@ -275,7 +275,7 @@
         <div class="form" id="f">
           <span class="marca"><img src="../marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></span>
           <h1>Entrar</h1>
-          ${ult ? `<span class="selo-ultimo">último acesso neste aparelho: ${esc(dataCurta(ult))}${met ? ' · ' + esc(NOME_METODO[met] || '') : ''}</span>` : `<div class="faint">Use a sua conta DASSH, a mesma do DASSH Code.</div>`}
+          ${ult ? `<span class="selo-ultimo">último acesso neste aparelho: ${esc(dataCurta(ult))}${met ? ' · ' + esc(NOME_METODO[met] || '') : ''}</span>` : `<div class="faint">Entre com sua conta DASSH.</div>`}
           <div class="sociais">${social('google')}${social('github')}</div>
           <div class="ou"><span>ou</span></div>
           <form id="fe" class="sub-form" ${met === 'email' ? '' : 'hidden'} autocomplete="on">
@@ -292,7 +292,7 @@
             <button class="btn ink grande" type="submit">Abrir com a chave</button>
           </form>
           <button type="button" class="btn fantasma" id="abre-email" ${met === 'email' ? 'hidden' : ''}>Entrar com e-mail e senha</button>
-          <label class="linha-ck"><input type="checkbox" id="lembrar" checked> Manter conectado neste aparelho</label>
+          <label class="linha-ck"><input type="checkbox" id="lembrar" checked> Lembrar chave do painel anterior neste aparelho</label>
           <div class="erro" id="erro" role="alert">${esc(msg)}</div>
           <button type="button" class="linkbtn" id="abre-chave">Tenho uma chave de acesso</button>
         </div>

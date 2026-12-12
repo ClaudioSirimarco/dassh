@@ -7,10 +7,10 @@ window.TalentPilot=(()=>{
   stop();const id=generation;
   const header=n('header',null,'topo'),line=n('div',null,'cont pilot-top');line.append(window.TalentBrand.logo());
   const logout=n('button','Sair','btn peq');logout.type='button';logout.onclick=()=>{stop();exit();};line.append(logout);header.append(line);
-  const main=n('main',null,'cont'),nav=n('nav',null,'abas pilot-nav');nav.setAttribute('aria-label','Seções');
+  const main=n('main',null,'cont'),nav=n('nav',null,'abas pilot-nav');nav.setAttribute('aria-label','Seções');nav.style.setProperty('grid-template-columns','repeat(3,minmax(0,1fr))','important');
   root.replaceChildren(header,main,nav);document.body.classList.remove('fundador');document.body.classList.add('dentro');
   let view=0;
-  const tabs=[['inicio','Início'],['radar','Radar'],['match','Match'],['perfil','Perfil']];
+  const tabs=[['inicio','Início'],['radar','Radar'],['perfil','Perfil']];
   const links=tabs.map(([key,label])=>{const b=n('button',label,'pilot-tab');b.type='button';b.onclick=()=>show(key);nav.append(b);return b;});
   const active=()=>id===generation;
   const request=(method,url,body)=>api(method,url,body,session.access_token);
@@ -21,9 +21,8 @@ window.TalentPilot=(()=>{
    const visible=()=>active()&&current===view;
    if(Date.now()>=session.expira){main.append(n('p','Sua sessão expirou. Entre novamente.','faint'));return;}
    if(key==='perfil'){window.TalentProfile.mount(main,session,api,exit,()=>{},true);return;}
-   if(key==='match'){window.TalentMatch.start(session,api,main,exit);return;}
    if(key==='inicio'){
-    const card=n('section',null,'card');card.append(n('h1','Sua carreira, suas regras'),n('p','Ambiente piloto: busca e seleção individualizadas. Nenhuma candidatura automática é autorizada para esta conta.','faint'));
+    const card=n('section',null,'card');card.append(n('h1','Sua carreira, suas regras'),n('p','Acesso antecipado: personalize sua busca, consulte oportunidades e organize seus currículos. As candidaturas são feitas por você no portal da vaga.','faint'));
     const b=n('button','Configurar meu perfil','btn lime grande');b.type='button';b.onclick=()=>show('perfil');card.append(b);main.append(card);
     const r=n('button','Ver oportunidades','btn');r.type='button';r.onclick=()=>show('radar');main.append(r);return;
    }
