@@ -56,7 +56,7 @@ window.TalentOps = (function createTalentOps(){
     return {rows,partial:true};
   }
   async function load(s,nuvem){
-    clear();const g=generation;
+    const g=++generation;state={radar:null,events:null,errors:[],at:'',partial:false};
     const [r,e]=await Promise.allSettled([
       pages(nuvem,'/rest/v1/talent_cloud_radar?select=source_key,portal,empresa,id_vaga,vaga,local,link,triagem,primeira_observacao,ultima_observacao&order=source_key.asc',s.access_token),
       pages(nuvem,'/rest/v1/talent_cloud_eventos?select=source_key,event_key,tipo,dados,created_at&tipo=in.(lote_atribuicao,lote_inicio,lote_resultado,repescagem_revisao)&order=event_key.asc',s.access_token)]);
@@ -80,7 +80,7 @@ window.TalentOps = (function createTalentOps(){
     if(openMatch){const b=button('♥ Abrir Talent Match',openMatch);b.classList.add('tm-launch','lime','so-largo');root.append(b);}
     root.append(node('p','Acompanhe suas oportunidades e atividades. Nenhum anúncio encontrado é somado a candidaturas enviadas.','faint small'));
     if(!state.at){root.append(node('div','Entre com sua conta DASSH para consultar os dados atuais da nuvem. O acesso lembrado por chave abre somente o retrato anterior.','vazio'));return;}
-    root.append(node('p','Consulta: '+dt(state.at)+' (Brasília). Atualize com a sessão de conta ativa; se ela expirar, será solicitado novo login.','faint small'));
+    root.append(node('p','Radar e eventos consultados em '+dt(state.at)+' (Brasília). O diário de candidaturas se atualiza automaticamente na tela inicial.','faint small'));
     for(const err of state.errors)root.append(node('p',err,'erro'));
     if(state.partial||(rows&&rows.length>=1000))root.append(node('p','Limite de leitura atingido: os números desta consulta podem ser parciais.','faint small'));
     if(!rows)root.append(node('p','Diário não consultado: não é possível cruzar anúncios e candidaturas.','faint small'));
@@ -128,5 +128,6 @@ window.TalentOps = (function createTalentOps(){
     }
     search.oninput=()=>{query=search.value;limit=30;paint();};region.onchange=()=>{geo=region.value;limit=30;paint();};paint();
   }
-  return {load,mount,clear,reason,indexRows,radarState,lots,isDiscarded,isSent};
+  function openSent(root,rows,refresh,openMatch){tab='enviadas';query='';geo='';limit=30;mount(root,rows,refresh,openMatch);}
+  return {load,mount,openSent,clear,reason,indexRows,radarState,lots,isDiscarded,isSent};
 })();

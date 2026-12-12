@@ -124,15 +124,42 @@
     catch (e) { return { erro: e.message }; }
   }
   // Registro de transição: leitura autenticada, sem persistir tokens ou somar bases sobrepostas.
-  let cloudRows = null, cloudError = '', cloudAt = '';
-  async function lerDiarioCloud(s) {
-    cloudRows = null; cloudError = ''; cloudAt = '';
+  let cloudRows = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
+  async function lerDiarioCloud(s,carregarOperacao=true) {
+    if(contaSessao!==s)return false;
+    if(cloudOwner!==s){cloudRows=null;cloudAt='';cloudError='';cloudOwner=s;}
+    let ok=false;
     try {
-      const rows = await nuvem('GET', '/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,id_vaga,id_candidatura,id_talent,status,data_inscricao,data_verificacao,evidencia_tipo,evidencia_url,dados,updated_at&order=source_key.asc&limit=1000', undefined, s.access_token);
-      if (!Array.isArray(rows)) throw new Error('Resposta inválida');
-      cloudRows = rows; cloudAt = new Date().toISOString();
-    } catch (_) { cloudError = 'Não foi possível consultar o diário na nuvem nesta sessão.'; }
-    try{await window.TalentOps.load(s,nuvem);}catch(_){window.TalentOps.clear();}
+      const rows=await nuvem('GET','/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,id_vaga,id_candidatura,id_talent,status,data_inscricao,data_verificacao,evidencia_tipo,evidencia_url,dados,updated_at&order=source_key.asc&limit=1000',undefined,s.access_token);
+      if(contaSessao!==s)return false;
+      if(!Array.isArray(rows))throw Error('Resposta inválida');
+      if(JSON.stringify(rows)!==JSON.stringify(cloudRows))opsNeedsPaint=true;
+      cloudRows=rows;cloudAt=new Date().toISOString();cloudError='';ok=true;
+    }catch(_){if(contaSessao!==s)return false;cloudError='Falha na atualização. Última consulta mantida, se disponível.';}
+    if(carregarOperacao&&contaSessao===s){try{await window.TalentOps.load(s,nuvem);opsNeedsPaint=true;}catch(_){if(contaSessao===s){window.TalentOps.clear();opsNeedsPaint=true;}}}
+    return ok&&contaSessao===s;
+  }
+  const diaBrasilia=v=>{if(!v)return '';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v);const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';};
+  const horaBrasilia=v=>{if(!v)return 'Data não confirmada';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v).split('-').reverse().join('/');const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):String(v);};
+  function enviosNuvem(rows){return (rows||[]).filter(r=>window.TalentOps.isSent(r)).sort((a,b)=>(Date.parse(b.data_inscricao)||0)-(Date.parse(a.data_inscricao)||0));}
+  function resumoVivo(){
+    if(!cloudRows)return '<p class="faint">'+esc(cloudError||'Entre com sua conta DASSH para consultar as inscrições atuais.')+'</p>';
+    const sent=enviosNuvem(cloudRows),hoje=sent.filter(r=>diaBrasilia(r.data_inscricao)===diaBrasilia(new Date()));
+    return '<div class="kpis"><div class="kpi top"><b>'+hoje.length+'</b><span>envios registrados hoje</span></div><div class="kpi"><b>'+sent.length+'</b><span>envios no diário em nuvem</span></div></div><p class="faint small">'+esc((cloudError?cloudError+' ':'')+'Última consulta: '+horaBrasilia(cloudAt)+' (Brasília). Atualização automática a cada 30 segundos enquanto o painel está aberto.')+' Base em conciliação; não somar ao histórico anterior. '+(cloudRows.length>=1000?'Consulta parcial.':'')+'</p>';
+  }
+  function listaViva(){
+    if(!cloudRows)return '<p class="faint">Diário em nuvem não consultado.</p>';
+    const sent=enviosNuvem(cloudRows);
+    return '<div class="proc">'+(sent.slice(0,8).map(r=>{const url=linkSeguro(r.evidencia_url);return '<div class="pr"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag avancou">Envio registrado</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Comprovante</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhum envio registrado nesta consulta.</p>')+'</div>';
+  }
+  function pintarNuvem(){
+    const live=$('#resumo-vivo'),list=$('#lista-viva'),hist=$('#cloud-conteudo');
+    if(live)live.innerHTML=resumoVivo();
+    if(list&&!list.contains(document.activeElement))list.innerHTML=listaViva();
+    if(hist&&!hist.querySelector('details[open]'))hist.innerHTML=painelCloud();
+    const op=$('#operacao');
+    if(op&&opsNeedsPaint&&!op.contains(document.activeElement)){window.TalentOps.mount(op,cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;}
+    selo();
   }
   function painelCloud() {
     if (!cloudRows) return '<p class="faint">'+esc(cloudError || 'Entre novamente com sua conta DASSH para consultar o histórico na nuvem. O acesso por chave mantém apenas o retrato antigo.')+'</p>';
@@ -243,12 +270,19 @@
   }
   window.addEventListener('hashchange',navegarHash);
   window.addEventListener('popstate',navegarHash);
-  async function atualizarNuvem(){
-    if(!await renovarSessao())return pedirConta(false);
+  async function atualizarNuvem(automatico=false){
     if(cloudLoading)return;
+    if(automatico===true&&(!contaSessao||!dados||document.hidden||matchVisivel||perfilVisivel))return;
     const s=contaSessao;cloudLoading=true;
-    try{await lerDiarioCloud(s);if(contaSessao===s&&dados){const y=scrollY;montar();scrollTo(0,y);toast('Dados da nuvem atualizados');}}
-    finally{cloudLoading=false;if(contaSessao!==s){cloudRows=null;cloudAt='';cloudError='';window.TalentOps.clear();}}
+    try{
+      if(!await renovarSessao()||contaSessao!==s){
+        if(contaSessao===s&&automatico!==true)pedirConta(false);
+        else if(contaSessao===s){cloudError='Sessão expirada. Entre novamente para consultar a nuvem.';pintarNuvem();}
+        return;
+      }
+      const ok=await lerDiarioCloud(s,automatico!==true);
+      if(contaSessao===s&&dados){if(automatico!==true)document.activeElement?.blur();pintarNuvem();if(automatico!==true)toast(ok?'Diário atualizado':'Não foi possível atualizar o diário');}
+    }finally{cloudLoading=false;}
   }
   async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout?scope=local', {}, s.access_token); } catch (_) {} }
   // com a sessão da conta: busca a chave do painel; sem linha (ou chave antiga) pede a chave uma única vez para vincular
@@ -604,7 +638,8 @@
     <main class="cont" id="conteudo" ${matchVisivel||perfilVisivel?'hidden':''}>
       <div id="inicio" class="ancora"></div>
       <h1>Sua busca agora</h1>
-      <div class="faint">Todos os registros de vagas deste retrato, inclusive os descartados. Não é a contagem de inscrições.</div>
+      <section class="card" id="nuvem-atual"><div class="tit-linha"><h2>Candidaturas atuais</h2><button class="btn peq" id="atualizar-vivo">Atualizar</button></div><div id="resumo-vivo">${resumoVivo()}</div><h3>Últimos envios</h3><div id="lista-viva">${listaViva()}</div><button class="btn peq" id="ver-envios">Ver todos os envios na nuvem</button></section>
+       <h2>Histórico anterior</h2><div class="faint">Retrato de ${esc(dataCurta(publicado)||'data não informada')}. Não inclui necessariamente as inscrições novas da nuvem.</div>
       <div id="dica"></div>
       <div class="kpis">
         <div class="kpi top"><b>${m.total}</b><span>vagas registradas</span></div>
@@ -617,14 +652,14 @@
         ${r.sent != null && Number(r.sent) !== m.enviada ? `<br><strong>Conciliação pendente: o resumo do motor e os registros de envio divergem. Não somar os dois números.</strong>` : ""}
         ${m.idsRepetidos ? `<br><strong>${m.idsRepetidos} registros com ID repetido: revisar no motor.</strong>` : ""}
         <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
-      <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2>${painelCloud()}</section>
+      <section class="card" id="cloud"><h2>Histórico na nuvem · conciliação</h2><div id="cloud-conteudo">${painelCloud()}</div></section>
       <section class="card" id="operacao"></section>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">As novidades do retrato aparecem aqui. O selo do ícone acompanha perguntas pendentes enquanto o Talent está aberto.</p><h3>Notificações</h3><button class="btn peq" type="button" id="notificacoes-ativar" hidden>Ativar notificações</button><p class="faint small" id="notificacoes-status" role="status"></p></section>
       <div class="grade">
         <section class="card" id="fazer"><div id="perguntas-nuvem"></div><hr><h2>Etapas e pendências do retrato anterior</h2><p class="small faint">Confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
-      <section class="card" id="cands"><div class="tit-linha"><h2>Todas as vagas trabalhadas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas e motivos (CSV)">Baixar CSV</button></div>
+      <section class="card" id="cands"><p class="faint small">Inscrições novas: <a href="#nuvem-atual">Candidaturas atuais</a>. Os filtros e CSV abaixo ainda são do histórico anterior.</p><div class="tit-linha"><h2>Vagas do histórico anterior</h2><button class="btn peq" id="csv" title="Baixar todas as vagas e motivos (CSV)">Baixar CSV</button></div>
         <div class="filtros" role="group" aria-label="Filtrar candidaturas">
           ${[['todas', `Todas (${m.total})`], ['enviadas', `Enviadas (${m.enviada})`], ['descartadas', `Descartadas (${m.descartada})`], ['nao_enviadas', `Não enviadas (${m.nao_enviada})`], ['indefinidas', `Sem classificação (${m.indefinida})`], ['ativas', 'Em aberto'], ['avancou', 'Avançou'], ['acao', 'Ação sua'], ['encerrada', 'Encerradas']].map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${filtro === k}">${l}</button>`).join('')}
           <input class="busca" id="busca" type="search" placeholder="Buscar empresa, vaga, ID ou motivo" aria-label="Buscar empresa, vaga, ID ou motivo" value="${esc(busca)}" enterkeyhint="search">
@@ -652,7 +687,9 @@
     </nav>`;
     if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.hidden=!matchVisivel;}if(perfilPane){$('#perfil-view').replaceWith(perfilPane);perfilPane.hidden=!perfilVisivel;}
     pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); configurarNotificacoes();
-    window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);
+    window.TalentOps.mount($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);opsNeedsPaint=false;
+    $('#atualizar-vivo').onclick=()=>atualizarNuvem(false);
+    $('#ver-envios').onclick=()=>{if(!contaSessao)return pedirConta(false);window.TalentOps.openSent($('#operacao'),cloudRows,atualizarNuvem,entrarMatch);location.hash='#operacao';$('#operacao').scrollIntoView();};
     window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -775,7 +812,8 @@
     const velho = publicado && (Date.now() - new Date(publicado)) > 6 * 3600e3;
     el.classList.toggle('velho', !!velho);
     $('#selo-t').textContent = haQuanto(publicado) + (velho ? ' · dados desatualizados' : '');
-    el.title = 'Atualizado pelo agente ' + haQuanto(publicado);
+    el.title = 'Histórico anterior atualizado pelo agente ' + haQuanto(publicado);
+    if(cloudAt&&cloudRows){el.classList.toggle('velho',!!cloudError||Date.now()-Date.parse(cloudAt)>90000);$('#selo-t').textContent=cloudError?'Nuvem · atualização pendente':'Nuvem · '+haQuanto(cloudAt);el.title='Última consulta à nuvem: '+horaBrasilia(cloudAt);}
   }
 
   // ---------- atualização no lugar: só baixa de novo quando o agente publicou ----------
@@ -820,7 +858,8 @@
     navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='talent-notification-open-fazer'&&dados&&document.getElementById('fazer')){location.hash='#fazer';navegarHash();document.getElementById('fazer').scrollIntoView();}});
   }
   setInterval(vigiar, 120000);
+  setInterval(()=>atualizarNuvem(true),30000);
   setInterval(()=>{if(!document.hidden&&contaSessao)renovarSessao();},60000);
-  document.addEventListener('visibilitychange', async () => { if (!document.hidden){if(contaSessao)await renovarSessao();vigiar();} });
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden){if(contaSessao){await renovarSessao();await atualizarNuvem(true);}vigiar();} });
   iniciar();
 })();
