@@ -9,15 +9,17 @@ window.TalentAccount=(()=>{
   const list=n('div',null,'ta-portals');card.append(title,billing,connections,info,list);host.append(card);
   const request=(m,u,b,e)=>api(m,u,b,session.access_token,e);
   try{
-   const [sub,portals,events,requests,mfa]=await Promise.all([
+   const [sub,portals,events,requests,mfa,budget]=await Promise.all([
     request('GET','/rest/v1/talent_assinaturas?select=plano_codigo,status,periodo_fim&limit=1'),
     request('GET','/rest/v1/talent_portais_catalogo?select=codigo,nome,site&ativo=eq.true&order=nome'),
     request('GET','/rest/v1/talent_portal_intencoes?select=portal_codigo,intencao,evento_id,criado_em&order=criado_em.desc,evento_id.desc&limit=1000'),
     request('POST','/rest/v1/rpc/talent_vault_solicitacoes_atuais',{}).catch(()=>null),
-    request('POST','/rest/v1/rpc/talent_vault_mfa_verificada',{}).catch(()=>false)
+    request('POST','/rest/v1/rpc/talent_vault_mfa_verificada',{}).catch(()=>false),
+    request('POST','/rest/v1/rpc/talent_finops_orcamento_atual',{}).catch(()=>null)
    ]);
    if(!card.isConnected)return;if(!Array.isArray(sub)||!Array.isArray(portals)||!Array.isArray(events))throw Error();
    const s=sub[0];billing.textContent=s?'Status registrado: '+(plans[s.status]||'A verificar')+(s.periodo_fim?' · período até '+new Date(s.periodo_fim).toLocaleDateString('pt-BR'):'')+'. Cobrança ainda não integrada.':pilot?'Acesso antecipado por convite. Nenhuma assinatura paga registrada.':'Acesso existente. Nenhuma assinatura paga registrada.';
+   const budgetText=n('p',!Array.isArray(budget)?'Orçamento de execução indisponível.':budget.length?'Orçamento interno: '+(budget[0].ativo?'ativo':'inativo')+' · mês UTC '+budget[0].mes.slice(0,7)+'. Não corresponde a cobrança.':'Nenhum orçamento de execução configurado. Não há cobrança ativada.','faint small');billing.after(budgetText);
    const latest=new Map();for(const e of events)if(!latest.has(e.portal_codigo))latest.set(e.portal_codigo,e);
    const pending=new Map((Array.isArray(requests)?requests:[]).map(e=>[e.portal_codigo,e.acao]));
    let unlocked=mfa===true;const renderers=[];

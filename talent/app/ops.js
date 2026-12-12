@@ -48,8 +48,8 @@ window.TalentOps = (function createTalentOps(){
     }
     return [...assigned.entries()].map(([k,e])=>({e,p:progress.get(k),r:idx.byKey.get(e.source_key)})).sort((a,b)=>String(b.e.dados.lote_id).localeCompare(String(a.e.dados.lote_id))||Number(a.e.dados.ordem)-Number(b.e.dados.ordem));
   }
-  let generation=0,state={radar:null,events:null,engine:null,queue:null,finops:null,prechecks:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=30;
-  function clear(){generation++;state={radar:null,events:null,engine:null,queue:null,finops:null,prechecks:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=30;}
+  let generation=0,state={radar:null,events:null,engine:null,queue:null,finops:null,budget:null,prechecks:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=30;
+  function clear(){generation++;state={radar:null,events:null,engine:null,queue:null,finops:null,budget:null,prechecks:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=30;}
   async function pages(nuvem,path,token){
     let rows=[]; const size=500;
     for(let offset=0;offset<10000;offset+=size){const a=await nuvem('GET',path+'&limit='+size+'&offset='+offset,undefined,token);if(!Array.isArray(a))throw Error('Resposta inválida');rows.push(...a);if(a.length<size)return {rows,partial:false};}
@@ -58,11 +58,12 @@ window.TalentOps = (function createTalentOps(){
   async function load(s,nuvem){
     clear();const g=generation;
     const fim=new Date(),inicio=new Date(fim.getTime()-30*86400000);
-    const [r,e,h,f]=await Promise.allSettled([
+    const [r,e,h,f,b]=await Promise.allSettled([
       pages(nuvem,'/rest/v1/talent_cloud_radar?select=source_key,portal,empresa,id_vaga,vaga,local,link,triagem,primeira_observacao,ultima_observacao&order=source_key.asc',s.access_token),
       pages(nuvem,'/rest/v1/talent_cloud_eventos?select=source_key,event_key,tipo,dados,created_at&tipo=in.(lote_atribuicao,lote_inicio,lote_resultado,repescagem_revisao)&order=event_key.asc',s.access_token),
       nuvem('GET','/rest/v1/talent_engine_saude?select=perfil_revisao,atualizado_em,radar_ultima_carga,total_pendente,total_em_analise,total_concluida,total_esgotada,ultima_atribuicao,ultimo_envio&limit=1',undefined,s.access_token),
-      nuvem('POST','/rest/v1/rpc/talent_finops_resumo',{p_inicio:inicio.toISOString(),p_fim:fim.toISOString()},s.access_token)]);
+      nuvem('POST','/rest/v1/rpc/talent_finops_resumo',{p_inicio:inicio.toISOString(),p_fim:fim.toISOString()},s.access_token),
+      nuvem('POST','/rest/v1/rpc/talent_finops_orcamento_atual',{},s.access_token)]);
     if(g!==generation)return;
     if(r.status==='fulfilled'){state.radar=r.value.rows;state.partial||=r.value.partial;}else state.errors.push('Radar indisponível nesta sessão.');
     if(e.status==='fulfilled'){state.events=e.value.rows;state.partial||=e.value.partial;}else state.errors.push('Eventos de operação indisponíveis nesta sessão.');
@@ -75,6 +76,7 @@ window.TalentOps = (function createTalentOps(){
     }else state.errors.push('Saúde do motor indisponível.');
     if(g!==generation)return;
     if(f.status==='fulfilled'&&Array.isArray(f.value)){state.finops=f.value;}else state.errors.push('Consumo ainda indisponível nesta sessão.');
+    state.budget=b.status==='fulfilled'&&Array.isArray(b.value)?b.value:null;
     state.at=new Date().toISOString();
   }
   function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(cls)e.className=cls;return e;}
@@ -126,6 +128,13 @@ window.TalentOps = (function createTalentOps(){
         more.hidden=true;
         if(!state.finops){count.textContent='Consumo indisponível nesta consulta.';return;}
         count.textContent='Últimos 30 dias · somente medições registradas.';
+        const budget=node('section',null,'ops-engine');budget.append(node('h3','Orçamento de execução'));
+        const money=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'USD',maximumFractionDigits:6});
+        if(!state.budget)budget.append(node('p','Orçamento indisponível nesta consulta.','faint small'));
+        else if(!state.budget.length)budget.append(node('p','Nenhum orçamento interno configurado. Novos executores integrados ao controle ficam bloqueados por padrão.','faint small'));
+        else{const x=state.budget[0];budget.append(node('p','Mês UTC: '+x.mes.slice(0,7)+' · '+(x.ativo?'Ativo':'Inativo'),'faint small'));
+         const ks=node('div',null,'ops-kpis');for(const [label,val] of [['Limite',money(x.limite_usd)],['Reservado',money(x.reservado_usd)],['Conciliado',money(x.conciliado_usd)],['Disponível',money(x.disponivel_usd)]]){const k=node('div',null,'kpi');k.append(node('b',val),node('span',label));ks.append(k);}budget.append(ks,node('p','Operações reservadas: '+x.reservas_ativas+' · limite simultâneo: '+x.max_simultaneas,'faint small'));}
+        budget.append(node('p','Controle interno em USD, não cobrança do assinante. Ainda não integrado aos provedores ou agentes legados.','faint small'));list.append(budget);
         const metrics={tempo_reserva_seg:'Tempo de reserva (s)',tempo_navegador_seg:'Tempo de navegador (s)',tokens_entrada:'Tokens de entrada',tokens_saida:'Tokens de saída',bytes_transferidos:'Bytes transferidos',operacoes_cofre:'Operações de cofre',minutos_runner:'Minutos de runner',custo_usd:'Custo faturado (US$)'};
         const components={analista:'Analista',executor:'Executor',supervisor:'Supervisor',navegador:'Navegador',cofre:'Cofre',radar:'Radar',orquestrador:'Orquestrador',push:'Push'};
         const rows=state.finops.filter(x=>match([components[x.componente],metrics[x.metrica],x.origem]));
