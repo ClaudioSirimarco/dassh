@@ -1,0 +1,69 @@
+/* Segundo fator nativo Supabase Auth. Nenhum segredo é persistido pelo app. */
+window.TalentMfa=(()=>{
+ const n=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=v;if(c)e.className=c;return e};
+ const b=(t,cb)=>{const e=n('button',t,'btn peq');e.type='button';e.onclick=cb;return e};
+ const factorId=v=>typeof v==='string'&&/^[0-9a-f-]{36}$/i.test(v);
+ function mount(host,session,api,initial,onState){
+  host.replaceChildren();
+  const title=n('strong','Proteção adicional do cofre'),status=n('p','','faint small'),body=n('div',null,'ta-mfa-body'),msg=n('p','','faint small');msg.setAttribute('role','status');host.append(title,status,body,msg);
+  const request=(m,u,v)=>api(m,u,v,session.access_token);
+  let busy=false,verified=initial===true;
+  const live=()=>host.isConnected;
+  function showStatus(){status.textContent=verified?'Segundo fator confirmado nesta sessão.':'Novas solicitações exigem um código de autenticador. O login normal continua disponível.';}
+  function clear(){body.replaceChildren();msg.textContent='';}
+  function begin(){if(busy||!live())return;busy=true;for(const e of body.querySelectorAll('button,input,select'))e.disabled=true;}
+  function end(){busy=false;for(const e of body.querySelectorAll('button,input,select'))e.disabled=false;}
+  async function load(){
+   if(busy||!live())return;clear();begin();msg.textContent='Consultando fatores…';
+   try{
+    const user=await request('GET','/auth/v1/user');if(!live())return;
+    if(user?.id!==session.user_id)throw Error();
+    const factors=(Array.isArray(user.factors)?user.factors:[]).filter(f=>f.factor_type==='totp'&&factorId(f.id));
+    const active=factors.filter(f=>f.status==='verified'),pending=factors.filter(f=>f.status==='unverified');
+    clear();
+    if(active.length){
+     const select=n('select',null,'campo');for(const [i,f] of active.entries()){const o=n('option',f.friendly_name||'Autenticador '+(i+1));o.value=f.id;select.append(o);}
+     body.append(n('p','Escolha seu autenticador e informe o código de seis dígitos.','faint small'),select);
+     codeForm(()=>select.value);
+    }else{
+     body.append(n('p','Configure um aplicativo autenticador, como Microsoft Authenticator, Google Authenticator ou Apple Senhas. A configuração pertence à sua conta DASSH. Guarde o acesso ao autenticador.','faint small'));
+     for(const f of pending){
+      const row=n('div',null,'ta-mfa-pending');row.append(n('span','Configuração incompleta: '+(f.friendly_name||'Autenticador'),'faint small'),b('Remover configuração incompleta',async()=>{
+       if(busy||!confirm('Remover somente esta configuração incompleta de autenticador?'))return;begin();
+       try{await request('DELETE','/auth/v1/factors/'+encodeURIComponent(f.id));end();await load();}
+       catch(_){msg.textContent='Não foi possível remover a configuração.';end();}
+      }));body.append(row);
+     }
+     body.append(b('Configurar autenticador',async()=>{
+      if(busy||!confirm('Configurar um novo fator TOTP na sua conta DASSH? Você precisará guardar acesso ao aplicativo autenticador.'))return;begin();msg.textContent='Preparando configuração…';
+      try{
+       const factor=await request('POST','/auth/v1/factors',{factor_type:'totp',issuer:'DASSH',friendly_name:'DASSH Talent'});
+       if(!live())return;
+       if(!factorId(factor?.id)||typeof factor?.totp?.secret!=='string'||!/^[A-Z2-7]+=*$/i.test(factor.totp.secret))throw Error();
+       clear();body.append(n('p','No autenticador, adicione uma conta por chave de configuração. Use o nome DASSH Talent e a chave abaixo. Não compartilhe a chave.','faint small'));
+       const label=n('label','Chave de configuração'),secret=n('input',null,'campo');secret.type='text';secret.readOnly=true;secret.autocomplete='off';secret.spellcheck=false;secret.value=factor.totp.secret;label.append(secret);body.append(label);
+       codeForm(()=>factor.id);body.append(b('Ocultar configuração',()=>{if(busy)return;clear();load();}));
+      }catch(_){if(live())msg.textContent='Não foi possível iniciar o cadastro do autenticador. Confira a configuração de MFA do serviço.';}finally{end();}
+     }));
+    }
+   }catch(_){if(live())msg.textContent='Não foi possível consultar os autenticadores. Entre novamente se necessário.';}finally{end();}
+  }
+  function codeForm(getFactor){
+   const label=n('label','Código de 6 dígitos'),code=n('input',null,'campo');code.type='text';code.inputMode='numeric';code.maxLength=6;code.autocomplete='one-time-code';code.spellcheck=false;label.append(code);
+   const verify=b('Confirmar segundo fator',async()=>{
+    if(busy||!live())return;
+    const val=code.value.trim(),id=getFactor();if(!/^\d{6}$/.test(val)||!factorId(id)){msg.textContent='Informe o código de seis dígitos.';return;}
+    begin();msg.textContent='Verificando no servidor…';code.value='';
+    try{
+     if(typeof session.verificarTotp!=='function'||!await session.verificarTotp(id,val))throw Error();
+     if(!live())return;
+     verified=await request('POST','/rest/v1/rpc/talent_vault_mfa_verificada',{})===true;
+     if(!verified)throw Error();onState(true);clear();showStatus();msg.textContent='Autenticação adicional confirmada.';
+    }catch(_){if(live()){msg.textContent='Não foi possível confirmar. Confira o código atual ou entre novamente.';}}
+    finally{end();}
+   });body.append(label,verify);
+  }
+  showStatus();if(!verified)body.append(b('Desbloquear / configurar',load));
+ }
+ return {mount};
+})();

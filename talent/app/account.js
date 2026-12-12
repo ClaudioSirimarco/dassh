@@ -9,16 +9,20 @@ window.TalentAccount=(()=>{
   const list=n('div',null,'ta-portals');card.append(title,billing,connections,info,list);host.append(card);
   const request=(m,u,b,e)=>api(m,u,b,session.access_token,e);
   try{
-   const [sub,portals,events,requests]=await Promise.all([
+   const [sub,portals,events,requests,mfa]=await Promise.all([
     request('GET','/rest/v1/talent_assinaturas?select=plano_codigo,status,periodo_fim&limit=1'),
     request('GET','/rest/v1/talent_portais_catalogo?select=codigo,nome,site&ativo=eq.true&order=nome'),
     request('GET','/rest/v1/talent_portal_intencoes?select=portal_codigo,intencao,evento_id,criado_em&order=criado_em.desc,evento_id.desc&limit=1000'),
-    request('POST','/rest/v1/rpc/talent_vault_solicitacoes_atuais',{}).catch(()=>null)
+    request('POST','/rest/v1/rpc/talent_vault_solicitacoes_atuais',{}).catch(()=>null),
+    request('POST','/rest/v1/rpc/talent_vault_mfa_verificada',{}).catch(()=>false)
    ]);
    if(!card.isConnected)return;if(!Array.isArray(sub)||!Array.isArray(portals)||!Array.isArray(events))throw Error();
    const s=sub[0];billing.textContent=s?'Status registrado: '+(plans[s.status]||'A verificar')+(s.periodo_fim?' · período até '+new Date(s.periodo_fim).toLocaleDateString('pt-BR'):'')+'. Cobrança ainda não integrada.':pilot?'Acesso antecipado por convite. Nenhuma assinatura paga registrada.':'Acesso existente. Nenhuma assinatura paga registrada.';
    const latest=new Map();for(const e of events)if(!latest.has(e.portal_codigo))latest.set(e.portal_codigo,e);
    const pending=new Map((Array.isArray(requests)?requests:[]).map(e=>[e.portal_codigo,e.acao]));
+   let unlocked=mfa===true;const renderers=[];
+   const security=n('div',null,'ta-security');list.before(security);
+   window.TalentMfa.mount(security,session,api,unlocked,ok=>{unlocked=ok===true;for(const render of renderers)render();});
    for(const p of portals){
     const item=n('article',null,'ta-portal'),head=n('div',null,'ta-portal-head'),name=n('strong',p.nome),state=n('span','Não conectado','faint small');
     head.append(name,state);item.append(head);
@@ -49,13 +53,13 @@ window.TalentAccount=(()=>{
      vstatus.textContent=active?(vaultAction==='solicitar_conexao'?'Conexão solicitada':'Cadastro solicitado')+' · aguardando integração segura.':vaultAction==='cancelar_solicitacao'?'Solicitação cancelada.':'Nenhuma solicitação de conexão.';
      vbutton.hidden=!active&&!['tenho_conta','preciso_criar'].includes(current);
      vbutton.textContent=active?'Cancelar solicitação':current==='tenho_conta'?'Solicitar conexão':'Solicitar cadastro';
-     vbutton.disabled=vbusy;
+     vbutton.disabled=vbusy||(!active&&!unlocked);if(!active&&!unlocked&&['tenho_conta','preciso_criar'].includes(current))vstatus.textContent+=' Confirme o segundo fator acima.';
     }
     vbutton.onclick=async()=>{
      if(vbusy||!card.isConnected)return;
      const active=vaultAction==='solicitar_conexao'||vaultAction==='solicitar_cadastro';
      const acao=active?'cancelar_solicitacao':current==='tenho_conta'?'solicitar_conexao':current==='preciso_criar'?'solicitar_cadastro':null;
-     if(!acao)return;
+     if(!acao||(!active&&!unlocked))return;
      if(!active&&!confirm('Registrar solicitação para '+p.nome+'? Nenhuma senha será coletada, nenhuma conta criada e nenhuma candidatura autorizada agora.'))return;
      if(!vretry||vretry.acao!==acao)vretry={acao,id:crypto.randomUUID()};
      vbusy=true;renderVault();vmsg.textContent='Registrando…';
@@ -72,7 +76,7 @@ window.TalentAccount=(()=>{
      }catch(e){vmsg.textContent='Não foi possível confirmar o estado. Reabra o Perfil ou tente novamente.';}
      finally{vbusy=false;renderVault();}
     };
-    item.append(vstatus,vbutton,vmsg);renderVault();list.append(item);
+    item.append(vstatus,vbutton,vmsg);renderers.push(renderVault);renderVault();list.append(item);
    }
    if(!portals.length)list.append(n('p','Nenhum portal disponível.','faint'));
   }catch(e){if(card.isConnected){billing.textContent='Não foi possível consultar os dados da conta.';list.append(n('p','Reabra o Perfil para tentar novamente.','faint'));}}

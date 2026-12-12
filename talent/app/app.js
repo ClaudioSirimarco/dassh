@@ -142,16 +142,18 @@
   const MATCH_INTENT = 'dassh-talent:match-intent';
   let contaSessao=null, matchVisivel=false, perfilVisivel=false, cloudLoading=false, abasObserver=null;
   function sessaoValida(s=contaSessao){return !!s?.access_token && Date.now()<s.expira;}
-  let renovacao=null;
+  let renovacao=null,mfaOperacao=null;
   function finalizarSessaoConta(s) {
     const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
     if(!s.access_token||!s.user?.id||expira<=Date.now())throw Error('Sessão inválida. Entre novamente.');
     contaSessao={access_token:s.access_token,refresh_token:s.refresh_token||null,expira,user_id:s.user.id};
+    const ativa=contaSessao;ativa.verificarTotp=(factor,code)=>verificarTotp(ativa,factor,code);
     matchVisivel=false;perfilVisivel=false;document.body.classList.remove('tm-mode');
   }
   // Refresh token somente em memória, nunca em localStorage, IndexedDB ou URL.
   async function renovarSessao(){
     const s=contaSessao;if(!s)return false;
+    if(mfaOperacao?.sessao===s)return sessaoValida(s);
     if(s.expira-Date.now()>120000)return true;
     if(!s.refresh_token)return sessaoValida(s);
     if(renovacao?.sessao===s)return renovacao.promise;
@@ -166,6 +168,29 @@
     })();
     renovacao={sessao:s,promise};
     try{return await promise;}finally{if(renovacao?.promise===promise)renovacao=null;}
+  }
+  async function verificarTotp(s,factor,code){
+    if(contaSessao!==s||mfaOperacao||!/^[0-9a-f-]{36}$/i.test(factor)||!/^\d{6}$/.test(code))throw Error('Verificação indisponível.');
+    if(!await renovarSessao()||contaSessao!==s||mfaOperacao)throw Error('Sessão indisponível.');
+    const marker={sessao:s};mfaOperacao=marker;
+    try{
+      if(renovacao?.sessao===s)await renovacao.promise;
+      if(contaSessao!==s)throw Error('Sessão encerrada.');
+      const path='/auth/v1/factors/'+encodeURIComponent(factor),token=s.access_token;
+      const challenge=await nuvem('POST',path+'/challenge',{},token);
+      if(!challenge?.id||contaSessao!==s)throw Error('Verificação indisponível.');
+      const novo=await nuvem('POST',path+'/verify',{challenge_id:challenge.id,code},token);
+      if(!novo?.access_token||!novo.refresh_token)throw Error('Resposta inválida.');
+      if(contaSessao!==s){await sairDaNuvem(novo);throw Error('Sessão encerrada.');}
+      const u=await nuvem('GET','/auth/v1/user',undefined,novo.access_token);
+      if(contaSessao!==s){await sairDaNuvem(novo);throw Error('Sessão encerrada.');}
+      if(u?.id!==s.user_id)throw Error('Identidade não confirmada.');
+      const expira=Number(novo.expires_at)>0?Number(novo.expires_at)*1000:Date.now()+Math.max(0,Number(novo.expires_in)||0)*1000;
+      if(expira<=Date.now())throw Error('Sessão inválida.');
+      s.access_token=novo.access_token;s.refresh_token=novo.refresh_token;s.expira=expira;
+      if(await nuvem('POST','/rest/v1/rpc/talent_vault_mfa_verificada',{},s.access_token)!==true)throw Error('Segundo fator não confirmado.');
+      return contaSessao===s;
+    }finally{if(mfaOperacao===marker)mfaOperacao=null;}
   }
   function retomarDestino(){
     const intent=sessionStorage.getItem(MATCH_INTENT);sessionStorage.removeItem(MATCH_INTENT);
