@@ -351,39 +351,43 @@
 
   async function gerarImagemEvidencia(c,nome) {
     const d=camposEvidencia(c,nome);
-    const cv=document.createElement('canvas');
-    cv.width=1080;
-    const ctx=cv.getContext('2d');
-    const blocos=[];
-    function bloco(t,f,cor,entrelinha,largura=920) {
-      ctx.font=f;
-      const linhas=linhasCanvas(ctx,t,largura);
-      blocos.push({linhas,f,cor,entrelinha});
-      return linhas.length*entrelinha;
+    const brand=window.TalentBrand;
+    const {img,colors:p}=await brand.ready();
+    const cv=document.createElement('canvas');cv.width=1080;
+    const ctx=cv.getContext('2d');if(!ctx)throw Error('Canvas indisponível.');
+    const font=brand.font,inner=872,blocks=[];
+    function measure(text,weight,size,lineHeight,color){
+      ctx.font=font(weight,size);
+      return {lines:linhasCanvas(ctx,text,inner),font:ctx.font,lineHeight,color};
     }
-    let h=0;
-    h+=bloco(d.vaga,'700 58px system-ui','#141414',74);
-    h+=bloco(d.empresa,'600 37px system-ui','#545454',50)+38;
-    for(const [label,val] of d.campos){
-      h+=bloco(label,'700 23px system-ui','#686868',34);
-      h+=bloco(val,'500 32px system-ui','#141414',44)+23;
+    function height(block){return block.lines.length*block.lineHeight;}
+    const title=measure(d.vaga,600,49,64,p.ink);
+    const company=measure(d.empresa,600,34,46,p.secondary);
+    for(const [label,value] of d.campos){
+      const l=measure(label,600,23,32,p.muted),v=measure(value,400,32,44,p.ink);
+      blocks.push({l,v,h:height(l)+height(v)+42});
     }
-    h+=bloco(d.rodape,'500 25px system-ui','#545454',36)+50;
-    cv.height=Math.max(1920,h+350);
-    ctx.fillStyle='#f0f0f0';ctx.fillRect(0,0,cv.width,cv.height);
-    ctx.fillStyle='#141414';ctx.fillRect(0,0,1080,220);
-    ctx.fillStyle='#c2f86c';ctx.fillRect(64,64,18,94);
-    ctx.font='700 68px system-ui';ctx.fillText('DASSH',110,130);
-    ctx.fillStyle='#fff';ctx.font='600 30px system-ui';ctx.fillText('TALENT  /  '+d.titulo.toUpperCase(),110,177);
-    ctx.fillStyle=classeVaga(c)==='enviada'?'#c2f86c':'#dedede';ctx.fillRect(64,244,952,65);
-    ctx.fillStyle='#141414';ctx.font='700 27px system-ui';ctx.fillText(d.status,86,286);
-    let y=342;
-    for(let i=0;i<blocos.length;i++){
-      const b=blocos[i];ctx.font=b.f;ctx.fillStyle=b.cor;
-      for(const linha of b.linhas){ctx.fillText(linha,80,y+b.entrelinha*.80);y+=b.entrelinha;}
-      if(i===1)y+=38;else if(i>1 && i%2===1)y+=23;
+    const disclaimer=measure(d.rodape,400,25,36,p.secondary);
+    const cardTop=280, cardHeight=40+height(title)+height(company)+34+blocks.reduce((n,x)=>n+x.h,0)+28;
+    const footTop=cardTop+cardHeight+40;
+    cv.height=Math.max(1350,footTop+height(disclaimer)+80);
+    function rounded(x,y,w,h,r,color){
+      const rr=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+rr,y);ctx.arcTo(x+w,y,x+w,y+h,rr);ctx.arcTo(x+w,y+h,x,y+h,rr);ctx.arcTo(x,y+h,x,y,rr);ctx.arcTo(x,y,x+w,y,rr);ctx.closePath();ctx.fillStyle=color;ctx.fill();
     }
-    return new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(new Error('Imagem indisponível')),'image/png'));
+    function draw(block,x,y){ctx.font=block.font;ctx.fillStyle=block.color;for(const line of block.lines){ctx.fillText(line,x,y+block.lineHeight*.79);y+=block.lineHeight;}return y;}
+    ctx.fillStyle=p.bg;ctx.fillRect(0,0,cv.width,cv.height);
+    brand.drawLogo(ctx,img,p,64,38,94);
+    ctx.font=font(600,33);ctx.fillStyle=p.ink;ctx.fillText(d.titulo,64,173);
+    rounded(64,195,952,58,29,classeVaga(c)==='enviada'?p.lime:p.card);
+    ctx.font=font(600,25);ctx.fillStyle=p.ink;ctx.fillText(d.status,88,233);
+    rounded(64,cardTop,952,cardHeight,p.radius*2,p.raised);
+    let y=cardTop+40;y=draw(title,104,y);y=draw(company,104,y)+34;
+    for(const {l,v} of blocks){
+      ctx.fillStyle=p.line;ctx.fillRect(104,y,inner,2);y+=18;
+      y=draw(l,104,y);y=draw(v,104,y)+24;
+    }
+    draw(disclaimer,104,footTop);
+    return new Promise((resolve,reject)=>cv.toBlob(blob=>blob?resolve(blob):reject(new Error('Imagem indisponível')),'image/png'));
   }
 
   function abrirEvidencia(c) {
@@ -402,7 +406,7 @@
     el('ev-gerar').onclick=async()=>{
       const nome=el('ev-nome').value.trim();if(!nome){el('ev-status').textContent='Informe o nome que deve constar no cartão.';return;}
       el('ev-gerar').disabled=true;el('ev-acoes').hidden=true;
-      try{blob=await gerarImagemEvidencia(c,nome);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);el('ev-previa').src=url;el('ev-previa').hidden=false;el('ev-acoes').hidden=false;el('ev-status').textContent='Imagem pronta. Escolha como compartilhar.';}catch(e){el('ev-status').textContent='Não foi possível gerar a imagem.';}finally{el('ev-gerar').disabled=false;}
+      try{blob=await gerarImagemEvidencia(c,nome);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);el('ev-previa').src=url;el('ev-previa').hidden=false;el('ev-acoes').hidden=false;el('ev-status').textContent='Imagem pronta. Escolha como compartilhar.';}catch(e){el('ev-status').textContent='Não foi possível gerar a imagem com a identidade oficial. Confira a conexão e tente novamente.';}finally{el('ev-gerar').disabled=false;}
     };
     el('ev-save').onclick=()=>{if(!url)return;const a=document.createElement('a');a.href=url;a.download='dassh-talent-evidencia.png';a.click();};
     el('ev-share').onclick=async()=>{if(!blob)return;const arquivo=new File([blob],'dassh-talent-evidencia.png',{type:'image/png'});try{if(navigator.canShare?.({files:[arquivo]}))await navigator.share({files:[arquivo],title:'DASSH Talent'});else el('ev-status').textContent='Compartilhamento de arquivos indisponível aqui. Salve o PNG e anexe no WhatsApp ou e-mail.';}catch(e){if(e.name!=='AbortError')el('ev-status').textContent='Não foi possível compartilhar. Use Salvar PNG.';}};
