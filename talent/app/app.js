@@ -24,6 +24,7 @@
   function salvarModo(){try{sessionStorage.setItem('talent:view',visualMode);}catch(_){}}
   salvarModo();
   function mudarModo(){
+    if(perfilVisivel&&!window.TalentProfile.canLeave())return;
     visualMode=modoApp()?'portal':'app';salvarModo();
     const url=new URL(location.href);url.searchParams.set('view',visualMode);url.hash='#inicio';history.replaceState(null,'',url);
     if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();
@@ -449,16 +450,21 @@
     pane.hidden=true;dash.hidden=false;matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();
   }
   async function entrarPerfil(){
+    if(perfilVisivel){window.TalentProfile.home();return;}
     const pane=$('#perfil-view'),dash=$('#conteudo');if(!pane||!dash)return;
     matchVisivel=false;document.body.classList.remove('tm-mode');window.TalentMatch.stop();$('#match-view').hidden=true;perfilVisivel=true;dash.hidden=true;pane.hidden=false;if(modoApp())aplicarTelaApp('#perfil');
     if(location.hash!=='#perfil')history.pushState(null,'',location.pathname+location.search+'#perfil');
     raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s==='perfil'?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);
     await renovarSessao();if(!perfilVisivel||!pane.isConnected)return;
-    window.TalentProfile.mount(pane,contaSessao,nuvem,()=>pedirConta(false),()=>{location.hash='#ativ-sec';navegarHash();});
+    window.TalentProfile.mount(pane,contaSessao,nuvem,()=>pedirConta(false),()=>{location.hash=modoApp()?'#cands':'#ativ-sec';});
   }
   function sairPerfil(){perfilVisivel=false;$('#perfil-view').hidden=true;$('#conteudo').hidden=false;window.TalentProfile.clear();}
   function navegarHash(){
     if(!dados||!$('#match-view'))return;
+    if(perfilVisivel){
+      if(location.hash==='#perfil')return;
+      if(!window.TalentProfile.canLeave()){history.replaceState(null,'',location.pathname+location.search+'#perfil');return;}
+    }
     if(location.hash==='#match'){entrarMatch();return;}
     if(location.hash==='#perfil'){entrarPerfil();return;}
     if(modoApp()){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();aplicarTelaApp(location.hash);return;}
@@ -922,9 +928,12 @@
     $('#app-filter').onchange=e=>{mobileFilter=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     pintarCandidaturasApp();if(modoApp())aplicarTelaApp(location.hash,false);
     window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
-    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{if(modoApp()){e.preventDefault();irApp('#'+a.dataset.s);return;}if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
+    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{
+      if(perfilVisivel&&a.dataset.s==='perfil'){e.preventDefault();window.TalentProfile.home();return;}
+      if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}
+      if(modoApp()){e.preventDefault();irApp('#'+a.dataset.s);return;}if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-    const marca=$('.topo .marca');if(marca)marca.onclick=e=>{if(modoApp()){e.preventDefault();irApp('#inicio');return;}if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
+    const marca=$('.topo .marca');if(marca)marca.onclick=e=>{if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}if(modoApp()){e.preventDefault();irApp('#inicio');return;}if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
     const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudRows = null; cloudError = ''; cloudAt = ''; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
     $('#perfil-topo').onclick=entrarPerfil;

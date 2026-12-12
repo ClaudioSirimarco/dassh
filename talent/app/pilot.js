@@ -15,6 +15,10 @@ window.TalentPilot=(()=>{
   const active=()=>id===generation;
   const request=(method,url,body)=>api(method,url,body,session.access_token);
   async function show(key){
+   if(links[2].getAttribute('aria-current')==='page'){
+    if(key==='perfil'){window.TalentProfile.home();return;}
+    if(!window.TalentProfile.canLeave())return;
+   }
    const current=++view;window.TalentProfile.clear();window.TalentMatch.stop();
    links.forEach((b,i)=>b.setAttribute('aria-current',tabs[i][0]===key?'page':'false'));
    main.replaceChildren();scrollTo(0,0);

@@ -5,11 +5,11 @@ window.TalentMfa=(()=>{
  const factorId=v=>typeof v==='string'&&/^[0-9a-f-]{36}$/i.test(v);
  function mount(host,session,api,initial,onState){
   host.replaceChildren();
-  const title=n('strong','Proteção adicional do cofre'),status=n('p','','faint small'),body=n('div',null,'ta-mfa-body'),msg=n('p','','faint small');msg.setAttribute('role','status');host.append(title,status,body,msg);
+  const title=n('strong','Confirme sua identidade'),status=n('p','','faint small'),body=n('div',null,'ta-mfa-body'),msg=n('p','','faint small');msg.setAttribute('role','status');host.append(title,status,body,msg);
   const request=(m,u,v)=>api(m,u,v,session.access_token);
   let busy=false,verified=initial===true;
   const live=()=>host.isConnected;
-  function showStatus(){status.textContent=verified?'Segundo fator confirmado nesta sessão.':'Novas solicitações exigem um código de autenticador. O login normal continua disponível.';}
+  function showStatus(){status.textContent=verified?'Segundo fator confirmado nesta sessão.':'Para abrir o cofre, use seu aplicativo autenticador.';}
   function clear(){body.replaceChildren();msg.textContent='';}
   function begin(){if(busy||!live())return;busy=true;for(const e of body.querySelectorAll('button,input,select'))e.disabled=true;}
   function end(){busy=false;for(const e of body.querySelectorAll('button,input,select'))e.disabled=false;}
@@ -23,7 +23,7 @@ window.TalentMfa=(()=>{
     clear();
     if(active.length){
      const select=n('select',null,'campo');for(const [i,f] of active.entries()){const o=n('option',f.friendly_name||'Autenticador '+(i+1));o.value=f.id;select.append(o);}
-     body.append(n('p','Escolha seu autenticador e informe o código de seis dígitos.','faint small'),select);
+     select.setAttribute('aria-label','Autenticador');if(active.length>1)body.append(select);
      codeForm(()=>select.value);
     }else{
      body.append(n('p','Configure um aplicativo autenticador, como Microsoft Authenticator, Google Authenticator ou Apple Senhas. A configuração pertence à sua conta DASSH. Guarde o acesso ao autenticador.','faint small'));
@@ -41,16 +41,21 @@ window.TalentMfa=(()=>{
        if(!live())return;
        if(!factorId(factor?.id)||typeof factor?.totp?.secret!=='string'||!/^[A-Z2-7]+=*$/i.test(factor.totp.secret))throw Error();
        clear();body.append(n('p','No autenticador, adicione uma conta por chave de configuração. Use o nome DASSH Talent e a chave abaixo. Não compartilhe a chave.','faint small'));
-       const label=n('label','Chave de configuração'),secret=n('input',null,'campo');secret.type='text';secret.readOnly=true;secret.autocomplete='off';secret.spellcheck=false;secret.value=factor.totp.secret;label.append(secret);body.append(label);
-       codeForm(()=>factor.id);body.append(b('Ocultar configuração',()=>{if(busy)return;clear();load();}));
+       const qr=factor.totp.qr_code;
+       if(typeof qr==='string'&&qr.startsWith('<svg')){
+        const image=n('img');image.alt='QR para o aplicativo autenticador';image.width=180;image.height=180;
+        image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qr);body.append(image);
+       }
+       const label=n('label','Chave de configuração'),secret=n('input',null,'campo');secret.type='password';secret.readOnly=true;secret.autocomplete='off';secret.spellcheck=false;secret.value=factor.totp.secret;label.append(secret);body.append(label,b('Mostrar ou ocultar chave',()=>{secret.type=secret.type==='text'?'password':'text';}));
+       const pendingId=factor.id;codeForm(()=>pendingId);body.append(b('Ocultar configuração',()=>{if(busy)return;clear();load();}));
       }catch(_){if(live())msg.textContent='Não foi possível iniciar o cadastro do autenticador. Confira a configuração de MFA do serviço.';}finally{end();}
      }));
     }
-   }catch(_){if(live())msg.textContent='Não foi possível consultar os autenticadores. Entre novamente se necessário.';}finally{end();}
+   }catch(_){if(live()){msg.textContent='Não foi possível consultar os autenticadores. Entre novamente se necessário.';body.append(b('Tentar novamente',load));}}finally{end();}
   }
   function codeForm(getFactor){
    const label=n('label','Código de 6 dígitos'),code=n('input',null,'campo');code.type='text';code.inputMode='numeric';code.maxLength=6;code.autocomplete='one-time-code';code.spellcheck=false;label.append(code);
-   const verify=b('Confirmar segundo fator',async()=>{
+   code.classList.add('tp-otp');const verify=b('Abrir cofre',async()=>{
     if(busy||!live())return;
     const val=code.value.trim(),id=getFactor();if(!/^\d{6}$/.test(val)||!factorId(id)){msg.textContent='Informe o código de seis dígitos.';return;}
     begin();msg.textContent='Verificando no servidor…';code.value='';
@@ -61,9 +66,12 @@ window.TalentMfa=(()=>{
      if(!verified)throw Error();onState(true);clear();showStatus();msg.textContent='Autenticação adicional confirmada.';
     }catch(_){if(live()){msg.textContent='Não foi possível confirmar. Confira o código atual ou entre novamente.';}}
     finally{end();}
-   });body.append(label,verify);
+   });
+   verify.className='btn lime grande';
+   code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();verify.click();}};
+   body.append(label,verify);
   }
-  showStatus();if(!verified)body.append(b('Desbloquear / configurar',load));
+  showStatus();if(!verified)load();
  }
  return {mount};
 })();
