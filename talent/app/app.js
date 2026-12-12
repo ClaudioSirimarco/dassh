@@ -463,7 +463,7 @@
         <br>Vagas ainda não publicadas pelo motor não estão incluídas.</div>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar vagas como vistas</button><p class="faint small">O contador é atualizado quando o aplicativo recebe um novo retrato. No iPhone, o ícone depende da permissão de notificações. Alertas com o app fechado ainda não estão disponíveis.</p></section>
       <div class="grade">
-        <section class="card ink" id="fazer"><h2>Pendências registradas</h2><p class="small">O estado é o do último retrato; confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></section>
+        <section class="card ink" id="fazer"><h2>Pendências registradas</h2><p class="small">O estado é o do último retrato. Confira no portal e marque o que já fez, sem repetir etapas.</p><div id="acoes"></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
       <section class="card" id="cands"><div class="tit-linha"><h2>Todas as vagas trabalhadas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas e motivos (CSV)">Baixar CSV</button></div>
@@ -488,9 +488,9 @@
       <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
       <a href="#ativ-sec" data-s="ativ-sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Agentes</a>
     </nav>`;
-    pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador();
+    pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); carregarRevisoes();
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { await cofre('apagar'); limparContador(); chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { await cofre('apagar'); limparContador(); limparRevisoes(); chave = null; dados = null; telaEntrada(); };
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -534,12 +534,62 @@
     return `<span class="tag ${a.dias <= 3 ? 'vence' : ''}">${esc(a.dias)} ${a.dias === 1 ? 'dia' : 'dias'}</span>`;
   }
 
+
+  // Revisão no aparelho: identificadores derivados, sem armazenar texto da vaga.
+  const REVISAO_LS = 'dassh-talent:revisoes-locais-v1';
+  function chavePendencia(a) {
+  return JSON.stringify([a.titulo || '',a.texto || '',a.prazo || '',(a.ids || []).map(String).sort(),a.link || '']);
+}
+  function separarPendencias(acoes, revisadas) {
+  const s = new Set(revisadas);
+  return {abertas:acoes.filter(a=>!s.has(chavePendencia(a))),revisadas:acoes.filter(a=>s.has(chavePendencia(a)))};
+}
+  let revisoesLocais = new Set();
+  let chavesRevisao = new Map();
+  let versaoRevisao = 0;
+  async function hashPendencia(a) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chavePendencia(a)));
+    return Array.from(new Uint8Array(bytes), b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  async function carregarRevisoes() {
+    const v = ++versaoRevisao, ac = dados?.acoes || [];
+    try {
+      const hashes = await Promise.all(ac.map(hashPendencia));
+      if (v !== versaoRevisao || !dados) return;
+      chavesRevisao = new Map(ac.map((a,i)=>[chavePendencia(a),hashes[i]]));
+      const raw = JSON.parse(localStorage.getItem(REVISAO_LS) || '[]');
+      revisoesLocais = new Set(Array.isArray(raw) ? raw.filter(x=>typeof x==='string' && /^[a-f0-9]{64}$/.test(x)) : []);
+    } catch (_) { chavesRevisao = new Map(); revisoesLocais = new Set(); }
+    if (v === versaoRevisao && dados) pintarAcoes();
+  }
+  function marcarRevisao(a, valor) {
+    const h = chavesRevisao.get(chavePendencia(a));
+    if (!h) { toast('Revisão local indisponível neste aparelho.'); return; }
+    const prox = new Set(revisoesLocais);
+    if (valor) prox.add(h); else prox.delete(h);
+    try { localStorage.setItem(REVISAO_LS, JSON.stringify([...prox])); revisoesLocais=prox; pintarAcoes(); }
+    catch (_) { toast('Não foi possível salvar a revisão local.'); }
+  }
+  function limparRevisoes() {
+    versaoRevisao++; revisoesLocais.clear(); chavesRevisao.clear();
+    try { localStorage.removeItem(REVISAO_LS); } catch (_) {}
+  }
+
   function pintarAcoes() {
     const ac = dados.acoes || [];
-    $('#acoes').innerHTML = ac.length ? ac.slice(0, 8).map(a => `<div class="acao"><div style="flex:1"><b>${esc(a.titulo)}</b>
-      <p>${esc(String(a.texto || ''))}</p><div class="tags">${prazoTag(a)}${(a.ids || []).slice(0, 3).map(i => `<span class="tag">${esc(i)}</span>`).join('')}
-      ${linkSeguro(a.link) ? `<a class="tag lime" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}</div></div></div>`).join('')
-      : '<div class="faint">Nada pendente com você. Os agentes seguem trabalhando.</div>';
+    const rev = ac.filter(a=>revisoesLocais.has(chavesRevisao.get(chavePendencia(a))));
+    const {abertas,revisadas} = separarPendencias(ac,rev.map(chavePendencia));
+    const lista = (xs, revisada) => xs.map((a,i)=> `<div class="acao"><div style="flex:1"><b>${esc(a.titulo)}</b>
+      <p>${esc(String(a.texto || ''))}</p><div class="tags">${prazoTag(a)}${(a.ids || []).map(id=>`<span class="tag">${esc(id)}</span>`).join('')}
+      ${linkSeguro(a.link) ? `<a class="tag lime" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Conferir no portal</a>` : ''}
+      </div><button type="button" class="btn peq" data-revisao="${revisada ? '1' : '0'}:${i}" style="margin-top:8px">${revisada ? 'Voltar para revisar' : 'Já fiz / conferi'}</button></div></div>`).join('');
+    $('#acoes').innerHTML = `<p class="small">${abertas.length} para conferir · ${revisadas.length} aguardam validação pelo motor.</p>${abertas.length ? lista(abertas,false) : '<p class="faint">Nenhuma pendência restante para sua revisão local.</p>'}
+      ${revisadas.length ? `<details><summary>${revisadas.length} já conferidas por você (validação oficial pendente)</summary>${lista(revisadas,true)}</details>` : ''}
+      <p class="small">A marcação fica neste aparelho; não conclui testes nem modifica a candidatura no portal. Uma alteração no conteúdo da pendência volta para revisão.</p>`;
+    $('#acoes').querySelectorAll('[data-revisao]').forEach(b=>b.onclick=()=>{
+      const [rev,i]=b.dataset.revisao.split(':'); const a=(rev==='1'?revisadas:abertas)[Number(i)];
+      if(a) marcarRevisao(a,rev!=='1');
+    });
   }
 
   function pintarProc() {
