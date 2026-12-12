@@ -48,21 +48,29 @@ window.TalentOps = (function createTalentOps(){
     }
     return [...assigned.entries()].map(([k,e])=>({e,p:progress.get(k),r:idx.byKey.get(e.source_key)})).sort((a,b)=>String(b.e.dados.lote_id).localeCompare(String(a.e.dados.lote_id))||Number(a.e.dados.ordem)-Number(b.e.dados.ordem));
   }
-  let state={radar:null,events:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=30;
-  function clear(){state={radar:null,events:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=30;}
+  let generation=0,state={radar:null,events:null,engine:null,queue:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=30;
+  function clear(){generation++;state={radar:null,events:null,engine:null,queue:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=30;}
   async function pages(nuvem,path,token){
     let rows=[]; const size=500;
     for(let offset=0;offset<10000;offset+=size){const a=await nuvem('GET',path+'&limit='+size+'&offset='+offset,undefined,token);if(!Array.isArray(a))throw Error('Resposta inválida');rows.push(...a);if(a.length<size)return {rows,partial:false};}
     return {rows,partial:true};
   }
   async function load(s,nuvem){
-    clear();
-    const [r,e]=await Promise.allSettled([
+    clear();const g=generation;
+    const [r,e,h]=await Promise.allSettled([
       pages(nuvem,'/rest/v1/talent_cloud_radar?select=source_key,portal,empresa,id_vaga,vaga,local,link,triagem,primeira_observacao,ultima_observacao&order=source_key.asc',s.access_token),
-      pages(nuvem,'/rest/v1/talent_cloud_eventos?select=source_key,event_key,tipo,dados,created_at&tipo=in.(lote_atribuicao,lote_inicio,lote_resultado,repescagem_revisao)&order=event_key.asc',s.access_token)]);
+      pages(nuvem,'/rest/v1/talent_cloud_eventos?select=source_key,event_key,tipo,dados,created_at&tipo=in.(lote_atribuicao,lote_inicio,lote_resultado,repescagem_revisao)&order=event_key.asc',s.access_token),
+      nuvem('GET','/rest/v1/talent_engine_saude?select=perfil_revisao,atualizado_em,radar_ultima_carga,total_pendente,total_em_analise,total_concluida,total_esgotada,ultima_atribuicao,ultimo_envio&limit=1',undefined,s.access_token)]);
+    if(g!==generation)return;
     if(r.status==='fulfilled'){state.radar=r.value.rows;state.partial||=r.value.partial;}else state.errors.push('Radar indisponível nesta sessão.');
     if(e.status==='fulfilled'){state.events=e.value.rows;state.partial||=e.value.partial;}else state.errors.push('Eventos de operação indisponíveis nesta sessão.');
-    state.at=new Date().toISOString();
+    if(h.status==='fulfilled'&&Array.isArray(h.value)){state.engine=h.value[0]||null;
+      if(state.engine?.perfil_revisao){try{
+        const q=await pages(nuvem,'/rest/v1/talent_engine_triagem?select=source_key,prioridade,estado,tentativas,disponivel_em,resultado,atualizado_em&perfil_revisao=eq.'+encodeURIComponent(state.engine.perfil_revisao)+'&order=prioridade.asc,source_key.asc',s.access_token);
+        if(g!==generation)return;state.queue=q.rows;state.partial||=q.partial;
+      }catch(_){if(g!==generation)return;state.errors.push('Fila do motor indisponível.');}}
+    }else state.errors.push('Saúde do motor indisponível.');
+    if(g!==generation)return;state.at=new Date().toISOString();
   }
   function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(cls)e.className=cls;return e;}
   function button(text,handler){const b=node('button',text,'btn peq');b.type='button';b.onclick=handler;return b;}
@@ -88,7 +96,13 @@ window.TalentOps = (function createTalentOps(){
     for(const [n,v] of [['Anúncios no radar',state.radar?.length],['Atribuições em lotes',allLots?.length],['Descartes / indisponíveis',rows?dis.length:null],['Para reavaliar',rows?review.length:null]]){
       const k=node('div',null,'kpi');k.append(node('b',v??'—'),node('span',n));stats.append(k);
     }root.append(stats);
-    const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['triagem','Triagem'],['fila','Fila / supervisão'],['descartadas','Descartadas'],['repescagem','Repescagem']];
+    if(state.engine){
+      const e=state.engine,box=node('section',null,'ops-engine'),head=node('div',null,'tit-linha');head.append(node('h3','Motor de triagem'),node('span',Date.now()-Date.parse(e.atualizado_em)>35*60000?'Atualização atrasada':'Dados do motor','tag'));box.append(head);
+      const ks=node('div',null,'ops-kpis');for(const [label,val] of [['Aguardando',e.total_pendente],['Em análise',e.total_em_analise],['Análises registradas',e.total_concluida],['Tentativas esgotadas',e.total_esgotada]]){const k=node('div',null,'kpi');k.append(node('b',val??'—'),node('span',label));ks.append(k);}box.append(ks);
+      const radarLag=Date.now()-Date.parse(e.radar_ultima_carga)>90*60000;
+      box.append(node('p','Última carga radar: '+dt(e.radar_ultima_carga)+(radarLag?' · atrasada':''),'faint small'),node('p','Última atribuição: '+dt(e.ultima_atribuicao),'faint small'),node('p','Último envio registrado: '+(e.ultimo_envio||'—'),'faint small'),node('p','Pré-triagem persistente. Reserva de trabalho não significa vaga aprovada nem candidatura. Snapshot: '+dt(e.atualizado_em),'faint small'));root.append(box);
+    }
+    const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['motor','Motor'],['triagem','Triagem'],['fila','Lotes / supervisão'],['descartadas','Descartadas'],['repescagem','Repescagem']];
     for(const [id,label] of tabs){const b=button(label,()=>{tab=id;query='';geo='';limit=30;mount(root,rows,refresh,openMatch);});b.classList.add('ops-tab');b.setAttribute('aria-pressed',String(tab===id));filters.append(b);}
     const search=node('input',null,'busca');search.type='search';search.placeholder='Buscar empresa, vaga ou ID';search.setAttribute('aria-label','Buscar operação');search.value=query;
     filters.append(search);root.append(filters);
@@ -103,6 +117,12 @@ window.TalentOps = (function createTalentOps(){
         data=state.radar.filter(j=>(!geo||(geo==='outros'?!['RJ','remoto_BR_a_validar'].includes(j.triagem):j.triagem===geo))&&match([j.empresa,j.vaga,j.id_vaga,j.portal,j.local]));
         data.sort((a,b)=>String(b.ultima_observacao).localeCompare(String(a.ultima_observacao)));
         for(const j of data.slice(0,limit)){const s=rows?radarState(j,idx):{label:'Diário indisponível',kind:'',r:null};card(list,j.empresa,j.vaga+' · '+j.portal+' · '+j.id_vaga,s.label,s.kind,[j.local||'Local não informado','Geografia: '+words(j.triagem),'Última observação: '+dt(j.ultima_observacao),s.r?.dados?.observacao],j.link);}
+      }else if(tab==='motor'){
+        if(!state.queue){count.textContent='Fila persistente ainda não disponível para esta conta.';more.hidden=true;return;}
+        const lookup=new Map((state.radar||[]).map(j=>[j.source_key,j]));
+        const labels={pendente:'Aguardando análise',em_analise:'Reservada para análise',concluida:'Análise registrada',esgotada:'Tentativas esgotadas',superada:'Superada / conciliada'};
+        data=state.queue.filter(x=>{const j=lookup.get(x.source_key);return match([j?.empresa,j?.vaga,j?.id_vaga,x.source_key,x.estado]);});
+        for(const x of data.slice(0,limit)){const j=lookup.get(x.source_key);card(list,j?.empresa||'Anúncio',j?.vaga||x.source_key,labels[x.estado]||words(x.estado),x.estado==='esgotada'?'acao':'analise',['Prioridade '+x.prioridade+' · '+x.tentativas+' tentativa(s)',x.resultado?words(x.resultado):'',x.estado==='pendente'?'Disponível a partir de: '+dt(x.disponivel_em):'Atualização: '+dt(x.atualizado_em)],j?.link);}
       }else if(tab==='fila'){
         if(!allLots){count.textContent='Eventos indisponíveis.';more.hidden=true;return;}
         data=allLots.filter(x=>match([x.e.dados.empresa,x.e.dados.vaga,x.e.dados.lote_id,x.r?.empresa,x.r?.vaga,x.r?.id_vaga]));
@@ -116,7 +136,7 @@ window.TalentOps = (function createTalentOps(){
           card(list,r.empresa,r.vaga+' · '+r.plataforma+' · '+(r.id_vaga||'ID não informado'),words(r.status),isDiscarded(r)?'encerrada':'acao',[r.dados?.observacao,r.dados?.proxima_acao,tab==='repescagem'?reason(r):'',rep?.proxima_revisao?'Próxima revisão: '+dt(rep.proxima_revisao):'',rep?.ultima_revisao?'Última revisão: '+dt(rep.ultima_revisao):'',dec?.valor_sugerido!=null?'Pretensão sugerida: '+dec.valor_sugerido+' '+(dec.moeda||'')+' · '+(dec.regime||''):''],r.evidencia_url);
         }
       }
-      count.textContent=data.length+' registros nesta visão'+(tab==='repescagem'?' · candidatos a reavaliação, não novas inscrições.':tab==='fila'?' · atribuições registradas, não total de envios.':'.');
+      count.textContent=data.length+' registros nesta visão'+(tab==='motor'?' · tarefas de pré-triagem, não envios.':tab==='repescagem'?' · candidatos a reavaliação, não novas inscrições.':tab==='fila'?' · atribuições registradas, não total de envios.':'.');
       if(!data.length)list.append(node('div',tab==='fila'?'Nenhum lote registrado nesta consulta.':'Nenhum registro com este filtro.','vazio'));more.hidden=data.length<=limit;
     }
     search.oninput=()=>{query=search.value;limit=30;paint();};region.onchange=()=>{geo=region.value;limit=30;paint();};paint();
