@@ -89,7 +89,7 @@ window.TalentOps = (function createTalentOps(){
     for(const [n,v] of [['Anúncios no radar',state.radar?.length],['Atividades registradas',allLots?.length],['Descartes / indisponíveis',rows?dis.length:null],['Para reavaliar',rows?review.length:null]]){
       const k=node('div',null,'kpi');k.append(node('b',v??'—'),node('span',n));stats.append(k);
     }root.append(stats);
-    const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['triagem','Em análise'],['fila','Atividade'],['descartadas','Descartadas'],['repescagem','Repescagem']];
+    const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['triagem','Em análise'],['enviadas','Enviadas'],['fila','Atividade'],['descartadas','Descartadas'],['repescagem','Repescagem']];
     for(const [id,label] of tabs){const b=button(label,()=>{tab=id;query='';geo='';limit=30;mount(root,rows,refresh,openMatch);});b.classList.add('ops-tab');b.setAttribute('aria-pressed',String(tab===id));filters.append(b);}
     const search=node('input',null,'busca');search.type='search';search.placeholder='Buscar empresa, vaga ou ID';search.setAttribute('aria-label','Buscar operação');search.value=query;
     filters.append(search);root.append(filters);
@@ -104,6 +104,12 @@ window.TalentOps = (function createTalentOps(){
         data=state.radar.filter(j=>(!geo||(geo==='outros'?!['RJ','remoto_BR_a_validar'].includes(j.triagem):j.triagem===geo))&&match([j.empresa,j.vaga,j.id_vaga,j.portal,j.local]));
         data.sort((a,b)=>String(b.ultima_observacao).localeCompare(String(a.ultima_observacao)));
         for(const j of data.slice(0,limit)){const s=rows?radarState(j,idx):{label:'Diário indisponível',kind:'',r:null};card(list,j.empresa,j.vaga+' · '+j.portal+' · '+j.id_vaga,s.label,s.kind,[j.local||'Local não informado','Geografia: '+words(j.triagem),'Última observação: '+dt(j.ultima_observacao),s.r?.dados?.observacao],j.link);}
+      }else if(tab==='enviadas'){
+        if(!rows){count.textContent='Histórico indisponível.';more.hidden=true;return;}
+        data=rows.filter(isSent).filter(r=>match([r.empresa,r.vaga,r.id_vaga,r.id_candidatura,r.dados?.acompanhamento_atual?.estado]));
+        data.sort((a,b)=>String(b.dados?.acompanhamento_atual?.verificado_em||b.data_inscricao||'').localeCompare(String(a.dados?.acompanhamento_atual?.verificado_em||a.data_inscricao||'')));
+        const labels={aguardando_rh:'Aguardando RH'};
+        for(const r of data.slice(0,limit)){const a=r.dados?.acompanhamento_atual;card(list,r.empresa,r.vaga,a?(labels[a.estado]||'Acompanhamento registrado'):'Envio registrado','avancou',[r.data_inscricao?'Inscrição: '+r.data_inscricao:'Data de inscrição não confirmada',r.id_candidatura?'ID: '+r.id_candidatura:'',a?'Atualização: '+dt(a.verificado_em):'',a?.acao_candidato===false?'Nenhuma ação necessária neste momento.':'',a?r.dados?.proxima_acao:''],a?.evidencia_url||r.evidencia_url);}
       }else if(tab==='fila'){
         if(!allLots){count.textContent='Eventos indisponíveis.';more.hidden=true;return;}
         data=allLots.filter(x=>match([x.e.dados.empresa,x.e.dados.vaga,x.e.dados.lote_id,x.r?.empresa,x.r?.vaga,x.r?.id_vaga]));
