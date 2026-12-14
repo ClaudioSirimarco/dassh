@@ -227,10 +227,10 @@
     catch (e) { return { erro: e.message }; }
   }
   // Registro de transição: leitura autenticada, sem persistir tokens ou somar bases sobrepostas.
-  let cloudRows = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
+  let cloudRows = null, cloudResumo = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
   async function lerDiarioCloud(s,carregarOperacao=true) {
     if(contaSessao!==s)return false;
-    if(cloudOwner!==s){cloudRows=null;cloudAt='';cloudError='';cloudOwner=s;}
+    if(cloudOwner!==s){cloudRows=null;cloudResumo=null;cloudAt='';cloudError='';cloudOwner=s;}
     let ok=false;
     try {
       // Uma única leitura paginada alimenta lista e contadores da conta autenticada.
@@ -258,6 +258,10 @@
       }
       if(JSON.stringify(rows)!==JSON.stringify(cloudRows))opsNeedsPaint=true;
       cloudRows=rows;cloudAt=new Date().toISOString();cloudError='';ok=true;
+      // Números do diário contados no banco: uma linha por vaga (talent_vagas_resumo).
+      try{const r=await nuvem('GET','/rest/v1/talent_vagas_resumo?select=total,enviadas,descartadas,em_aberto,para_revisar,enviadas_hoje,linhas_consolidadas',undefined,s.access_token);
+        if(contaSessao===s)cloudResumo=Array.isArray(r)?(r[0]||{total:0,enviadas:0,descartadas:0,em_aberto:0,para_revisar:0,enviadas_hoje:0,linhas_consolidadas:0}):null;}
+      catch(_){if(contaSessao===s)cloudResumo=null;}
     }catch(_){if(contaSessao!==s)return false;cloudError='Falha na atualização. Última consulta mantida, se disponível.';}
     if(carregarOperacao&&contaSessao===s){try{await window.TalentOps.load(s,nuvem);opsNeedsPaint=true;}catch(_){if(contaSessao===s){window.TalentOps.clear();opsNeedsPaint=true;}}}
     return ok&&contaSessao===s;
@@ -270,7 +274,7 @@
   const enviadaHoje=(row,day)=>window.TalentOps.isSent(row)&&diaBrasilia(row.data_inscricao)===day;
   function resumoApp(){
     const today=diaBrasilia(new Date());
-    const count=cloudRows?.filter(r=>enviadaHoje(r,today)).length;
+    const count=cloudRows?(cloudResumo?Number(cloudResumo.enviadas_hoje):cloudRows.filter(r=>enviadaHoje(r,today)).length):undefined;
     const stamp=cloudError?'Falha ao atualizar':cloudAt?'Atualizado às '+formatTime(cloudAt):'';
     return '<button class="today-row" type="button" data-open="today">'+
       '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 3 3 10l8 3 3 8zM11 13 21 3"/></svg>'+
@@ -427,7 +431,7 @@
   function pedirConta(paraMatch=false) {
     sessionStorage.setItem(MATCH_INTENT,paraMatch?'#match':perfilVisivel?'#perfil':(['#fazer','#operacao','#cands'].includes(location.hash)?location.hash:'#inicio'));history.replaceState(null,'',location.pathname+location.search);
     const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
-    cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
+    cloudRows=null;cloudResumo=null;cloudError='';cloudAt='';window.TalentOps.clear();dados=null;chave=null;
     if(anterior)sairDaNuvem(anterior);
     telaEntrada(paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Entre com sua conta DASSH para consultar a nuvem.');scrollTo(0,0);
   }
@@ -548,7 +552,7 @@
       try {
         const piloto=await nuvem('GET','/rest/v1/talent_piloto_acesso?select=ativo&ativo=eq.true&limit=1',undefined,s.access_token);
         if(piloto?.[0]?.ativo===true){
-          await cofre('apagar');env=null;dados=null;chave=null;cloudRows=null;cloudError='';cloudAt='';window.TalentOps.clear();
+          await cofre('apagar');env=null;dados=null;chave=null;cloudRows=null;cloudResumo=null;cloudError='';cloudAt='';window.TalentOps.clear();
           finalizarSessaoConta(s);localStorage.setItem(METODO_LS,metodo);loginBusy=false;veu(false);
           return window.TalentPilot.start(raiz,contaSessao,nuvem,async()=>{const anterior=contaSessao;contaSessao=null;await sairDaNuvem(anterior);telaEntrada();});
         }
@@ -789,6 +793,8 @@
     const status=$('#status-consolidacao');
     if(status)status.textContent=cloudError||(cloudRows
       ? (revisao?revisao+' registro(s) da nuvem aguardam revisão para evitar duplicatas.':'Histórico e diário conciliados por identificador.')
+        +(cloudResumo?' Diário na nuvem: '+cloudResumo.total+' vagas únicas, '+cloudResumo.enviadas+' enviadas'
+          +(Number(cloudResumo.linhas_consolidadas)?' ('+cloudResumo.linhas_consolidadas+' registro(s) repetido(s) juntado(s))':'')+'.':'')
       : 'Exibindo apenas o histórico; diário ainda não consultado.');
   }
 
