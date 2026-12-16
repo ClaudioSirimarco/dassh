@@ -227,10 +227,10 @@
     catch (e) { return { erro: e.message }; }
   }
   // Registro de transição: leitura autenticada, sem persistir tokens ou somar bases sobrepostas.
-  let cloudRows = null, cloudResumo = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
+  let cloudRows = null, cloudVagas = null, cloudResumo = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
   async function lerDiarioCloud(s,carregarOperacao=true) {
     if(contaSessao!==s)return false;
-    if(cloudOwner!==s){cloudRows=null;cloudResumo=null;cloudAt='';cloudError='';cloudOwner=s;}
+    if(cloudOwner!==s){cloudRows=null;cloudVagas=null;cloudResumo=null;cloudAt='';cloudError='';cloudOwner=s;}
     let ok=false;
     try {
       // Uma única leitura paginada alimenta lista e contadores da conta autenticada.
@@ -258,6 +258,11 @@
       }
       if(JSON.stringify(rows)!==JSON.stringify(cloudRows))opsNeedsPaint=true;
       cloudRows=rows;cloudAt=new Date().toISOString();cloudError='';ok=true;
+      // Fonte única: lista, filtros, CSV e números vêm de talent_vagas (uma linha por vaga, montada pelo banco).
+      try{const vs=[];for(;;){const part=await nuvem('GET','/rest/v1/talent_vagas?select=chave,plataforma,empresa,vaga,id_vaga,id_candidatura,status,classe,data_inscricao,link,linhas,atualizada_em&order=chave.asc&limit=1000&offset='+vs.length,undefined,s.access_token);
+        if(!Array.isArray(part))throw Error('Resposta inválida');vs.push(...part);if(part.length<1000)break;}
+        if(contaSessao===s){if(JSON.stringify(vs)!==JSON.stringify(cloudVagas))opsNeedsPaint=true;cloudVagas=vs;}}
+      catch(_){if(contaSessao===s)cloudVagas=null;}
       // Números do diário contados no banco: uma linha por vaga (talent_vagas_resumo).
       try{const r=await nuvem('GET','/rest/v1/talent_vagas_resumo?select=total,enviadas,descartadas,em_aberto,para_revisar,enviadas_hoje,linhas_consolidadas',undefined,s.access_token);
         if(contaSessao===s)cloudResumo=Array.isArray(r)?(r[0]||{total:0,enviadas:0,descartadas:0,em_aberto:0,para_revisar:0,enviadas_hoje:0,linhas_consolidadas:0}):null;}
@@ -781,21 +786,29 @@
   }
 
   let visaoCache;
+  function vagaDaFonte(v){
+    const enviada=v.classe==='enviada', fechada=v.status==='enviada_e_encerrada';
+    return {id:v.chave,chave:v.chave,empresa:v.empresa||'',vaga:v.vaga||'',portal:v.plataforma||'',plataforma:v.plataforma||'',
+      id_vaga:v.id_vaga||'',id_candidatura:v.id_candidatura||'',status:v.status,enviada,
+      estagio:v.classe==='descartada'?'descartada':fechada?'encerrada':enviada?'analise':'',
+      rotulo:window.TalentOps.statusLabel({status:v.status}),data_hora_inscricao:v.data_inscricao||'',link:linkSeguro(v.link)||''};
+  }
   function visaoVagas() {
-    const h=dados?.candidaturas, c=contaSessao?cloudRows:null;
-    if(visaoCache?.h===h&&visaoCache?.c===c)return visaoCache.result;
-    const result=consolidarVagas(h||[],c,window.TalentOps);
-    visaoCache={h,c,result};return result;
+    // Fonte única (talent_vagas). O retrato cifrado antigo não entra mais na contagem.
+    const c=contaSessao?cloudVagas:null;
+    if(visaoCache?.c===c)return visaoCache.result;
+    const result={rows:(c||[]).map(vagaDaFonte),revisao:Number(cloudResumo?.para_revisar)||0};
+    visaoCache={c,result};return result;
   }
   function pintarTotaisConsolidados() {
     const {rows,revisao}=visaoVagas(), m=metricasVagas(rows);
     document.querySelectorAll('[data-total-vagas]').forEach(el=>{el.textContent=m[el.dataset.totalVagas];});
     const status=$('#status-consolidacao');
     if(status)status.textContent=cloudError||(cloudRows
-      ? (revisao?revisao+' registro(s) da nuvem aguardam revisão para evitar duplicatas.':'Histórico e diário conciliados por identificador.')
+      ? 'Fonte única: banco do DASSH Talent.'+(revisao?' '+revisao+' vaga(s) com identificação fraca para revisar.':'')
         +(cloudResumo?' Diário na nuvem: '+cloudResumo.total+' vagas únicas, '+cloudResumo.enviadas+' enviadas'
           +(Number(cloudResumo.linhas_consolidadas)?' ('+cloudResumo.linhas_consolidadas+' registro(s) repetido(s) juntado(s))':'')+'.':'')
-      : 'Exibindo apenas o histórico; diário ainda não consultado.');
+      : 'Entre com sua conta para ver as vagas.');
   }
 
   function detalheVaga(c) {
