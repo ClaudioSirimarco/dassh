@@ -2996,7 +2996,6 @@ async function pintarSociais() {
   $("#campos-senha")?.setAttribute("hidden", "");
 }
 function desenharEntrada(trocarSenha = false) {
-  document.getElementById("faixa-abertura")?.remove();   // tela de entrar nunca fica com a faixa "Atualizando…" por cima
   setTimeout(pintarSociais, 0);
   const m = estado.marca || { produto: "DASSH Estúdio" };
   app.innerHTML = `<div class="entrar">
