@@ -475,6 +475,15 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 .regra p { margin: 2px 0 0; font-size: 12.5px; color: var(--cinza); }
 .regra .entrada { width: 118px; height: 32px; }
 @media (max-width: 700px) { .regra { grid-template-columns: auto 1fr; } .regra .entrada, .regra .botao { grid-column: 2; justify-self: start; } }
+/* abertura rápida: aviso discreto sobre a cópia guardada (mesmo ritmo --batida) */
+#faixa-abertura { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 7px 16px;
+  background: var(--tinta-2); color: var(--cinza); border-bottom: 1px solid var(--linha); font-size: 12.5px; }
+#faixa-abertura div { flex: 1; }
+#faixa-abertura.erro { background: var(--alerta-fundo, var(--ambar-fundo)); color: var(--alerta-texto); border-bottom-color: var(--alerta-borda); font-size: 13px; padding: 10px 16px; }
+#faixa-abertura .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--esmeralda); flex: none; animation: batida var(--batida) ease-in-out infinite; }
+#faixa-abertura.erro .ponto { background: var(--ambar); }
+@media (prefers-reduced-motion: reduce) { #faixa-abertura .ponto { animation: none; } }
+
 .previa-cartao { width: 100%; max-width: 360px; border-radius: 12px; border: 1px solid var(--linha); }
 
 /* estados */

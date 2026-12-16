@@ -131,8 +131,8 @@ async function telaChaveTrocada(nova) {
 const relay = {
   get canal() { return WEB ? (localStorage.getItem("dassh-relay") || DIRETORIO?.relay || null) : null; },
   get ecdh() { return WEB && !localStorage.getItem("dassh-relay-chave") && !!DIRETORIO?.pub; },
-  async sessao() {   // X25519 temporário deste navegador + HKDF → AES-GCM que só o servidor também calcula
-    if (this._s) return this._s;
+  sessao() { return (this._sp ||= this._criarSessao()); },   // uma sessão só, mesmo com vários pedidos simultâneos
+  async _criarSessao() {   // X25519 temporário deste navegador + HKDF → AES-GCM que só o servidor também calcula
     const par = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
     const pubServ = await crypto.subtle.importKey("raw", b64u(DIRETORIO.pub.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")), { name: "X25519" }, false, []);
     const bits = await crypto.subtle.deriveBits({ name: "X25519", public: pubServ }, par.privateKey, 256);
@@ -346,12 +346,40 @@ async function apiNuvem(caminho) {
   }
   return undefined;
 }
+// ---------- Abertura rápida (Z4): mostra a cópia guardada na hora e confirma na rede por baixo, sem pedido repetido
+const arranque = {
+  ativo: false, mudou: false,
+  voo: new Map(),        // caminho -> pedido de rede em andamento (um só por caminho)
+  frescos: new Map(),    // caminho -> resposta de rede já confirmada nesta abertura
+  pendentes: new Set(),
+  rede(caminho) {
+    let p = this.voo.get(caminho);
+    if (!p) {
+      p = apiRede(caminho).then((v) => { offline.guardar(caminho, v); this.frescos.set(caminho, v); return v; });
+      this.voo.set(caminho, p); this.pendentes.add(p);
+      const fim = () => this.pendentes.delete(p);
+      p.then(fim, fim);
+    }
+    return p;
+  },
+  async ler(caminho) {
+    if (this.frescos.has(caminho)) return this.frescos.get(caminho);
+    const p = this.rede(caminho);
+    const c = await offline.ler(caminho);
+    if (!c) return p;   // sem cópia: espera a rede (erro sobe como sempre)
+    p.then((v) => { if (JSON.stringify(v) !== JSON.stringify(c.v)) this.mudou = true; }, () => {});   // falha de rede aqui: a cópia continua na tela
+    return c.v;
+  },
+  async assentar() { for (let i = 0; i < 5 && this.pendentes.size; i++) await Promise.allSettled([...this.pendentes]); },
+  encerrar() { this.ativo = false; this.mudou = false; this.voo.clear(); this.frescos.clear(); this.pendentes.clear(); },
+};
 async function api(caminho, opcoes = {}) {
   const leitura = (opcoes.metodo || "GET") === "GET" && !opcoes.bruto;
   if (leitura && localStorage.getItem("dassh-modo-nuvem") === "1") {
     try { const v = await apiNuvem(caminho); if (v !== undefined) return v; } catch (e) { if (e.status === 401) { estado.eu = null; throw new ErroApi("entre na nuvem: abra o app com ?nuvem=email", 401); } throw e; }
     throw new ErroApi("esta parte do Estúdio ainda não foi migrada para a nuvem", 501);
   }
+  if (leitura && arranque.ativo) return arranque.ler(caminho);   // abertura rápida: cópia guardada na hora, rede revalida por baixo
   try {
     const v = await apiRede(caminho, opcoes);
     if (leitura) { offline.guardar(caminho, v); if (offline.ativo && caminho === "/api/eu") offline.marcar(false); }
@@ -387,12 +415,18 @@ async function apiRede(caminho, { metodo = "GET", corpo, bruto = false } = {}) {
   return d;
 }
 const cache = new Map();
+const _cacheEmVoo = new Map();
 async function cacheado(chave, fn, ms = 30000) {
   const c = cache.get(chave);
   if (c && Date.now() - c.t < ms) return c.v;
-  const v = await fn();
-  cache.set(chave, { t: Date.now(), v });
-  return v;
+  let p = _cacheEmVoo.get(chave);   // duas telas pedindo o mesmo dado ao mesmo tempo dividem um pedido só
+  if (!p) {
+    p = fn().then((v) => { cache.set(chave, { t: Date.now(), v }); return v; });
+    _cacheEmVoo.set(chave, p);
+    const fim = () => { if (_cacheEmVoo.get(chave) === p) _cacheEmVoo.delete(chave); };
+    p.then(fim, fim);
+  }
+  return p;
 }
 const invalidar = (prefixo = "") => { for (const k of cache.keys()) if (k.startsWith(prefixo)) cache.delete(k); };
 
@@ -2731,6 +2765,7 @@ document.addEventListener("click", async (e) => {
     }),
     desvincular: () => ocupado(el, async () => { await api(`/api/dassh/vinculos/${encodeURIComponent(el.dataset.id)}`, { metodo: "DELETE" }); el.closest(".linha-acoes").remove(); toast("Desvinculada."); }),
     "tentar-de-novo": () => location.reload(),
+    "atualizar-tela": () => { faixaAbertura.tirar(); invalidar(); ir(true); },
     "esquecer-servidor": () => { ["dassh-relay", "dassh-relay-chave", "dassh-servidor"].forEach((k) => localStorage.removeItem(k)); nuvem.esquecer(); location.reload(); },
     tema: () => {
       const novo = document.documentElement.dataset.tema === "claro" ? "escuro" : "claro";
@@ -2961,6 +2996,7 @@ async function pintarSociais() {
   $("#campos-senha")?.setAttribute("hidden", "");
 }
 function desenharEntrada(trocarSenha = false) {
+  document.getElementById("faixa-abertura")?.remove();   // tela de entrar nunca fica com a faixa "Atualizando…" por cima
   setTimeout(pintarSociais, 0);
   const m = estado.marca || { produto: "DASSH Estúdio" };
   app.innerHTML = `<div class="entrar">
@@ -3063,42 +3099,125 @@ async function parearPeloLink() {
   } catch (e) { toast(e.message, "erro"); }
 }
 setTimeout(() => { acompanhar.rodar(); guardado.sincronizar(); }, 4000);   // retoma o aviso de edições depois do login
-async function iniciar() {
-  if (WEB && !DIRETORIO) { try { DIRETORIO = await (await fetch("dassh/servidor.json", { cache: "no-cache" })).json(); } catch { DIRETORIO = {}; } }
-  if (WEB && DIRETORIO?.pub) {
-    const fixada = localStorage.getItem("dassh-pub-fixada");
-    if (!fixada) localStorage.setItem("dassh-pub-fixada", DIRETORIO.pub);
-    else if (fixada !== DIRETORIO.pub) { await telaChaveTrocada(DIRETORIO.pub); return; }
-  }
-  await parearPeloLink();
-  try { await nuvemPreparar(); } catch (e) { console.warn("modo nuvem:", e.message); }
-  await voltaDoSocial();
-  if (WEB && !estado.eu) app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div><p>Conectando ao seu Estúdio…</p><div class="barra-prog indef"><i></i></div></div></div>`;
-  try { estado.eu = await api("/api/eu"); }
-  catch (e) {
-    if (e.status === 401) return;   // a tela de entrar já foi desenhada
-    // sem servidor e sem nenhuma cópia salva (primeiro acesso neste aparelho): aí sim só dá para tentar de novo
-    app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
-      <h1>Não consegui falar com o seu Estúdio</h1><p class="mudo">${esc(e.message)}</p>
-      <div class="linha-acoes"><button class="botao primario" data-acao="tentar-de-novo">Tentar de novo</button>${WEB ? '<button class="botao fantasma" data-acao="esquecer-servidor">Entrar em outro servidor</button>' : ""}</div></div></div>`;
-    return;
-  }
-  if (estado.eu.trocar_senha) { desenharEntrada(true); return; }
-  const pa = await api("/api/dassh/primeiro-acesso").catch(() => ({ pendente: false }));
-  if (pa.pendente) { desenharBoasVindas(pa); return; }
-
+// ---------- Abertura rápida: servidor.json guardado, retransmissor conectado junto com a página, cópia na tela na hora
+const DIR_GUARDADO = "dassh-diretorio";
+function diretorioGuardado() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DIR_GUARDADO) || "null");
+    if (!d || typeof d !== "object") return null;
+    if (d.pub && d.pub !== localStorage.getItem("dassh-pub-fixada")) return null;   // só vale a cópia que bate com a chave já fixada (TOFU)
+    return d;
+  } catch { return null; }
+}
+async function buscarDiretorio() {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+  try { const r = await fetch("dassh/servidor.json", { cache: "no-cache", signal: ctl.signal }); const d = await r.json(); return d && typeof d === "object" ? d : null; }
+  catch { return null; } finally { clearTimeout(t); }
+}
+const esqueletoDeAbertura = () => `<div class="boas-vindas"><div class="bv-cartao" aria-busy="true"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
+  <div class="esqueleto" style="height:22px;margin:20px 0 10px"></div><div class="esqueleto" style="height:14px;width:70%"></div><div class="esqueleto" style="height:44px;margin-top:18px"></div>
+  <p class="mudo peq" role="status">Atualizando…</p></div></div>`;
+const horaCurta = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const faixaAbertura = {   // aviso discreto no topo: "Atualizando…", erro com "Tentar de novo" ou "Há dados novos"
+  _el() { let b = document.getElementById("faixa-abertura"); if (!b) { b = document.createElement("div"); b.id = "faixa-abertura"; b.setAttribute("role", "status"); b.setAttribute("aria-live", "polite"); document.body.prepend(b); } return b; },
+  atualizando(t) { this._el().innerHTML = `<span class="ponto"></span><div>Atualizando…${t ? ` Os dados na tela são de ${horaCurta(t)}.` : ""}</div>`; },
+  erro(motivo, t) { const b = this._el(); b.classList.add("erro"); b.innerHTML = `<span class="ponto"></span><div><b>Não consegui atualizar.</b> ${esc(motivo)}${t ? ` Você vê os dados de ${horaCurta(t)}.` : ""}</div><button class="botao peq primario" data-acao="tentar-de-novo">Tentar de novo</button>`; },
+  novidade() { const b = this._el(); b.classList.remove("erro"); b.innerHTML = `<span class="ponto"></span><div>Há dados novos.</div><button class="botao peq primario" data-acao="atualizar-tela">Atualizar a tela</button>`; },
+  tirar() { document.getElementById("faixa-abertura")?.remove(); },
+};
+function escopoInicial() {
   const pref = estado.eu.preferencias?.canal;
-  await recarregarCanais();
   estado.escopo = pref && estado.canais.some((c) => c.id === pref) ? pref : "todos";
   if (estado.eu.papel === "gravador") {   // acesso só de gravação (filho, tutor): abre direto no Gameplay, nada mais carrega
     if (estado.canais.length === 1) estado.escopo = estado.canais[0].id;
     if (!ROTAS_GRAVADOR.includes(rotaAtual())) history.replaceState(null, "", location.pathname + location.search + "#/gameplay");
-    ir(); return;
   }
-  carregarPulso().then(atualizarBadges).catch(() => {});
+}
+let _primeiraAbertura = true;
+async function iniciar() {
+  try { await abrirEstudio(); } finally { arranque.encerrar(); }
+}
+async function abrirEstudio() {
+  const abertura = _primeiraAbertura; _primeiraAbertura = false;
+  const q = new URLSearchParams(location.search);
+  const pareando = location.hash.includes("codigo=") || !!q.get("code");
+  const modoNuvem = localStorage.getItem("dassh-modo-nuvem") === "1" || q.has("nuvem");
+  const rapido = abertura && WEB && !modoNuvem && !pareando && !!nuvem.token;   // aparelho já entrou antes: dá para mostrar a cópia
+  if (!estado.eu) app.innerHTML = esqueletoDeAbertura();   // nunca tela em branco
+  // 1) servidor.json: usa a cópia do aparelho já e confere a nova em paralelo; o retransmissor conecta enquanto isso
+  let guardado = null;
+  if (WEB && !DIRETORIO) { guardado = diretorioGuardado(); if (guardado) DIRETORIO = guardado; }
+  const buscaDir = WEB && (!DIRETORIO || guardado) ? buscarDiretorio() : null;
+  if (WEB && !pareando && relay.canal) relay.conectar().catch(() => {});
+  // 2) cópia guardada na tela (menos de 1 s)
+  let pintado = false, tCopia = null;
+  if (rapido) {
+    arranque.ativo = true;
+    const [e, c] = await Promise.all([offline.ler("/api/eu"), offline.ler("/api/canais")]);
+    if (e?.v && typeof e.v === "object" && !e.v.trocar_senha && Array.isArray(c?.v)) {
+      estado.eu = e.v; estado.canais = c.v; escopoInicial(); pintado = true; tCopia = Math.min(e.t, c.t);
+      faixaAbertura.atualizando(tCopia);
+      if (estado.eu.papel !== "gravador") carregarPulso().then(atualizarBadges).catch(() => {});
+      ir();
+    }
+  }
+  // 3) servidor.json novo: a regra TOFU é a de sempre (chave diferente da fixada = para e pede conferência)
+  if (buscaDir) {
+    const novo = await buscaDir;
+    if (novo) {
+      if (novo.pub) {
+        const fixada = localStorage.getItem("dassh-pub-fixada");
+        if (!fixada) localStorage.setItem("dassh-pub-fixada", novo.pub);
+        else if (fixada !== novo.pub) { relay.cli?.end(true); faixaAbertura.tirar(); await telaChaveTrocada(novo.pub); return; }
+      }
+      localStorage.setItem(DIR_GUARDADO, JSON.stringify(novo));
+      const trocouCanal = !!guardado && guardado.relay !== novo.relay && !localStorage.getItem("dassh-relay");
+      DIRETORIO = novo;
+      if (trocouCanal) { location.reload(); return; }   // outro retransmissor: recomeça já com o servidor.json novo guardado
+      if (WEB && !pareando && relay.canal) relay.conectar().catch(() => {});
+    } else if (!DIRETORIO) DIRETORIO = {};
+  }
+  await parearPeloLink();
+  try { await nuvemPreparar(); } catch (e) { console.warn("modo nuvem:", e.message); }
+  await voltaDoSocial();
+  // 4) /api/eu, primeiro-acesso e canais em paralelo (um pedido só por caminho)
+  const buscar = (c) => (localStorage.getItem("dassh-modo-nuvem") === "1" ? api(c) : arranque.rede(c));
+  const rEu = buscar("/api/eu"), rPa = buscar("/api/dassh/primeiro-acesso"), rCan = buscar("/api/canais");
+  rEu.catch(() => {}); rPa.catch(() => {}); rCan.catch(() => {});
+  const falhou = (e) => {
+    if (e.status === 401) { faixaAbertura.tirar(); return; }   // a tela de entrar já foi desenhada
+    if (pintado) { faixaAbertura.erro(e.message, tCopia); return; }   // a cópia guardada continua visível
+    faixaAbertura.tirar();
+    app.innerHTML = `<div class="boas-vindas"><div class="bv-cartao"><div class="marca">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
+      <h1>Não consegui falar com o seu Estúdio</h1><p class="mudo">${esc(e.message)}</p>
+      <div class="linha-acoes"><button class="botao primario" data-acao="tentar-de-novo">Tentar de novo</button>${WEB ? '<button class="botao fantasma" data-acao="esquecer-servidor">Entrar em outro servidor</button>' : ""}</div></div></div>`;
+  };
+  let eu;
+  try { eu = await rEu; } catch (e) { falhou(e); return; }
+  if (offline.ativo) offline.marcar(false);
+  if (eu.trocar_senha) { faixaAbertura.tirar(); estado.eu = eu; desenharEntrada(true); return; }
+  const pa = await rPa.catch(() => ({ pendente: false }));
+  if (pa.pendente) { faixaAbertura.tirar(); estado.eu = eu; desenharBoasVindas(pa); return; }
+  let canais;
+  try { canais = await rCan; } catch (e) { falhou(e); return; }
+  // 5) aplica só o que mudou
+  const cascaMudou = pintado && (JSON.stringify(eu) !== JSON.stringify(estado.eu) || JSON.stringify(canais) !== JSON.stringify(estado.canais));
+  estado.eu = eu; estado.canais = canais;
+  if (!pintado || (estado.escopo !== "todos" && !canais.some((c) => c.id === estado.escopo)) || eu.papel === "gravador") escopoInicial();
+  const gravador = eu.papel === "gravador";
+  if (!pintado) {
+    if (!gravador) carregarPulso().then(atualizarBadges).catch(() => {});
+    ir();
+  }
+  await arranque.assentar();   // espera a confirmação dos pedidos que as telas fizeram com a cópia
+  if (pintado && (cascaMudou || arranque.mudou)) {
+    const digitando = !!document.querySelector("#tela input:focus, #tela textarea:focus, #tela select:focus, .folha, dialog[open]");
+    if (digitando) faixaAbertura.novidade();   // não rouba a tela de quem está digitando
+    else { faixaAbertura.tirar(); invalidar(); await ir(cascaMudou); if (!gravador) carregarPulso().then(atualizarBadges).catch(() => {}); }
+  } else faixaAbertura.tirar();
+  if (gravador) return;
   const compartilhado = location.hash === "#compartilhado";   // veio do Compartilhar do celular (CapCut etc.)
   if (compartilhado) history.replaceState(null, "", location.pathname + location.search);
-  ir();
   if (compartilhado) lerCompartilhado().then((item) => abrirNovoPost(item));
   checkupDeEntrada();
   setInterval(() => { if (document.visibilityState === "visible") carregarPulso(true).then(atualizarBadges).catch(() => {}); }, 120000);

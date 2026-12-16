@@ -1,5 +1,5 @@
 // DASSH Estúdio como aplicativo (PWA): a "casca" abre na hora, até sem internet. Dados vêm sempre ao vivo pelo agente.
-const CASCA = "dassh-casca-v1";
+const CASCA = "dassh-casca-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CASCA).then((c) => c.addAll(["./", "dassh/dassh.css", "dassh/app.js", "dassh/vendor/mqtt.min.js", "dassh/servidor.json"]).catch(() => {}))); });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 // Compartilhar › DASSH Estúdio (ex.: vídeo exportado do CapCut): guarda o arquivo no aparelho e abre a tela "Novo post".
