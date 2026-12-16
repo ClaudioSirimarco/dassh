@@ -19,6 +19,9 @@
   function modoInicial(){const v=new URLSearchParams(location.search).get('view');if(v==='app'||v==='portal')return v;if(instalado())return 'app';try{const x=sessionStorage.getItem('talent:view');if(x==='app'||x==='portal')return x;}catch(_){}return matchMedia('(max-width:760px)').matches?'app':'portal';}
   let visualMode=modoInicial(),mobilePage=0,mobileQuery='',mobileFilter='todas';
   const modoApp=()=>visualMode==='app';
+  // Mesa de trabalho: modo portal num computador (≥ 1100 px). Abaixo disso, tudo continua como antes.
+  const mqMesa=matchMedia('(min-width:1100px)');
+  const modoMesa=()=>!modoApp()&&mqMesa.matches;
   function salvarModo(){try{sessionStorage.setItem('talent:view',visualMode);}catch(_){}}
   salvarModo();
   function mudarModo(){
@@ -155,7 +158,7 @@
   }
   // Fonte única: a lista é talent_vagas (uma linha por vaga) e os números são talent_vagas_resumo.
   // Nenhuma tela conta outra tabela. Se a lista e o resumo não baterem (leitura no meio de uma gravação), lê de novo.
-  let cloudVagas = null, cloudResumo = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
+  let cloudVagas = null, cloudResumo = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false, dadosVersao=0;
   // talent_vagas.ficha (contrato 2.3); se a coluna não existir no banco, segue sem ela.
   let fichaNoBanco=true, cloudEventos=null;
   async function lerTodasVagas(s){
@@ -178,7 +181,7 @@
   // pre: a primeira leitura já disparada em paralelo com a verificação de acesso (entrada mais rápida)
   async function lerVagas(s,carregarOperacao=true,pre=null) {
     if(contaSessao!==s)return false;
-    if(cloudOwner!==s){cloudVagas=null;cloudResumo=null;cloudEventos=null;cloudAt='';cloudError='';cloudOwner=s;visaoCache=undefined;}
+    if(cloudOwner!==s){cloudVagas=null;cloudResumo=null;cloudEventos=null;cloudAt='';cloudError='';cloudOwner=s;visaoCache=undefined;dadosVersao++;}
     let ok=false;
     try {
       let vs=null,resumo=null;
@@ -189,7 +192,7 @@
         vs=lista;resumo=resumoDaFonte(r);
         if(Numeros.confere(Numeros.contar(vs,diaBrasilia(new Date()),diaBrasilia),resumo))break;
       }
-      if(JSON.stringify(vs)!==JSON.stringify(cloudVagas))opsNeedsPaint=true;
+      if(JSON.stringify(vs)!==JSON.stringify(cloudVagas)){opsNeedsPaint=true;dadosVersao++;}
       cloudVagas=vs;cloudResumo=resumo;visaoCache=undefined;cloudAt=new Date().toISOString();cloudError='';ok=true;
     }catch(_){if(contaSessao!==s)return false;cloudError='Não foi possível atualizar agora. Mostrando a última consulta.';}
     if(carregarOperacao&&contaSessao===s){const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);if(contaSessao===s){if(o.status==='rejected')window.TalentOps.clear();opsNeedsPaint=true;}}
@@ -205,6 +208,7 @@
     // pinta só o que depende da operação: a lista e os números já estão na tela e não piscam
     const op=$('#operacao');
     if(op&&!op.contains(document.activeElement)){window.TalentOps.mount(op,cloudVagas,atualizarNuvem,entrarMatch);opsNeedsPaint=false;}
+    if(modoMesa())window.TalentMesa.pintar();
     if($('#barras'))pintarFund();
     if($('#ativ')){pintarAtiv();pintarProc();pintarAcoes();}
   }
@@ -299,6 +303,7 @@
     if($('#ativ')){pintarAtiv();pintarProc();pintarAcoes();}
     atualizarContador();
     selo();
+    if(modoMesa())window.TalentMesa.pintar();
   }
   const MATCH_INTENT = 'dassh-talent:match-intent';
   let contaSessao=null, matchVisivel=false, perfilVisivel=false, cloudLoading=false, abasObserver=null;
@@ -359,7 +364,7 @@
     const intent=sessionStorage.getItem(MATCH_INTENT);sessionStorage.removeItem(MATCH_INTENT);
     const destino=['#match','#perfil','#fazer','#operacao','#cands'].includes(intent)?intent:'';
     history.replaceState(null,'',location.pathname+location.search+destino);
-    if(modoApp()||destino==='#match'||destino==='#perfil')navegarHash();
+    if(modoApp()||modoMesa()||destino==='#match'||destino==='#perfil')navegarHash();
     else if(destino)document.getElementById(destino.slice(1))?.scrollIntoView();
   }
   function pedirConta(paraMatch=false) {
@@ -408,6 +413,7 @@
     if(location.hash==='#match'){entrarMatch();return;}
     if(location.hash==='#perfil'){entrarPerfil();return;}
     if(modoApp()){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();aplicarTelaApp(location.hash);return;}
+    if(modoMesa()){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();window.TalentMesa.secao(telaMesa(location.hash));return;}
     if(matchVisivel||perfilVisivel){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();const id=location.hash.slice(1)||'inicio';const el=document.getElementById(id);if(el)el.scrollIntoView();}
   }
   window.addEventListener('hashchange',navegarHash);
@@ -574,7 +580,7 @@
   const ICONE_BIO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>';
   function telaEntrada(msg = '', aviso = '') {   // msg = erro (vermelho); aviso = informação neutra
     loginBusy=false;dentro=false;
-    document.body.classList.remove('dentro','tm-mode','mobile-product','portal-product');
+    document.body.classList.remove('dentro','tm-mode','mobile-product','portal-product','mesa');
     const U=window.TalentUnlock,nomeBio=U.nomeBiometria();
     let ult=null,met=null;try{ult=localStorage.getItem(ULTIMO_LS);met=localStorage.getItem(METODO_LS);}catch(_){}
     const salvo=acessoSalvo,comBio=!!salvo&&(salvo.modo==='prf'||salvo.modo==='trava');
@@ -695,11 +701,12 @@
 
   // ---------- ficha completa da vaga ----------
   function textoInscricao(v){return v.classe==='enviada'?(v.data_inscricao?'Inscrição em '+horaBrasilia(v.data_inscricao):'Data da inscrição não informada'):v.classe==='descartada'?'Descartada sem inscrição':'Ainda sem inscrição';}
-  function abrirFicha(chave){
+  function abrirFicha(chave){const o=opcoesFicha(chave);if(o)window.TalentFicha.abrir(o);}
+  function opcoesFicha(chave){
     const bruta=(cloudVagas||[]).find(x=>x.chave===chave);
-    if(!bruta){toast('Vaga não encontrada. Atualize a lista.');return;}
+    if(!bruta){toast('Vaga não encontrada. Atualize a lista.');return null;}
     const v=vagaDaFonte(bruta);
-    window.TalentFicha.abrir({vaga:v,esc,tagClasse:tagClasse(v),inscricao:textoInscricao(v),sincronizar,
+    return {vaga:v,esc,tagClasse:tagClasse(v),inscricao:textoInscricao(v),sincronizar,
       // As linhas do diário da vaga só completam a ficha do banco (pendências, recibo, dados antigos).
       carregar:async()=>{
         const origens=(Array.isArray(bruta.origens)?bruta.origens:[]).filter(Boolean).slice(0,20);
@@ -714,7 +721,7 @@
         return window.TalentFicha.montar(bruta,Array.isArray(linhas)?linhas:[]);
       },
       evidencia:f=>{const c=f.campos;abrirEvidencia({...v,local:c.local,modalidade:c.modalidade,jornada:c.jornada,salario_anunciado:c.salario_anunciado,
-        pretensao:c.pretensao_enviada,regime:c.regime,etapa:c.etapa,atividades:c.funcoes,tipo_evidencia:c.recibo_url?'Comprovante do portal registrado no Talent':''});}});
+        pretensao:c.pretensao_enviada,regime:c.regime,etapa:c.etapa,atividades:c.funcoes,tipo_evidencia:c.recibo_url?'Comprovante do portal registrado no Talent':''});}};
   }
 
   // ---------- cartão de evidência (imagem gerada no aparelho) ----------
@@ -840,7 +847,8 @@
     let visto = null; try { visto = localStorage.getItem(NOVIDADES_LS); } catch (_) {}
     const habilitado = !!visto && Number.isFinite(Date.parse(visto));
     const n = habilitado ? visaoVagas().rows.filter(r => r.classe === 'enviada' && Date.parse(r.data_inscricao) > Date.parse(visto)).length : 0;
-    el.textContent = !habilitado ? 'Contador de novidades desativado neste aparelho.' : n + (n === 1 ? ' inscrição nova desde a última leitura' : ' inscrições novas desde a última leitura');
+    const texto = !habilitado ? 'Contador de novidades desativado neste aparelho.' : n + (n === 1 ? ' inscrição nova desde a última leitura' : ' inscrições novas desde a última leitura');
+    if (el.textContent !== texto) el.textContent = texto;
     btn.hidden = habilitado;
     ler.hidden = !habilitado;
     const marcar = () => localStorage.setItem(NOVIDADES_LS, new Date().toISOString());
@@ -870,8 +878,10 @@
 
   function montar() {
     const matchPane=$('#match-view'),perfilPane=$('#perfil-view');
-    document.body.classList.add('dentro');document.body.classList.toggle('mobile-product',modoApp());document.body.classList.toggle('portal-product',!modoApp());
+    const mesa=modoMesa();
+    document.body.classList.add('dentro');document.body.classList.toggle('mobile-product',modoApp());document.body.classList.toggle('portal-product',!modoApp()&&!mesa);document.body.classList.toggle('mesa',mesa);
     document.body.classList.toggle('tm-mode',matchVisivel);
+    if(mesa)return montarMesa(matchPane,perfilPane);
     const n = numeros(), v = k => n ? n[k] : '—';
     raiz.innerHTML = `
     <header class="topo"><div class="cont">
@@ -963,7 +973,7 @@
       if(modoApp()){e.preventDefault();irApp('#'+a.dataset.s);return;}if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}if(modoApp()){e.preventDefault();irApp('#inicio');return;}if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
-    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; telaEntrada(); };
+    const sair = sairConta;
     $('#perfil-topo').onclick=entrarPerfil;
     if($('#aparelho-ajustes'))$('#aparelho-ajustes').onclick=abrirAjustesAparelho;if($('#aparelho-app'))$('#aparelho-app').onclick=abrirAjustesAparelho;pintarAparelho();
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
@@ -972,6 +982,48 @@
     let t; $('#busca').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { busca = e.target.value; limite = 40; pintarLista(); }, 180); });
     sincronizar();
   }
+
+  async function sairConta(){ sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; document.body.classList.remove('mesa'); telaEntrada(); }
+
+  // ---------- mesa de trabalho (computador ≥ 1100 px) ----------
+  function telaMesa(hash){return ({'#fazer':'fazer','#cands':'cands','#operacao':'operacao','#ativ-sec':'inicio'})[hash]||'inicio';}
+  function ctxMesa(){
+    return {esc,linkSeguro,diaBrasilia,sincronizar,numeros,Numeros,filtros:FILTROS,tagClasse,fichaDe,
+      linhas:()=>visaoVagas().rows,vagasBrutas:()=>cloudVagas||[],versao:()=>dadosVersao,eventos:()=>cloudEventos,
+      tiposTitular:TIPOS_TITULAR,nomeTipo,textoEvento,ops:()=>window.TalentOps,conta:()=>!!contaSessao,erro:()=>cloudError,
+      painelFicha:(host,chave,fechar)=>{const o=opcoesFicha(chave);if(!o)return false;o.fechar=fechar;window.TalentFicha.painel(host,o);return true;},
+      ir:irMesa};
+  }
+  // A navegação nasce uma vez; trocar de seção troca só o conteúdo.
+  function irMesa(s){
+    if(s==='match'){entrarMatch();return;}
+    if(s==='perfil'){entrarPerfil();return;}
+    if(perfilVisivel&&!window.TalentProfile.canLeave())return;
+    const hash='#'+s;if(location.hash!==hash)history.pushState(null,'',location.pathname+location.search+hash);
+    if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();
+    window.TalentMesa.secao(s);
+  }
+  function montarMesa(matchPane,perfilPane){
+    if(abasObserver){abasObserver.disconnect();abasObserver=null;}
+    window.TalentMesa.montar(raiz,ctxMesa());
+    if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.classList.add('mesa-pane');matchPane.hidden=!matchVisivel;}
+    if(perfilPane){$('#perfil-view').replaceWith(perfilPane);perfilPane.classList.add('mesa-pane');perfilPane.hidden=!perfilVisivel;}
+    $('#conteudo').hidden=matchVisivel||perfilVisivel;
+    pintarNumeros();selo();atualizarContador();configurarNotificacoes();pintarAparelho();
+    $('#atualizar-vivo').onclick=()=>atualizarNuvem(false);
+    $('#view-toggle').onclick=mudarModo;
+    $('#sair').onclick=sairConta;
+    $('#csv').onclick=baixarCSV;
+    $('#aparelho-ajustes').onclick=abrirAjustesAparelho;
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
+    raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{e.preventDefault();if(perfilVisivel&&a.dataset.s==='perfil'){window.TalentProfile.home();return;}irMesa(a.dataset.s);});
+    const marca=$('.topo .marca');if(marca)marca.onclick=e=>{e.preventDefault();irMesa('inicio');};
+    if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+    else window.TalentMesa.secao(telaMesa(location.hash));
+    sincronizar();
+  }
+  // Cruzar 1100 px remonta o layout (o Match e o Perfil abertos são preservados).
+  mqMesa.addEventListener('change',()=>{if(dentro&&!modoApp()&&$('#match-view')){montar();if(!matchVisivel&&!perfilVisivel&&!modoMesa()){const el=document.getElementById(location.hash.slice(1));if(el)el.scrollIntoView();}}});
 
   // barra de abas do celular acompanha a rolagem (marca só a seção visível)
   function abasVivas() {

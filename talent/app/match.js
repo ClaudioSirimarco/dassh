@@ -108,7 +108,12 @@ window.TalentMatch = (function makeMatch(){
     head.append(brand, tabs, undoBtn);
     const stage = n('div', null, 'tm-stage'), foot = n('div', null, 'tm-foot'), msg = n('p', '', 'tm-message');
     msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
-    page.append(head, stage, foot, msg); shell.append(page); host.replaceChildren(shell);
+    page.append(head, stage, foot, msg);
+    // Mesa de trabalho (computador ≥ 1100 px): fila à esquerda e detalhes da carta da frente à direita.
+    const naMesa = () => typeof document !== 'undefined' && document.body.classList.contains('mesa');
+    const fila = n('aside', null, 'te-fila'), lado = n('aside', null, 'te-lado');
+    fila.setAttribute('aria-label', 'Fila do Match'); lado.setAttribute('aria-label', 'Detalhes da vaga');
+    shell.append(fila, page, lado); host.replaceChildren(shell);
 
     function close(){ closed = true; cancelAnimationFrame(raf); if (dialog) { dialog.close(); dialog.remove(); dialog = null; } document.removeEventListener('keydown', keys); shell.remove(); if (mounted === host) { mounted = null; stopActive = null; } }
     stopActive = close;
@@ -123,7 +128,29 @@ window.TalentMatch = (function makeMatch(){
         b.lastChild.textContent = k === 'escolha' && indisponivel.escolha ? '–' : decks[k] ? String(decks[k].length) : '…';
       }
       undoBtn.hidden = !historico.length;
+      pintarMesa();
     }
+    function pintarMesa(){
+      const mesa = naMesa(); fila.hidden = lado.hidden = !mesa; shell.classList.toggle('te-mesa', mesa);
+      if (!mesa) return;
+      const deck = decks[modo], topo = n('header', null, 'te-fila-topo'), lista = n('ol', null, 'te-fila-lista');
+      topo.append(n('h2', MODOS[modo].rotulo), n('span', deck ? deck.length + (deck.length === 1 ? ' vaga na fila' : ' vagas na fila') : 'Carregando…', 'faint small'));
+      if (!deck) for (let i = 0; i < 6; i++) { const li = n('li', null, 'te-fila-esq'); li.append(n('div', null, 'esq')); lista.append(li); }
+      else if (!deck.length) lista.append(n('li', 'Nada na fila agora.', 'te-fila-vazia'));
+      else deck.slice(0, 80).forEach((c, i) => {
+        const b = btn('', 'te-fila-item', () => frente(i)); if (!i) b.setAttribute('aria-current', 'true');
+        const ad = n('span', c.aderencia == null ? '–' : c.aderencia, 'te-fila-ad'); ad.dataset.nivel = nivel(c.aderencia);
+        const tx = n('span', null, 'te-fila-tx'); tx.append(n('b', c.empresa), n('span', c.vaga), n('small', [c.modalidade, c.salario !== 'Não divulgado' ? c.salario : '', c.local].filter(Boolean).join(' · ')));
+        b.append(ad, tx); const li = n('li'); li.append(b); lista.append(li);
+      });
+      fila.replaceChildren(topo, lista, n('p', 'Clique numa vaga para trazê-la para a frente.', 'faint small te-fila-dica'));
+      const c = deck && deck[0];
+      if (!c) { lado.replaceChildren(); lado.hidden = true; return; }
+      const t = n('header', null, 'te-lado-topo'); t.append(n('h2', 'Detalhes'), n('span', '← não · → quero', 'faint small'));
+      lado.replaceChildren(t, ...conteudoDetalhes(c));
+    }
+    // Traz uma vaga da fila para a frente (só a ordem na tela; nada é gravado).
+    function frente(i){ const deck = decks[modo]; if (closed || !deck || i <= 0 || i >= deck.length || dialog?.open) return; const [c] = deck.splice(i, 1); deck.unshift(c); render(); }
     // Atualiza só os números e a dica, sem redesenhar a carta (não atrapalha um arraste em curso).
     function pintarMetro(){
       const meter = stage.querySelector('.tm-meter'), dica = stage.querySelector('.te-learn'), deck = decks[modo];
@@ -244,22 +271,25 @@ window.TalentMatch = (function makeMatch(){
     }
     document.addEventListener('keydown', keys);
 
+    function conteudoDetalhes(c){
+      const out = [], resumo = n('div', null, 'te-dialog-score'); resumo.append(selo(c));
+      if (c.motivos.length) { const r = n('div', null, 'te-reasons'); for (const m of c.motivos) r.append(n('span', m, 'te-chip')); resumo.append(r); }
+      out.push(resumo);
+      const facts = n('dl', null, 'te-facts te-facts-full');
+      facts.append(fato('Salário anunciado', c.salario), fato('Local', c.local), fato('Modalidade', c.modalidade), fato('Regime', c.regime), fato('Portal', c.portal), fato('Publicada', quando(c.publicado)));
+      out.push(facts);
+      if (c.modo === 'repescagem' && c.motivo) out.push(n('h3', 'Por que foi descartada'), n('p', c.motivo));
+      if (c.resumo) out.push(n('h3', 'Funções'), n('p', c.resumo));
+      if (c.requisitos) out.push(n('h3', 'Requisitos'), n('p', c.requisitos));
+      if (c.url) { const a = n('a', 'Abrir anúncio', 'btn peq'); a.href = c.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; out.push(a); }
+      return out;
+    }
     function abrirDetalhes(c){
       if (closed || !c || dialog?.open) return;
       const d = n('dialog', null, 'tm-dialog te-dialog'); dialog = d; const M = MODOS[c.modo];
       const title = n('h2', c.vaga); title.id = 'tm-detail-title'; d.setAttribute('aria-labelledby', title.id);
       const top = n('div', null, 'tm-dialog-head'); top.append(n('strong', c.empresa), btn('Fechar', 'btn peq', () => d.close()));
-      d.append(top, title, n('p', linhaTopo(c), 'faint small'));
-      const resumo = n('div', null, 'te-dialog-score'); resumo.append(selo(c));
-      if (c.motivos.length) { const r = n('div', null, 'te-reasons'); for (const m of c.motivos) r.append(n('span', m, 'te-chip')); resumo.append(r); }
-      d.append(resumo);
-      const facts = n('dl', null, 'te-facts te-facts-full');
-      facts.append(fato('Salário anunciado', c.salario), fato('Local', c.local), fato('Modalidade', c.modalidade), fato('Regime', c.regime), fato('Portal', c.portal), fato('Publicada', quando(c.publicado)));
-      d.append(facts);
-      if (c.modo === 'repescagem' && c.motivo) d.append(n('h3', 'Por que foi descartada'), n('p', c.motivo));
-      if (c.resumo) d.append(n('h3', 'Funções'), n('p', c.resumo));
-      if (c.requisitos) d.append(n('h3', 'Requisitos'), n('p', c.requisitos));
-      if (c.url) { const a = n('a', 'Abrir anúncio', 'btn peq'); a.href = c.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; d.append(a); }
+      d.append(top, title, n('p', linhaTopo(c), 'faint small'), ...conteudoDetalhes(c));
       const atual = decks[c.modo]?.[0] === c;
       if (atual) {
         const row = n('div', null, 'tm-actions te-dialog-acoes');
