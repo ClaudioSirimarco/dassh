@@ -2,13 +2,21 @@
 window.TalentProfile=(()=>{
 const path='/rest/v1/talent_perfil_revisoes', n=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=v;if(c)e.className=c;return e};
 let generation=0,cleanup=null,home=null,changed=null;
+// [frente D] Busca e inscrição: funções puras (testadas em Node).
+function normalizarTermos(lista){const out=[],seen=new Set();for(const raw of (Array.isArray(lista)?lista:String(lista??'').split(/[,;\n]/))){const t=String(raw??'').replace(/\s+/g,' ').trim().slice(0,60);const k=t.toLocaleLowerCase('pt-BR');if(t&&!seen.has(k)){seen.add(k);out.push(t);}if(out.length>=30)break;}return out;}
+// Nulo = todos os portais ativos (inclui portais novos automaticamente).
+function portaisPayload(marcados,catalogo){const ativos=(catalogo||[]).map(c=>c.codigo);const sel=ativos.filter(c=>marcados.has(c));return sel.length===ativos.length?null:sel;}
+function portaisIniciais(salvo,catalogo){const ativos=(catalogo||[]).map(c=>c.codigo);return new Set(Array.isArray(salvo)?ativos.filter(c=>salvo.includes(c)):ativos);}
+function garantirCss(){if(typeof document==='undefined'||document.querySelector('link[href*="escolha.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='escolha.css?v=1';document.head.append(l);}
 function canLeave(){return !changed?.()||confirm('Sair sem salvar as alterações do perfil?');}
 function clear(){generation++;cleanup?.();cleanup=home=changed=null;}
 async function mount(host,session,api,login,agents,pilot=false){
  clear();const id=generation;host.replaceChildren(n('h1','Seu perfil'),n('p','Carregando configurações…','faint'));
  if(!session||Date.now()>=session.expira){const b=n('button','Entrar com conta DASSH','btn lime');b.onclick=login;host.replaceChildren(n('h1','Seu perfil'),n('p','Entre com a conta para editar seu perfil.','faint'),b);return;}
- const request=(method,url,body,extra)=>api(method,url,body,session.access_token,extra);
- let p;try{const a=await request('GET',path+'?select=*&order=criado_em.desc,revisao.desc&limit=1');if(!Array.isArray(a))throw Error();p=a[0];}catch(e){if(id===generation)host.replaceChildren(n('h1','Seu perfil'),n('p','Não foi possível carregar. Volte e tente novamente.','erro'));return;}
+ const request=(method,url,body,extra)=>api(method,url,body,session.access_token,extra);garantirCss();
+ // Catálogo de portais e suporte às colunas novas (frente A2) em paralelo; sem elas, a seção só informa.
+ const extra=Promise.allSettled([request('GET','/rest/v1/talent_portais_catalogo?select=*&order=nome.asc'),request('GET',path+'?select=portais,termos_personalizados&limit=0')]);
+ let p,catalogo=[],buscaOk=false;try{const a=await request('GET',path+'?select=*&order=criado_em.desc,revisao.desc&limit=1');if(!Array.isArray(a))throw Error();p=a[0];const [c,probe]=await extra;if(c.status==='fulfilled'&&Array.isArray(c.value))catalogo=c.value.filter(x=>x&&x.codigo&&x.ativo!==false);buscaOk=probe.status==='fulfilled'&&Array.isArray(probe.value);}catch(e){if(id===generation)host.replaceChildren(n('h1','Seu perfil'),n('p','Não foi possível carregar. Volte e tente novamente.','erro'));return;}
  if(id!==generation)return;
  host.scrollTop=0;
  const shell=n('div',null,'tp-shell'),menu=n('div',null,'tp-menu'),form=n('form',null,'tp-form');
@@ -27,7 +35,7 @@ async function mount(host,session,api,login,agents,pilot=false){
   settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',
   vault:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
   plan:'M3 5h18v14H3zM3 10h18M6 15h4', next:'M9 5l7 7-7 7',back:'M14 5l-7 7 7 7',
-  activity:'M2 12h5l3-8 4 16 3-8h5', edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4'
+  activity:'M2 12h5l3-8 4 16 3-8h5', radar:'M12 12l6-6 M21 12a9 9 0 1 1-9-9 M16 12a4 4 0 1 1-4-4', edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4'
  };
  function icon(key){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
@@ -70,13 +78,13 @@ async function mount(host,session,api,login,agents,pilot=false){
  const beforeUnload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};
  window.addEventListener('beforeunload',beforeUnload);
  cleanup=()=>{window.removeEventListener('beforeunload',beforeUnload);dispose?.();host.replaceChildren();};
- const keys=['user','search','pin','cash','cv','chat','settings'];
+ const keys=['user','search','pin','cash','cv','chat','settings','radar'];
  function section(title,desc){
   const s=n('section',null,'card'),idx=pages.length,entry={title,section:s};
   if(desc)s.append(n('p',desc,'faint small'));
   s.hidden=true;form.append(s);pages.push(entry);
   if(idx===0)entry.button=identity;
-  else entry.button=row(idx<4||idx===6?preferences:documents,keys[idx],title,'',()=>open(entry));
+  else entry.button=row(idx<4||idx>=6?preferences:documents,keys[idx]||'search',title,'',()=>open(entry));
   return s;
  }
  function input(s,k,label,type='text',max=300){const wrap=n('label',null,'tp-label'),v=n(type==='textarea'?'textarea':'input',null,'campo');if(type!=='textarea')v.type=type;v.maxLength=max;v.value=p?.[k]??'';wrap.append(n('span',label),v);s.append(wrap);fields[k]=v;return v}
@@ -91,7 +99,46 @@ async function mount(host,session,api,login,agents,pilot=false){
  const slider=n('input');slider.type='range';slider.min=5;slider.max=200;slider.step=5;slider.value=p?.raio_km??50;slider.setAttribute('aria-label','Raio de distância em quilômetros');const meter=n('strong');const update=()=>{slider.disabled=!enable.checked;meter.textContent=enable.checked?slider.value+' km':'Sem limite de raio'};slider.oninput=update;enable.onchange=update;s.append(meter,slider);update();input(s,'jornada','Jornada, disponibilidade e deslocamento','textarea',1000);
  s=section('Pretensão salarial','O cálculo inteligente considera o cargo e o mercado. Para definir valores, selecione CLT ou PJ em Vagas de interesse.');select(s,'salario_modo','Política salarial',[['inteligente','Cálculo inteligente'],['fixa','Pretensão fixa'],['faixa','Faixa por regime']],'inteligente');for(const [k,l] of [['clt_min','CLT — valor mínimo/fixo (R$ mês)'],['clt_max','CLT — máximo (R$ mês)'],['pj_min','PJ — valor mínimo/fixo (R$ mês)'],['pj_max','PJ — máximo (R$ mês)']]){const v=input(s,k,l,'number');v.min='0.01';v.step='0.01'}
  s=section('Currículos');input(s,'cv_principal','Currículo principal em uso');input(s,'cv_ia','Currículo para vagas de avaliação de IA');window.TalentCV.mount(s,session);s=section('Respostas frequentes');for(const [k,l] of [['resposta_empresa','Já trabalhou na empresa?'],['resposta_indicacao','Foi indicado por alguém?']])select(s,k,l,[['perguntar','Verificar / perguntar'],['nao_salvo_contrario','Não, salvo fato contrário']],'perguntar');const mba=select(s,'mba_concluido','MBA concluído',[['','Não informado'],['true','Sim'],['false','Não']],'');mba.value=p?.mba_concluido==null?'':String(p.mba_concluido);
- s=section('Regras de candidatura');input(s,'prioridades','Prioridades','textarea',2000);input(s,'exclusoes','Restrições','textarea',2000);const auto=n('input');auto.type='checkbox';auto.checked=!pilot&&p?.candidaturas_automaticas===true;auto.disabled=pilot;const al=n('label',null,'linha-ck');al.append(auto,n('span',pilot?'Candidaturas assistidas ainda indisponíveis no acesso antecipado':'Autorizar candidaturas automáticas elegíveis'));s.append(al,n('p',pilot?'Nesta modalidade, você consulta as oportunidades e se candidata diretamente no portal.':'Ao desativar, você impede novos envios após a próxima consulta do perfil. As inscrições existentes são mantidas.','faint small'));
+ s=section('Regras de candidatura');input(s,'prioridades','Prioridades','textarea',2000);input(s,'exclusoes','Restrições','textarea',2000);
+ // [frente D] Busca e inscrição: modo, portais e termos próprios.
+ s=section('Busca e inscrição','Escolha como o robô trabalha, onde ele procura e o que mais ele deve buscar.');
+ const auto={checked:!pilot&&p?.candidaturas_automaticas===true};
+ s.append(n('h3','Como se inscrever'));
+ const modes=n('div',null,'tp-modes');modes.setAttribute('role','radiogroup');modes.setAttribute('aria-label','Modo de inscrição');
+ const modeBtns=[];
+ for(const [val,label,desc] of [[true,'Inscrição automática','O robô se inscreve sozinho nas vagas que combinam com você e registra tudo no portal. Você só responde perguntas novas.'],[false,'Eu escolho no Match','O analista separa as vagas boas e você decide no Match: direita libera a inscrição, esquerda descarta.']]){
+  const b=n('button',null,'tp-mode');b.type='button';b.setAttribute('role','radio');b.append(n('strong',label),n('span',desc));
+  if(val&&pilot){b.disabled=true;b.lastChild.textContent='Indisponível no acesso antecipado: você consulta as vagas e se candidata direto no portal.';}
+  b.onclick=()=>{if(b.disabled||auto.checked===val)return;auto.checked=val;paintModes();b.dispatchEvent(new Event('change',{bubbles:true}));};
+  modeBtns.push([b,val]);modes.append(b);
+ }
+ function paintModes(){for(const [b,val] of modeBtns){b.setAttribute('aria-checked',String(auto.checked===val));b.tabIndex=auto.checked===val?0:-1;}}
+ paintModes();s.append(modes,n('p','Trocar de modo vale para as próximas vagas. Inscrições já enviadas continuam valendo.','faint small'));
+ s.append(n('h3','Portais'));
+ const portais=portaisIniciais(p?.portais,catalogo);
+ const plist=n('div',null,'tp-portais');
+ if(!catalogo.length)plist.append(n('p','Não foi possível carregar a lista de portais agora. A busca continua em todos os portais ativos.','faint small'));
+ for(const c of catalogo){
+  const b=n('button',null,'tp-portal');b.type='button';b.disabled=!buscaOk;
+  const nome=n('span',null,'tp-portal-nome');nome.append(n('strong',c.nome||c.codigo));
+  const tag=c.inscricao===true?n('small','Automática','tp-pill ok'):c.busca===true?n('small','Só busca','tp-pill'):(c.inscricao===false||c.busca===false)?n('small','Em breve','tp-pill'):null;
+  if(tag)nome.append(tag);b.append(n('span','','tp-check'),nome);
+  const paint=()=>b.setAttribute('aria-pressed',String(portais.has(c.codigo)));
+  b.onclick=()=>{if(portais.has(c.codigo)){if(portais.size===1){plistMsg.textContent='Deixe pelo menos um portal marcado.';return;}portais.delete(c.codigo);}else portais.add(c.codigo);plistMsg.textContent='';paint();b.dispatchEvent(new Event('change',{bubbles:true}));};
+  paint();plist.append(b);
+ }
+ const plistMsg=n('p','','small erro');plistMsg.setAttribute('role','status');
+ s.append(plist,plistMsg,n('p',buscaOk?'“Automática”: o robô se inscreve sozinho nesse site. “Só busca”: o robô encontra a vaga, mas a inscrição nesse site ainda é com você. “Em breve”: o robô ainda não procura nesse site; sua escolha fica guardada para quando ele procurar. Portais novos entram marcados quando todos estão marcados.':'A escolha de portais fica disponível assim que a atualização do banco terminar. Hoje a busca usa todos os portais ativos.','faint small'));
+ s.append(n('h3','Cargos e palavras-chave próprios'));
+ const termos=normalizarTermos(p?.termos_personalizados||[]);
+ const tbox=n('div',null,'tp-terms'),tlist=n('div',null,'tp-chips'),tin=n('input',null,'campo');
+ tin.type='text';tin.maxLength=60;tin.placeholder=buscaOk?'Ex.: Analista de Cloud, AWS, SRE':'Disponível após a atualização do banco';tin.disabled=!buscaOk;tin.setAttribute('aria-label','Adicionar cargo ou palavra-chave');tin.enterKeyHint='done';
+ const tadd=n('button','Adicionar','btn');tadd.type='button';tadd.disabled=!buscaOk;
+ function paintTerms(){tlist.replaceChildren();for(const t of termos){const c=n('button',null,'chip tp-term');c.type='button';c.setAttribute('aria-label','Remover '+t);c.append(n('span',t),n('b','×'));c.onclick=()=>{termos.splice(termos.indexOf(t),1);paintTerms();tlist.dispatchEvent(new Event('change',{bubbles:true}));};tlist.append(c);}if(!termos.length)tlist.append(n('span','Nenhum termo próprio. O robô usa as áreas e a senioridade do seu perfil.','faint small'));}
+ function addTerms(){const novos=normalizarTermos([...termos,...normalizarTermos(tin.value)]);if(novos.length===termos.length){tin.value='';return;}termos.splice(0,termos.length,...novos);tin.value='';paintTerms();tlist.dispatchEvent(new Event('change',{bubbles:true}));}
+ tin.onkeydown=e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();addTerms();}};tadd.onclick=addTerms;tin.onblur=()=>{if(tin.value.trim())addTerms();};
+ const trow=n('div',null,'tp-terms-row');trow.append(tin,tadd);tbox.append(trow,tlist);paintTerms();
+ s.append(tbox,n('p','Use para cargos que não estão nas áreas acima. O radar procura esses termos em todos os portais marcados.','faint small'));
  const access=groupTitle('Conta e segurança');
  function service(key,title,desc,fn){
   const page={title,service:fn};
@@ -123,7 +170,8 @@ async function mount(host,session,api,login,agents,pilot=false){
   rows[2].textContent=label('salario_modo');
   rows[3].textContent=val('cv_principal')||'Gerenciar arquivos PDF';
   rows[4].textContent='Indicações, experiência e formação';
-  rows[5].textContent=auto.checked?'Envio automático autorizado':'Preferências e restrições';
+  rows[5].textContent='Preferências e restrições';
+  rows[6].textContent=(auto.checked?'Automática':'Escolho no Match')+(catalogo.length?' · '+(buscaOk?portais.size:catalogo.length)+' portais':'');
  }
  updateMenu();
  const mark=e=>{
@@ -154,7 +202,7 @@ async function mount(host,session,api,login,agents,pilot=false){
  form.addEventListener('click',e=>{if(e.target.closest('.chip'))salaryFields();});
  salaryFields();
  let pending=null;
- form.onsubmit=async e=>{e.preventDefault();if(save.disabled||!dirty)return;
+ form.onsubmit=async e=>{e.preventDefault();if(tin.value.trim())addTerms();if(save.disabled||!dirty)return;
  if(!fields.nome.value.trim())return invalid(fields.nome,'Informe seu nome.');
  for(const [key,input] of Object.entries(fields)){
    if(!input.checkValidity())return invalid(input,input.validationMessage);
@@ -164,7 +212,7 @@ async function mount(host,session,api,login,agents,pilot=false){
    const min=fields[reg+'_min'],max=fields[reg+'_max'];
    if(!max.disabled&&max.valueAsNumber<min.valueAsNumber)return invalid(max,'O máximo precisa ser igual ou maior que o mínimo.');
  }
- const payload={};for(const [k,v] of Object.entries(fields))payload[k]=v.value.trim();for(const [k,v] of Object.entries(groups))payload[k]=[...v];for(const k of ['clt_min','clt_max','pj_min','pj_max'])payload[k]=fields[k].disabled||payload[k]===''?null:Number(payload[k]);payload.mba_concluido=payload.mba_concluido===''?null:payload.mba_concluido==='true';payload.candidaturas_automaticas=!pilot&&auto.checked;payload.raio_km=enable.checked?Number(slider.value):null;
+ const payload={};for(const [k,v] of Object.entries(fields))payload[k]=v.value.trim();for(const [k,v] of Object.entries(groups))payload[k]=[...v];for(const k of ['clt_min','clt_max','pj_min','pj_max'])payload[k]=fields[k].disabled||payload[k]===''?null:Number(payload[k]);payload.mba_concluido=payload.mba_concluido===''?null:payload.mba_concluido==='true';payload.candidaturas_automaticas=!pilot&&auto.checked;if(buscaOk){payload.portais=catalogo.length?portaisPayload(portais,catalogo):(Array.isArray(p?.portais)?p.portais:null);payload.termos_personalizados=normalizarTermos(termos);}payload.raio_km=enable.checked?Number(slider.value):null;
  const missing=Object.values(groups).findIndex(x=>!x.size);
  if(missing>=0)return invalid(form.querySelectorAll('.tp-chips')[missing].querySelector('button'),'Selecione pelo menos uma opção neste grupo.');
  const point=geo.get();if(enable.checked&&!point){return invalid(origem,'Escolha uma das localizações sugeridas para limitar a distância.');}payload.origem_lat=point?.lat??null;payload.origem_lon=point?.lon??null;payload.origem_geo_fonte=point?'photon_osm':null;payload.origem_geo_id=point?.id??null;
@@ -179,5 +227,5 @@ async function mount(host,session,api,login,agents,pilot=false){
  finally{form.inert=false;save.disabled=false;back.disabled=false;}
  };
 }
-return {mount,clear,canLeave,home:()=>home?.()};
+return {mount,clear,canLeave,home:()=>home?.(),normalizarTermos,portaisPayload,portaisIniciais};
 })();
