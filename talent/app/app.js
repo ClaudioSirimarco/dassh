@@ -355,7 +355,7 @@
     const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
     cloudVagas=null;cloudResumo=null;cloudError='';cloudAt='';visaoCache=undefined;window.TalentOps.clear();dentro=false;
     if(anterior)sairDaNuvem(anterior);
-    telaEntrada(paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Entre com sua conta DASSH para consultar a nuvem.');scrollTo(0,0);
+    telaEntrada('',paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Sua sessão terminou. Entre de novo para continuar.');scrollTo(0,0);
   }
   async function entrarMatch(){
     const pane=$('#match-view'),dash=$('#conteudo');if(!pane||!dash)return;
@@ -471,7 +471,7 @@
     try{r=await U.desbloquear();}
     catch(e){
       loginBusy=false;veu(false);
-      if(e.name==='NotAllowedError'||e.name==='AbortError')return telaEntrada(U.nomeBiometria()+' cancelado. Toque de novo ou entre com sua conta.');
+      if(e.name==='NotAllowedError'||e.name==='AbortError')return telaEntrada('',U.nomeBiometria()+' cancelado. Toque de novo ou entre com sua conta.');
       await U.apagar();acessoSalvo=null;return telaEntrada('Não foi possível abrir o acesso salvo. Entre com sua conta.');
     }
     veu(true);
@@ -479,7 +479,7 @@
     try{s=await nuvem('POST','/auth/v1/token?grant_type=refresh_token',{refresh_token:r.refreshToken});}
     catch(e){
       loginBusy=false;veu(false);
-      if(e.status>=400&&e.status<500){await U.apagar();acessoSalvo=null;return telaEntrada('O acesso salvo expirou. Entre com sua conta para ligar de novo.');}
+      if(e.status>=400&&e.status<500){await U.apagar();acessoSalvo=null;return telaEntrada('','O acesso salvo expirou. Entre com sua conta para ligar de novo.');}
       return telaFalha(e.message);
     }
     if(s?.user?.id!==r.userId||!s.refresh_token){await U.apagar();acessoSalvo=null;loginBusy=false;veu(false);return telaEntrada('A conta não é a mesma do acesso salvo. Entre de novo.');}
@@ -491,7 +491,7 @@
   function textoAparelho(st){
     const nome=window.TalentUnlock.nomeBiometria();
     if(!st)return 'Este aparelho não guarda o acesso: você entra a cada abertura.';
-    if(st.modo==='prf')return nome+' ligado. A chave que abre o acesso sai do próprio '+nome+' e não fica guardada.';
+    if(st.modo==='prf')return nome+(nome==='biometria'?' ligada. A chave que abre o acesso sai da própria ':' ligado. A chave que abre o acesso sai do próprio ')+nome+' e não fica guardada.';
     if(st.modo==='trava')return nome+' ligado como trava local. Este navegador não oferece a chave protegida, então a chave fica no aparelho, sem poder ser copiada.';
     return 'Conectado neste aparelho, sem '+nome+'. O acesso fica cifrado só aqui.';
   }
@@ -508,7 +508,7 @@
       acessoSalvo=await U.estado().catch(()=>null);
       toast(modo==='prf'?nome+' ativado: o acesso abre só com a sua biometria.':nome+' ativado como trava local neste navegador.');
       return true;
-    }catch(e){toast(e.name==='NotAllowedError'?'Ativação cancelada.':'Não foi possível ativar o '+nome+'.');return false;}
+    }catch(e){toast(e.name==='NotAllowedError'?'Ativação cancelada.':'Não foi possível ativar '+(nome==='biometria'?'a ':'o ')+nome+'.');return false;}
     finally{pintarAparelho();}
   }
   function dialogoCurto(html){
@@ -522,6 +522,7 @@
     d.querySelector('[data-n]').onclick=()=>d.close();
     d.querySelector('[data-s]').onclick=async()=>{d.close();await ativarBiometria();};
   }
+  window.TalentAparelho=Object.freeze({ajustes:()=>abrirAjustesAparelho()});
   function abrirAjustesAparelho(){
     const U=window.TalentUnlock,nome=esc(U.nomeBiometria());
     const d=dialogoCurto('<h2>Acesso neste aparelho</h2><p class="small" id="aj-status"></p>'+
@@ -554,7 +555,7 @@
   // ---------- entrada: arte cheia em cima, formulário embaixo ----------
   const ETAPAS = ['Radar', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
   const ICONE_BIO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>';
-  function telaEntrada(msg = '') {
+  function telaEntrada(msg = '', aviso = '') {   // msg = erro (vermelho); aviso = informação neutra
     loginBusy=false;dentro=false;
     document.body.classList.remove('fundador', 'dentro','tm-mode','mobile-product','portal-product');
     const U=window.TalentUnlock,nomeBio=U.nomeBiometria();
@@ -591,7 +592,8 @@
           <button type="button" class="btn fantasma" id="abre-email" ${met === 'email' ? 'hidden' : ''}>Entrar com e-mail e senha</button>
           <label class="linha-ck"><input type="checkbox" id="manter" checked> Manter conectado neste aparelho</label>
           ${temBiometria ? `<label class="linha-ck"><input type="checkbox" id="bio" ${comBio || !salvo ? 'checked' : ''}> Desbloquear com ${esc(nomeBio)}</label>
-          <p class="nota-bio faint small">O acesso fica cifrado só neste aparelho. Onde o navegador não oferece a proteção completa, o ${esc(nomeBio)} funciona como trava local.</p>` : ''}
+          <p class="nota-bio faint small">O acesso fica cifrado só neste aparelho. Onde o navegador não oferece a proteção completa, ${nomeBio==='biometria'?'a':'o'} ${esc(nomeBio)} funciona como trava local.</p>` : ''}
+          ${aviso ? `<p class="aviso-login" role="status">${esc(aviso)}</p>` : ''}
           <div class="erro" id="erro" role="alert">${esc(msg)}</div>
         </div>
         <div class="rodape">Ao entrar você concorda com os <a href="../../termos/">Termos</a> e a <a href="../../privacidade/">Privacidade</a>. <a href="../">Conheça o Talent</a></div>

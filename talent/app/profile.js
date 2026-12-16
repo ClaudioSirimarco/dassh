@@ -146,6 +146,7 @@ async function mount(host,session,api,login,agents,pilot=false){
  }
  service('vault','Cofre de acessos','Protegido por código',box=>window.TalentAccount.mount(box,session,api,pilot));
  service('plan','Minha assinatura','Plano e situação da conta',box=>window.TalentAccount.billing(box,session,api,pilot));
+ if(!pilot&&window.TalentAparelho)row(access,'device','Acesso neste aparelho','Manter conectado e '+(window.TalentUnlock?.nomeBiometria()||'biometria'),()=>window.TalentAparelho.ajustes());
  if(!pilot){
   const mobile=document.body.classList.contains('mobile-product');
   row(access,'activity',mobile?'Minhas candidaturas':'Minha atividade',mobile?'Ver vagas e envios':'Acompanhar o trabalho dos agentes',agents);
