@@ -1,13 +1,11 @@
 /* DASSH Talent — app web do assinante (celular primeiro).
-   Lê o retrato cifrado publicado pelo agente local (repositório dassh-talent-dados) e abre só neste aparelho.
-   A senha deriva a chave (PBKDF2-SHA256) e o AES-256-GCM decifra no navegador.
+   Entra só pela conta DASSH (Supabase Auth). Tudo que aparece vem do banco: números e lista de talent_vagas,
+   atividade de talent_cloud_eventos, esteira de talent_engine_saude. Não existe mais arquivo cifrado nem chave do painel.
    Segurança (mesmas regras da auditoria do DASSH Code):
-   - a senha NUNCA é guardada; "manter conectado" guarda só a chave derivada como CryptoKey NÃO extraível no IndexedDB;
+   - "manter conectado" guarda só o refresh token, cifrado (AES-GCM) no IndexedDB; com Face ID a chave sai do WebAuthn PRF (unlock.js);
    - tudo que vem dos dados entra na tela por esc() (sem HTML cru), links só http(s), CSP fechada no index.html. */
 (() => {
   'use strict';
-  const DADOS = 'https://claudiosirimarco.github.io/dassh-talent-dados/painel.enc.json';
-  const STATUS = 'https://claudiosirimarco.github.io/dassh-talent-dados/status.json';
   const MODO_LS = 'dassh-talent:modo';
   const ULTIMO_LS = 'dassh-talent:ultimo';
   const DICA_LS = 'dassh-talent:dica-instalar';
@@ -51,11 +49,12 @@
     const meta=[r.portal,enviada?(r.data_inscricao?'Inscrição em '+horaBrasilia(r.data_inscricao):'Data da inscrição não informada'):descartada?'Descartada sem inscrição':'Ainda sem inscrição'];
     const ids=[r.id_vaga?'Vaga '+r.id_vaga:'',r.id_candidatura?'Inscrição '+r.id_candidatura:''];
     const url=linkSeguro(r.link);
-    return '<article class="mobile-job"><div class="mobile-job-top"><b>'+esc(r.empresa||'Empresa não informada')+
+    return '<article class="mobile-job" data-ficha="'+esc(r.chave)+'"><div class="mobile-job-top"><b>'+esc(r.empresa||'Empresa não informada')+
       '</b><span class="tag '+tagClasse(r)+'">'+esc(r.rotulo)+'</span></div>'+
       '<h3>'+esc(r.vaga||'Vaga não informada')+'</h3><p class="faint small">'+esc(meta.filter(Boolean).join(' · '))+'</p>'+
       (ids.some(Boolean)?'<details class="small faint"><summary>Identificadores</summary>'+esc(ids.filter(Boolean).join(' · '))+'</details>':'')+
-      (url?'<a class="btn peq" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(enviada?'Ver processo':'Ver vaga')+'</a>':'')+'</article>';
+      '<div class="mobile-job-acoes"><button type="button" class="btn peq ink" data-ficha="'+esc(r.chave)+'">Ver ficha</button>'+
+      (url?'<a class="btn peq" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(enviada?'Ver processo':'Ver vaga')+'</a>':'')+'</div></article>';
   }
   function pintarCandidaturasApp(){
     const host=$('#app-cands-list'),pager=$('#app-cands-pager'),total=$('#app-cands-count');
@@ -84,7 +83,7 @@
       button.onclick=()=>{mobilePage+=i?1:-1;pintarCandidaturasApp();$('#conteudo').scrollTop=0;};
     });
   }
-  let env = null, dados = null, publicado = null, chave = null, filtro = 'todas', busca = '', limite = 40;
+  let dentro = false, filtro = 'todas', busca = '', limite = 40;
 
   // ---------- batida do coração: todas as animações contínuas na mesma fase ----------
   function sincronizar() {
@@ -101,42 +100,6 @@
     } else if (v) { v.classList.add('sai'); setTimeout(() => {if(v.classList.contains('sai'))v.remove();}, 340); }
   }
 
-  // ---------- cofre do aparelho: CryptoKey não extraível no IndexedDB ----------
-  function idb() {
-    return new Promise((ok, erro) => {
-      const r = indexedDB.open('dassh-talent', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('chaves');
-      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
-    });
-  }
-  async function cofre(op, valor) {
-    try {
-      const db = await idb();
-      return await new Promise((ok, erro) => {
-        const st = db.transaction('chaves', op === 'ler' ? 'readonly' : 'readwrite').objectStore('chaves');
-        const r = op === 'ler' ? st.get('k') : op === 'gravar' ? st.put(valor, 'k') : st.delete('k');
-        r.onsuccess = () => ok(r.result || null); r.onerror = () => erro(r.error);
-      });
-    } catch (_) { return null; }   // navegação privada sem IndexedDB: só não lembra
-  }
-
-  // ---------- cripto ----------
-  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  async function derivar(senha, e) {
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(e.sal), iterations: e.iter }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-  }
-  async function abrir(e, k) {
-    const bruto = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(e.iv), additionalData: new TextEncoder().encode(e.aad) }, k, b64(e.dados));
-    const txt = await new Response(new Blob([bruto]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    return JSON.parse(txt);
-  }
-  async function baixar() {
-    const r = await fetch(DADOS + '?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error('O arquivo de dados não respondeu (' + r.status + ').');
-    return r.json();
-  }
-
   // ---------- tempo ----------
   function haQuanto(iso) {
     if (!iso) return '';
@@ -148,11 +111,10 @@
   const dataCurta = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 
   // ---------- conta DASSH (a mesma do DASSH Code): Google, GitHub ou e-mail e senha ----------
-  // O login devolve a chave do painel guardada na tabela talent_acesso (RLS: cada conta só lê a própria linha).
-  // Sessão da conta compartilhada pelas abas apenas em memória; sem persistir tokens. A chave não extraível continua no cofre.
+  // A sessão vive em memória. Só com "manter conectado" o refresh token vai, cifrado, para o IndexedDB (unlock.js).
   const NUVEM = 'https://hxrdhetvrejiyrfdcfjo.supabase.co', NUVEM_CHAVE = 'sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR';
   const K_PKCE = 'dassh-talent:pkce', METODO_LS = 'dassh-talent:metodo';
-  const NOME_METODO = { google: 'Google', github: 'GitHub', email: 'e-mail', chave: 'chave de acesso' };
+  const NOME_METODO = { google: 'Google', github: 'GitHub', email: 'e-mail' };
   const LOGO = {
     google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.6 9 4.6 12 4.6z"/></svg>',
     github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>',
@@ -178,7 +140,7 @@
     if(loginBusy)return;loginBusy=true;
     const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
     const c = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
-    sessionStorage.setItem(K_PKCE, JSON.stringify({ v, prov, lembrar: $('#lembrar')?.checked !== false }));
+    sessionStorage.setItem(K_PKCE, JSON.stringify({ v, prov, manter: $('#manter')?.checked !== false, biometria: !!$('#bio')?.checked && !$('#bio').disabled }));
     veu(true);
     location.href = NUVEM + '/auth/v1/authorize?' + new URLSearchParams({ provider: prov, redirect_to: location.origin + location.pathname, code_challenge: c, code_challenge_method: 's256' });
   }
@@ -188,23 +150,36 @@
     history.replaceState(null, '', location.pathname);
     let pk = null; try { pk = JSON.parse(sessionStorage.getItem(K_PKCE) || 'null'); } catch (_) {} sessionStorage.removeItem(K_PKCE);
     if (err || !pk) return { erro: err ? 'Login não concluído: ' + err : 'Login não concluído. Tente de novo.' };
-    try { return { sessao: await nuvem('POST', '/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: pk.v }), metodo: pk.prov, lembrar: pk.lembrar }; }
+    try { return { sessao: await nuvem('POST', '/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: pk.v }), metodo: pk.prov, manter: pk.manter !== false, biometria: !!pk.biometria }; }
     catch (e) { return { erro: e.message }; }
   }
   // Fonte única: a lista é talent_vagas (uma linha por vaga) e os números são talent_vagas_resumo.
   // Nenhuma tela conta outra tabela. Se a lista e o resumo não baterem (leitura no meio de uma gravação), lê de novo.
   let cloudVagas = null, cloudResumo = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
+  // talent_vagas.ficha (contrato 2.3); se a coluna não existir no banco, segue sem ela.
+  let fichaNoBanco=true, cloudEventos=null, cloudSaude=null;
   async function lerTodasVagas(s){
+    const cols='chave,plataforma,empresa,vaga,id_vaga,id_candidatura,status,classe,data_inscricao,link,origens,atualizada_em';
     const vs=[],size=1000;
     for(;;){
-      const part=await nuvem('GET','/rest/v1/talent_vagas?select=chave,plataforma,empresa,vaga,id_vaga,id_candidatura,status,classe,data_inscricao,link,origens,atualizada_em&order=chave.asc&limit='+size+'&offset='+vs.length,undefined,s.access_token);
+      let part;
+      try{part=await nuvem('GET','/rest/v1/talent_vagas?select='+cols+(fichaNoBanco?',ficha':'')+'&order=chave.asc&limit='+size+'&offset='+vs.length,undefined,s.access_token);}
+      catch(e){if(fichaNoBanco&&e.status===400){fichaNoBanco=false;return lerTodasVagas(s);}throw e;}
       if(!Array.isArray(part))throw Error('Resposta inválida');
       vs.push(...part);if(part.length<size)return vs;
     }
   }
+  async function lerExtras(s){
+    const [e,h]=await Promise.allSettled([
+      nuvem('GET','/rest/v1/talent_cloud_eventos?select=source_key,tipo,dados,created_at&order=created_at.desc&limit=40',undefined,s.access_token),
+      nuvem('GET','/rest/v1/talent_engine_saude?select=atualizado_em,radar_ultima_carga,total_pendente,total_em_analise,total_concluida,total_esgotada,ultima_atribuicao,ultimo_envio&limit=1',undefined,s.access_token)]);
+    if(contaSessao!==s)return;
+    cloudEventos=e.status==='fulfilled'&&Array.isArray(e.value)?e.value:null;
+    cloudSaude=h.status==='fulfilled'&&Array.isArray(h.value)?(h.value[0]||null):null;
+  }
   async function lerVagas(s,carregarOperacao=true) {
     if(contaSessao!==s)return false;
-    if(cloudOwner!==s){cloudVagas=null;cloudResumo=null;cloudAt='';cloudError='';cloudOwner=s;visaoCache=undefined;}
+    if(cloudOwner!==s){cloudVagas=null;cloudResumo=null;cloudEventos=null;cloudSaude=null;cloudAt='';cloudError='';cloudOwner=s;visaoCache=undefined;}
     let ok=false;
     try {
       let vs=null,resumo=null;
@@ -218,7 +193,7 @@
       if(JSON.stringify(vs)!==JSON.stringify(cloudVagas))opsNeedsPaint=true;
       cloudVagas=vs;cloudResumo=resumo;visaoCache=undefined;cloudAt=new Date().toISOString();cloudError='';ok=true;
     }catch(_){if(contaSessao!==s)return false;cloudError='Não foi possível atualizar agora. Mostrando a última consulta.';}
-    if(carregarOperacao&&contaSessao===s){try{await window.TalentOps.load(s,nuvem);opsNeedsPaint=true;}catch(_){if(contaSessao===s){window.TalentOps.clear();opsNeedsPaint=true;}}}
+    if(carregarOperacao&&contaSessao===s){const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);if(contaSessao===s){if(o.status==='rejected')window.TalentOps.clear();opsNeedsPaint=true;}}
     return ok&&contaSessao===s;
   }
   function resumoDaFonte(r){
@@ -250,12 +225,11 @@
     return latest.map(r=>{
       const company=r.empresa||'Empresa não informada',date=diaBrasilia(r.data_inscricao);
       const when=!date?'Data não informada':date===today?('Hoje às '+formatTime(r.data_inscricao)):date.split('-').reverse().join('/');
-      const url=linkSeguro(r.link);
       const badge=r.status==='enviada_e_encerrada'?'Encerrada':'Enviada';
       const body='<span class="company-mark" aria-hidden="true">'+esc(Array.from(company.trim())[0]?.toUpperCase()||'•')+'</span>'+
         '<span class="job-copy"><b>'+esc(company)+'</b><span>'+esc(r.vaga||'Vaga não informada')+'</span>'+
         '<small><span class="'+(badge==='Encerrada'?'closed':'sent')+'">'+badge+'</span> · '+esc(when)+'</small></span>';
-      return url?'<a class="recent-job" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+body+chevron+'</a>':'<div class="recent-job">'+body+'</div>';
+      return '<button type="button" class="recent-job" data-ficha="'+esc(r.chave)+'" aria-label="Ver ficha: '+esc(company)+'">'+body+chevron+'</button>';
     }).join('');
   }
   function homeApp(n){
@@ -277,6 +251,7 @@
       <section class="recent"><div class="recent-title"><h2>Últimas inscrições</h2><button id="ver-envios" type="button">Ver todos ${chevron}</button></div>
         <div id="lista-viva">${listaApp()}</div>
       </section>
+      <button type="button" class="aparelho-row" id="aparelho-app"><span id="aparelho-app-t">Acesso neste aparelho</span>${chevron}</button>
     </div>`;
   }
   function resumoVivo(){
@@ -293,7 +268,7 @@
   function listaViva(){
     if(modoApp())return listaApp();
     if(!cloudVagas)return '<p class="faint">Inscrições ainda não consultadas.</p>';
-    return '<div class="proc">'+(ultimasInscricoes(8).map(r=>{const url=linkSeguro(r.link);return '<div class="pr"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag '+tagClasse(r)+'">'+esc(r.rotulo)+'</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Ver processo</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhuma inscrição ainda.</p>')+'</div>';
+    return '<div class="proc">'+(ultimasInscricoes(8).map(r=>{const url=linkSeguro(r.link);return '<div class="pr" data-ficha="'+esc(r.chave)+'" tabindex="0" role="button"><div><b>'+esc(r.empresa)+'</b><div class="faint">'+esc(r.vaga)+'</div><div class="faint">Inscrição: '+esc(horaBrasilia(r.data_inscricao))+' · '+esc(r.id_candidatura||'ID não informado')+'</div></div><div><span class="tag '+tagClasse(r)+'">'+esc(r.rotulo)+'</span>'+(url?'<div><a class="linkbtn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Ver processo</a></div>':'')+'</div></div>';}).join('')||'<p class="faint">Nenhuma inscrição ainda.</p>')+'</div>';
   }
   function pintarNuvem(){
     const live=$('#resumo-vivo'),list=$('#lista-viva');
@@ -309,6 +284,7 @@
     if($('#lista')&&!$('#lista').contains(document.activeElement))pintarLista();
     if(modoApp()&&!$('#app-cands-list details[open]')&&!$('#app-cands-list')?.contains(document.activeElement))pintarCandidaturasApp();
     if($('#barras'))pintarFund();
+    if($('#ativ')){pintarAtiv();pintarProc();pintarAcoes();}
     atualizarContador();
     selo();
   }
@@ -319,11 +295,13 @@
   function finalizarSessaoConta(s) {
     const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
     if(!s.access_token||!s.user?.id||expira<=Date.now())throw Error('Sessão inválida. Entre novamente.');
-    contaSessao={access_token:s.access_token,refresh_token:s.refresh_token||null,expira,user_id:s.user.id};
+    const meta=s.user.user_metadata||{};
+    contaSessao={access_token:s.access_token,refresh_token:s.refresh_token||null,expira,user_id:s.user.id,email:s.user.email||'',nome:String(meta.full_name||meta.name||'')};
     const ativa=contaSessao;ativa.verificarTotp=(factor,code)=>verificarTotp(ativa,factor,code);
     matchVisivel=false;perfilVisivel=false;document.body.classList.remove('tm-mode');
   }
-  // Refresh token somente em memória, nunca em localStorage, IndexedDB ou URL.
+  // Refresh token em memória; com "manter conectado", cada token novo é cifrado de novo no aparelho (nunca em localStorage ou URL).
+  function girouToken(s){if(s===contaSessao&&s.refresh_token)window.TalentUnlock.regravar(s.user_id,s.refresh_token).catch(()=>{});}
   async function renovarSessao(){
     const s=contaSessao;if(!s)return false;
     if(mfaOperacao?.sessao===s)return sessaoValida(s);
@@ -336,7 +314,7 @@
         if(contaSessao!==s||novo?.user?.id!==s.user_id||!novo.access_token||!novo.refresh_token)return false;
         const expira=Number(novo.expires_at)>0?Number(novo.expires_at)*1000:Date.now()+Math.max(0,Number(novo.expires_in)||0)*1000;
         if(expira<=Date.now())return false;
-        s.access_token=novo.access_token;s.refresh_token=novo.refresh_token;s.expira=expira;return true;
+        s.access_token=novo.access_token;s.refresh_token=novo.refresh_token;s.expira=expira;girouToken(s);return true;
       }catch(e){return contaSessao===s&&sessaoValida(s);}
     })();
     renovacao={sessao:s,promise};
@@ -360,7 +338,7 @@
       if(u?.id!==s.user_id)throw Error('Identidade não confirmada.');
       const expira=Number(novo.expires_at)>0?Number(novo.expires_at)*1000:Date.now()+Math.max(0,Number(novo.expires_in)||0)*1000;
       if(expira<=Date.now())throw Error('Sessão inválida.');
-      s.access_token=novo.access_token;s.refresh_token=novo.refresh_token;s.expira=expira;
+      s.access_token=novo.access_token;s.refresh_token=novo.refresh_token;s.expira=expira;girouToken(s);
       if(await nuvem('POST','/rest/v1/rpc/talent_vault_mfa_verificada',{},s.access_token)!==true)throw Error('Segundo fator não confirmado.');
       return contaSessao===s;
     }finally{if(mfaOperacao===marker)mfaOperacao=null;}
@@ -375,7 +353,7 @@
   function pedirConta(paraMatch=false) {
     sessionStorage.setItem(MATCH_INTENT,paraMatch?'#match':perfilVisivel?'#perfil':(['#fazer','#operacao','#cands'].includes(location.hash)?location.hash:'#inicio'));history.replaceState(null,'',location.pathname+location.search);
     const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
-    cloudVagas=null;cloudResumo=null;cloudError='';cloudAt='';visaoCache=undefined;window.TalentOps.clear();dados=null;chave=null;
+    cloudVagas=null;cloudResumo=null;cloudError='';cloudAt='';visaoCache=undefined;window.TalentOps.clear();dentro=false;
     if(anterior)sairDaNuvem(anterior);
     telaEntrada(paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Entre com sua conta DASSH para consultar a nuvem.');scrollTo(0,0);
   }
@@ -410,7 +388,7 @@
   }
   function sairPerfil(){perfilVisivel=false;$('#perfil-view').hidden=true;$('#conteudo').hidden=false;window.TalentProfile.clear();}
   function navegarHash(){
-    if(!dados||!$('#match-view'))return;
+    if(!dentro||!$('#match-view'))return;
     if(perfilVisivel){
       if(location.hash==='#perfil')return;
       if(!window.TalentProfile.canLeave()){history.replaceState(null,'',location.pathname+location.search+'#perfil');return;}
@@ -424,55 +402,16 @@
   window.addEventListener('popstate',navegarHash);
   function habilitarPuxarAtualizar(){
     const main=$('#conteudo');
-    if(!modoApp()||!main)return;
-    const indicador=document.createElement('div');
-    indicador.className='puxar-atualizar';
-    indicador.hidden=true;
-    indicador.setAttribute('aria-hidden','true');
-    main.insertAdjacentElement('beforebegin',indicador);
-    const LIMIAR=72;
-    let toque=null,atualizando=false;
-    const pode=()=>modoApp()&&!matchVisivel&&!perfilVisivel&&!document.querySelector('dialog[open]')&&main.scrollTop<=1;
-    const mostrar=texto=>{
-      indicador.style.top=(main.getBoundingClientRect().top+8)+'px';
-      indicador.textContent=texto;
-      indicador.hidden=false;
-    };
-    const limpar=()=>{toque=null;if(!atualizando)indicador.hidden=true;};
-    main.addEventListener('touchstart',ev=>{
-      limpar();
-      if(atualizando||!pode()||ev.touches.length!==1||ev.target.closest('input,textarea,select,[contenteditable]'))return;
-      for(let el=ev.target;el&&el!==main;el=el.parentElement){
-        if(el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(getComputedStyle(el).overflowY))return;
-      }
-      const t=ev.touches[0];
-      toque={id:t.identifier,x:t.clientX,y:t.clientY,dist:0,ativo:false};
-    },{passive:true});
-    main.addEventListener('touchmove',ev=>{
-      if(!toque)return;
-      if(ev.touches.length!==1||!pode()){limpar();return;}
-      const t=ev.touches[0],dist=t.clientY-toque.y,dx=Math.abs(t.clientX-toque.x);
-      if(t.identifier!==toque.id||(!toque.ativo&&(dist< -8||dx>Math.max(12,dist)))){limpar();return;}
-      if(!toque.ativo&&dist<10)return;
-      if(ev.cancelable)ev.preventDefault();
-      toque.ativo=true;toque.dist=dist;
-      mostrar(dist>=LIMIAR?'Solte para atualizar':'Puxe para atualizar');
-    },{passive:false});
-    main.addEventListener('touchend',async ev=>{
-      const aplicar=toque?.ativo&&toque.dist>=LIMIAR&&pode()&&
-        Array.from(ev.changedTouches).some(t=>t.identifier===toque.id);
-      limpar();
-      if(!aplicar)return;
-      if(cloudLoading){toast('Atualização em andamento');return;}
-      atualizando=true;mostrar('Atualizando…');
-      try{await atualizarNuvem(false);}
-      finally{atualizando=false;limpar();}
-    },{passive:true});
-    main.addEventListener('touchcancel',limpar,{passive:true});
+    if(!modoApp()||!main||!window.TalentElastico)return;
+    window.TalentElastico.ligar(main,{
+      pode:()=>modoApp()&&!matchVisivel&&!perfilVisivel&&!document.querySelector('dialog[open]'),
+      ocupado:()=>cloudLoading,
+      atualizar:()=>atualizarNuvem(false),
+      sincronizar});
   }
   async function atualizarNuvem(automatico=false){
     if(cloudLoading)return;
-    if(automatico===true&&(!contaSessao||!dados||document.hidden||matchVisivel||perfilVisivel))return;
+    if(automatico===true&&(!contaSessao||!dentro||document.hidden||matchVisivel||perfilVisivel))return;
     const s=contaSessao;cloudLoading=true;
     try{
       if(!await renovarSessao()||contaSessao!==s){
@@ -481,61 +420,132 @@
         return;
       }
       const ok=await lerVagas(s,automatico!==true);
-      if(contaSessao===s&&dados){if(automatico!==true)document.activeElement?.blur();pintarNuvem();if(automatico!==true)toast(ok?'Candidaturas atualizadas':'Não foi possível atualizar as candidaturas');}
+      if(contaSessao===s&&dentro){if(automatico!==true)document.activeElement?.blur();pintarNuvem();if(automatico!==true)toast(ok?'Candidaturas atualizadas':'Não foi possível atualizar as candidaturas');}
     }finally{cloudLoading=false;}
   }
   async function sairDaNuvem(s) { try { await nuvem('POST', '/auth/v1/logout?scope=local', {}, s.access_token); } catch (_) {} }
   // com a sessão da conta: busca a chave do painel; sem linha (ou chave antiga) pede a chave uma única vez para vincular
-  async function entrarComConta(s, metodo, lembrar) {
-    if(!$('#veu'))veu(true);
-    let linhas;
-    try { linhas = await nuvem('GET', '/rest/v1/talent_acesso?select=chave', undefined, s.access_token); }
-    catch (e) { veu(false); return telaEntrada(e.message); }
-    const ch = linhas && linhas[0] && linhas[0].chave;
-    if (!ch) {
-      try {
-        const piloto=await nuvem('GET','/rest/v1/talent_piloto_acesso?select=ativo&ativo=eq.true&limit=1',undefined,s.access_token);
-        if(piloto?.[0]?.ativo===true){
-          await cofre('apagar');env=null;dados=null;chave=null;cloudVagas=null;cloudResumo=null;visaoCache=undefined;cloudError='';cloudAt='';window.TalentOps.clear();
-          finalizarSessaoConta(s);localStorage.setItem(METODO_LS,metodo);loginBusy=false;veu(false);
-          return window.TalentPilot.start(raiz,contaSessao,nuvem,async()=>{const anterior=contaSessao;contaSessao=null;await sairDaNuvem(anterior);telaEntrada();});
-        }
-      }catch(e){await sairDaNuvem(s);veu(false);return telaEntrada('Não foi possível verificar o acesso à conta.');}
-      await sairDaNuvem(s);veu(false);return telaEntrada('O acesso antecipado do Talent é por convite. Esta conta ainda não foi habilitada.');
-    }
-    if (ch) {
-      try { finalizarSessaoConta(s);await lerVagas(contaSessao); await entrarComSenha(ch, lembrar); localStorage.setItem(METODO_LS, metodo);retomarDestino(); return; }
-      catch (e) { contaSessao=null;if (e.name !== 'OperationError') { await sairDaNuvem(s);veu(false); return telaEntrada(e.message); } }
-    }
-    veu(false); telaVincular(s, metodo, lembrar, !!ch);
+  // Quem é assinante: tem a linha de acesso (só o user_id é lido) ou já tem vagas. Piloto: convite ativo.
+  async function verificarAcesso(s){
+    const t=s.access_token;
+    const [a,r,p]=await Promise.allSettled([
+      nuvem('GET','/rest/v1/talent_acesso?select=user_id&limit=1',undefined,t),
+      nuvem('GET','/rest/v1/talent_vagas_resumo?select=total',undefined,t),
+      nuvem('GET','/rest/v1/talent_piloto_acesso?select=ativo&ativo=eq.true&limit=1',undefined,t)]);
+    if(a.status==='fulfilled'&&Array.isArray(a.value)&&a.value.length)return 'assinante';
+    if(r.status==='fulfilled'&&Number(r.value?.[0]?.total)>0)return 'assinante';
+    if(p.status==='fulfilled'&&p.value?.[0]?.ativo===true)return 'piloto';
+    if([a,r,p].every(x=>x.status==='rejected'))throw Error('Sem resposta do servidor.');
+    return 'nenhum';
   }
-  function telaVincular(s, metodo, lembrar, trocou) {
-    const email = (s.user && s.user.email) || '';
-    raiz.innerHTML = `<main class="entrada so-form"><div class="lado"><form class="form" id="fv">
-      <span class="marca"><img src="../marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></span>
-      <h1>${trocou ? 'A chave mudou' : 'Ligar o painel à sua conta'}</h1>
-      <div class="faint">Conta DASSH: <b>${esc(email)}</b>. ${trocou ? 'Informe a chave de acesso nova.' : 'Informe a chave de acesso uma única vez; depois é só entrar com ' + esc(NOME_METODO[metodo] || 'a conta') + '.'}</div>
-      <label class="rot" for="chv">Chave de acesso</label>
-      <div class="campo-senha"><input class="campo" id="chv" type="password" autocomplete="off" required><button type="button" class="ver" data-ver="chv" aria-pressed="false">ver</button></div>
-      <div class="erro" id="erro" role="alert"></div>
-      <button class="btn ink grande" type="submit">Ligar e entrar</button>
-      <button class="linkbtn" type="button" id="cancelar">Usar outra conta</button></form></div></main>`;
-    loginBusy=false;ligarVer();
-    $('#cancelar').onclick = () => { sairDaNuvem(s); telaEntrada(); };
-    $('#fv').addEventListener('submit', async ev => {
-      ev.preventDefault();if(loginBusy)return; const chv = $('#chv').value.trim(); if (!chv) return;loginBusy=true;
-      veu(true);
-      try {
-        env = env || await baixar();
-        await abrir(env, await derivar(chv, env));   // confere antes de gravar
-        await nuvem('POST', '/rest/v1/talent_acesso', { user_id: s.user.id, chave: chv, atualizado: new Date().toISOString() }, s.access_token,
-          { Prefer: 'resolution=merge-duplicates,return=minimal' });
-        finalizarSessaoConta(s);await lerVagas(contaSessao); await entrarComSenha(chv, lembrar); localStorage.setItem(METODO_LS, metodo);retomarDestino(); toast('Painel ligado à sua conta DASSH');
-      } catch (e) {
-        veu(false);
-        loginBusy=false;$('#erro').textContent = e.name === 'OperationError' ? 'Chave incorreta.' : e.status === 403 || e.status === 401 ? 'Esta conta ainda não tem um DASSH Talent ativo.' : e.message;
-      }
-    });
+  // op: { manter, biometria, restaurado (veio do acesso salvo) }
+  async function entrarComConta(s, metodo, op = {}) {
+    if(!$('#veu'))veu(true);
+    const U=window.TalentUnlock;
+    let acesso;
+    try { acesso = await verificarAcesso(s); }
+    catch (_) { loginBusy=false;veu(false); return telaEntrada('Não foi possível verificar o acesso à conta. Tente de novo.'); }
+    if(acesso==='piloto'){
+      await U.apagar();acessoSalvo=null;dentro=false;cloudVagas=null;cloudResumo=null;visaoCache=undefined;cloudError='';cloudAt='';window.TalentOps.clear();
+      finalizarSessaoConta(s);try{if(metodo)localStorage.setItem(METODO_LS,metodo);}catch(_){}loginBusy=false;veu(false);
+      return window.TalentPilot.start(raiz,contaSessao,nuvem,async()=>{const anterior=contaSessao;contaSessao=null;await sairDaNuvem(anterior);telaEntrada();});
+    }
+    if(acesso!=='assinante'){
+      await sairDaNuvem(s);if(op.restaurado){await U.apagar();acessoSalvo=null;}
+      loginBusy=false;veu(false);return telaEntrada('O acesso antecipado do Talent é por convite. Esta conta ainda não foi habilitada.');
+    }
+    finalizarSessaoConta(s);
+    try{if(metodo)localStorage.setItem(METODO_LS,metodo);}catch(_){}
+    if(!op.restaurado){
+      try{if(op.manter)await U.guardar({userId:contaSessao.user_id,refreshToken:contaSessao.refresh_token,email:contaSessao.email,metodo});else await U.apagar();}catch(_){}
+      acessoSalvo=await U.estado().catch(()=>null);
+    }
+    await lerVagas(contaSessao);
+    entrou(); retomarDestino();
+    if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
+  }
+  // Acesso salvo: pede a biometria (se houver), troca o refresh token por uma sessão nova e guarda o token novo.
+  async function entrarComDesbloqueio(){
+    if(loginBusy)return;loginBusy=true;
+    const U=window.TalentUnlock;let r;
+    try{r=await U.desbloquear();}
+    catch(e){
+      loginBusy=false;veu(false);
+      if(e.name==='NotAllowedError'||e.name==='AbortError')return telaEntrada(U.nomeBiometria()+' cancelado. Toque de novo ou entre com sua conta.');
+      await U.apagar();acessoSalvo=null;return telaEntrada('Não foi possível abrir o acesso salvo. Entre com sua conta.');
+    }
+    veu(true);
+    let s;
+    try{s=await nuvem('POST','/auth/v1/token?grant_type=refresh_token',{refresh_token:r.refreshToken});}
+    catch(e){
+      loginBusy=false;veu(false);
+      if(e.status>=400&&e.status<500){await U.apagar();acessoSalvo=null;return telaEntrada('O acesso salvo expirou. Entre com sua conta para ligar de novo.');}
+      return telaFalha(e.message);
+    }
+    if(s?.user?.id!==r.userId||!s.refresh_token){await U.apagar();acessoSalvo=null;loginBusy=false;veu(false);return telaEntrada('A conta não é a mesma do acesso salvo. Entre de novo.');}
+    try{await U.regravar(r.userId,s.refresh_token);}catch(_){}
+    return entrarComConta(s,r.metodo||'',{restaurado:true});
+  }
+  let acessoSalvo=null,temBiometria=false;
+  async function lerAparelho(){const U=window.TalentUnlock;[acessoSalvo,temBiometria]=await Promise.all([U.estado().catch(()=>null),U.suporte()]);}
+  function textoAparelho(st){
+    const nome=window.TalentUnlock.nomeBiometria();
+    if(!st)return 'Este aparelho não guarda o acesso: você entra a cada abertura.';
+    if(st.modo==='prf')return nome+' ligado. A chave que abre o acesso sai do próprio '+nome+' e não fica guardada.';
+    if(st.modo==='trava')return nome+' ligado como trava local. Este navegador não oferece a chave protegida, então a chave fica no aparelho, sem poder ser copiada.';
+    return 'Conectado neste aparelho, sem '+nome+'. O acesso fica cifrado só aqui.';
+  }
+  function pintarAparelho(){
+    const t=$('#aparelho-status');if(t)t.textContent=textoAparelho(acessoSalvo);
+    const a=$('#aparelho-app-t');if(a){const m=acessoSalvo?.modo;a.textContent=m==='prf'||m==='trava'?window.TalentUnlock.nomeBiometria()+' ligado neste aparelho':m?'Conectado neste aparelho':'Acesso neste aparelho';}
+  }
+  async function ativarBiometria(){
+    const U=window.TalentUnlock,s=contaSessao,nome=U.nomeBiometria();if(!s)return false;
+    try{
+      let metodo='';try{metodo=localStorage.getItem(METODO_LS)||'';}catch(_){}
+      if(acessoSalvo?.modo==='prf'||acessoSalvo?.modo==='trava')await U.apagar();
+      const modo=await U.ativarBiometria({userId:s.user_id,refreshToken:s.refresh_token,email:s.email,metodo});
+      acessoSalvo=await U.estado().catch(()=>null);
+      toast(modo==='prf'?nome+' ativado: o acesso abre só com a sua biometria.':nome+' ativado como trava local neste navegador.');
+      return true;
+    }catch(e){toast(e.name==='NotAllowedError'?'Ativação cancelada.':'Não foi possível ativar o '+nome+'.');return false;}
+    finally{pintarAparelho();}
+  }
+  function dialogoCurto(html){
+    const d=document.createElement('dialog');d.className='curta';d.innerHTML=html;document.body.append(d);
+    d.addEventListener('close',()=>d.remove(),{once:true});d.addEventListener('click',e=>{if(e.target===d)d.close();});
+    d.showModal();return d;
+  }
+  function oferecerBiometria(){
+    const nome=esc(window.TalentUnlock.nomeBiometria());
+    const d=dialogoCurto('<h2>Abrir o Talent com '+nome+'?</h2><p class="faint small">Na próxima vez, é só olhar para o aparelho. O acesso fica cifrado só aqui.</p><div class="linha-btn"><button type="button" class="btn ink" data-s>Ativar '+nome+'</button><button type="button" class="btn" data-n>Agora não</button></div>');
+    d.querySelector('[data-n]').onclick=()=>d.close();
+    d.querySelector('[data-s]').onclick=async()=>{d.close();await ativarBiometria();};
+  }
+  function abrirAjustesAparelho(){
+    const U=window.TalentUnlock,nome=esc(U.nomeBiometria());
+    const d=dialogoCurto('<h2>Acesso neste aparelho</h2><p class="small" id="aj-status"></p>'+
+      '<label class="linha-ck"><input type="checkbox" id="aj-manter"> Manter conectado neste aparelho</label>'+
+      (temBiometria?'<label class="linha-ck"><input type="checkbox" id="aj-bio"> Desbloquear com '+nome+'</label>':'<p class="faint small">'+nome+' indisponível neste navegador.</p>')+
+      '<p class="faint small">Sair deste aparelho apaga o acesso salvo.</p><div class="linha-btn"><button type="button" class="btn" data-f>Fechar</button></div>');
+    const manter=d.querySelector('#aj-manter'),bio=d.querySelector('#aj-bio');
+    const pintar=()=>{const m=acessoSalvo?.modo;d.querySelector('#aj-status').textContent=textoAparelho(acessoSalvo);manter.checked=!!m;if(bio){bio.checked=m==='prf'||m==='trava';bio.disabled=!m;}pintarAparelho();};
+    pintar();
+    d.querySelector('[data-f]').onclick=()=>d.close();
+    manter.onchange=async()=>{
+      const s=contaSessao;if(!s)return;
+      try{
+        if(manter.checked){let metodo='';try{metodo=localStorage.getItem(METODO_LS)||'';}catch(_){}await U.guardar({userId:s.user_id,refreshToken:s.refresh_token,email:s.email,metodo});}
+        else await U.apagar();
+      }catch(_){toast('Não foi possível mudar o acesso deste aparelho.');}
+      acessoSalvo=await U.estado().catch(()=>null);pintar();
+    };
+    if(bio)bio.onchange=async()=>{
+      const s=contaSessao;if(!s)return;
+      if(bio.checked)await ativarBiometria();
+      else{try{let metodo='';try{metodo=localStorage.getItem(METODO_LS)||'';}catch(_){}await U.apagar();await U.guardar({userId:s.user_id,refreshToken:s.refresh_token,email:s.email,metodo});}catch(_){}acessoSalvo=await U.estado().catch(()=>null);}
+      pintar();
+    };
   }
   function ligarVer() {
     raiz.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { const i = document.getElementById(b.dataset.ver), v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'ocultar' : 'ver'; b.setAttribute('aria-pressed', v); });
@@ -543,10 +553,13 @@
 
   // ---------- entrada: arte cheia em cima, formulário embaixo ----------
   const ETAPAS = ['Radar', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
+  const ICONE_BIO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>';
   function telaEntrada(msg = '') {
-    loginBusy=false;
+    loginBusy=false;dentro=false;
     document.body.classList.remove('fundador', 'dentro','tm-mode','mobile-product','portal-product');
-    const ult = localStorage.getItem(ULTIMO_LS), met = localStorage.getItem(METODO_LS);
+    const U=window.TalentUnlock,nomeBio=U.nomeBiometria();
+    let ult=null,met=null;try{ult=localStorage.getItem(ULTIMO_LS);met=localStorage.getItem(METODO_LS);}catch(_){}
+    const salvo=acessoSalvo,comBio=!!salvo&&(salvo.modo==='prf'||salvo.modo==='trava');
     const fita = [...ETAPAS, ...ETAPAS, ...ETAPAS, ...ETAPAS].map(n => `<span class="${n === 'Aprovação' ? 'voce' : ''}">${n === 'Aprovação' ? 'Aprovação · você' : n}</span>`).join('');
     const social = p => `<button type="button" class="btn social" data-prov="${p}">${LOGO[p]}Continuar com ${NOME_METODO[p]}${met === p ? '<span class="ultimo-uso">último usado</span>' : ''}</button>`;
     raiz.innerHTML = `
@@ -561,44 +574,40 @@
         <div class="form" id="f">
           <span class="marca"><img src="../marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></span>
           <h1>Entrar</h1>
-          ${ult ? `<span class="selo-ultimo">último acesso neste aparelho: ${esc(dataCurta(ult))}${met ? ' · ' + esc(NOME_METODO[met] || '') : ''}</span>` : `<div class="faint">Entre com sua conta DASSH.</div>`}
+          ${comBio ? `<button type="button" class="btn ink grande bio-entrar" id="bio-entrar">${ICONE_BIO}Entrar com ${esc(nomeBio)}</button>
+          <span class="selo-ultimo">último acesso usado: ${esc(nomeBio)}${salvo.email ? ' · ' + esc(salvo.email) : ''}</span>
+          <div class="ou"><span>ou entre com a conta</span></div>`
+          : ult ? `<span class="selo-ultimo">último acesso neste aparelho: ${esc(dataCurta(ult))}${met && NOME_METODO[met] ? ' · ' + esc(NOME_METODO[met]) : ''}</span>` : `<div class="faint">Entre com sua conta DASSH.</div>`}
           <div class="sociais">${social('google')}${social('github')}</div>
           <div class="ou"><span>ou</span></div>
           <form id="fe" class="sub-form" ${met === 'email' ? '' : 'hidden'} autocomplete="on">
             <label class="rot" for="email">E-mail</label>
-            <input class="campo" id="email" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" required>
+            <input class="campo" id="email" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" required value="${esc(salvo?.email || '')}">
             <label class="rot" for="senha">Senha</label>
             <div class="campo-senha"><input class="campo" id="senha" type="password" name="password" autocomplete="current-password" required enterkeyhint="go">
               <button type="button" class="ver" data-ver="senha" aria-pressed="false">ver</button></div>
             <button class="btn ink grande" type="submit">Entrar</button>
           </form>
-          <form id="fk" class="sub-form" hidden autocomplete="off">
-            <label class="rot" for="chave">Chave de acesso</label>
-            <div class="campo-senha"><input class="campo" id="chave" type="password" required enterkeyhint="go"><button type="button" class="ver" data-ver="chave" aria-pressed="false">ver</button></div>
-            <button class="btn ink grande" type="submit">Abrir com a chave</button>
-          </form>
           <button type="button" class="btn fantasma" id="abre-email" ${met === 'email' ? 'hidden' : ''}>Entrar com e-mail e senha</button>
-          <label class="linha-ck"><input type="checkbox" id="lembrar" checked> Lembrar chave do painel anterior neste aparelho</label>
+          <label class="linha-ck"><input type="checkbox" id="manter" checked> Manter conectado neste aparelho</label>
+          ${temBiometria ? `<label class="linha-ck"><input type="checkbox" id="bio" ${comBio || !salvo ? 'checked' : ''}> Desbloquear com ${esc(nomeBio)}</label>
+          <p class="nota-bio faint small">O acesso fica cifrado só neste aparelho. Onde o navegador não oferece a proteção completa, o ${esc(nomeBio)} funciona como trava local.</p>` : ''}
           <div class="erro" id="erro" role="alert">${esc(msg)}</div>
-          <button type="button" class="linkbtn" id="abre-chave">Tenho uma chave de acesso</button>
         </div>
         <div class="rodape">Ao entrar você concorda com os <a href="../../termos/">Termos</a> e a <a href="../../privacidade/">Privacidade</a>. <a href="../">Conheça o Talent</a></div>
       </div>
     </main>`;
     sincronizar(); ligarVer();
-    const lembrar = () => $('#lembrar').checked, erro = m => { loginBusy=false;veu(false); if($('#erro'))$('#erro').textContent = m; };
+    const erro = m => { loginBusy=false;veu(false); if($('#erro'))$('#erro').textContent = m; };
+    const opcoes = () => ({ manter: $('#manter').checked, biometria: !!$('#bio')?.checked && $('#manter').checked });
+    const bio = $('#bio'); if (bio) { const sync = () => { bio.disabled = !$('#manter').checked; }; $('#manter').onchange = sync; sync(); }
+    if ($('#bio-entrar')) $('#bio-entrar').onclick = () => entrarComDesbloqueio();
     raiz.querySelectorAll('[data-prov]').forEach(b => b.onclick = () => irProvedor(b.dataset.prov).catch(e => erro(e.message)));
-    $('#abre-email').onclick = () => { $('#fe').hidden = false; $('#fk').hidden = true; $('#abre-email').hidden = true; $('#email').focus(); };
-    $('#abre-chave').onclick = () => { $('#fk').hidden = false; $('#fe').hidden = true; $('#abre-email').hidden = false; $('#chave').focus(); };
+    $('#abre-email').onclick = () => { $('#fe').hidden = false; $('#abre-email').hidden = true; $('#email').focus(); };
     $('#fe').addEventListener('submit', async ev => {
       ev.preventDefault(); if(loginBusy)return;loginBusy=true;veu(true);
-      try { const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', lembrar()); }
+      try { const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', opcoes()); }
       catch (e) { erro(e.message); }
-    });
-    $('#fk').addEventListener('submit', async ev => {
-      ev.preventDefault(); if(loginBusy)return;const s = $('#chave').value.trim(); if (!s) return;loginBusy=true;veu(true);
-      try { await entrarComSenha(s, lembrar()); localStorage.setItem(METODO_LS, 'chave'); }
-      catch (e) { erro(e.name === 'OperationError' ? 'Chave incorreta. Confira e tente de novo.' : (e.message || 'Não deu para abrir.')); }
     });
   }
 
@@ -610,23 +619,13 @@
     $('#denovo').onclick = iniciar;
   }
 
-  async function entrarComSenha(senha, lembrar, sessaoConta=null) {
-    env = env || await baixar();
-    const k = await derivar(senha, env);
-    dados = await abrir(env, k);           // senha errada falha aqui (OperationError) e nada é guardado
-    chave = k;
-    if (lembrar) await cofre('gravar', { k, sal: env.sal, iter: env.iter }); else await cofre('apagar');
-    if(sessaoConta)finalizarSessaoConta(sessaoConta);
-    entrou();
-  }
   function entrou() {
+    dentro=true;
     mobileFilter='todas';mobilePage=0;mobileQuery='';
-    publicado = env.publicado;
-    localStorage.setItem(ULTIMO_LS, new Date().toISOString());
+    try{localStorage.setItem(ULTIMO_LS, new Date().toISOString());}catch(_){}
     montar(); veu(false);
     loginBusy=false;
   }
-
 
   // Classe vem do banco (talent_classe_status): enviada | descartada | em_aberto.
   function classeVaga(c) {
@@ -673,6 +672,30 @@
     document.querySelectorAll('[data-resumo-linha]').forEach(el=>{el.textContent=linhaResumo(n);});
     const status=$('#status-numeros');
     if(status)status.textContent=cloudError||(n?'Atualizado às '+formatTime(cloudAt)+' (Brasília).':'Entre com sua conta para ver as vagas.');
+  }
+
+  // ---------- ficha completa da vaga ----------
+  function textoInscricao(v){return v.classe==='enviada'?(v.data_inscricao?'Inscrição em '+horaBrasilia(v.data_inscricao):'Data da inscrição não informada'):v.classe==='descartada'?'Descartada sem inscrição':'Ainda sem inscrição';}
+  function abrirFicha(chave){
+    const bruta=(cloudVagas||[]).find(x=>x.chave===chave);
+    if(!bruta){toast('Vaga não encontrada. Atualize a lista.');return;}
+    const v=vagaDaFonte(bruta);
+    window.TalentFicha.abrir({vaga:v,esc,tagClasse:tagClasse(v),inscricao:textoInscricao(v),sincronizar,
+      // As linhas do diário da vaga só completam a ficha do banco (pendências, recibo, dados antigos).
+      carregar:async()=>{
+        const origens=(Array.isArray(bruta.origens)?bruta.origens:[]).filter(Boolean).slice(0,20);
+        let linhas=[];
+        if(origens.length&&contaSessao){
+          try{
+            await renovarSessao();
+            const lista=origens.map(o=>'"'+String(o).replace(/["\\]/g,m=>'\\'+m)+'"').join(',');
+            linhas=await nuvem('GET','/rest/v1/talent_cloud_registros?select=source_key,status,evidencia_url,dados,updated_at&source_key=in.('+encodeURIComponent(lista)+')&order=updated_at.desc&limit=20',undefined,contaSessao.access_token);
+          }catch(_){linhas=[];}
+        }
+        return window.TalentFicha.montar(bruta,Array.isArray(linhas)?linhas:[]);
+      },
+      evidencia:f=>{const c=f.campos;abrirEvidencia({...v,local:c.local,modalidade:c.modalidade,jornada:c.jornada,salario_anunciado:c.salario_anunciado,
+        pretensao:c.pretensao_enviada,regime:c.regime,etapa:c.etapa,atividades:c.funcoes,tipo_evidencia:c.recibo_url?'Comprovante do portal registrado no Talent':''});}});
   }
 
   // ---------- cartão de evidência (imagem gerada no aparelho) ----------
@@ -773,7 +796,7 @@
     dialog.innerHTML='<h2>Gerar evidência</h2><p class="faint">Prévia de um resumo do Talent; não substitui o comprovante do portal. Confira o nome antes de compartilhar.</p><label for="ev-nome">Nome do candidato</label><input class="campo" id="ev-nome" autocomplete="name" maxlength="160"><p><button class="btn ink" id="ev-gerar">Gerar imagem</button> <button class="btn" id="ev-fechar">Fechar</button></p><p id="ev-status" aria-live="polite"></p><img id="ev-previa" alt="Prévia do cartão de evidência" hidden style="width:100%;border-radius:12px"><p id="ev-acoes" hidden><button class="btn ink" id="ev-share">Compartilhar</button> <button class="btn" id="ev-save">Salvar PNG</button> <button class="btn" id="ev-copy">Copiar imagem</button></p>';
     document.body.append(dialog);
     const el=id=>dialog.querySelector('#'+id);
-    el('ev-nome').value=String(c.candidato_nome || dados.candidato_nome || dados.perfil?.nome || '');
+    el('ev-nome').value=String(c.candidato_nome || contaSessao?.nome || '');
     let blob=null,url=null;
     dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
     el('ev-fechar').onclick=()=>dialog.close();
@@ -863,9 +886,9 @@
       <p class="faint small portal-only" style="margin-bottom:16px">Vagas vistas só no Radar não entram nestes números.</p>
       </section>
       <section class="card" id="operacao"></section>
-      <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar como vistas</button><p class="faint small">Novas inscrições aparecem aqui. O selo do ícone acompanha perguntas pendentes enquanto o Talent está aberto.</p><h3>Notificações</h3><button class="btn peq" type="button" id="notificacoes-ativar" hidden>Ativar notificações</button><p class="faint small" id="notificacoes-status" role="status"></p></section>
+      <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar como vistas</button><p class="faint small">Novas inscrições aparecem aqui. O selo do ícone acompanha perguntas pendentes enquanto o Talent está aberto.</p><h3>Notificações</h3><button class="btn peq" type="button" id="notificacoes-ativar" hidden>Ativar notificações</button><p class="faint small" id="notificacoes-status" role="status"></p><h3>Acesso neste aparelho</h3><p class="small" id="aparelho-status"></p><button class="btn peq" type="button" id="aparelho-ajustes">Ajustar</button></section>
       <div class="grade" data-app-screen="fazer">
-        <section class="card" id="fazer"><h1 class="app-only">Fazer</h1><div id="perguntas-nuvem"></div><div class="legacy-actions"><hr><h2>Etapas e pendências do retrato anterior</h2><p class="small faint">Confira no portal antes de repetir uma etapa.</p><div id="acoes"></div></div></section>
+        <section class="card" id="fazer"><h1 class="app-only">Fazer</h1><div id="perguntas-nuvem"></div><div class="legacy-actions"><hr><h2>Próximos passos das vagas</h2><p class="small faint">Toque numa vaga para ver a ficha completa.</p><div id="acoes"></div></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
       <section class="card" id="cands"><div class="tit-linha"><h2>Vagas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas (CSV)">Baixar CSV</button></div>
@@ -928,8 +951,9 @@
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}if(modoApp()){e.preventDefault();irApp('#inicio');return;}if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
     $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
-    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await cofre('apagar'); limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); chave = null; dados = null; telaEntrada(); };
+    const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; telaEntrada(); };
     $('#perfil-topo').onclick=entrarPerfil;
+    if($('#aparelho-ajustes'))$('#aparelho-ajustes').onclick=abrirAjustesAparelho;if($('#aparelho-app'))$('#aparelho-app').onclick=abrirAjustesAparelho;pintarAparelho();
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -967,27 +991,18 @@
     toast('CSV gerado neste aparelho');
   }
 
-  function prazoTag(a) {
-    if (a.dias == null) return '';
-    if (a.dias < 0) return `<span class="tag vence">venceu</span>`;
-    if (a.dias === 0) return `<span class="tag vence">hoje</span>`;
-    return `<span class="tag ${a.dias <= 3 ? 'vence' : ''}">${esc(a.dias)} ${a.dias === 1 ? 'dia' : 'dias'}</span>`;
-  }
-
+  function fichaDe(chave){const v=(cloudVagas||[]).find(x=>x.chave===chave);return v&&v.ficha&&typeof v.ficha==='object'?v.ficha:{};}
+  function linhaVaga(v,extra){return `<div class="pr" data-ficha="${esc(v.chave)}" tabindex="0" role="button"><div><b>${esc(v.empresa)}</b><div class="faint">${esc(v.vaga)}</div>${extra}</div><div style="text-align:right"><span class="tag ${tagClasse(v)}">${esc(v.rotulo)}</span></div></div>`;}
+  const recentes=(a,b)=>String(b.atualizada_em||'').localeCompare(String(a.atualizada_em||''));
   function pintarAcoes() {
-    const ac = dados.acoes || [];
-    $('#acoes').innerHTML = ac.length ? ac.slice(0, 8).map(a => `<div class="acao"><div style="flex:1"><b>${esc(a.titulo)}</b>
-      <p>${esc(String(a.texto || ''))}</p><div class="tags">${prazoTag(a)}${(a.ids || []).slice(0, 3).map(i => `<span class="tag">${esc(i)}</span>`).join('')}
-      ${linkSeguro(a.link) ? `<a class="tag lime" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}</div></div></div>`).join('')
-      : '<div class="faint">Nada pendente com você. Os agentes seguem trabalhando.</div>';
+    const el=$('#acoes');if(!el)return;
+    const l=visaoVagas().rows.filter(v=>v.classe!=='descartada'&&v.status!=='enviada_e_encerrada'&&fichaDe(v.chave).proximo_passo).sort(recentes).slice(0,8);
+    el.innerHTML=l.length?l.map(v=>linhaVaga(v,`<p class="small">${esc(fichaDe(v.chave).proximo_passo)}</p>`)).join(''):'<div class="faint">Nada pendente com você. Os agentes seguem trabalhando.</div>';
   }
-
   function pintarProc() {
-    const cs = dados.candidaturas || [];
-    const p = [...cs.filter(c => c.estagio === 'avancou'), ...cs.filter(c => c.estagio === 'acao')].slice(0, 12);
-    $('#proc').innerHTML = p.length ? p.map(c => `<div class="pr"><div><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}</div><div class="faint">${esc(c.etapa || c.situacao)}</div></div>
-      <div style="text-align:right"><span class="tag ${esc(c.estagio)}">${esc(c.rotulo)}</span>${c.prazo ? `<div class="faint small" style="margin-top:6px">prazo ${esc(c.prazo)}</div>` : ''}</div></div>`).join('')
-      : '<div class="vazio">Nenhum processo avançou ainda. Quando avançar, aparece aqui.</div>';
+    const el=$('#proc');if(!el)return;
+    const l=visaoVagas().rows.filter(v=>v.classe==='enviada'&&v.status!=='enviada_e_encerrada'&&fichaDe(v.chave).etapa).sort(recentes).slice(0,12);
+    el.innerHTML=l.length?l.map(v=>linhaVaga(v,`<div class="faint">${esc(fichaDe(v.chave).etapa)}</div>`)).join(''):'<div class="vazio">Nenhum processo avançou ainda. Quando avançar, aparece aqui.</div>';
   }
 
   function filtrar() { return filtrarVagas(filtro, busca); }
@@ -995,89 +1010,82 @@
   function pintarLista() {
     const l = filtrar(), vis = l.slice(0, limite);
     $('#lista').innerHTML = l.length ? `<table><thead><tr><th>Empresa e vaga</th><th>Situação</th><th class="so-largo">Portal</th><th class="so-largo">Data da inscrição</th></tr></thead><tbody>
-      ${vis.map((c, i) => `<tr class="linha" data-link="${esc(linkSeguro(c.link))}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}</div><div class="faint mono so-estreito">${esc(c.portal)} · ${esc(dataInscricao(c))}</div><button type="button" class="btn peq" style="margin-top:8px" data-ev="${i}">Gerar evidência</button></td>
+      ${vis.map((c, i) => `<tr class="linha" data-ficha="${esc(c.chave)}" tabindex="0"><td><b>${esc(c.empresa)}</b><div class="faint">${esc(c.vaga)}</div><div class="faint mono so-estreito">${esc(c.portal)} · ${esc(dataInscricao(c))}</div><button type="button" class="btn peq" style="margin-top:8px" data-ev="${i}">Gerar evidência</button></td>
         <td><span class="tag ${tagClasse(c)}">${esc(c.rotulo)}</span></td><td class="so-largo faint">${esc(c.portal)}</td>
         <td class="so-largo faint mono">${esc(dataInscricao(c))}</td></tr>`).join('')}
       </tbody></table>${l.length > limite ? `<button class="btn mais" id="mais">Mostrar mais (${l.length - limite})</button>` : ''}`
       : '<div class="vazio">Nenhuma vaga com esse filtro.</div>';
-    raiz.querySelectorAll('tr.linha').forEach(tr => {
-      const ir = () => { if (tr.dataset.link) window.open(tr.dataset.link, '_blank', 'noopener,noreferrer'); };
-      tr.onclick = ir; tr.onkeydown = e => { if (e.key === 'Enter') ir(); };
-    });
     raiz.querySelectorAll('[data-ev]').forEach(b => { b.onkeydown = e => e.stopPropagation(); b.onclick = e => { e.stopPropagation(); abrirEvidencia(vis[Number(b.dataset.ev)]); }; });
     const m = $('#mais'); if (m) m.onclick = () => { limite += 60; pintarLista(); };
   }
 
+  const TIPOS_TITULAR=new Set(['envio','envio_confirmado','etapa_verificada','formulario_pendente','anuncio_encerrado','tentativa_formulario','verificacao','checagem_portal']);
+  const NOME_TIPO={envio:'inscrição enviada',envio_confirmado:'inscrição confirmada',etapa_verificada:'etapa conferida',formulario_pendente:'formulário pendente',
+    anuncio_encerrado:'anúncio encerrado',tentativa_formulario:'tentativa no formulário',verificacao:'verificação',checagem_portal:'checagem no portal',conferencia_rodada:'rodada de conferência'};
+  const nomeTipo=t=>NOME_TIPO[t]||String(t||'').replace(/_/g,' ');
+  const textoEvento=d=>[d.detalhe,d.resultado,d.etapa,d.pendencia,d.bloqueio_envio,d.proximo_passo].find(x=>typeof x==='string'&&x.trim())||'';
   function pintarAtiv() {
+    const el=$('#ativ');if(!el)return;
     const fund = document.body.classList.contains('fundador');
-    const a = (dados.atividade || []).filter(e => fund || ['candidatura enviada', 'mudança de status', 'nova pendência sua', 'descartou'].includes(e.o_que)).slice(0, fund ? 30 : 12);
-    $('#ativ').innerHTML = a.length ? a.map(e => `<li><time>${esc(dataCurta(e.quando))}</time><span><b>${esc(e.empresa || e.agente)}</b> · ${esc(e.o_que)}${e.texto ? ` — <span class="faint">${esc(String(e.texto).slice(0, 140))}</span>` : ''}</span></li>`).join('')
-      : '<li class="faint">Sem atividade recente.</li>';
+    if(!cloudEventos){el.innerHTML='<li class="faint">'+(contaSessao?'Atividade indisponível agora.':'Entre para ver a atividade.')+'</li>';return;}
+    const porOrigem=new Map();for(const v of cloudVagas||[])for(const o of v.origens||[])porOrigem.set(o,v);
+    const a=cloudEventos.filter(e=>fund||TIPOS_TITULAR.has(e.tipo)).slice(0,fund?30:12);
+    el.innerHTML=a.length?a.map(e=>{const d=e.dados||{},quem=d.empresa||porOrigem.get(e.source_key)?.empresa||'',t=textoEvento(d);
+      return `<li><time>${esc(dataCurta(e.created_at))}</time><span>${quem?'<b>'+esc(quem)+'</b> · ':''}${esc(nomeTipo(e.tipo))}${t?` — <span class="faint">${esc(t.slice(0,140))}</span>`:''}</span></li>`;}).join(''):'<li class="faint">Sem atividade recente.</li>';
   }
 
   function pintarFund() {
-    const f = (dados && dados.fundador) || {}, rows = visaoVagas().rows.filter(r => r.classe === 'enviada');
+    const h = cloudSaude, rows = visaoVagas().rows.filter(r => r.classe === 'enviada');
     const s = Numeros.porDia(rows, diaBrasilia, 14), portais = Numeros.porPortal(rows);
     const mx = Math.max(1, ...s.map(x => x.n));
     $('#barras').innerHTML = s.map(x => `<div style="height:${Math.round(100 * x.n / mx)}%" title="${esc(x.d)}: ${esc(x.n)}"><span>${esc(x.n)}</span></div>`).join('') || '<p class="faint small">Sem inscrições com data.</p>';
     $('#motor').innerHTML = `<div class="proc">
-      <div class="pr"><div><b>Inscrições por portal</b><div class="faint">${portais.map(([p, n]) => `${esc(p)} ${esc(n)}`).join(' · ') || '—'}</div></div></div></div>`;
-    $('#diario').innerHTML = (f.diario || []).map(d => `<li><b>${esc(dataCurta(d.quando))} · ${esc(d.agente)}</b><div class="faint">${esc(d.texto)}</div></li>`).join('') || '<li class="faint">Sem atividade.</li>';
+      <div class="pr"><div><b>Inscrições por portal</b><div class="faint">${portais.map(([p, n]) => `${esc(p)} ${esc(n)}`).join(' · ') || '—'}</div></div></div>
+      ${h ? `<div class="pr"><div><b>Esteira</b><div class="faint">${esc(h.total_pendente ?? '—')} na fila · ${esc(h.total_em_analise ?? '—')} em análise · ${esc(h.total_concluida ?? '—')} concluídas · ${esc(h.total_esgotada ?? '—')} esgotadas</div><div class="faint">Radar ${esc(h.radar_ultima_carga ? haQuanto(h.radar_ultima_carga) : 'sem carga')} · última atribuição ${esc(h.ultima_atribuicao ? haQuanto(h.ultima_atribuicao) : '—')}</div></div></div>` : ''}</div>`;
+    $('#diario').innerHTML = (cloudEventos || []).filter(e => !TIPOS_TITULAR.has(e.tipo)).slice(0, 20).map(e => `<li><b>${esc(dataCurta(e.created_at))} · ${esc(nomeTipo(e.tipo))}</b><div class="faint">${esc(textoEvento(e.dados || {}))}</div></li>`).join('') || '<li class="faint">Sem atividade.</li>';
   }
 
   function selo() {
-    const el = $('#selo'); if (!el) return;
-    const velho = publicado && (Date.now() - new Date(publicado)) > 6 * 3600e3;
-    el.classList.toggle('velho', !!velho);
-    $('#selo-t').textContent = haQuanto(publicado) + (velho ? ' · dados desatualizados' : '');
-    el.title = 'Histórico anterior atualizado pelo agente ' + haQuanto(publicado);
-    if(cloudAt&&cloudVagas){el.classList.toggle('velho',!!cloudError||Date.now()-Date.parse(cloudAt)>90000);$('#selo-t').textContent=cloudError?'Nuvem · atualização pendente':'Nuvem · '+haQuanto(cloudAt);el.title='Última consulta à nuvem: '+horaBrasilia(cloudAt);}
-  }
-
-  // ---------- atualização no lugar: só baixa de novo quando o agente publicou ----------
-  async function vigiar() {
-    if (!dados || !chave || modoApp() || matchVisivel || perfilVisivel || cloudLoading) return;
-    try {
-      const s = await (await fetch(STATUS + '?t=' + Date.now(), { cache: 'no-store' })).json();
-      if (s.publicado && s.publicado !== publicado) {
-        const e = await baixar(); const d = await abrir(e, chave);
-        env = e; dados = d; publicado = e.publicado;
-        const y = scrollY; montar(); scrollTo(0, y); toast('Dados atualizados pelo agente');
-      } else selo();
-    } catch (_) { selo(); /* sem rede ou chave trocada: mantém o que já está na tela */ }
+    const el = $('#selo'), t = $('#selo-t'); if (!el || !t) return;
+    if (!cloudAt) { el.classList.add('velho'); t.textContent = contaSessao ? 'Consultando…' : 'Sem sessão'; el.title = ''; return; }
+    el.classList.toggle('velho', !!cloudError || Date.now() - Date.parse(cloudAt) > 90000);
+    t.textContent = cloudError ? 'Atualização pendente' : 'Atualizado ' + haQuanto(cloudAt);
+    el.title = 'Última consulta: ' + horaBrasilia(cloudAt);
   }
 
   async function iniciar() {
-    // link pronto do dono (#k=…): usa a senha uma vez, guarda só a chave e limpa o endereço
     if(['#match','#perfil','#fazer','#operacao','#cands'].includes(location.hash)){sessionStorage.setItem(MATCH_INTENT,location.hash);history.replaceState(null,'',location.pathname+location.search);}
-    const h = new URLSearchParams(location.hash.slice(1));
-    const doLink = h.get('k'); if (doLink) history.replaceState(null, '', location.pathname);
-    const antiga = localStorage.getItem('dassh-talent:k'); if (antiga) localStorage.removeItem('dassh-talent:k');   // a versão 1 guardava a senha: migra e apaga
+    // Limpeza da versão antiga (arquivo cifrado): link com #k=, senha da versão 1, método "chave" e o cofre da chave do painel.
+    if(/(^#|&)k=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+    try{localStorage.removeItem('dassh-talent:k');if(localStorage.getItem(METODO_LS)==='chave')localStorage.removeItem(METODO_LS);}catch(_){}
+    try{indexedDB.deleteDatabase('dassh-talent');}catch(_){}
+    await lerAparelho();
     const volta = await voltaDoProvedor();
-    if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, volta.lembrar) : telaEntrada(volta.erro);
-    // Uma chave lembrada ainda pode abrir o painel; o Match solicitará a conta apenas se necessário.
-    const senha = doLink || antiga;
-    if (senha) {
-      veu(true);
-      try { return await entrarComSenha(senha, true); } catch (_) { veu(false); return telaEntrada('Entre com a senha de acesso.'); }
-    }
-    if(localStorage.getItem(METODO_LS)!=='chave')return telaEntrada('Entre com sua conta DASSH para usar todas as áreas em uma única sessão.');
-    const guardada = await cofre('ler');
-    if (!guardada) return telaEntrada();
-    try { env=await baixar(); } catch(e) {return telaFalha(e.message||'Verifique a internet.');}
-    if (guardada.sal !== env.sal || guardada.iter !== env.iter) { await cofre('apagar'); return telaEntrada('A chave de acesso mudou. Entre de novo.'); }
-    veu(true);
-    try { dados = await abrir(env, guardada.k); chave = guardada.k; entrou(); }
-    catch (_) { veu(false); await cofre('apagar'); telaEntrada('A senha mudou. Entre de novo.'); }
+    if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, { manter: volta.manter, biometria: volta.biometria }) : telaEntrada(volta.erro);
+    if (acessoSalvo?.modo === 'aparelho') { veu(true); return entrarComDesbloqueio(); }
+    telaEntrada();
   }
+
+  // Toque numa vaga (Início, Candidaturas, tabela do portal, listas) abre a ficha completa.
+  raiz.addEventListener('click', e => {
+    const t = e.target; if (!(t instanceof Element)) return;
+    if (t.closest('a[href],summary,[data-ev],input,select,textarea')) return;
+    const el = t.closest('[data-ficha]'); if (!el || !raiz.contains(el)) return;
+    e.preventDefault(); abrirFicha(el.dataset.ficha);
+  });
+  raiz.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target instanceof Element && e.target.matches('[data-ficha]') ? e.target : null;
+    if (!el || el.tagName === 'BUTTON') return;
+    e.preventDefault(); abrirFicha(el.dataset.ficha);
+  });
 
   if ('serviceWorker' in navigator && isSecureContext) {
     navigator.serviceWorker.register('sw.js').then(reg=>reg.getNotifications({tag:'talent-teste-local'})).then(ns=>ns.forEach(n=>n.close())).catch(() => {});
-    navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='talent-notification-open-fazer'&&dados&&document.getElementById('fazer')){location.hash='#fazer';navegarHash();if(!modoApp())document.getElementById('fazer').scrollIntoView();}});
+    navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='talent-notification-open-fazer'&&dentro&&document.getElementById('fazer')){location.hash='#fazer';navegarHash();if(!modoApp())document.getElementById('fazer').scrollIntoView();}});
   }
-  setInterval(vigiar, 120000);
   setInterval(()=>atualizarNuvem(true),30000);
   setInterval(()=>{if(!document.hidden&&contaSessao)renovarSessao();},60000);
-  document.addEventListener('visibilitychange', async () => { if (!document.hidden){if(contaSessao){await renovarSessao();await atualizarNuvem(true);}vigiar();} });
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden){if(contaSessao){await renovarSessao();await atualizarNuvem(true);}} });
   iniciar();
 })();

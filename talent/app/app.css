@@ -436,8 +436,71 @@ body.portal-product .tp-menu .tp-list:nth-of-type(4){grid-area:6/2}}
 .ta-portal[open] .ta-other:not([open])>summary::after{content:'+'}
 .tp-shell .ta-test-actions .btn:not(:first-child):not(.ta-start){background:var(--bg)}
 
-/* Feedback do gesto no topo da área rolável do app. */
-.puxar-atualizar{position:fixed;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;white-space:nowrap;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--raised);color:var(--ink);box-shadow:0 3px 12px #0002;font-size:.82rem;font-weight:700}
-.puxar-atualizar[hidden]{display:none}
 /* Linha de números do Início: vem do resumo do banco (talent_vagas_resumo). */
 .home-sub{margin:-6px 0 14px;font-size:14px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums}
+/* Ficha completa da vaga: folha que sobe no celular, diálogo no computador. */
+dialog.ficha{padding:0;border:0;background:var(--raised);color:var(--ink);overflow:hidden;flex-direction:column;box-shadow:0 -10px 40px rgba(20,20,20,.18)}
+dialog.ficha[open]{display:flex}
+dialog.ficha::backdrop,dialog.curta::backdrop{background:rgba(20,20,20,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+@media(max-width:760px){
+  dialog.ficha{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:100%;max-height:92dvh;border-radius:24px 24px 0 0;animation:ficha-sobe .34s var(--ease)}
+  dialog.ficha:not(.arrastando){transition:transform .3s var(--ease)}
+  dialog.ficha.saindo{transform:translate3d(0,100%,0)!important;transition:transform .24s cubic-bezier(.4,0,1,1)}
+}
+@media(min-width:761px){
+  dialog.ficha{width:min(640px,92vw);max-height:86dvh;border-radius:24px;animation:ficha-surge .26s var(--ease)}
+  dialog.ficha .ficha-pega{display:none}
+  dialog.ficha.saindo{opacity:0;transform:scale(.98);transition:opacity .2s,transform .2s}
+}
+@keyframes ficha-sobe{from{transform:translate3d(0,100%,0)}}
+@keyframes ficha-surge{from{opacity:0;transform:scale(.97)}}
+.ficha-pega{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0;flex:none}
+.ficha-topo{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px 20px 14px;border-bottom:1px solid var(--line);flex:none}
+.ficha-tit{min-width:0}.ficha-tit b{font-size:14px;color:var(--t2)}
+.ficha-tit h2{font-size:20px;line-height:1.25;margin:2px 0 4px;overflow-wrap:anywhere}.ficha-tit p{margin:0 0 8px}
+.ficha-fechar{border:0;background:var(--card);width:36px;height:36px;border-radius:50%;font-size:14px;color:var(--t2)}
+.ficha-corpo{overflow:auto;overscroll-behavior:contain;padding:14px 20px 8px;flex:1 1 auto;min-height:140px}
+.ficha-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.ficha-salario{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.ficha-salario>div{background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:4px;align-content:start;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.ficha-salario>div.nossa{background:var(--lime-soft)}
+.ficha-salario small{font-size:12px;font-weight:600;color:var(--t2)}
+.ficha-salario .cmp{grid-column:1/-1;margin:2px 0 0;font-size:12.5px;font-weight:600}
+.cmp.dentro{color:var(--green)}.cmp.acima{color:var(--amber)}.cmp.abaixo{color:var(--blue)}
+.ficha-sec{padding:12px 0;border-top:1px solid var(--line)}
+.ficha-sec h3{font-size:13px;margin:0 0 8px;color:var(--t2);font-weight:700}
+.ficha-sec h4{font-size:12.5px;margin:10px 0 4px;color:var(--t2)}
+.ficha-sec p{margin:0;overflow-wrap:anywhere}
+.ficha-dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}
+.ficha-dl dt{font-size:12px;color:var(--t3)}.ficha-dl dd{margin:2px 0 0;overflow-wrap:anywhere}
+.ficha-ids{display:grid;gap:4px;margin:8px 0 0;font-size:12.5px}.ficha-ids div{display:flex;gap:8px}
+.ficha-ids dt{color:var(--t3);min-width:72px}.ficha-ids dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ficha-pend{margin:0;padding-left:18px}.ficha-pend li{margin:3px 0}
+.ficha .nd{color:var(--t3);font-weight:400}
+.ficha-acoes{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--raised);flex:none}
+.ficha-acoes .btn{flex:1 1 auto;justify-content:center;min-height:46px}.ficha-acoes .btn:not(.ink){background:var(--card)}.ficha-acoes [hidden]{display:none}
+.ficha-esq{display:grid;gap:12px}.ficha-erro{text-align:center;padding:24px 0}
+.mobile-job[data-ficha],.pr[data-ficha],tr[data-ficha]{cursor:pointer}
+.mobile-job-acoes{display:flex;gap:8px;flex-wrap:wrap}
+button.recent-job{width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+
+/* Puxar para atualizar (elástico). Só transform; a mola é a transição de volta. */
+.elastico-ind{position:fixed;left:50%;z-index:20;display:flex;align-items:center;gap:8px;transform:translateX(-50%);padding:6px 12px 6px 6px;border-radius:999px;background:var(--raised);box-shadow:0 3px 12px rgba(20,20,20,.12);font-size:12.5px;font-weight:600;color:var(--t2);pointer-events:none;opacity:0;visibility:hidden}
+.elastico-ind.on{visibility:visible}
+.elastico-ind img{width:24px;height:24px}
+#conteudo.elastico-mola{transition:transform .46s cubic-bezier(.2,1.3,.4,1)}
+body.mobile-product #conteudo{overscroll-behavior-y:none}
+
+/* Entrar com Face ID e acesso do aparelho. */
+.bio-entrar svg{width:22px;height:22px}
+.nota-bio{margin:-4px 0 0;line-height:1.4}
+.linha-ck:has(input:disabled){opacity:.5}
+.aparelho-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:16px 0 4px;padding:14px 16px;border:0;border-radius:16px;background:var(--raised);font-weight:600;font-size:14px;text-align:left}
+.aparelho-row svg{color:var(--t3)}
+dialog.curta{border:0;border-radius:24px;padding:22px;width:min(440px,92vw);background:var(--raised);color:var(--ink)}
+dialog.curta h2{font-size:20px;margin:0 0 6px}
+.linha-btn{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.linha-btn .btn{flex:1;justify-content:center;min-height:46px}
+dialog.curta .btn:not(.ink){background:var(--card)}
+@media(max-width:760px){dialog.curta{margin:auto 0 0;width:100%;max-width:100%;border-radius:24px 24px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+.mobile-product #inicio button.recent-job{display:flex;padding:16px 0;width:100%;min-height:0;text-align:left}
+.ficha-sec .nd,.ficha-dl .nd{font-size:14px}
