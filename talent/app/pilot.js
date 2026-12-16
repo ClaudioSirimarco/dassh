@@ -8,7 +8,7 @@ window.TalentPilot=(()=>{
   const header=n('header',null,'topo'),line=n('div',null,'cont pilot-top');line.append(window.TalentBrand.logo());
   const logout=n('button','Sair','btn peq');logout.type='button';logout.onclick=()=>{stop();exit();};line.append(logout);header.append(line);
   const main=n('main',null,'cont'),nav=n('nav',null,'abas pilot-nav');nav.setAttribute('aria-label','Seções');nav.style.setProperty('grid-template-columns','repeat(3,minmax(0,1fr))','important');
-  root.replaceChildren(header,main,nav);document.body.classList.remove('fundador');document.body.classList.add('dentro');
+  root.replaceChildren(header,main,nav);document.body.classList.add('dentro');
   let view=0;
   const tabs=[['inicio','Início'],['radar','Radar'],['perfil','Perfil']];
   const links=tabs.map(([key,label])=>{const b=n('button',label,'pilot-tab');b.type='button';b.onclick=()=>show(key);nav.append(b);return b;});

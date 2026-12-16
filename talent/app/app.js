@@ -157,7 +157,7 @@
   // Nenhuma tela conta outra tabela. Se a lista e o resumo não baterem (leitura no meio de uma gravação), lê de novo.
   let cloudVagas = null, cloudResumo = null, cloudError = '', cloudAt = '', cloudOwner=null, opsNeedsPaint=false;
   // talent_vagas.ficha (contrato 2.3); se a coluna não existir no banco, segue sem ela.
-  let fichaNoBanco=true, cloudEventos=null, cloudSaude=null;
+  let fichaNoBanco=true, cloudEventos=null;
   async function lerTodasVagas(s){
     const cols='chave,plataforma,empresa,vaga,id_vaga,id_candidatura,status,classe,data_inscricao,link,origens,atualizada_em';
     const vs=[],size=1000;
@@ -170,17 +170,15 @@
     }
   }
   async function lerExtras(s){
-    const [e,h]=await Promise.allSettled([
-      nuvem('GET','/rest/v1/talent_cloud_eventos?select=source_key,tipo,dados,created_at&order=created_at.desc&limit=40',undefined,s.access_token),
-      nuvem('GET','/rest/v1/talent_engine_saude?select=atualizado_em,radar_ultima_carga,total_pendente,total_em_analise,total_concluida,total_esgotada,ultima_atribuicao,ultimo_envio&limit=1',undefined,s.access_token)]);
+    const [e]=await Promise.allSettled([
+      nuvem('GET','/rest/v1/talent_cloud_eventos?select=source_key,tipo,dados,created_at&order=created_at.desc&limit=40',undefined,s.access_token)]);
     if(contaSessao!==s)return;
     cloudEventos=e.status==='fulfilled'&&Array.isArray(e.value)?e.value:null;
-    cloudSaude=h.status==='fulfilled'&&Array.isArray(h.value)?(h.value[0]||null):null;
   }
   // pre: a primeira leitura já disparada em paralelo com a verificação de acesso (entrada mais rápida)
   async function lerVagas(s,carregarOperacao=true,pre=null) {
     if(contaSessao!==s)return false;
-    if(cloudOwner!==s){cloudVagas=null;cloudResumo=null;cloudEventos=null;cloudSaude=null;cloudAt='';cloudError='';cloudOwner=s;visaoCache=undefined;}
+    if(cloudOwner!==s){cloudVagas=null;cloudResumo=null;cloudEventos=null;cloudAt='';cloudError='';cloudOwner=s;visaoCache=undefined;}
     let ok=false;
     try {
       let vs=null,resumo=null;
@@ -576,7 +574,7 @@
   const ICONE_BIO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>';
   function telaEntrada(msg = '', aviso = '') {   // msg = erro (vermelho); aviso = informação neutra
     loginBusy=false;dentro=false;
-    document.body.classList.remove('fundador', 'dentro','tm-mode','mobile-product','portal-product');
+    document.body.classList.remove('dentro','tm-mode','mobile-product','portal-product');
     const U=window.TalentUnlock,nomeBio=U.nomeBiometria();
     let ult=null,met=null;try{ult=localStorage.getItem(ULTIMO_LS);met=localStorage.getItem(METODO_LS);}catch(_){}
     const salvo=acessoSalvo,comBio=!!salvo&&(salvo.modo==='prf'||salvo.modo==='trava');
@@ -872,9 +870,8 @@
 
   function montar() {
     const matchPane=$('#match-view'),perfilPane=$('#perfil-view');
-    const fund = localStorage.getItem(MODO_LS) === 'fundador';
     document.body.classList.add('dentro');document.body.classList.toggle('mobile-product',modoApp());document.body.classList.toggle('portal-product',!modoApp());
-    document.body.classList.toggle('fundador', fund&&!modoApp());document.body.classList.toggle('tm-mode',matchVisivel);
+    document.body.classList.toggle('tm-mode',matchVisivel);
     const n = numeros(), v = k => n ? n[k] : '—';
     raiz.innerHTML = `
     <header class="topo"><div class="cont">
@@ -882,7 +879,6 @@
       <span class="esp"></span>
       <span class="selo" id="selo"><i></i><span id="selo-t"></span></span>
       <button class="btn peq view-toggle" id="view-toggle" title="Alternar experiência">${modoApp()?'Portal':'App'}</button>
-      <button class="btn modo" id="modo" aria-pressed="${fund}" title="Ver os dados de desenvolvimento do produto">${fund ? 'Fundador ✓' : 'Fundador'}</button>
       <button class="btn so-largo" id="perfil-topo">Perfil</button>
       <button class="btn so-largo" id="sair" title="Sair deste aparelho">Sair</button>
     </div></header>
@@ -920,11 +916,7 @@
         <div id="lista"></div>
       </section>
       <section class="card" id="ativ-sec"><h2>O que os agentes fizeram</h2><ul class="ativ" id="ativ"></ul></section>
-      <div class="fund grade" id="fund-a">
-        <section class="card"><h2>Candidaturas por dia</h2><div class="barras" id="barras"></div><div class="faint small" style="margin-top:8px">inscrições nos últimos dias com envio</div></section>
-        <section class="card"><h2>Portais</h2><div id="motor"></div></section>
-      </div>
-      <section class="card fund"><h2>Atividade dos agentes</h2><ul class="diario" id="diario"></ul></section>
+      <section class="card portal-only" id="por-dia"><h2>Candidaturas por dia</h2><div class="barras" id="barras"></div><div class="faint small" style="margin-top:8px">inscrições nos últimos dias com envio</div></section>
       <div class="rodape fim">Números do banco do DASSH Talent; o horário da última consulta aparece no topo.<br>
         <a href="../../privacidade/">Privacidade</a><a href="../../termos/">Termos</a><button class="linkbtn" id="sair2">Sair deste aparelho</button></div>
     </main>
@@ -971,7 +963,6 @@
       if(modoApp()){e.preventDefault();irApp('#'+a.dataset.s);return;}if(a.dataset.s==='match'){e.preventDefault();entrarMatch();}else if(a.dataset.s==='perfil'){e.preventDefault();entrarPerfil();}else{if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();}});
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}if(modoApp()){e.preventDefault();irApp('#inicio');return;}if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
-    $('#modo').onclick = () => { localStorage.setItem(MODO_LS, document.body.classList.contains('fundador') ? 'assinante' : 'fundador'); const y = scrollY; montar(); scrollTo(0, y); toast(document.body.classList.contains('fundador') ? 'Modo fundador: dados de desenvolvimento do produto' : 'Modo assinante'); };
     const sair = async () => { sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; telaEntrada(); };
     $('#perfil-topo').onclick=entrarPerfil;
     if($('#aparelho-ajustes'))$('#aparelho-ajustes').onclick=abrirAjustesAparelho;if($('#aparelho-app'))$('#aparelho-app').onclick=abrirAjustesAparelho;pintarAparelho();
@@ -1047,23 +1038,19 @@
   const textoEvento=d=>[d.detalhe,d.resultado,d.etapa,d.pendencia,d.bloqueio_envio,d.proximo_passo].find(x=>typeof x==='string'&&x.trim())||'';
   function pintarAtiv() {
     const el=$('#ativ');if(!el)return;
-    const fund = document.body.classList.contains('fundador');
     if(!cloudEventos){el.innerHTML='<li class="faint">'+(contaSessao?'Atividade indisponível agora.':'Entre para ver a atividade.')+'</li>';return;}
     const porOrigem=new Map();for(const v of cloudVagas||[])for(const o of v.origens||[])porOrigem.set(o,v);
-    const a=cloudEventos.filter(e=>fund||TIPOS_TITULAR.has(e.tipo)).slice(0,fund?30:12);
+    const a=cloudEventos.filter(e=>TIPOS_TITULAR.has(e.tipo)).slice(0,12);
     el.innerHTML=a.length?a.map(e=>{const d=e.dados||{},quem=d.empresa||porOrigem.get(e.source_key)?.empresa||'',t=textoEvento(d);
       return `<li><time>${esc(dataCurta(e.created_at))}</time><span>${quem?'<b>'+esc(quem)+'</b> · ':''}${esc(nomeTipo(e.tipo))}${t?` — <span class="faint">${esc(t.slice(0,140))}</span>`:''}</span></li>`;}).join(''):'<li class="faint">Sem atividade recente.</li>';
   }
 
+  // O antigo modo Fundador saiu do app (16/12): portais, esteira e diário dos agentes ficam para o back-office.
   function pintarFund() {
-    const h = cloudSaude, rows = visaoVagas().rows.filter(r => r.classe === 'enviada');
-    const s = Numeros.porDia(rows, diaBrasilia, 14), portais = Numeros.porPortal(rows);
+    const el=$('#barras');if(!el)return;
+    const rows = visaoVagas().rows.filter(r => r.classe === 'enviada'), s = Numeros.porDia(rows, diaBrasilia, 14);
     const mx = Math.max(1, ...s.map(x => x.n));
-    $('#barras').innerHTML = s.map(x => `<div style="height:${Math.round(100 * x.n / mx)}%" title="${esc(x.d)}: ${esc(x.n)}"><span>${esc(x.n)}</span></div>`).join('') || '<p class="faint small">Sem inscrições com data.</p>';
-    $('#motor').innerHTML = `<div class="proc">
-      <div class="pr"><div><b>Inscrições por portal</b><div class="faint">${portais.map(([p, n]) => `${esc(p)} ${esc(n)}`).join(' · ') || '—'}</div></div></div>
-      ${h ? `<div class="pr"><div><b>Esteira</b><div class="faint">${esc(h.total_pendente ?? '—')} na fila · ${esc(h.total_em_analise ?? '—')} em análise · ${esc(h.total_concluida ?? '—')} concluídas · ${esc(h.total_esgotada ?? '—')} esgotadas</div><div class="faint">Radar ${esc(h.radar_ultima_carga ? haQuanto(h.radar_ultima_carga) : 'sem carga')} · última atribuição ${esc(h.ultima_atribuicao ? haQuanto(h.ultima_atribuicao) : '—')}</div></div></div>` : ''}</div>`;
-    $('#diario').innerHTML = (cloudEventos || []).filter(e => !TIPOS_TITULAR.has(e.tipo)).slice(0, 20).map(e => `<li><b>${esc(dataCurta(e.created_at))} · ${esc(nomeTipo(e.tipo))}</b><div class="faint">${esc(textoEvento(e.dados || {}))}</div></li>`).join('') || '<li class="faint">Sem atividade.</li>';
+    el.innerHTML = s.map(x => `<div style="height:${Math.round(100 * x.n / mx)}%" title="${esc(x.d)}: ${esc(x.n)}"><span>${esc(x.n)}</span></div>`).join('') || '<p class="faint small">Sem inscrições com data.</p>';
   }
 
   function selo() {
@@ -1080,6 +1067,7 @@
     if(/(^#|&)k=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
     try{localStorage.removeItem('dassh-talent:k');if(localStorage.getItem(METODO_LS)==='chave')localStorage.removeItem(METODO_LS);}catch(_){}
     try{indexedDB.deleteDatabase('dassh-talent');}catch(_){}
+    try{localStorage.removeItem(MODO_LS);}catch(_){}
     await lerAparelho();
     const volta = await voltaDoProvedor();
     if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, { manter: volta.manter, biometria: volta.biometria }) : telaEntrada(volta.erro);
