@@ -1,8 +1,8 @@
 // DASSH Talent — service worker MÍNIMO (mesmo desenho do DASSH Code): guarda só o "casco" estático para abrir rápido
-// e mostrar a tela sem rede. Rede primeiro; o cache só responde se a rede falhar. NUNCA guarda os dados
-// (painel.enc.json/status.json ficam em outro caminho e nem passam por aqui), nem outras origens, nem métodos ≠ GET.
-const VERSAO = 'talent-casco-v44';
-const CASCO = ['./', 'index.html', 'brand.js?v=1', 'numeros.js?v=1', 'ops.js?v=14', 'match.js?v=4', 'geo.js?v=2', 'cv.js?v=1', 'mfa.js?v=2', 'account.js?v=7', 'profile.js?v=8', 'pilot.js?v=3', 'questions.js?v=6', 'app.js?v=32', 'app.css?v=23', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
+// e mostrar a tela sem rede. Rede primeiro; o cache só responde se a rede falhar. NUNCA guarda dados da conta
+// (as respostas do Supabase são de outra origem e nem passam por aqui), nem métodos ≠ GET.
+const VERSAO = 'talent-casco-v46';
+const CASCO = ['./', 'index.html', 'brand.js?v=1', 'numeros.js?v=1', 'ops.js?v=14', 'match.js?v=5', 'geo.js?v=2', 'cv.js?v=1', 'mfa.js?v=2', 'account.js?v=7', 'profile.js?v=9', 'pilot.js?v=3', 'questions.js?v=7', 'ficha.js?v=1', 'elastico.js?v=1', 'unlock.js?v=1', 'app.js?v=34', 'app.css?v=25', 'escolha.css?v=1', 'manifest.webmanifest', 'fontes/PlusJakartaSans-400-latin.woff2',
   'fontes/PlusJakartaSans-600-latin.woff2', 'fontes/PlusJakartaSans-700-latin.woff2', '../marca/simbolo.svg', '../marca/icone-192.png'];
 const PERMITIDOS = new Set(CASCO.map(p => new URL(p, self.location).href));
 self.addEventListener('install', ev => { self.skipWaiting(); ev.waitUntil(caches.open(VERSAO).then(c => Promise.all(CASCO.map(p => c.add(new Request(p, { cache: 'reload' })).catch(() => {}))))); });
