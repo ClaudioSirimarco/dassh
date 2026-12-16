@@ -121,14 +121,14 @@ async function mount(host,session,api,login,agents,pilot=false){
  for(const c of catalogo){
   const b=n('button',null,'tp-portal');b.type='button';b.disabled=!buscaOk;
   const nome=n('span',null,'tp-portal-nome');nome.append(n('strong',c.nome||c.codigo));
-  const tag=c.inscricao===true?n('small','Inscrição automática','tp-pill ok'):c.inscricao===false||c.busca===true?n('small','Só busca','tp-pill'):null;
+  const tag=c.inscricao===true?n('small','Automática','tp-pill ok'):c.inscricao===false||c.busca===true?n('small','Só busca','tp-pill'):null;
   if(tag)nome.append(tag);b.append(n('span','','tp-check'),nome);
   const paint=()=>b.setAttribute('aria-pressed',String(portais.has(c.codigo)));
   b.onclick=()=>{if(portais.has(c.codigo)){if(portais.size===1){plistMsg.textContent='Deixe pelo menos um portal marcado.';return;}portais.delete(c.codigo);}else portais.add(c.codigo);plistMsg.textContent='';paint();b.dispatchEvent(new Event('change',{bubbles:true}));};
   paint();plist.append(b);
  }
  const plistMsg=n('p','','small erro');plistMsg.setAttribute('role','status');
- s.append(plist,plistMsg,n('p',buscaOk?'“Só busca”: o robô encontra a vaga, mas a inscrição nesse site ainda é com você. Portais novos entram marcados quando todos estão marcados.':'A escolha de portais fica disponível assim que a atualização do banco terminar. Hoje a busca usa todos os portais ativos.','faint small'));
+ s.append(plist,plistMsg,n('p',buscaOk?'“Automática”: o robô se inscreve sozinho nesse site. “Só busca”: o robô encontra a vaga, mas a inscrição nesse site ainda é com você. Portais novos entram marcados quando todos estão marcados.':'A escolha de portais fica disponível assim que a atualização do banco terminar. Hoje a busca usa todos os portais ativos.','faint small'));
  s.append(n('h3','Cargos e palavras-chave próprios'));
  const termos=normalizarTermos(p?.termos_personalizados||[]);
  const tbox=n('div',null,'tp-terms'),tlist=n('div',null,'tp-chips'),tin=n('input',null,'campo');
@@ -171,7 +171,7 @@ async function mount(host,session,api,login,agents,pilot=false){
   rows[3].textContent=val('cv_principal')||'Gerenciar arquivos PDF';
   rows[4].textContent='Indicações, experiência e formação';
   rows[5].textContent='Preferências e restrições';
-  rows[6].textContent=(auto.checked?'Inscrição automática':'Eu escolho no Match')+(catalogo.length?' · '+(buscaOk?portais.size:catalogo.length)+' portais':'')+(termos.length?' · '+termos.length+' termos':'');
+  rows[6].textContent=(auto.checked?'Automática':'Escolho no Match')+(catalogo.length?' · '+(buscaOk?portais.size:catalogo.length)+' portais':'');
  }
  updateMenu();
  const mark=e=>{
