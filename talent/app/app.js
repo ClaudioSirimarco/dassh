@@ -177,15 +177,16 @@
     cloudEventos=e.status==='fulfilled'&&Array.isArray(e.value)?e.value:null;
     cloudSaude=h.status==='fulfilled'&&Array.isArray(h.value)?(h.value[0]||null):null;
   }
-  async function lerVagas(s,carregarOperacao=true) {
+  // pre: a primeira leitura já disparada em paralelo com a verificação de acesso (entrada mais rápida)
+  async function lerVagas(s,carregarOperacao=true,pre=null) {
     if(contaSessao!==s)return false;
     if(cloudOwner!==s){cloudVagas=null;cloudResumo=null;cloudEventos=null;cloudSaude=null;cloudAt='';cloudError='';cloudOwner=s;visaoCache=undefined;}
     let ok=false;
     try {
       let vs=null,resumo=null;
       for(let tentativa=0;tentativa<2;tentativa++){
-        const [lista,r]=await Promise.all([lerTodasVagas(s),
-          nuvem('GET','/rest/v1/talent_vagas_resumo?select=total,enviadas,descartadas,em_aberto,enviadas_hoje',undefined,s.access_token)]);
+        const adiantada=tentativa===0&&pre?await pre:null;
+        const [lista,r]=adiantada||await Promise.all([lerTodasVagas(s),lerResumo(s)]);
         if(contaSessao!==s)return false;
         vs=lista;resumo=resumoDaFonte(r);
         if(Numeros.confere(Numeros.contar(vs,diaBrasilia(new Date()),diaBrasilia),resumo))break;
@@ -195,6 +196,19 @@
     }catch(_){if(contaSessao!==s)return false;cloudError='Não foi possível atualizar agora. Mostrando a última consulta.';}
     if(carregarOperacao&&contaSessao===s){const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);if(contaSessao===s){if(o.status==='rejected')window.TalentOps.clear();opsNeedsPaint=true;}}
     return ok&&contaSessao===s;
+  }
+  function lerResumo(s){return nuvem('GET','/rest/v1/talent_vagas_resumo?select=total,enviadas,descartadas,em_aberto,enviadas_hoje',undefined,s.access_token);}
+  // Radar e eventos da operação (pesados) chegam depois que o app já abriu, sem travar a entrada.
+  async function carregarOperacaoDepois(s){
+    const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);
+    if(contaSessao!==s)return;
+    if(o.status==='rejected')window.TalentOps.clear();
+    opsNeedsPaint=true;if(!dentro)return;
+    // pinta só o que depende da operação: a lista e os números já estão na tela e não piscam
+    const op=$('#operacao');
+    if(op&&!op.contains(document.activeElement)){window.TalentOps.mount(op,cloudVagas,atualizarNuvem,entrarMatch);opsNeedsPaint=false;}
+    if($('#barras'))pintarFund();
+    if($('#ativ')){pintarAtiv();pintarProc();pintarAcoes();}
   }
   function resumoDaFonte(r){
     const x=Array.isArray(r)?(r[0]||{}):null;
@@ -443,6 +457,8 @@
     if(!$('#veu'))veu(true);
     const U=window.TalentUnlock;
     let acesso;
+    // as vagas já começam a descer junto com a verificação; só são usadas se a conta tiver acesso
+    const pre=Promise.all([lerTodasVagas(s),lerResumo(s)]).catch(()=>null);
     try { acesso = await verificarAcesso(s); }
     catch (_) { loginBusy=false;veu(false); return telaEntrada('Não foi possível verificar o acesso à conta. Tente de novo.'); }
     if(acesso==='piloto'){
@@ -460,8 +476,11 @@
       try{if(op.manter)await U.guardar({userId:contaSessao.user_id,refreshToken:contaSessao.refresh_token,email:contaSessao.email,metodo});else await U.apagar();}catch(_){}
       acessoSalvo=await U.estado().catch(()=>null);
     }
-    await lerVagas(contaSessao);
+    const sessao=contaSessao;
+    await lerVagas(sessao,false,pre);
+    if(contaSessao!==sessao)return;
     entrou(); retomarDestino();
+    carregarOperacaoDepois(sessao);
     if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
   }
   // Acesso salvo: pede a biometria (se houver), troca o refresh token por uma sessão nova e guarda o token novo.
