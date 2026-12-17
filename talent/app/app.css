@@ -727,3 +727,30 @@ body.mesa .te-lado p{font-size:13.5px;margin-top:0;overflow-wrap:anywhere}
 body.mesa .te-lado a.btn{align-self:flex-start;margin:8px 14px 16px}
 body.mesa .toast{bottom:24px}
 @media (prefers-reduced-motion:reduce){body.mesa .ficha-painel{animation:none}}
+
+/* C7: em aberto por dono e a esteira (fora dos números) */
+.sub-kpis{font-size:15px;margin:18px 0 8px;font-weight:600;letter-spacing:-.01em}
+.sub-kpis small{font-weight:400;color:var(--t2);font-size:12px;margin-left:6px}
+.kpis-dono .kpi b,.kpis-esteira .kpi b{font-size:26px}
+.kpis-esteira .kpi{background:transparent;border:1px dashed var(--linha, #d4d4d4)}
+.explica-numeros{margin:10px 0 16px}
+.kpis.kpis-dono{grid-template-columns:repeat(4,minmax(0,1fr))}.kpis.kpis-esteira{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:700px){.kpis.kpis-dono{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.kpis-esteira{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis-esteira .kpi b{font-size:22px}}
+
+.home-donos{margin:16px 0 4px}
+.home-donos h2{font-size:17px;margin:0 0 10px;letter-spacing:-.01em}
+.home-donos-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.home-donos-g button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:0;border-radius:18px;background:#fff;font:inherit;font-size:13px;color:var(--t2);text-align:left;cursor:pointer}
+.home-donos-g strong{font-size:24px;color:var(--ink, #141414);font-weight:700;line-height:1.1}
+.home-esteira{font-size:13px;color:var(--t2);margin:10px 2px 0}
+.home-esteira b{color:var(--ink, #141414)}
+body.mesa .faixa-esteira{display:flex;align-items:baseline;gap:12px;padding:0 16px;margin-left:12px;border-left:1px dashed #d4d4d4;font-size:12px;color:var(--t2);font-weight:600;white-space:nowrap}
+body.mesa .faixa-esteira span{display:flex;align-items:baseline;gap:5px}
+body.mesa .faixa-esteira b{font-size:17px;color:var(--ink, #141414);font-variant-numeric:tabular-nums}
+@media (max-width:1300px){body.mesa .faixa-esteira{display:none}}
+
+/* C8: texto longo sem espaço (endereços em perguntas dos portais) quebra dentro do cartão; nenhuma coluna alarga a tela */
+.grade>*,#fazer,#perguntas-nuvem,.tq-card,.tq-field{min-width:0}
+.tq-card,.tq-label,.tq-card p,.tq-card b,.tq-option,.card p,.card h2,.card h3{overflow-wrap:anywhere}
+.tq-choices{flex-wrap:wrap;min-width:0}.tq-option{max-width:100%;white-space:normal;text-align:left}
+.tq-card .campo,.tq-card textarea,.tq-card input{max-width:100%;box-sizing:border-box}
