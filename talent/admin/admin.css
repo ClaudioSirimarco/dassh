@@ -1,3 +1,32 @@
 @font-face{font-family:'Jakarta';font-weight:400;font-display:swap;src:url(../app/fontes/PlusJakartaSans-400-latin.woff2) format('woff2')}@font-face{font-family:'Jakarta';font-weight:600;font-display:swap;src:url(../app/fontes/PlusJakartaSans-600-latin.woff2) format('woff2')}@font-face{font-family:'Jakarta';font-weight:700;font-display:swap;src:url(../app/fontes/PlusJakartaSans-700-latin.woff2) format('woff2')}
 *{box-sizing:border-box}body{margin:0;background:#f0f0f0;color:#141414;font:15px/1.5 Jakarta,system-ui,sans-serif}header{padding:16px 4vw;background:#141414;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}.brand b{display:grid;place-items:center;background:#c2f86c;color:#141414;border-radius:10px;width:40px;height:40px}.brand small{display:block;color:#c2f86c;font-size:10px;letter-spacing:.06em}main{max-width:1320px;margin:auto;padding:24px 3vw}footer{text-align:center;color:#666;font-size:12px;padding:20px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;margin:0 0 8px}h2{font-size:19px;margin:0 0 14px}p{margin:6px 0 12px}.faint{color:#606060}.small{font-size:13px}.login{max-width:450px;margin:7vh auto;padding:24px;background:white;border:1px solid #ddd;border-radius:22px}label{display:grid;gap:5px;margin:10px 0;font-weight:600;font-size:13px}input,select{width:100%;min-height:42px;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}button{background:white;color:#141414;padding:10px 14px;border:1px solid #d0d0d0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer}button.primary{background:#c2f86c}button:disabled{opacity:.5}.tabs,#actions{display:flex;gap:8px;flex-wrap:wrap}.tabs{margin:20px 0}.tabs button[aria-pressed=true]{background:#141414;color:#c2f86c}.panel{padding:18px;background:white;border:1px solid #ddd;border-radius:18px;margin-bottom:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.kpi{background:#f7f7f7;border:1px solid #e5e5e5;border-radius:14px;padding:16px}.kpi b{display:block;font-size:26px;overflow-wrap:anywhere}.kpi span{font-size:12px;color:#555}.line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #eee;overflow-wrap:anywhere}.line strong{text-align:right}.ta-mfa-body{display:grid;gap:8px}.msg{color:#a33}@media(max-width:500px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi b{font-size:20px}}
 .barras{display:flex;align-items:flex-end;gap:6px;height:150px;margin-top:22px}.barras div{flex:1;background:#141414;border-radius:8px 8px 4px 4px;position:relative;min-height:2px}.barras div.hoje{background:#c2f86c}.barras span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:11px;color:#5c5c5c}.eixo{display:flex;gap:6px;margin-top:6px}.eixo span{flex:1;text-align:center;font-size:10px;color:#5c5c5c}.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.diario{margin:0;padding:0}.diario li{list-style:none;padding:10px 0;border-top:1px solid #eee;font-size:13.5px}
+
+/* Aba "Mapa e história" (mapa.js) */
+.mapa-raiz{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;min-width:0}.mapa-raiz>*{min-width:0}.mapa-quadro{max-width:100%}.mapa h2{margin-bottom:4px}
+.mapa-tese{font-size:18px;line-height:1.45;max-width:880px;font-weight:600;letter-spacing:-.01em}
+.mapa-regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px}
+.mapa-regra{background:#f6f6f6;border-radius:14px;padding:12px 14px;display:grid;gap:2px}.mapa-regra span{color:#505050;font-size:13px}
+.mapa-quadro{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fafafa;border:1px solid #e4e4e4;border-radius:16px;padding:8px}
+.mapa-svg{display:block;min-width:980px;width:100%;height:auto;font-family:Jakarta,system-ui,sans-serif}
+.mapa-svg text{font-size:13px;fill:#141414;text-anchor:middle}.mapa-svg .forte{font-weight:700;font-size:14px}.mapa-svg .mini{font-size:11px;fill:#5a5a5a}
+.mapa-svg .col-t text{font-size:11px;font-weight:700;letter-spacing:.08em;fill:#707070}.mapa-svg .nota{text-anchor:start}
+.mapa-svg .cx rect{fill:#fff;stroke:#d0d0d0;stroke-width:1.2}
+.mapa-svg .fonte rect{fill:#f3f3f3}.mapa-svg .nuvem rect{fill:#eefbd9;stroke:#9cd34a}.mapa-svg .reserva rect{fill:#fff;stroke:#9cd34a;stroke-dasharray:5 4}
+.mapa-svg .banco rect{fill:#f7f7f7;stroke:#141414;stroke-width:1.6}.mapa-svg .tab rect{fill:#fff}
+.mapa-svg .tab .diario{fill:#141414;stroke:#141414}.mapa-svg .claro{fill:#fff}.mapa-svg .mini.claro{fill:#c2f86c}.mapa-svg .tab .resumo{fill:#c2f86c;stroke:#7fb52b}
+.mapa-svg .robo rect{fill:#141414;stroke:#141414}.mapa-svg .robo text{fill:#fff}.mapa-svg .robo .mini{fill:#c2f86c}
+.mapa-svg .tela rect{fill:#fff;stroke:#141414}.mapa-svg .tela .plataforma{fill:#ececec;stroke:#8a8a8a;stroke-dasharray:5 4}
+.mapa-svg .lig path{fill:none;stroke:#141414;stroke-width:1.4}.mapa-svg .lig .tracejada{stroke-dasharray:5 5;stroke:#8a8a8a}
+.mapa-legenda{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mapa-chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #d0d0d0;background:#fff}
+.mapa-chip.nuvem{background:#eefbd9;border-color:#9cd34a}.mapa-chip.reserva{border-style:dashed;border-color:#9cd34a}
+.mapa-chip.robo{background:#141414;color:#fff;border-color:#141414}.mapa-chip.plataforma{background:#ececec;border-style:dashed}
+.mapa-caminho{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;counter-reset:p}
+.mapa-caminho li{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:10px 12px;background:#f6f6f6;border-radius:12px}
+.mapa-fase{border-left:4px solid #c2f86c;padding:4px 0 4px 16px;margin:14px 0}
+.mapa-fase.f1{border-color:#d9d9d9}.mapa-fase.f2{border-color:#a9a9a9}.mapa-fase.f3{border-color:#7fb52b}.mapa-fase.f4{border-color:#c2f86c}.mapa-fase.f5{border-color:#141414}
+.mapa-fase-cab{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.mapa-linha{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mapa-linha li{display:grid;grid-template-columns:56px 1fr;gap:10px;font-size:14px}.mapa-linha time{font-weight:700;color:#505050}
+@media (max-width:640px){.mapa-caminho li{grid-template-columns:1fr;gap:2px}.mapa-tese{font-size:16px}}
