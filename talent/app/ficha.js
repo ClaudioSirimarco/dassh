@@ -26,6 +26,8 @@
   const https = u => (typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : '');
   const brl = n => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
+  // Valor gravado no padrão americano ("R$ 12,500,00" ou "R$ 12,500.00") volta para o brasileiro: "R$ 12.500,00".
+  const moeda = t => t.replace(/R\$\s?(\d{1,3}(?:,\d{3})+)(?:[.,](\d{2}))?(?!\d)/g, (_, int, cent) => 'R$ ' + int.replace(/,/g, '.') + (cent ? ',' + cent : ''));
   function texto(v, chave) {
     if (v == null) return '';
     if (typeof v === 'number') {
@@ -34,7 +36,7 @@
     }
     if (Array.isArray(v)) return v.map(x => texto(x, chave)).filter(Boolean).join('; ');
     if (typeof v === 'object') return '';
-    const t = String(v).replace(/\s+/g, ' ').trim();
+    const t = moeda(String(v).replace(/\s+/g, ' ').trim());
     return VAZIOS.has(t.toLowerCase()) ? '' : t;
   }
   const corta = (t, n) => (n && t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);

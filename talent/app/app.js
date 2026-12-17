@@ -162,7 +162,7 @@
   // talent_vagas.ficha (contrato 2.3); se a coluna não existir no banco, segue sem ela.
   let fichaNoBanco=true, cloudEventos=null;
   async function lerTodasVagas(s){
-    const cols='chave,plataforma,empresa,vaga,id_vaga,id_candidatura,status,classe,data_inscricao,link,origens,atualizada_em';
+    const cols='chave,plataforma,empresa,vaga,id_vaga,id_candidatura,status,classe,situacao,data_inscricao,link,origens,atualizada_em';
     const vs=[],size=1000;
     for(;;){
       let part;
@@ -198,7 +198,7 @@
     if(carregarOperacao&&contaSessao===s){const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);if(contaSessao===s){if(o.status==='rejected')window.TalentOps.clear();opsNeedsPaint=true;}}
     return ok&&contaSessao===s;
   }
-  function lerResumo(s){return nuvem('GET','/rest/v1/talent_vagas_resumo?select=total,enviadas,descartadas,em_aberto,enviadas_hoje',undefined,s.access_token);}
+  function lerResumo(s){return nuvem('GET','/rest/v1/talent_vagas_resumo?select=total,enviadas,descartadas,em_aberto,enviadas_hoje,aberto_robo,aberto_voce,aberto_conferir,aberto_decidir,esteira_fila,esteira_match,perguntas_abertas',undefined,s.access_token);}
   // Radar e eventos da operação (pesados) chegam depois que o app já abriu, sem travar a entrada.
   async function carregarOperacaoDepois(s){
     const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);
@@ -215,7 +215,10 @@
   function resumoDaFonte(r){
     const x=Array.isArray(r)?(r[0]||{}):null;
     if(!x)throw Error('Resumo inválido');
-    return {total:Number(x.total)||0,enviada:Number(x.enviadas)||0,descartada:Number(x.descartadas)||0,em_aberto:Number(x.em_aberto)||0,hoje:Number(x.enviadas_hoje)||0};
+    const out={total:Number(x.total)||0,enviada:Number(x.enviadas)||0,descartada:Number(x.descartadas)||0,em_aberto:Number(x.em_aberto)||0,hoje:Number(x.enviadas_hoje)||0};
+    // em aberto por dono e a esteira (fila do robô, Match, perguntas): a esteira ainda NÃO está nos números acima
+    for(const k of ['aberto_robo','aberto_voce','aberto_conferir','aberto_decidir','esteira_fila','esteira_match','perguntas_abertas'])if(x[k]!=null)out[k]=Number(x[k])||0;
+    return out;
   }
   const diaBrasilia=v=>{if(!v)return '';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v);const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';};
   const horaBrasilia=v=>{if(!v)return 'Data não confirmada';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v).split('-').reverse().join('/');const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):String(v);};
@@ -261,13 +264,17 @@
         </div>
         <div id="resumo-vivo">${resumoApp()}</div>
       </section>
+      <section class="home-donos" aria-label="Vagas em aberto, por dono">
+        <h2>Em aberto, por dono</h2>
+        <div class="home-donos-g">${Numeros.SITUACOES.map(s=>`<button type="button" data-dono="${s.id}" title="${esc(s.dica)}"><strong data-total-vagas="${s.conta}">${v(s.conta)??'—'}</strong>${esc(s.titulo)}</button>`).join('')}</div>
+        <p class="home-esteira">Na esteira, fora dos números: <b data-total-vagas="esteira_fila">${v('esteira_fila')??'—'}</b> na fila do robô · <b data-total-vagas="esteira_match">${v('esteira_match')??'—'}</b> no Match</p>
+      </section>
       <button type="button" id="app-open-tasks" class="tasks-row" hidden>
         <span id="app-pending-count"></span><span id="app-pending-text"></span>${chevron}
       </button>
       <section class="recent"><div class="recent-title"><h2>Últimas inscrições</h2><button id="ver-envios" type="button">Ver todos ${chevron}</button></div>
         <div id="lista-viva">${listaApp()}</div>
       </section>
-      <button type="button" class="aparelho-row" id="aparelho-app"><span id="aparelho-app-t">Acesso neste aparelho</span>${chevron}</button>
     </div>`;
   }
   function resumoVivo(){
@@ -669,7 +676,7 @@
     const classe=Numeros.classe(v);
     return {id:v.chave,chave:v.chave,empresa:v.empresa||'',vaga:v.vaga||'',portal:v.plataforma||'',plataforma:v.plataforma||'',
       id_vaga:v.id_vaga||'',id_candidatura:v.id_candidatura||'',status:v.status,classe,enviada:classe==='enviada',
-      rotulo:window.TalentOps.statusLabel({status:v.status,classe}),data_inscricao:v.data_inscricao||'',data_hora_inscricao:v.data_inscricao||'',
+      situacao:Numeros.situacao(v),rotulo:classe==='em_aberto'?Numeros.tituloSituacao(v):window.TalentOps.statusLabel({status:v.status,classe}),data_inscricao:v.data_inscricao||'',data_hora_inscricao:v.data_inscricao||'',
       atualizada_em:v.atualizada_em||'',link:linkSeguro(v.link)||''};
   }
   function visaoVagas() {
@@ -693,7 +700,7 @@
   }
   function pintarNumeros() {
     const n=numeros();
-    document.querySelectorAll('[data-total-vagas]').forEach(el=>{el.textContent=n?n[el.dataset.totalVagas]:'—';});
+    document.querySelectorAll('[data-total-vagas]').forEach(el=>{const x=n?n[el.dataset.totalVagas]:null;el.textContent=x==null?'—':x;});
     document.querySelectorAll('[data-resumo-linha]').forEach(el=>{el.textContent=linhaResumo(n);});
     const status=$('#status-numeros');
     if(status)status.textContent=cloudError||(n?'Atualizado às '+formatTime(cloudAt)+' (Brasília).':'Entre com sua conta para ver as vagas.');
@@ -910,7 +917,15 @@
         <div class="kpi"><b data-total-vagas="em_aberto">${v('em_aberto')}</b><span>em aberto</span></div>
         <div class="kpi"><b data-total-vagas="descartada">${v('descartada')}</b><span>descartadas</span></div>
       </div>
-      <p class="faint small portal-only" style="margin-bottom:16px">Vagas vistas só no Radar não entram nestes números.</p>
+      <h3 class="sub-kpis">Em aberto, por dono</h3>
+      <div class="kpis kpis-dono">${Numeros.SITUACOES.map(s=>`<div class="kpi" title="${esc(s.dica)}"><b data-total-vagas="${s.conta}">${v(s.conta)??'—'}</b><span>${esc(s.titulo)}</span></div>`).join('')}</div>
+      <h3 class="sub-kpis">Na esteira <small>ainda não contam nos números acima</small></h3>
+      <div class="kpis kpis-esteira">
+        <div class="kpi" title="Vagas liberadas pelo Analista; o robô se inscreve nos horários"><b data-total-vagas="esteira_fila">${v('esteira_fila')??'—'}</b><span>na fila do robô</span></div>
+        <div class="kpi" title="Vagas esperando você dizer quero ou não quero"><b data-total-vagas="esteira_match">${v('esteira_match')??'—'}</b><span>no Match</span></div>
+        <div class="kpi" title="Perguntas que travam inscrições; responda em Fazer"><b data-total-vagas="perguntas_abertas">${v('perguntas_abertas')??'—'}</b><span>perguntas para você</span></div>
+      </div>
+      <p class="faint small portal-only explica-numeros">Uma vaga entra nos números quando o Talent registra uma inscrição, uma tentativa ou um descarte com motivo. Radar, fila do robô e Match ainda não contam.</p>
       </section>
       <section class="card" id="operacao"></section>
       <section class="card" id="novidades"><h2>Novidades no Talent</h2><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" id="novidades-ativar">Ativar contador neste aparelho</button> <button class="btn peq" id="novidades-lidas" hidden>Marcar como vistas</button><p class="faint small">Novas inscrições aparecem aqui. O selo do ícone acompanha perguntas pendentes enquanto o Talent está aberto.</p><h3>Notificações</h3><button class="btn peq" type="button" id="notificacoes-ativar" hidden>Ativar notificações</button><p class="faint small" id="notificacoes-status" role="status"></p><h3>Acesso neste aparelho</h3><p class="small" id="aparelho-status"></p><button class="btn peq" type="button" id="aparelho-ajustes">Ajustar</button></section>
@@ -948,6 +963,7 @@
     if(modoApp()){
       $('#all-history').onclick=()=>abrirListaApp('todas');
       $('#sent-history').onclick=()=>abrirListaApp('enviadas');
+      document.querySelectorAll('[data-dono]').forEach(b=>{b.onclick=()=>abrirListaApp(b.dataset.dono);});
       $('#resumo-vivo').onclick=e=>{
         if(!e.target.closest('[data-open="today"]'))return;
         if(!cloudVagas)return atualizarNuvem(false);

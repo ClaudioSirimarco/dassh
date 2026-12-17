@@ -162,6 +162,7 @@
       '<button class="btn peq" type="button" id="sair" title="Sair deste aparelho">Sair</button></header>' +
       '<div class="faixa" role="group" aria-label="Números das suas vagas">' +
       FAIXA.map(([id, k, t]) => '<button type="button" class="faixa-n" data-faixa="' + id + '" aria-pressed="false" title="Filtrar: ' + t + '"><b data-total-vagas="' + k + '">' + esc(v(k)) + '</b><span>' + t + '</span></button>').join('') +
+      '<div class="faixa-esteira" title="Vagas que ainda não contam nos números: a fila do robô e o Match">Na esteira<span><b data-total-vagas="esteira_fila">' + esc(v('esteira_fila') ?? '—') + '</b> fila do robô</span><span><b data-total-vagas="esteira_match">' + esc(v('esteira_match') ?? '—') + '</b> no Match</span></div>' +
       '<div class="faixa-spark" title="Inscrições por dia nos últimos 14 dias"><span class="faixa-spark-t">Inscrições por dia<small>14 dias</small></span><div class="spark" id="mesa-spark" aria-hidden="true"></div></div></div>' +
       '<main id="conteudo" class="mesa-conteudo">' +
       '<div class="mesa-secoes">' +
