@@ -723,6 +723,7 @@
         f.extras=extrasEvidencia(Array.isArray(linhas)?linhas:[]);
         return f;
       },
+      print:verPrintConfirmacao,
       evidencia:f=>{const c=f.campos;abrirEvidencia({...v,local:c.local,modalidade:c.modalidade,jornada:c.jornada,salario_anunciado:c.salario_anunciado,
         pretensao:c.pretensao_enviada,regime:c.regime,etapa:c.etapa,atividades:c.funcoes,tipo_evidencia:c.recibo_url?'Comprovante do portal registrado no Talent':'',recibo_url:c.recibo_url,...(f.extras||{})});}};
   }
@@ -740,9 +741,32 @@
     for (const r of linhas) {
       const d = r && r.dados && typeof r.dados === 'object' ? r.dados : {};
       out.protocolo = out.protocolo || t(d.protocolo);
+      const cap = t(d.evidencia_captura);
+      out.captura = out.captura || (/^talent-executor\/evidencias\/[A-Za-z0-9._\/-]+\.png$/.test(cap) && !cap.includes('..') ? cap : '');
       out.confirmacao = out.confirmacao || t(d.confirmacao_portal) || t(d.confirmacao) || t(d.comprovante_texto);
     }
     return out;
+  }
+
+  // Print da confirmação do portal: URL assinada curta (60 s) pedida com o token do titular; a imagem vira blob local.
+  async function verPrintConfirmacao(caminho, botao) {
+    if (!contaSessao || !caminho) return;
+    const rotulo = botao ? botao.textContent : '';
+    if (botao) { botao.disabled = true; botao.textContent = 'Abrindo o print…'; }
+    try {
+      await renovarSessao();
+      const r = await nuvem('POST', '/storage/v1/object/sign/' + caminho, { expiresIn: 60 }, contaSessao.access_token);
+      const rel = r && r.signedURL; if (!rel) throw new Error('sem url');
+      const resp = await fetch(NUVEM + '/storage/v1' + rel, { cache: 'no-store' });
+      if (!resp.ok) throw new Error('leitura');
+      const url = URL.createObjectURL(await resp.blob());
+      const d = document.createElement('dialog'); d.className = 'card'; d.style.cssText = 'max-width:min(94vw,640px);width:100%;border:0;max-height:90vh;overflow:auto';
+      d.innerHTML = '<h2>Print da confirmação do portal</h2><img alt="Print da tela de confirmação do portal" style="width:100%;border-radius:12px"><p><button class="btn" type="button">Fechar</button></p>';
+      d.querySelector('img').src = url; d.querySelector('button').onclick = () => d.close();
+      d.addEventListener('close', () => { URL.revokeObjectURL(url); d.remove(); }, { once: true });
+      document.body.append(d); d.showModal();
+    } catch (_) { toast('Não foi possível abrir o print agora. Tente de novo.'); }
+    finally { if (botao) { botao.disabled = false; botao.textContent = rotulo; } }
   }
 
   // Nome do titular: conta (login) primeiro; depois o perfil guardado. Nunca digitado e nunca trava.
@@ -775,10 +799,11 @@
       ['PROTOCOLO', v(c.protocolo)],
       ['CONFIRMAÇÃO DO PORTAL', v(c.confirmacao)],
       ['LINK DA INSCRIÇÃO', link(c.recibo_url)],
+      ['COMPROVANTE', c.captura ? 'Print da confirmação guardado no Talent' : ''],
       ['SITUAÇÃO', v(c.etapa, c.situacao, c.rotulo) || (enviada ? '' : dataInscricao(c))],
       ['LOCAL / MODALIDADE / JORNADA', [v(c.local), v(c.modalidade), v(c.jornada, c.horario)].filter(Boolean).join(' · ')],
-      ['REMUNERAÇÃO ANUNCIADA', v(c.salario_anunciado, c.faixa_salarial, c.remuneracao_anunciada)],
-      ['PRETENSÃO REGISTRADA', pret],
+      ['SALÁRIO OFERECIDO PELA EMPRESA', v(c.salario_anunciado, c.remuneracao_oficial, c.faixa_salarial, c.remuneracao_anunciada) || 'Não registrado'],
+      ['PRETENSÃO QUE ENVIAMOS', (/^n[aã]o (solicitada|foi pedida)/i.test(pretBase) ? 'Não foi pedida no formulário' : pret) || 'Não registrada'],
       ['ATIVIDADES DA VAGA', v(c.atividades, c.descricao_resumida, c.resumo_vaga)]
     ].filter(x => x[1]);
     return {
