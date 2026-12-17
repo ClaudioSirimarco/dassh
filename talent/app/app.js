@@ -256,18 +256,12 @@
     return `<div id="inicio" data-app-screen="inicio">
       <div class="home-title"><h1>Minhas candidaturas</h1>
       <button id="atualizar-vivo" type="button" aria-label="Atualizar candidaturas"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button></div>
-      <p class="home-sub" data-resumo-linha>${esc(linhaResumo(n))}</p>
       <section class="home-stats">
         <div class="home-values">
           <button type="button" id="all-history"><strong data-total-vagas="total">${v('total')}</strong>Vagas ${chevron}</button>
           <button type="button" id="sent-history"><strong data-total-vagas="enviada">${v('enviada')}</strong>Inscrições ${chevron}</button>
         </div>
         <div id="resumo-vivo">${resumoApp()}</div>
-      </section>
-      <section class="home-donos" aria-label="Vagas em aberto, por dono">
-        <h2>Em aberto, por dono</h2>
-        <div class="home-donos-g">${Numeros.SITUACOES.map(s=>`<button type="button" data-dono="${s.id}" title="${esc(s.dica)}"><strong data-total-vagas="${s.conta}">${v(s.conta)??'—'}</strong>${esc(s.titulo)}</button>`).join('')}</div>
-        <p class="home-esteira">Na esteira, fora dos números: <b data-total-vagas="esteira_fila">${v('esteira_fila')??'—'}</b> na fila do robô · <b data-total-vagas="esteira_match">${v('esteira_match')??'—'}</b> no Match</p>
       </section>
       <button type="button" id="app-open-tasks" class="tasks-row" hidden>
         <span id="app-pending-count"></span><span id="app-pending-text"></span>${chevron}
@@ -963,7 +957,6 @@
     if(modoApp()){
       $('#all-history').onclick=()=>abrirListaApp('todas');
       $('#sent-history').onclick=()=>abrirListaApp('enviadas');
-      document.querySelectorAll('[data-dono]').forEach(b=>{b.onclick=()=>abrirListaApp(b.dataset.dono);});
       $('#resumo-vivo').onclick=e=>{
         if(!e.target.closest('[data-open="today"]'))return;
         if(!cloudVagas)return atualizarNuvem(false);

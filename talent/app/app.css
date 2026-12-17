@@ -737,13 +737,6 @@ body.mesa .toast{bottom:24px}
 .kpis.kpis-dono{grid-template-columns:repeat(4,minmax(0,1fr))}.kpis.kpis-esteira{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:700px){.kpis.kpis-dono{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.kpis-esteira{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis-esteira .kpi b{font-size:22px}}
 
-.home-donos{margin:16px 0 4px}
-.home-donos h2{font-size:17px;margin:0 0 10px;letter-spacing:-.01em}
-.home-donos-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.home-donos-g button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:0;border-radius:18px;background:#fff;font:inherit;font-size:13px;color:var(--t2);text-align:left;cursor:pointer}
-.home-donos-g strong{font-size:24px;color:var(--ink, #141414);font-weight:700;line-height:1.1}
-.home-esteira{font-size:13px;color:var(--t2);margin:10px 2px 0}
-.home-esteira b{color:var(--ink, #141414)}
 body.mesa .faixa-esteira{display:flex;align-items:baseline;gap:12px;padding:0 16px;margin-left:12px;border-left:1px dashed #d4d4d4;font-size:12px;color:var(--t2);font-weight:600;white-space:nowrap}
 body.mesa .faixa-esteira span{display:flex;align-items:baseline;gap:5px}
 body.mesa .faixa-esteira b{font-size:17px;color:var(--ink, #141414);font-variant-numeric:tabular-nums}
