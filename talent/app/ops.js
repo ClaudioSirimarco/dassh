@@ -162,5 +162,7 @@ window.TalentOps = (function createTalentOps(){
     search.oninput=()=>{query=search.value;limit=30;paint();};region.onchange=()=>{geo=region.value;limit=30;paint();};paint();
   }
   function openSent(root,rows,refresh,openMatch){tab='enviadas';query='';geo='';limit=30;mount(root,rows,refresh,openMatch);}
-  return {load,mount,openSent,clear,reason,indexRows,radarState,lots,isDiscarded,isSent,isUnconfirmed,statusLabel,followUp};
+  // Leitura do último radar para a mesa de trabalho do computador (a mesa não altera o estado).
+  const snapshot=()=>state;
+  return {load,mount,openSent,clear,reason,indexRows,radarState,lots,isDiscarded,isSent,isUnconfirmed,statusLabel,followUp,snapshot};
 })();

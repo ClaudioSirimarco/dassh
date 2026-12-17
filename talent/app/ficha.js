@@ -130,27 +130,51 @@
     '<div class="esq" style="height:18px;width:40%"></div><div class="esq" style="height:120px"></div><div class="esq" style="height:18px;width:30%"></div><div class="esq" style="height:64px"></div></div>';
 
   let aberta = null;
-  // opts: { vaga (vagaDaFonte + ficha), tagClasse, inscricao (texto), esc, carregar(): Promise<ficha>, evidencia(ficha), sincronizar() }
-  function abrir(opts) {
-    if (aberta) aberta.close();
+  // Cabeçalho, corpo (esqueleto) e ações: o mesmo miolo na folha do celular, no diálogo e no painel da mesa.
+  function miolo(opts, fecharRotulo) {
     const { vaga, esc } = opts;
-    const d = document.createElement('dialog');
-    d.className = 'ficha';
-    d.setAttribute('aria-labelledby', 'ficha-tit');
     const empresa = vaga.empresa || 'Empresa não informada';
-    d.innerHTML = '<div class="ficha-pega" aria-hidden="true"></div>' +
-      '<header class="ficha-topo"><span class="company-mark" aria-hidden="true">' + esc(Array.from(empresa.trim())[0]?.toUpperCase() || '•') + '</span>' +
+    return '<header class="ficha-topo"><span class="company-mark" aria-hidden="true">' + esc(Array.from(empresa.trim())[0]?.toUpperCase() || '•') + '</span>' +
       '<div class="ficha-tit"><b>' + esc(empresa) + '</b><h2 id="ficha-tit">' + esc(vaga.vaga || 'Vaga não informada') + '</h2>' +
       '<p class="faint small">' + esc([vaga.portal, opts.inscricao].filter(Boolean).join(' · ')) + '</p>' +
       '<span class="tag ' + esc(opts.tagClasse || '') + '">' + esc(vaga.rotulo || '') + '</span></div>' +
-      '<button type="button" class="ficha-fechar" aria-label="Fechar">✕</button></header>' +
+      '<button type="button" class="ficha-fechar" aria-label="' + fecharRotulo + '">✕</button></header>' +
       '<div class="ficha-corpo" aria-busy="true">' + ESQUELETO + '</div>' +
       '<footer class="ficha-acoes"><a class="btn ink" data-a="anuncio" target="_blank" rel="noopener noreferrer" hidden>Abrir anúncio</a>' +
       '<a class="btn" data-a="recibo" target="_blank" rel="noopener noreferrer" hidden>Ver comprovante</a>' +
       '<button type="button" class="btn" data-a="evidencia" disabled>Gerar evidência</button></footer>';
+  }
+  // Carrega a ficha e preenche o corpo; `vivo()` diz se a resposta ainda serve (descarta respostas atrasadas).
+  function carregarEm(root, opts, vivo, tentar) {
+    const q = s => root.querySelector(s), corpoEl = q('.ficha-corpo');
+    let ficha = null;
+    q('[data-a="evidencia"]').onclick = () => { if (ficha) opts.evidencia(ficha); };
+    if (opts.sincronizar) opts.sincronizar();
+    Promise.resolve().then(opts.carregar).then(f => {
+      if (!vivo()) return;
+      ficha = f;
+      corpoEl.innerHTML = corpo(f, opts.esc); corpoEl.removeAttribute('aria-busy');
+      const an = q('[data-a="anuncio"]'), re = q('[data-a="recibo"]');
+      if (f.campos.descricao_url) { an.href = f.campos.descricao_url; an.hidden = false; }
+      if (f.campos.recibo_url) { re.href = f.campos.recibo_url; re.hidden = false; if (an.hidden) re.classList.add('ink'); }
+      q('[data-a="evidencia"]').disabled = false;
+    }).catch(() => {
+      if (!vivo()) return;
+      corpoEl.removeAttribute('aria-busy');
+      corpoEl.innerHTML = '<div class="ficha-erro"><p>Não foi possível carregar a ficha agora.</p><button type="button" class="btn">Tentar de novo</button></div>';
+      corpoEl.querySelector('button').onclick = tentar;
+    });
+  }
+  // opts: { vaga (vagaDaFonte + ficha), tagClasse, inscricao (texto), esc, carregar(): Promise<ficha>, evidencia(ficha), sincronizar() }
+  function abrir(opts) {
+    if (aberta) aberta.close();
+    const d = document.createElement('dialog');
+    d.className = 'ficha';
+    d.setAttribute('aria-labelledby', 'ficha-tit');
+    d.innerHTML = '<div class="ficha-pega" aria-hidden="true"></div>' + miolo(opts, 'Fechar');
     document.body.append(d);
     const q = s => d.querySelector(s), corpoEl = q('.ficha-corpo');
-    let ficha = null, fechando = false;
+    let fechando = false;
     const fechar = () => {
       if (fechando) return; fechando = true;
       const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -162,27 +186,27 @@
     d.addEventListener('cancel', e => { e.preventDefault(); fechar(); });
     d.addEventListener('click', e => { if (e.target === d) fechar(); });
     q('.ficha-fechar').onclick = fechar;
-    q('[data-a="evidencia"]').onclick = () => { if (ficha) opts.evidencia(ficha); };
     arrastarParaFechar(d, corpoEl, fechar);
     aberta = { el: d, close: () => d.open && d.close() };
     d.showModal();
     q('.ficha-fechar').focus({ preventScroll: true });
-    if (opts.sincronizar) opts.sincronizar();
-    Promise.resolve().then(opts.carregar).then(f => {
-      if (!d.isConnected) return;
-      ficha = f;
-      corpoEl.innerHTML = corpo(f, esc); corpoEl.removeAttribute('aria-busy');
-      const an = q('[data-a="anuncio"]'), re = q('[data-a="recibo"]');
-      if (f.campos.descricao_url) { an.href = f.campos.descricao_url; an.hidden = false; }
-      if (f.campos.recibo_url) { re.href = f.campos.recibo_url; re.hidden = false; if (an.hidden) re.classList.add('ink'); }
-      q('[data-a="evidencia"]').disabled = false;
-    }).catch(() => {
-      if (!d.isConnected) return;
-      corpoEl.removeAttribute('aria-busy');
-      corpoEl.innerHTML = '<div class="ficha-erro"><p>Não foi possível carregar a ficha agora.</p><button type="button" class="btn">Tentar de novo</button></div>';
-      corpoEl.querySelector('button').onclick = () => { d.close(); abrir(opts); };
-    });
+    carregarEm(d, opts, () => d.isConnected, () => { d.close(); abrir(opts); });
     return d;
+  }
+  // Mesa de trabalho (computador): a mesma ficha num painel fixo ao lado da tabela, sem modal.
+  // opts.fechar(): o painel volta ao estado vazio. Cada abertura invalida a anterior.
+  let geracaoPainel = 0;
+  function painel(host, opts) {
+    const g = ++geracaoPainel;
+    const el = document.createElement('div');
+    el.className = 'ficha ficha-painel';
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-labelledby', 'ficha-tit');
+    el.innerHTML = miolo(opts, 'Fechar a ficha');
+    host.replaceChildren(el);
+    el.querySelector('.ficha-fechar').onclick = () => { if (opts.fechar) opts.fechar(); };
+    carregarEm(el, opts, () => g === geracaoPainel && el.isConnected, () => painel(host, opts));
+    return el;
   }
   // No celular a folha desce com o dedo: pelo topo, ou pelo corpo quando ele já está no início.
   function arrastarParaFechar(d, corpoEl, fechar) {
@@ -210,5 +234,5 @@
     d.addEventListener('touchend', solta, { passive: true });
     d.addEventListener('touchcancel', solta, { passive: true });
   }
-  return Object.freeze({ CHAVES, SINONIMOS, montar, compararSalario, corpo, abrir, modalidadeCurta: curta });
+  return Object.freeze({ CHAVES, SINONIMOS, montar, compararSalario, corpo, abrir, painel, modalidadeCurta: curta });
 });
