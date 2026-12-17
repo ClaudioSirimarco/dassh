@@ -328,6 +328,10 @@
     if(renovacao?.sessao===s)return renovacao.promise;
     const promise=(async()=>{
       try{
+        // outra aba (ou o Back-office) pode já ter girado o token: renova com o mais novo guardado neste aparelho
+        const guardado=await window.TalentUnlock.atual(s.user_id).catch(()=>null);
+        if(contaSessao!==s)return false;
+        if(guardado&&guardado!==s.refresh_token)s.refresh_token=guardado;
         const novo=await nuvem('POST','/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh_token});
         if(contaSessao!==s||novo?.user?.id!==s.user_id||!novo.access_token||!novo.refresh_token)return false;
         const expira=Number(novo.expires_at)>0?Number(novo.expires_at)*1000:Date.now()+Math.max(0,Number(novo.expires_in)||0)*1000;
@@ -457,9 +461,40 @@
     if([a,r,p].every(x=>x.status==='rejected'))throw Error('Sem resposta do servidor.');
     return 'nenhum';
   }
+  // ---------- Back-office: a entrada é ESTA (mesma tela, mesmos provedores, mesma sessão) ----------
+  // /backoffice/ manda para cá com ?volta=backoffice quando não há sessão; depois de entrar, a sessão passa para lá
+  // (TalentUnlock.passar) e a aba volta ao Back-office. Quem decide o acesso ao Back-office é o próprio Back-office
+  // (talent_admin_membros + autenticador), então aqui não se confere assinatura.
+  const VOLTA_SS='dassh-talent:volta';
+  function lerPedidoVolta(){
+    const q=new URLSearchParams(location.search);if(q.get('volta')!=='backoffice')return;
+    const rota=q.get('rota')||'';
+    try{sessionStorage.setItem(VOLTA_SS,JSON.stringify({rota:/^\/[a-z0-9/-]{0,60}$/.test(rota)?rota:'',em:Date.now()}));}catch(_){}
+    q.delete('volta');q.delete('rota');const qs=q.toString();
+    history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
+  }
+  function voltaPendente(){
+    let v=null;try{v=JSON.parse(sessionStorage.getItem(VOLTA_SS)||'null');}catch(_){}
+    if(!v||!(Date.now()-Number(v.em)<900000)){try{sessionStorage.removeItem(VOLTA_SS);}catch(_){}return '';}
+    return new URL('../../backoffice/'+(v.rota?'#'+v.rota:''),location.href).href;
+  }
+  async function irParaBackoffice(s,metodo,op,destino){
+    const U=window.TalentUnlock;
+    if(!s?.access_token||!s?.refresh_token||!s?.user?.id){loginBusy=false;veu(false);return telaEntrada('Sessão inválida. Entre novamente.');}
+    try{sessionStorage.removeItem(VOLTA_SS);}catch(_){}
+    try{if(metodo)localStorage.setItem(METODO_LS,metodo);localStorage.setItem(ULTIMO_LS,new Date().toISOString());}catch(_){}
+    if(!op.restaurado){try{if(op.manter)await U.guardar({userId:s.user.id,refreshToken:s.refresh_token,email:s.user.email||'',metodo});else await U.apagar();}catch(_){}}
+    const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
+    try{await U.passar({userId:s.user.id,email:s.user.email||'',accessToken:s.access_token,refreshToken:s.refresh_token,expira});}
+    catch(_){loginBusy=false;veu(false);return telaEntrada('Não foi possível abrir o Back-office. Tente de novo.');}
+    location.replace(destino);
+  }
+  const AVISO_BO='Entre com a sua conta DASSH para abrir o Back-office.';
   // op: { manter, biometria, restaurado (veio do acesso salvo) }
   async function entrarComConta(s, metodo, op = {}) {
     if(!$('#veu'))veu(true);
+    const destinoBo=voltaPendente();
+    if(destinoBo)return irParaBackoffice(s,metodo,op,destinoBo);
     const U=window.TalentUnlock;
     let acesso;
     // as vagas já começam a descer junto com a verificação; só são usadas se a conta tiver acesso
@@ -1129,11 +1164,12 @@
     try{localStorage.removeItem('dassh-talent:k');if(localStorage.getItem(METODO_LS)==='chave')localStorage.removeItem(METODO_LS);}catch(_){}
     try{indexedDB.deleteDatabase('dassh-talent');}catch(_){}
     try{localStorage.removeItem(MODO_LS);}catch(_){}
+    lerPedidoVolta();
     await lerAparelho();
     const volta = await voltaDoProvedor();
     if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, { manter: volta.manter, biometria: volta.biometria }) : telaEntrada(volta.erro);
     if (acessoSalvo?.modo === 'aparelho') { veu(true); return entrarComDesbloqueio(); }
-    telaEntrada();
+    telaEntrada('', voltaPendente() ? AVISO_BO : '');
   }
 
   // Toque numa vaga (Início, Candidaturas, tabela do portal, listas) abre a ficha completa.
