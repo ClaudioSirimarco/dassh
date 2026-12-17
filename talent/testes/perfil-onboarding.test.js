@@ -1,0 +1,236 @@
+// Perfil profissional e configuração inicial (dados fictícios): node talent/testes/perfil-onboarding.test.js
+// Confere o leitor de currículo/LinkedIn, a leitura de PDF, a ramificação do onboarding e o formato gravado na busca.
+'use strict';
+const assert = require('assert');
+const path = require('path');
+const fs = require('fs');
+const D = require(path.join(__dirname, '..', 'app', 'perfil-dados.js'));
+const PDF = require(path.join(__dirname, '..', 'app', 'perfil-pdf.js'));
+let ok = 0; const t = (nome, fn) => { try { fn(); ok++; } catch (e) { console.error('FALHOU:', nome); throw e; } };
+
+// ---------- 1. Texto do PDF do LinkedIn (coluna lateral primeiro, depois a principal) ----------
+const linkedin = `Contato
+fulano.exemplo@exemplo.com
+www.linkedin.com/in/fulano-
+exemplo-123 (LinkedIn)
+Principais competências
+Microsoft Azure
+Active Directory
+VMware vSphere
+Languages
+Inglês (Professional Working)
+Português (Native or Bilingual)
+Espanhol (Elementary)
+Certifications
+Microsoft Certified: Azure Administrator Associate
+AWS Certified Solutions Architect – Associate
+ITIL 4 Foundation
+Fulano de Tal Exemplo
+Analista de Infraestrutura Sênior | Cloud Azure | VMware
+Rio de Janeiro, Rio de Janeiro, Brasil
+Resumo
+Profissional de infraestrutura com 12 anos de experiência em ambientes Windows e Linux,
+virtualização e nuvem.
+Experiência
+Empresa Exemplo Saúde
+Analista de Infraestrutura Sênior
+março de 2021 - Present (3 anos 9 meses)
+Rio de Janeiro, Brasil
+Administração de servidores Windows Server e Linux.
+Migração de 120 VMs para o Azure.
+Banco Fictício S.A.
+6 anos 2 meses
+Analista de Suporte Pleno
+janeiro de 2017 - fevereiro de 2021 (4 anos 2 meses)
+Atendimento N2 e gestão do Active Directory.
+Técnico de Suporte
+novembro de 2014 - dezembro de 2016 (2 anos 2 meses)
+Suporte a usuários.
+Formação acadêmica
+Universidade Exemplo
+Bacharelado, Sistemas de Informação · (2010 - 2014)
+Escola Técnica Fictícia
+Técnico em Redes · (2008 - 2009)
+Page 1 of 2`;
+
+t('LinkedIn: cabeçalho, links e local', () => {
+  const r = D.analisarCurriculo(linkedin, 'linkedin');
+  assert.strictEqual(r.nome_exibicao, 'Fulano de Tal Exemplo');
+  assert.strictEqual(r.titulo, 'Analista de Infraestrutura Sênior | Cloud Azure | VMware');
+  assert.strictEqual(r.cidade, 'Rio de Janeiro'); assert.strictEqual(r.uf, 'RJ');
+  assert.strictEqual(r.linkedin_url, 'https://www.linkedin.com/in/fulano-exemplo-123');
+  assert.ok(r.resumo.startsWith('Profissional de infraestrutura com 12 anos'));
+  assert.ok(!r.certificacoes.some(c => /Fulano/.test(c.nome)), 'o nome não pode virar certificação');
+  assert.strictEqual(r.origem.nome_exibicao, 'linkedin');
+});
+t('LinkedIn: experiências com empresa agrupada', () => {
+  const r = D.analisarCurriculo(linkedin, 'linkedin');
+  assert.strictEqual(r.experiencias.length, 3, JSON.stringify(r.experiencias, null, 1));
+  const [a, b, c] = r.experiencias;
+  assert.deepStrictEqual([a.empresa, a.cargo, a.inicio, a.atual], ['Empresa Exemplo Saúde', 'Analista de Infraestrutura Sênior', '2021-03', true]);
+  assert.strictEqual(a.local, 'Rio de Janeiro, Brasil');
+  assert.ok(a.descricao.includes('Migração de 120 VMs'));
+  assert.deepStrictEqual([b.empresa, b.cargo, b.inicio, b.fim], ['Banco Fictício S.A.', 'Analista de Suporte Pleno', '2017-01', '2021-02']);
+  assert.deepStrictEqual([c.empresa, c.cargo, c.inicio, c.fim], ['Banco Fictício S.A.', 'Técnico de Suporte', '2014-11', '2016-12']);
+  assert.ok(!b.descricao.includes('Técnico de Suporte'));
+  assert.strictEqual(r.cargo_atual, 'Analista de Infraestrutura Sênior'); assert.strictEqual(r.empresa_atual, 'Empresa Exemplo Saúde');
+});
+t('LinkedIn: formação, certificações, idiomas e competências', () => {
+  const r = D.analisarCurriculo(linkedin, 'linkedin');
+  assert.deepStrictEqual(r.formacao.map(f => [f.instituicao, f.curso, f.inicio, f.fim]), [['Universidade Exemplo', 'Bacharelado, Sistemas de Informação', '2010', '2014'], ['Escola Técnica Fictícia', 'Técnico em Redes', '2008', '2009']]);
+  assert.deepStrictEqual(r.certificacoes.map(c => c.nome), ['Microsoft Certified: Azure Administrator Associate', 'AWS Certified Solutions Architect – Associate', 'ITIL 4 Foundation']);
+  assert.strictEqual(r.certificacoes[1].emissor, '');
+  assert.deepStrictEqual(r.idiomas, [{ idioma: 'Inglês', nivel: 'Avançado' }, { idioma: 'Português', nivel: 'Nativo' }, { idioma: 'Espanhol', nivel: 'Básico' }]);
+  assert.deepStrictEqual(r.competencias, ['Microsoft Azure', 'Active Directory', 'VMware vSphere']);
+});
+
+// ---------- 2. Currículo comum (cabeçalho no topo) ----------
+const cv = `Beltrana Exemplo Souza
+Analista de Segurança da Informação
+Niterói, RJ
+beltrana@exemplo.com · github.com/beltrana-exemplo
+OBJETIVO:
+Atuar com segurança de redes e resposta a incidentes.
+EXPERIÊNCIA PROFISSIONAL
+Analista de Segurança Pleno - Empresa Fictícia Ltda
+01/2022 – Atual
+Monitoramento no SIEM e resposta a incidentes.
+Tecnologias: Splunk, Fortinet, CrowdStrike
+Analista de Redes Júnior - Provedor Exemplo
+03/2019 – 12/2021
+Configuração de switches e roteadores.
+FORMAÇÃO
+Tecnólogo em Redes de Computadores — Faculdade Exemplo (2016 – 2018)
+CERTIFICAÇÕES
+CompTIA Security+ - CompTIA (2022)
+Válida até 12/2025
+CCNA - Cisco (2020)
+HABILIDADES
+Firewall, SIEM, Linux; Python
+IDIOMAS
+Inglês - avançado`;
+t('Currículo comum: cabeçalho, experiências e tecnologias', () => {
+  const r = D.analisarCurriculo(cv, 'curriculo');
+  assert.strictEqual(r.nome_exibicao, 'Beltrana Exemplo Souza');
+  assert.strictEqual(r.titulo, 'Analista de Segurança da Informação');
+  assert.deepStrictEqual([r.cidade, r.uf], ['Niterói', 'RJ']);
+  assert.strictEqual(r.github_url, 'https://github.com/beltrana-exemplo');
+  assert.strictEqual(r.resumo, 'Atuar com segurança de redes e resposta a incidentes.');
+  assert.deepStrictEqual(r.experiencias.map(e => [e.cargo, e.empresa, e.inicio, e.fim, e.atual]), [['Analista de Segurança Pleno', 'Empresa Fictícia Ltda', '2022-01', '', true], ['Analista de Redes Júnior', 'Provedor Exemplo', '2019-03', '2021-12', false]]);
+  assert.deepStrictEqual(r.experiencias[0].tecnologias, ['Splunk', 'Fortinet', 'CrowdStrike']);
+  assert.strictEqual(r.origem.experiencias, 'curriculo');
+});
+t('Currículo comum: certificações com validade, formação, idiomas', () => {
+  const r = D.analisarCurriculo(cv, 'curriculo');
+  assert.deepStrictEqual(r.certificacoes.map(c => [c.nome, c.emissor, c.obtida_em, c.valida_ate]), [['CompTIA Security+', 'CompTIA', '2022', '2025-12'], ['CCNA', 'Cisco', '2020', '']]);
+  assert.strictEqual(r.formacao.length, 1); assert.strictEqual(r.formacao[0].inicio, '2016');
+  assert.deepStrictEqual(r.competencias, ['Firewall', 'SIEM', 'Linux', 'Python']);
+  assert.deepStrictEqual(r.idiomas, [{ idioma: 'Inglês', nivel: 'Avançado' }]);
+});
+t('Texto vazio não inventa nada', () => {
+  const r = D.analisarCurriculo('', 'curriculo');
+  assert.ok(D.resumoAchado(r).vazio); assert.deepStrictEqual(r.origem, {});
+});
+t('Datas e períodos', () => {
+  assert.strictEqual(D.dataDe('janeiro de 2020'), '2020-01'); assert.strictEqual(D.dataDe('Jan/2019'), '2019-01'); assert.strictEqual(D.dataDe('o momento'), 'atual');
+  assert.deepStrictEqual(D.periodoDe('Jan 2019 - Present (5 years)'), { inicio: '2019-01', fim: '', atual: true });
+  assert.strictEqual(D.periodoDe('Analista de Suporte - Empresa'), null);
+});
+
+// ---------- 3. Perfil: mesclar, validade, texto para os agentes ----------
+t('Mesclar não duplica e marca a origem', () => {
+  const a = D.analisarCurriculo(linkedin, 'linkedin');
+  const p1 = D.mesclar({ nome_exibicao: 'Fulano', competencias: ['Active Directory', 'Bash'], origem: { nome_exibicao: 'voce' } }, a, { nome_exibicao: false });
+  assert.strictEqual(p1.nome_exibicao, 'Fulano'); assert.strictEqual(p1.origem.nome_exibicao, 'voce');
+  assert.deepStrictEqual(p1.competencias, ['Active Directory', 'Bash', 'Microsoft Azure', 'VMware vSphere']);
+  const p2 = D.mesclar(p1, a); assert.strictEqual(p2.experiencias.length, 3); assert.strictEqual(p2.origem.experiencias, 'linkedin');
+});
+t('Certificação válida, vencida e sem validade', () => {
+  assert.strictEqual(D.situacaoCert({ valida_ate: '2026-12' }, '2026-12-17'), 'valida');
+  assert.strictEqual(D.situacaoCert({ valida_ate: '2025-12' }, '2026-12-17'), 'vencida');
+  assert.strictEqual(D.situacaoCert({}, '2026-12-17'), 'sem_validade');
+});
+t('Texto para as colunas lidas pelos agentes', () => {
+  const p = D.mesclar(D.PERFIL_VAZIO(), D.analisarCurriculo(cv, 'curriculo'));
+  const x = D.identidadeTexto(p);
+  assert.strictEqual(x.nome, 'Beltrana Exemplo Souza');
+  assert.ok(x.resumo.includes('Experiência:\n- Analista de Segurança Pleno, Empresa Fictícia Ltda (jan 2022 – atual)'));
+  assert.ok(x.certificacoes.includes('CompTIA Security+ — CompTIA (válida até dez 2025)'));
+  assert.ok(x.competencias.includes('Idiomas: Inglês (Avançado)'));
+  const g = D.perfilParaGravar(Object.assign(p, { uf: 'XX', linkedin_url: 'javascript:alert(1)', senioridade: 'Pleno' }));
+  assert.strictEqual(g.uf, null); assert.strictEqual(g.linkedin_url, null); assert.strictEqual(g.senioridade, 'Pleno');
+  assert.ok(!('niveis' in g), 'níveis de busca nunca entram no perfil');
+});
+
+// ---------- 4. Onboarding: ramificação ----------
+t('Caminho do zero, só remoto, piloto sem automação', () => {
+  const r = { comecar: 'zero', senioridade: 'Júnior', modalidades: ['Remoto'] };
+  const l = D.passos(r, { piloto: true });
+  assert.deepStrictEqual(l, ['boas_vindas', 'comecar', 'quem', 'area', 'senioridade', 'modalidade', 'regime', 'pretensao', 'portais', 'pronto']);
+});
+t('Caminho com LinkedIn, Pleno e híbrido', () => {
+  const r = { comecar: 'linkedin', senioridade: 'Pleno', modalidades: ['Híbrido', 'Remoto'] };
+  const l = D.passos(r);
+  assert.ok(l.includes('importar') && l.includes('outros_niveis') && l.includes('cidade') && l.includes('automacao'));
+  assert.strictEqual(D.proximo(r, 'comecar'), 'importar'); assert.strictEqual(D.anterior(r, 'quem'), 'importar');
+  assert.strictEqual(D.proximo(r, 'modalidade'), 'cidade');
+  assert.strictEqual(D.proximo(Object.assign({}, r, { modalidades: ['Remoto'] }), 'modalidade'), 'regime');
+});
+t('Progresso recalculado pela resposta', () => {
+  const a = D.progresso({ comecar: 'zero' }, 'quem'), b = D.progresso({ comecar: 'curriculo' }, 'quem');
+  assert.strictEqual(a.total + 1, b.total); assert.strictEqual(b.atual, a.atual + 1);
+  assert.strictEqual(D.progresso({}, 'pronto').fracao, 1);
+  assert.strictEqual(D.retomar({ comecar: 'zero' }, 'importar'), 'boas_vindas');
+  assert.strictEqual(D.retomar({ comecar: 'zero' }, 'regime'), 'regime');
+});
+t('Níveis vizinhos e quando a pergunta some', () => {
+  assert.deepStrictEqual(D.outrosNiveis('Júnior'), []); assert.deepStrictEqual(D.outrosNiveis('Sênior'), ['Pleno', 'Especialista']);
+  assert.ok(!D.passos({ senioridade: 'Júnior' }).includes('outros_niveis'));
+  assert.ok(!D.podePular('area') && D.podePular('outros_niveis') && D.podePular('pretensao'));
+  assert.strictEqual(D.validarPasso('area', {}), 'Escolha a sua área principal.');
+  assert.strictEqual(D.validarPasso('quem', {}, { nome_exibicao: ' ' }), 'Diga como quer ser chamado.');
+});
+t('Sugestão de pretensão', () => {
+  const s = D.sugerirPretensao('Cloud', 'Sênior');
+  assert.deepStrictEqual(s.clt, [10500, 15500]); assert.ok(s.pj[0] > s.clt[0]);
+  assert.strictEqual(D.validarPasso('pretensao', { regime: 'CLT', pretensao: { modo: 'faixa', clt: [9000, 8000] } }), 'Na faixa CLT, o mínimo precisa ser menor que o máximo.');
+});
+t('Revisão de busca no mesmo formato do perfil', () => {
+  const ant = { nome: 'Antigo', areas: ['Redes'], cv_principal: 'cv.pdf', resposta_empresa: 'nao_salvo_contrario', termos_personalizados: ['SRE'], mba_concluido: true, escopo: 'rj_metropolitano' };
+  const r = { area: 'Cloud', areas: ['Redes'], senioridade: 'Sênior', outros_niveis: ['Pleno'], modalidades: ['Híbrido', 'Remoto'], cidade: { label: 'Barra da Tijuca, Rio de Janeiro, RJ, Brasil', lat: -23, lon: -43.3, id: 'R:1' }, raio: 32, regime: 'ambos', pretensao: { modo: 'faixa', clt: [10000, 14000], pj: [14000, 20000] }, portais: ['gupy'], automacao: 'sim' };
+  const p = D.montarRevisao(ant, r, { nome_exibicao: 'Fulano Exemplo', titulo: 'SRE' }, { comPortais: true });
+  assert.deepStrictEqual([p.nome, p.areas, p.niveis, p.regimes, p.modalidades, p.escopo], ['Fulano Exemplo', ['Cloud', 'Redes'], ['Sênior', 'Pleno'], ['CLT', 'PJ'], ['Remoto', 'Híbrido'], 'rj_metropolitano']);
+  assert.deepStrictEqual([p.raio_km, p.origem_geo_fonte, p.salario_modo, p.clt_min, p.pj_max], [30, 'photon_osm', 'faixa', 10000, 20000]);
+  assert.deepStrictEqual([p.cv_principal, p.resposta_empresa, p.mba_concluido, p.candidaturas_automaticas, p.portais, p.termos_personalizados], ['cv.pdf', 'nao_salvo_contrario', true, true, ['gupy'], ['SRE']]);
+  assert.deepStrictEqual(D.faltasRevisao(p), []);
+  const remoto = D.montarRevisao({}, { area: 'Dados', senioridade: 'Pleno', modalidades: ['Remoto'], regime: 'PJ', cidade: { label: 'Recife' }, raio: 50, automacao: 'sim' }, { nome_exibicao: 'X Y' }, { piloto: true });
+  assert.deepStrictEqual([remoto.escopo, remoto.raio_km, remoto.origem_distancia, remoto.salario_modo, remoto.candidaturas_automaticas, 'portais' in remoto], ['brasil', null, '', 'inteligente', false, false]);
+  const fora = D.montarRevisao({}, { area: 'Dados', senioridade: 'Pleno', modalidades: ['Presencial'], regime: 'CLT', cidade: { label: 'Recife, PE' } }, { nome_exibicao: 'X Y' });
+  assert.deepStrictEqual([fora.escopo, fora.localidades, fora.raio_km], ['personalizado', 'Recife, PE', null]);
+});
+t('Refazer: respostas vêm da última busca, a senioridade vem do perfil', () => {
+  const r = D.respostasDeRevisao({ areas: ['Cloud', 'Redes'], niveis: ['Júnior', 'Pleno', 'Sênior'], modalidades: ['Remoto'], regimes: ['CLT', 'PJ'], salario_modo: 'inteligente', candidaturas_automaticas: false, portais: null }, { senioridade: 'Sênior' });
+  assert.deepStrictEqual([r.area, r.senioridade, r.outros_niveis, r.regime, r.automacao, r.portais], ['Cloud', 'Sênior', ['Júnior', 'Pleno'], 'ambos', 'aprovar', undefined]);
+  assert.strictEqual(D.respostasDeRevisao({ niveis: ['Júnior'] }, {}).senioridade, undefined, 'nível de busca não vira senioridade');
+});
+
+// ---------- 5. PDF: leitura do texto (arquivo gerado pelo Chromium, com fontes subconjunto e ToUnicode) ----------
+const amostra = path.join(__dirname, 'amostras', 'curriculo-ficticio.pdf');
+(async () => {
+  if (fs.existsSync(amostra)) {
+    const texto = await PDF.textoDoPdf(new Uint8Array(fs.readFileSync(amostra)));
+    const r = D.analisarCurriculo(texto, 'curriculo');
+    t('PDF: texto extraído com acentos e seções', () => {
+      assert.ok(/Ciclana Exemplo Prado/.test(texto), texto.slice(0, 300));
+      assert.strictEqual(r.nome_exibicao, 'Ciclana Exemplo Prado');
+      assert.strictEqual(r.titulo, 'Engenheira de Confiabilidade (SRE)');
+      assert.ok(r.experiencias.length >= 2, JSON.stringify(r.experiencias));
+      assert.strictEqual(r.experiencias[0].empresa, 'Nuvem Fictícia Ltda');
+      assert.ok(r.competencias.includes('Kubernetes'));
+      assert.ok(r.certificacoes.some(c => /Kubernetes Administrator/.test(c.nome)));
+    });
+  } else console.log('(amostra de PDF ausente: pulei a leitura de PDF)');
+  await assert.rejects(PDF.textoDoPdf(new TextEncoder().encode('não é pdf')), /PDF/);
+  ok++;
+  console.log('perfil-onboarding: ' + ok + ' verificações passaram');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -378,7 +378,7 @@ body.mobile-product #conteudo{width:min(520px,100% - 36px)}
 .tp-row{min-height:68px;padding:12px 0}
 .tp-row+.tp-row{border-top:1px solid var(--bg)}
 .tp-icon{width:36px;height:36px;background:var(--bg);border-radius:12px}
-.tp-list:last-of-type .tp-row:first-child .tp-icon,.tp-row:is(:hover,:focus-visible) .tp-icon{background:var(--lime)}
+.tp-row:is(:hover,:focus-visible) .tp-icon{background:var(--lime)}
 .tp-copy strong{font-weight:600;font-size:15px;letter-spacing:-.02em;line-height:1.25}
 .tp-copy small{font-size:12.5px;color:var(--t2);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:1.45}
 .tp-row>svg{width:17px;height:17px;color:var(--t3)}
@@ -416,14 +416,7 @@ body.mobile-product #conteudo{width:min(520px,100% - 36px)}
 .tp-shell .ta-label{min-width:min(170px,100%)}
 .tp-shell .ta-portal .btn:not(:disabled){background:var(--lime)}
 @media(max-width:360px){.tp-identity{padding:16px 12px}.tp-list{padding:0 12px}.tp-row{gap:9px}.tp-copy strong{font-size:14px}}
-@media(min-width:901px){body.portal-product .tp-menu{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}
-body.portal-product .tp-menu>:is(h1,.tp-intro,.tp-logout){grid-column:1/-1}
-body.portal-product .tp-menu .tp-caption:nth-of-type(1){grid-area:3/1}
-body.portal-product .tp-menu .tp-list:nth-of-type(2){grid-area:4/1/7/2}
-body.portal-product .tp-menu .tp-caption:nth-of-type(2){grid-area:3/2}
-body.portal-product .tp-menu .tp-list:nth-of-type(3){grid-area:4/2}
-body.portal-product .tp-menu .tp-caption:nth-of-type(3){grid-area:5/2}
-body.portal-product .tp-menu .tp-list:nth-of-type(4){grid-area:6/2}}
+/* Perfil no computador: grupos em duas colunas (perfil.css). */
 
 .ta-test,.ta-other{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;overflow-wrap:anywhere}
 .ta-test strong,.ta-other summary{font-size:14px;font-weight:700}
@@ -684,14 +677,6 @@ body.mesa .painel-passos>.mesa-rola{flex:1;min-height:0}
 body.mesa .mesa-pane{flex:1 1 0;min-height:0;width:auto;margin:0;overflow:auto;overscroll-behavior:contain}
 body.mesa #perfil-view{max-width:none;padding:16px 24px 24px}
 body.mesa #perfil-view .tp-shell{max-width:1040px}
-body.mesa .tp-menu{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}
-body.mesa .tp-menu>:is(h1,.tp-intro,.tp-logout){grid-column:1/-1}
-body.mesa .tp-menu .tp-caption:nth-of-type(1){grid-area:3/1}
-body.mesa .tp-menu .tp-list:nth-of-type(2){grid-area:4/1/7/2}
-body.mesa .tp-menu .tp-caption:nth-of-type(2){grid-area:3/2}
-body.mesa .tp-menu .tp-list:nth-of-type(3){grid-area:4/2}
-body.mesa .tp-menu .tp-caption:nth-of-type(3){grid-area:5/2}
-body.mesa .tp-menu .tp-list:nth-of-type(4){grid-area:6/2}
 body.mesa.tm-mode #match-view{padding:0 16px!important}
 /* Match na mesa: fila | carta | detalhes */
 .te-fila,.te-lado{display:none}
