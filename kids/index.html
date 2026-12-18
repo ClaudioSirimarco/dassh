@@ -61,6 +61,24 @@ footer a{color:var(--sun);font-weight:700}
 footer p{font-size:.9rem;margin:4px 0}
 footer .small{font-size:.8rem;color:#8fa0bf;margin-top:16px;max-width:640px;margin-left:auto;margin-right:auto}
 </style>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1242683561445308');
+fbq('track', 'PageView');
+fbq('track', 'ViewContent', {content_name: 'DASSH Kids — Kit Alfabetização e Desafio Férias Sem Tela', content_category: 'Educacional', content_type: 'product_group', currency: 'BRL'});
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
+/></noscript>
+<!-- End Meta Pixel Code -->
 </head>
 <body>
 
@@ -167,5 +185,28 @@ footer .small{font-size:.8rem;color:#8fa0bf;margin-top:16px;max-width:640px;marg
   <p class="small">Produto digital em PDF para uso pessoal/familiar. Comunicação dirigida aos pais e responsáveis. Garantia de 7 dias pela Kiwify. © 2026 DASSH.</p>
 </footer>
 
+<script>
+(function () {
+  var produtos = {
+    'syuQYfm': { content_name: 'Kit Alfabetização 30 Dias — Edição Premium', value: 27.90 },
+    '5GVKcnx': { content_name: 'Kit Alfabetização 30 Dias — Edição Básica', value: 14.90 },
+    'X1xkomI': { content_name: 'Desafio Férias Sem Tela — Edição Premium', value: 27.90 },
+    'sInbr1x': { content_name: 'Desafio Férias Sem Tela — Edição Básica', value: 14.90 }
+  };
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest ? event.target.closest('a[href*="pay.kiwify.com.br/"]') : null;
+    if (!link || typeof fbq !== 'function') return;
+    var match = link.href.match(/pay\.kiwify\.com\.br\/([A-Za-z0-9]+)/);
+    var produto = match ? produtos[match[1]] : null;
+    if (!produto) return;
+    fbq('track', 'InitiateCheckout', {
+      content_name: produto.content_name,
+      content_type: 'product',
+      value: produto.value,
+      currency: 'BRL'
+    });
+  });
+})();
+</script>
 </body>
 </html>
