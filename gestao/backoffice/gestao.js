@@ -1,5 +1,5 @@
 import {createClient} from "./supabase.js"
-import {iniciar,esc,marca,aviso} from "./painel.js?v=3"
+import {iniciar,esc,marca,aviso} from "./painel.js?v=4"
 const base="https://dmtcsbxfamrzszpccolz.supabase.co", publica="sb_publishable_uFkxxNyV6WCKcyAsoZ5E7w_Dj1ive6J"
 // Somente o verificador transitório do login é compartilhado entre abas.
 const memoria=new Map()
@@ -161,7 +161,7 @@ async function sair(){
 async function chave(gerar){
  const dialog=$("#janela")
  dialog.innerHTML=`<h2>${gerar?"Conectar o Muse":"Revogar acesso"}</h2>
- <p>${gerar?"A chave permite enviar registros por 90 dias. Se houver uma chave anterior, ela deixará de funcionar.":"O Muse deixará de enviar atualizações. Os dados atuais serão mantidos."}</p>
+ <p>${gerar?"Por 90 dias, o Muse poderá consultar e atualizar suas fichas e ler o resumo da operação. Se houver uma chave anterior, ela deixará de funcionar.":"O Muse perderá acesso às consultas e aos envios por este conector. Os dados atuais serão mantidos."}</p>
  <button id="aceitar" class="botao ouro">${gerar?"Criar chave":"Confirmar revogação"}</button> <button class="botao" id="cancelar">Cancelar</button>`
  const confirmado=await new Promise(resolve=>{
   dialog.onclose=()=>{dialog.onclose=null;dialog.replaceChildren();resolve(dialog.returnValue==="sim")}
