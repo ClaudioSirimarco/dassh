@@ -215,6 +215,16 @@ footer p{max-width:640px;margin:0 auto 8px}
   section{padding:66px 0}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.loja-bar{position:sticky;top:0;z-index:60;background:var(--navy);box-shadow:0 1px 6px rgba(11,28,68,.25)}
+.loja-bar .wrap{display:flex;align-items:center}
+.loja-bar a{color:#fff;text-decoration:none;font-weight:800;font-size:.92rem;padding:9px 0;display:inline-block}
+.loja-bar a:hover{opacity:.88}
+
+.cross-sell{padding:44px 0 10px;text-align:center}
+.cross-sell h2{font-size:1.5rem;color:var(--ink);margin-bottom:16px}
+.cross-btn{display:inline-block;background:var(--navy);color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;border-radius:12px}
+.cross-btn:hover{opacity:.9}
 </style>
 <!-- Meta Pixel Code -->
 <script>
@@ -236,6 +246,8 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
 <!-- End Meta Pixel Code -->
 </head>
 <body>
+<nav class="loja-bar"><div class="wrap"><a href="https://dassh.com.br/loja/">← Loja DASSH</a></div></nav>
+
 
 <div class="strip">Para pais de crianças de <b>4 a 7 anos</b> · PDF com acesso imediato · Garantia de 7 dias</div>
 
@@ -509,6 +521,18 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
 </section>
 
 </main>
+<section class="cross-sell">
+  <div class="wrap">
+    <h2>Conheça nossos outros produtos</h2>
+    <a class="cross-btn" href="https://dassh.com.br/loja/">Acessar a loja</a>
+  </div>
+</section>
+<footer>
+  <div class="wrap">
+    <p>DASSH Kids · DASSH · Suporte: suporte@dassh.com.br</p>
+    <p><a href="https://dassh.com.br/loja/" style="color:var(--navy);font-weight:800;text-decoration:none">← Voltar à loja</a></p>
+  </div>
+</footer>
 
 <div class="sticky">
   <div class="sp"><b>R$ 27,90</b><span>Kit Premium · só R$ 0,93/dia</span></div>
