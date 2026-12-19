@@ -99,7 +99,7 @@ function entrada(passo=0){
 async function seguranca(){
  const d=$("#janela")
  d.innerHTML=`<h2>Segurança</h2><p>Use o desbloqueio do seu dispositivo para entrar na Gestão.</p>
- ${suporta?'<button class="botao" id="registrar">Cadastrar chave de acesso</button>':"<p>Este navegador não oferece chaves de acesso.</p>"}
+ ${suporta?'<button class="botao" id="registrar">Cadastrar chave de acesso</button><form id="confirmarChave" hidden><p>Seu autenticador precisa confirmar este cadastro uma vez. Isso mantém sua preferência de login.</p><input required aria-label="Confirmação para cadastrar chave" placeholder="6 dígitos" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"><button class="botao ouro">Confirmar cadastro</button></form>':"<p>Este navegador não oferece chaves de acesso.</p>"}
  <h3>Segundo fator · ${obrigatorio?"ativo":"opcional"}</h3>
  <p>Confirme a alteração com o seu autenticador. A preferência vale para os próximos acessos à Gestão.</p>
  <form id="mfa"><input aria-label="Código do autenticador" required inputmode="numeric" autocomplete="one-time-code" placeholder="6 dígitos" pattern="[0-9]{6}" maxlength="6">
@@ -109,10 +109,35 @@ async function seguranca(){
  const status=$("#resposta"),r=$("#registrar")
  $("#ok").onclick=()=>d.close()
  d.onclose=()=>{d.replaceChildren();d.onclose=null}
- if(r)r.onclick=async()=>{
-  r.disabled=true
-  try{await obter(c.auth.registerPasskey());status.textContent="Chave cadastrada."}
-  catch(e){status.textContent=e.status===403?"O provedor exige verificação adicional para cadastrar a chave.":"Cadastro cancelado ou indisponível neste dispositivo.";r.disabled=false}
+ if(r){
+  const confirmar=$("#confirmarChave")
+  const registrar=async()=>{
+   try{await obter(c.auth.registerPasskey());status.textContent="Chave cadastrada."}
+   catch(e){status.textContent="Cadastro cancelado ou indisponível neste dispositivo.";r.disabled=false}
+  }
+  r.onclick=async()=>{
+   r.disabled=true
+   try{
+    const nivel=await obter(c.auth.mfa.getAuthenticatorAssuranceLevel())
+    if(!r.isConnected)return
+    if(nivel.nextLevel==="aal2"&&nivel.currentLevel!=="aal2"){
+     confirmar.hidden=false;confirmar.querySelector("input").focus();return
+    }
+    await registrar()
+   }catch{r.disabled=false;status.textContent="Não foi possível verificar a sessão."}
+  }
+  confirmar.onsubmit=async e=>{
+   e.preventDefault()
+   const campo=confirmar.querySelector("input"),b=confirmar.querySelector("button")
+   b.disabled=true
+   try{
+    const f=(await obter(c.auth.mfa.listFactors())).totp.find(x=>x.status==="verified")
+    await obter(c.auth.mfa.challengeAndVerify({factorId:f.id,code:campo.value}))
+    if(!r.isConnected)return
+    confirmar.hidden=true;status.textContent="";await registrar()
+   }catch{status.textContent="Confira o código de cadastro e tente de novo."}
+   finally{campo.value="";b.disabled=false}
+  }
  }
  $("#mfa").onsubmit=async e=>{
   e.preventDefault()
