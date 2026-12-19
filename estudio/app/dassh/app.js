@@ -597,14 +597,40 @@ function matriz(p) {
       <span class="motor">${esc(e.id === "producao" ? "você decide" : e.motor)}</span></a>`;
   }).join("")}<span class="agulha" aria-hidden="true"></span></div>`;
 }
+function direcao(titulo, cards, ranking = []) {
+  const dono = estado.eu?.papel === "dono";
+  const topo = Math.max(1, ...ranking.map(c=>Number(c.views_28d)||0));
+  return `<section class="direcao" aria-label="Resumo do Estúdio">
+  <div class="d-cab"><div><span class="d-label">DASSH / ESTÚDIO</span><h2>${esc(titulo)}</h2></div>
+  <div class="d-atalhos"><a href="#/revisao">Abrir revisão</a><a href="#/agenda">Agenda</a>${dono?'<a href="/gestao/backoffice/?aba=ofertas" target="_blank" rel="noopener">Portfólio ↗</a>':""}</div></div>
+  <div class="d-grade">${cards.map(([nome,valor,rota])=>`<a class="d-kpi" href="#/${rota}"><small>${esc(nome)}</small><b>${esc(valor)}</b></a>`).join("")}</div>
+  ${ranking.length?`<div class="d-rank"><span class="d-label">MAIS VISTOS · 28 DIAS</span>${ranking.map(x=>{
+    const nome=estado.canais.find(c=>c.id===x.canal)?.nome || x.canal;
+    return `<div><span title="${esc(nome)}">${esc(nome)}</span><progress aria-label="${esc(nome)}" value="${Number(x.views_28d)||0}" max="${topo}"></progress><b>${curto(x.views_28d)}</b></div>`;
+  }).join("")}</div>`:""}</section>`;
+}
+function resumoDeAudiencia(comp) {
+  const soma = campo => {
+    const valores=comp.map(c=>c[campo]).filter(x=>x!=null && Number.isFinite(Number(x)));
+    return valores.length ? curto(valores.reduce((n,v)=>n+Number(v),0)) : "—";
+  };
+  return direcao("Audiência dos canais",[
+    ["Canais no comparativo",num(comp.length),"canais"],["Inscrições somadas",soma("inscritos"),"metricas"],
+    ["Visualizações · 24 h",soma("views_24h"),"metricas"],["Visualizações · 28 dias",soma("views_28d"),"metricas"]
+  ],comp.filter(x=>Number(x.views_28d)>0).slice(0,4));
+}
+
 async function verPulso(tela) {
   tela.innerHTML = `<div class="matriz">${Array.from({ length: 8 }, () => '<div class="clip esqueleto"></div>').join("")}</div><div class="grade-2 secao"><div class="painel pad">${esqueleto(5, 40)}</div><div class="painel pad">${esqueleto(8)}</div></div>`;
   const p = await carregarPulso();
   const ativos = p.canais.filter((r) => Object.values(r.funil).some((v) => v));
   const temLead = p.canais.some((r) => r.funil.lead);
-  tela.innerHTML = `
+  tela.innerHTML = direcao("Operação de conteúdo",[
+    ["Aguardando revisão",num(p.total?.producao),"revisao"],["Publicações · 7 dias",num(p.total?.publicacao),"agenda"],
+    ["Visualizações · 24 h",curto(p.total?.audiencia),"metricas"],["Falhas de envio",num(p.falhas_envio),"envios"]
+  ]) + `
     <section class="secao">
-      <div class="secao-topo"><h2>A matriz agora</h2><p>Do radar à venda, somando ${p.canais.length === 1 ? "este canal" : `${p.canais.length} canais`}. ${p.receita_centavos ? `Receita em 30 dias: <b class="num">${brl(p.receita_centavos)}</b>.` : ""}</p>
+      <div class="secao-topo"><h2>Fluxo de produção</h2><p>Do radar à venda, somando ${p.canais.length === 1 ? "este canal" : `${p.canais.length} canais`}. ${p.receita_centavos ? `Receita em 30 dias: <b class="num">${brl(p.receita_centavos)}</b>.` : ""}</p>
         <div class="dir"><span class="mudo peq">atualizado ${quando(p.gerado)}</span><button class="botao peq" data-acao="atualizar-pulso">${ic("recarregar")}Atualizar</button></div></div>
       ${matriz(p)}
     </section>
@@ -613,7 +639,7 @@ async function verPulso(tela) {
         <div class="painel acoes">${p.acoes.length ? p.acoes.map((a, i) => `<a class="acao ${i === 0 ? "topo1" : ""}" href="#/${esc(a.rota)}">
             <span class="ic">${ic(ICONE_ACAO[a.tipo] || "raio")}</span>
             <div><b>${esc(a.titulo)}</b><p><span class="chip-canal"><span class="canal-cor" ${corCanal(a.cor)}></span>${esc(a.canal_nome)}</span> · ${esc(a.porque)}</p></div>
-            <span class="seta">${ic("seta")}</span></a>`).join("") : vazio("ok", "Nada urgente", "A matriz está andando sozinha. Aproveite para criar a próxima oferta.")}</div>
+            <span class="seta">${ic("seta")}</span></a>`).join("") : vazio("ok", "Nada urgente", "Sua fila está em dia. Confira a agenda de publicações.")}</div>
       </section>
       <section><div class="secao-topo"><h2>Canais</h2><p>${ativos.length} com movimento</p></div>
         <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Canal</th><th class="n">Revisar</th><th class="n">Publ. 7d</th><th class="n">Views 24h</th>${temLead ? '<th class="n">Leads</th>' : ""}<th class="n">Vendas</th><th>Redes</th></tr></thead>
@@ -1084,7 +1110,7 @@ async function verMetricas(tela) {
   const a = await api(`/api/metricas/${estado.escopo}`);
   if (estado.escopo === "todos") {
     const comp = (a.comparativo || []).slice().sort((x, y) => (y.views_28d || 0) - (x.views_28d || 0));
-    tela.innerHTML = `<div class="secao-topo"><h2>Todos os canais</h2><p>Ordenado por views nos últimos 28 dias. Escolha um canal no topo para ver o detalhe.</p></div>
+    tela.innerHTML = resumoDeAudiencia(comp) + `<div class="secao-topo"><h2>Todos os canais</h2><p>Ordenado por views nos últimos 28 dias. Escolha um canal no topo para ver o detalhe.</p></div>
       <div class="painel tabela-w"><table class="tabela"><thead><tr><th>Canal</th><th class="n">Inscritos</th><th class="n">Views 24 h</th><th class="n">Views 28 dias</th><th class="n">Quanto assistem</th><th>Caminho até monetizar</th></tr></thead><tbody>
       ${comp.map((c) => { const k = estado.canais.find((x) => x.id === c.canal); const pn = c.proximo_nivel || {};
         return `<tr><td><span class="chip-canal"><span class="canal-cor" ${corCanal(k?.cor)}></span><b>${esc(k?.nome || c.canal)}</b></span></td>
@@ -1401,7 +1427,7 @@ function simbolo() {
 
 // ------------------------------------------------------------------ botão "i": ajuda curta em cada bloco
 const AJUDA_BLOCOS = {
-  "A matriz agora": "O caminho de cada post: ideia → roteiro → produção → revisão → publicação → audiência → lead → venda. O número em cada etapa é quantos estão ali agora.",
+  "Fluxo de produção": "O caminho de cada post: ideia → roteiro → produção → revisão → publicação → audiência → lead → venda. O número em cada etapa é quantos estão ali agora.",
   "Próxima hora": "A ação que mais rende neste momento, escolhida pelo portal. Faça de cima para baixo.",
   "O que fazer": "Tarefas que só você pode fazer. O resto o portal resolve sozinho.",
   "Caminho até monetizar": "Quanto falta para o YouTube liberar anúncios: 1.000 inscritos e 4.000 horas assistidas (ou 10 milhões de views em Shorts em 90 dias).",
