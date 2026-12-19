@@ -62,6 +62,12 @@ html{scroll-padding-top:64px}
 /* ===== PADRAO DASSH - SELOS E BOTOES (altura unica, texto sempre dentro) ===== */
 .tag{height:26px;display:inline-flex;align-items:center;padding:0 12px;line-height:1;white-space:nowrap}
 .btn{min-height:48px}
+
+/* ===== CAPA POR PRODUTO (esta linha) — padrao de simetria preservado ===== */
+.prod{padding-top:20px}
+.prod .tag{top:12px;left:12px}
+.prod-cover{margin:-20px -20px 16px;border-radius:14px 14px 0 0;overflow:hidden;aspect-ratio:3/2;background:#2a0e1a}
+.prod-cover img{width:100%;height:100%;object-fit:cover;display:block}
 </style>
 <link rel="manifest" href="/loja/manifest.webmanifest">
 </head>
@@ -96,11 +102,11 @@ html{scroll-padding-top:64px}
 <section><div class="wrap">
 <h2>Escolha seu produto</h2><p class="sec-sub">Pagamento único via Pix ou cartão · Acesso imediato · Garantia de 7 dias</p>
 <div class="cards">
-<div class="card prod"><span class="tag">Mais completo</span><h3>Desafio Casal 21 Dias — Premium</h3><p>21 dias de combinados para reconectar: comunicação, romance, tempo e telas. Com mapa e certificado.</p><div class="price">R$ 37,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/ka37bz9">Quero este →</a></div>
-<div class="card prod"><h3>Desafio Casal 21 Dias</h3><p>A trilha essencial de 21 dias para sair do automático.</p><div class="price">R$ 19,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/urizLbj">Quero este →</a></div>
-<div class="card prod"><h3>Guia de Intimidade para Casais</h3><p>Guia educacional sobre intimidade, consentimento e limites — direto e respeitoso.</p><div class="price">R$ 27,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/1Gtqzll">Quero este →</a></div>
-<div class="card prod"><h3>Caixinha Diária do Casal 365</h3><p>365 sugestões diárias para manter a chama acesa o ano inteiro.</p><div class="price">R$ 19,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/xVtP0ag">Quero este →</a></div>
-<div class="card prod"><h3>Baralho da Intimidade Digital</h3><p>Cartas digitais para conversas e momentos a dois, sem roteiro engessado.</p><div class="price">R$ 19,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/78KvT6p">Quero este →</a></div>
+<div class="card prod"><div class="prod-cover"><img src="/loja/assets/fetiche-desafio-premium.svg" alt="Capa do Desafio Casal 21 Dias — Premium, com anéis entrelaçados" width="1200" height="800" loading="lazy" decoding="async"></div><span class="tag">Mais completo</span><h3>Desafio Casal 21 Dias — Premium</h3><p>A experiência completa: 21 combinados diários para reconstruir intimidade, desejo e parceria — com mapa de progresso, rituais de abertura e encerramento e certificado do casal.</p><div class="price">R$ 37,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/ka37bz9">Quero este →</a></div>
+<div class="card prod"><div class="prod-cover"><img src="/loja/assets/fetiche-desafio.svg" alt="Capa do Desafio Casal 21 Dias, com anéis entrelaçados" width="1200" height="800" loading="lazy" decoding="async"></div><h3>Desafio Casal 21 Dias</h3><p>A trilha essencial do desafio: 21 dias de combinados simples, 15 minutos por dia, para sair do automático e voltar a se escolher.</p><div class="price">R$ 19,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/urizLbj">Quero este →</a></div>
+<div class="card prod"><div class="prod-cover"><img src="/loja/assets/fetiche-guia-intimidade.svg" alt="Capa do Guia de Intimidade para Casais, com livro aberto" width="1200" height="800" loading="lazy" decoding="async"></div><h3>Guia de Intimidade para Casais</h3><p>Um guia direto e respeitoso para conversar sobre desejo, limites e prazer sem constrangimento — e transformar conversa em conexão.</p><div class="price">R$ 27,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/1Gtqzll">Quero este →</a></div>
+<div class="card prod"><div class="prod-cover"><img src="/loja/assets/fetiche-caixinha-365.svg" alt="Capa da Caixinha Diária do Casal 365, com caixa de presente" width="1200" height="800" loading="lazy" decoding="async"></div><h3>Caixinha Diária do Casal 365</h3><p>Um ano de pequenos gestos: 365 sugestões para surpreender, cuidar e manter a chama acesa — uma por dia, sem cair na rotina.</p><div class="price">R$ 19,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/xVtP0ag">Quero este →</a></div>
+<div class="card prod"><div class="prod-cover"><img src="/loja/assets/fetiche-baralho.svg" alt="Capa do Baralho da Intimidade Digital, com cartas em leque" width="1200" height="800" loading="lazy" decoding="async"></div><h3>Baralho da Intimidade Digital</h3><p>52 cartas digitais para transformar qualquer noite comum em momento a dois: perguntas, desafios leves e convites, no ritmo de vocês.</p><div class="price">R$ 19,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/78KvT6p">Quero este →</a></div>
 
 </div></div></section>
 
