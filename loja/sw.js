@@ -1,7 +1,7 @@
 /* Loja DASSH — Service Worker (escopo /loja/)
    Estratégia: HTML sempre NETWORK-FIRST (revalida no servidor; cache só é
    reserva offline). Assets: stale-while-revalidate. */
-var CACHE = 'loja-dassh-v1';
+var CACHE = 'loja-dassh-v2';
 var CORE = ['/loja/', '/loja/index.html', '/loja/manifest.webmanifest'];
 
 self.addEventListener('install', function (event) {
