@@ -175,7 +175,7 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
       </div>
     </article>
 
-    <article class="product-card" data-category="fe" data-title="The King Salomão">
+    <article class="product-card" data-category="fe financas" data-title="The King Salomão">
       <a class="cover" href="/loja/the-king-salomao/" aria-label="Ver detalhes de The King Salomão">
         <img src="/loja/assets/the-king-salomao.svg" alt="Capa do The King Salomão com coroa dourada" width="1200" height="800" loading="lazy" decoding="async">
         <span class="price-badge"><small>a partir de</small>R$ 14,90</span>
@@ -211,7 +211,7 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
       </div>
     </article>
 
-    <article class="product-card" data-category="familia" data-title="Prontidão">
+    <article class="product-card" data-category="familia bem-estar" data-title="Prontidão">
       <a class="cover" href="/loja/prontidao/" aria-label="Ver detalhes de Prontidão">
         <img src="/loja/assets/prontidao.svg" alt="Capa do Prontidão com escudo e sinal de confirmado" width="1200" height="800" loading="lazy" decoding="async">
         <span class="price-badge"><small>a partir de</small>R$ 14,90</span>
@@ -386,7 +386,7 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
     let adultVisible = false;
 
     cards.forEach((card) => {
-      const matchesCategory = activeFilter === 'todos' || card.dataset.category === activeFilter;
+      const matchesCategory = activeFilter === 'todos' || (card.dataset.category || '').split(' ').includes(activeFilter);
       const matchesSearch = !query || normalize(card.textContent).includes(query);
       const show = matchesCategory && matchesSearch;
       card.hidden = !show;
