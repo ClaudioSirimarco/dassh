@@ -151,9 +151,15 @@ async function chave(gerar){
  try{
   await obter(c.from("dassh_muse_acesso").upsert({nome:"muse",resumo,expira_em:new Date(gerar?Date.now()+90*86400000:0).toISOString()}).select("nome").single())
   if(!gerar){aviso("Acesso revogado");return}
-  dialog.innerHTML=`<h2>Conectar ao Muse</h2><p>Use uma vez no cartão “Dassh Gestao” em Painel de Ofertas → Conectar. Cole somente no cofre. A chave não será exibida novamente.</p><input readonly aria-label="Chave" type="password"><button class="botao ouro" id="copiar">Copiar chave</button> <button class="botao" id="ok">Fechar</button>`
+  dialog.innerHTML=`<h2>Conectar ao Muse</h2><p>Use uma vez no cartão “Dassh Gestao” em Painel de Ofertas → Conectar. Cole somente no cofre. A chave não será exibida novamente.</p><input readonly aria-label="Chave" type="password"><button class="botao ouro" id="copiar">Copiar chave</button> <button class="botao" id="revelar" aria-pressed="false">Mostrar chave</button> <button class="botao" id="ok">Fechar</button>`
   const campo=dialog.querySelector("input");campo.value=token
-  $("#copiar").onclick=async()=>{try{await navigator.clipboard.writeText(campo.value);$("#copiar").textContent="Chave copiada"}catch{campo.type="text";campo.select()}}
+  $("#revelar").onclick=()=>{
+   const mostrar=campo.type==="password"
+   campo.type=mostrar?"text":"password"
+   $("#revelar").textContent=mostrar?"Ocultar chave":"Mostrar chave"
+   $("#revelar").setAttribute("aria-pressed",String(mostrar))
+  }
+  $("#copiar").onclick=async()=>{try{await navigator.clipboard.writeText(campo.value);$("#copiar").textContent="Chave copiada"}catch{aviso("Cópia bloqueada. Use Mostrar chave para copiar manualmente.")}}
   $("#ok").onclick=()=>dialog.close();dialog.onclose=()=>{campo.value="";dialog.replaceChildren();dialog.onclose=null}
   dialog.showModal()
  }catch{aviso("Não foi possível mudar a chave. Verifique a sessão.")}
