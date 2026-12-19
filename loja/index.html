@@ -4,65 +4,108 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Loja DASSH — produtos digitais práticos, a partir de R$ 14,90</title>
-<meta name="description" content="Todas as linhas DASSH em um só lugar: DASSH Kids, Pet Esperto, The King Salomão, Fetiche em Segredo, A Forja, Prontidão, Bolso Blindado, Radar IA, Altar Diário, Maratona e Refúgio Sereno. Pagamento seguro, acesso imediato e garantia de 7 dias.">
+<meta name="description" content="Todas as linhas DASSH em um só lugar: DASSH Kids, Pet Esperto, The King Salomão, A Forja, Prontidão, Bolso Blindado, Radar IA, Altar Diário, Maratona, Refúgio Sereno e Fetiche em Segredo. Pagamento seguro, acesso imediato e garantia de 7 dias.">
 <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','1242683561445308');fbq('track','PageView');</script>
 <style>
-:root{--navy:#14213d;--navy2:#1d2f55;--coral:#ff6b5e;--teal:#2ec4b6;--sun:#ffc857;--ink:#1c2434;--muted:#5a6577;--bg:#fff8f0;--card:#ffffff}
+:root{
+  --bg:#f6f6f3; --surface:#ffffff; --ink:#131518; --ink2:#3c4148; --muted:#6d7278;
+  --line:#e4e4dd; --accent:#131518; --price:#0c6b34; --soft:#eeeeea;
+  --radius:14px;
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
-a{text-decoration:none}
-.hero{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;padding:48px 20px 44px;text-align:center;position:relative;overflow:hidden}
-.hero .dots{position:absolute;inset:0;opacity:.25;background-image:radial-gradient(circle,var(--sun) 2px,transparent 2.5px),radial-gradient(circle,var(--teal) 2px,transparent 2.5px),radial-gradient(circle,var(--coral) 2px,transparent 2.5px);background-size:90px 90px,130px 130px,70px 70px;background-position:0 0,40px 60px,20px 30px}
-.hero>*{position:relative}
-.badge{display:inline-block;background:var(--sun);color:var(--navy);font-weight:800;font-size:.78rem;letter-spacing:.08em;padding:5px 14px;border-radius:999px;text-transform:uppercase}
-h1{font-size:2.3rem;line-height:1.12;margin:14px 0 8px}
-h1 .accent{color:var(--teal)}
-.hero p{max-width:600px;margin:0 auto;color:#dbe4f5;font-size:1.03rem}
-.trust{background:var(--sun);color:var(--navy);text-align:center;padding:11px 16px;font-weight:700;font-size:.92rem}
-main{max-width:1020px;margin:0 auto;padding:34px 18px 12px}
-h2{font-size:1.5rem;text-align:center;color:var(--navy);margin-bottom:6px}
-.sub{text-align:center;color:var(--muted);max-width:640px;margin:0 auto 26px}
-.grid{display:grid;grid-template-columns:1fr;gap:18px}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{text-decoration:none;color:inherit}
+.topbar{background:#101114;color:#f2f2ef}
+.topbar .wrap{max-width:1120px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.wordmark{font-weight:900;font-size:1.15rem;letter-spacing:.14em}
+.wordmark span{font-weight:400;letter-spacing:.14em;color:#b9bcbf}
+.topbar .official{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#b9bcbf}
+.hero{max-width:1120px;margin:0 auto;padding:52px 20px 8px}
+.hero .kicker{font-size:.78rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.hero h1{font-size:2.5rem;line-height:1.08;letter-spacing:-.02em;font-weight:900;max-width:640px}
+.hero p{margin-top:14px;max-width:600px;color:var(--ink2);font-size:1.05rem}
+.trust{max-width:1120px;margin:28px auto 0;padding:0 20px}
+.trust .strip{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);display:grid;grid-template-columns:1fr;gap:0}
+.trust .item{padding:13px 18px;font-size:.9rem;font-weight:600;color:var(--ink2);text-align:center}
+.trust .item + .item{border-top:1px solid var(--line)}
+@media(min-width:680px){.trust .strip{grid-template-columns:1fr 1fr 1fr}.trust .item + .item{border-top:none;border-left:1px solid var(--line)}}
+main{max-width:1120px;margin:0 auto;padding:38px 20px 10px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:18px}
+.section-head h2{font-size:1.45rem;font-weight:800;letter-spacing:-.01em}
+.section-head .count{font-size:.88rem;color:var(--muted);white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
 @media(min-width:680px){.grid{grid-template-columns:1fr 1fr}}
-@media(min-width:980px){.grid{grid-template-columns:1fr 1fr 1fr}}
-.card{background:var(--card);border-radius:20px;padding:22px 20px;box-shadow:0 10px 26px rgba(20,33,61,.09);border-top:7px solid var(--teal);display:flex;flex-direction:column}
-.card.c-coral{border-top-color:var(--coral)}.card.c-sun{border-top-color:var(--sun)}.card.c-navy{border-top-color:var(--navy)}
-.card .tag{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--teal)}
-.card.c-coral .tag{color:var(--coral)}.card.c-navy .tag{color:var(--navy)}
-.card h3{font-size:1.22rem;color:var(--navy);margin:5px 0 6px;line-height:1.25}
-.card p{color:var(--muted);font-size:.94rem}
-.card .price{margin:14px 0 4px;font-size:1.05rem;color:var(--navy)}
-.card .price b{font-size:1.3rem;font-weight:900}
-.btn{display:block;text-align:center;font-weight:800;padding:12px 18px;border-radius:999px;font-size:.98rem;margin-top:10px}
-.btn:active{transform:scale(.98)}
-.btn-buy{background:var(--coral);color:#fff;box-shadow:0 6px 16px rgba(255,107,94,.35)}
-.btn-page{background:#fff;color:var(--navy);border:2px solid #d8dee9;padding:10px 18px;font-size:.93rem}
+@media(min-width:1020px){.grid{grid-template-columns:1fr 1fr 1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px 20px 20px;display:flex;flex-direction:column;transition:border-color .15s ease, box-shadow .15s ease}
+.card:hover{border-color:#cfcfc6;box-shadow:0 8px 24px rgba(19,21,24,.07)}
+.card .tag{font-size:.7rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.card h3{font-size:1.2rem;font-weight:800;letter-spacing:-.01em;margin:7px 0 6px;line-height:1.25}
+.card p{color:var(--ink2);font-size:.93rem}
 .card .spacer{flex:1}
-.guarantee{background:#fff;border-radius:20px;padding:26px 24px;margin:34px 0 8px;box-shadow:0 10px 26px rgba(20,33,61,.07);text-align:center}
-.guarantee h2{margin-bottom:8px}
-.guarantee p{color:var(--muted);max-width:640px;margin:0 auto}
-footer{background:var(--navy);color:#c9d4ea;text-align:center;padding:34px 20px 40px;margin-top:26px}
-footer .brand{color:#fff;font-weight:900;font-size:1.25rem;margin-bottom:8px}
-footer .brand span{color:var(--teal)}
-footer a{color:var(--sun);font-weight:700}
+.card .price{margin:16px 0 12px;display:flex;align-items:center;gap:10px}
+.card .price .from{font-size:.8rem;color:var(--muted)}
+.card .price .value{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-weight:800;font-size:1.02rem;color:var(--ink)}
+.btn{display:block;text-align:center;font-weight:700;padding:13px 18px;border-radius:10px;font-size:.97rem}
+.btn:active{transform:scale(.99)}
+.btn-buy{background:var(--accent);color:#fff}
+.btn-buy:hover{background:#000}
+.btn-page{margin-top:8px;background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:.92rem;padding:11px 18px}
+.btn-page:hover{border-color:#c6c6bc}
+.adult-divider{margin:48px 0 18px;display:flex;align-items:center;gap:16px}
+.adult-divider::before,.adult-divider::after{content:"";flex:1;height:1px;background:#d8d8d0}
+.adult-divider .label{font-size:.75rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);text-align:center}
+.adult-grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:680px){.adult-grid{grid-template-columns:1fr 1fr}}
+@media(min-width:1020px){.adult-grid{grid-template-columns:1fr 1fr 1fr}}
+.card.adult{background:#17181c;border-color:#17181c;color:#f2f2ef}
+.card.adult .tag{color:#a7abb2}
+.card.adult h3{color:#fff}
+.card.adult p{color:#c6c9cd}
+.card.adult .price .from{color:#a7abb2}
+.card.adult .price .value{background:#232429;border-color:#2e3036;color:#fff}
+.card.adult .btn-buy{background:#f2f2ef;color:#131518}
+.card.adult .btn-buy:hover{background:#fff}
+.card.adult .btn-page{color:#f2f2ef;border-color:#3a3c42}
+.guarantee{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:28px 24px;margin:44px 0 10px;text-align:center}
+.guarantee h2{font-size:1.3rem;font-weight:800;margin-bottom:8px}
+.guarantee p{color:var(--ink2);max-width:640px;margin:0 auto;font-size:.95rem}
+footer{background:#101114;color:#b9bcbf;text-align:center;padding:36px 20px 42px;margin-top:34px}
+footer .brand{color:#fff;font-weight:900;font-size:1.2rem;letter-spacing:.14em;margin-bottom:8px}
+footer .brand span{font-weight:400;color:#b9bcbf}
+footer a{color:#fff;font-weight:600;text-decoration:underline}
 footer p{font-size:.9rem;margin:4px 0}
-footer .small{font-size:.8rem;color:#8fa0bf;margin-top:14px;max-width:640px;margin-left:auto;margin-right:auto}
-@media(max-width:560px){h1{font-size:1.75rem}}
+footer .small{font-size:.8rem;color:#83878d;margin-top:14px;max-width:640px;margin-left:auto;margin-right:auto}
+@media(max-width:560px){.hero{padding-top:38px}.hero h1{font-size:1.9rem}}
 </style>
 </head>
 <body>
 
-<header class="hero">
-  <div class="dots"></div>
-  <span class="badge">Loja oficial DASSH</span>
-  <h1>Tudo da DASSH, <span class="accent">em um só lugar</span></h1>
-  <p>Produtos digitais práticos, com passo a passo dia a dia: para seus filhos, seu pet, seu dinheiro, sua fé, seu casal e sua rotina. A partir de R$ 14,90, pagamento único.</p>
+<header class="topbar">
+  <div class="wrap">
+    <div class="wordmark">DASSH <span>LOJA</span></div>
+    <div class="official">Loja oficial</div>
+  </div>
 </header>
-<div class="trust">Pagamento seguro via Kiwify · Acesso imediato · Garantia de 7 dias em todos os produtos</div>
+
+<section class="hero">
+  <div class="kicker">Produtos digitais</div>
+  <h1>Todas as linhas DASSH em um só lugar.</h1>
+  <p>Conteúdo prático, com passo a passo dia a dia: para seus filhos, seu pet, seu dinheiro, sua fé e sua rotina. A partir de R$ 14,90, pagamento único.</p>
+</section>
+
+<div class="trust">
+  <div class="strip">
+    <div class="item">Pagamento seguro via Kiwify</div>
+    <div class="item">Acesso imediato</div>
+    <div class="item">Garantia de 7 dias em todos os produtos</div>
+  </div>
+</div>
 
 <main>
-  <h2>Escolha sua linha</h2>
-  <p class="sub">12 linhas, um mesmo padrão: conteúdo direto, feito para caber na sua rotina, sem promessa milagrosa.</p>
+  <div class="section-head">
+    <h2>Escolha sua linha</h2>
+    <span class="count">12 linhas · pagamento único</span>
+  </div>
 
   <div class="grid">
 
@@ -71,7 +114,7 @@ footer .small{font-size:.8rem;color:#8fa0bf;margin-top:14px;max-width:640px;marg
       <h3>DASSH Kids</h3>
       <p>Atividades imprimíveis para tirar seu filho da tela e colocar a cabecinha para funcionar — 15 minutos por dia, com guia simples para os pais.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/syuQYfm">Comprar o Kit Premium — R$ 27,90</a>
       <a class="btn btn-page" href="/loja/dassh-kids/">Ver a linha DASSH Kids</a>
     </section>
@@ -81,57 +124,47 @@ footer .small{font-size:.8rem;color:#8fa0bf;margin-top:14px;max-width:640px;marg
       <h3>Kit Alfabetização 30 Dias</h3>
       <p>Sequência guiada para sair do zero nas letras em 30 dias: vogais, sílabas, números e alfabeto — 15 min por dia, sem tela. Turma Fundadora com preço de lançamento.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/syuQYfm">Comprar o Premium — R$ 27,90</a>
       <a class="btn btn-page" href="/loja/dassh-kids/">Ver a página completa</a>
     </section>
 
-    <section class="card c-coral">
+    <section class="card">
       <span class="tag">Pets</span>
       <h3>Pet Esperto</h3>
       <p>Rotina calma para o seu cão — e para você. Planos de 14 a 30 dias com reforço positivo, sem bronca e sem punição.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/7vbn829">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/pet-esperto/">Ver a linha Pet Esperto</a>
     </section>
 
-    <section class="card c-sun">
+    <section class="card">
       <span class="tag">Sabedoria · Finanças · Fé</span>
       <h3>The King Salomão</h3>
       <p>Comece o ano vencendo — com a mente no lugar. Sabedoria do Rei para dinheiro, dívidas, paz no lar e noites tranquilas.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/y8sp9YS">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/the-king-salomao/">Ver a linha The King Salomão</a>
     </section>
 
-    <section class="card c-coral">
-      <span class="tag">Casal</span>
-      <h3>Fetiche em Segredo</h3>
-      <p>21 dias para voltar a ser casal — não só sócios da rotina. Desafios, caixinha de encontros e guia de intimidade, com discrição.</p>
-      <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 19,90</b></div>
-      <a class="btn btn-buy" href="https://pay.kiwify.com.br/ka37bz9">Comprar o Premium — R$ 37,90</a>
-      <a class="btn btn-page" href="/loja/fetiche-em-segredo/">Ver a linha Fetiche em Segredo</a>
-    </section>
-
-    <section class="card c-navy">
+    <section class="card">
       <span class="tag">Disciplina · Hábitos</span>
       <h3>A Forja</h3>
       <p>Disciplina sem depender de motivação. Protocolos diários para forjar hábitos e cumprir o que você promete a si mesmo.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/ZAXJoJq">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/a-forja/">Ver a linha A Forja</a>
     </section>
 
-    <section class="card c-navy">
+    <section class="card">
       <span class="tag">Preparação · Família</span>
       <h3>Prontidão</h3>
       <p>Sua família preparada para as primeiras 72 horas de qualquer emergência: água, luz, documentos, comunicação e plano B.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/n34uX2H">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/prontidao/">Ver a linha Prontidão</a>
     </section>
@@ -141,7 +174,7 @@ footer .small{font-size:.8rem;color:#8fa0bf;margin-top:14px;max-width:640px;marg
       <h3>Bolso Blindado</h3>
       <p>30 dias para organizar o dinheiro e parar o vazamento: mapa de gastos, cortes práticos e reserva começando do zero.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/tY2xHUP">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/bolso-blindado/">Ver a linha Bolso Blindado</a>
     </section>
@@ -151,27 +184,27 @@ footer .small{font-size:.8rem;color:#8fa0bf;margin-top:14px;max-width:640px;marg
       <h3>Radar IA</h3>
       <p>Um uso real de IA por dia, durante 30 dias — sem ser técnico. Prompts prontos para trabalho, estudos e rotina.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/6smoyfE">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/radar-ia/">Ver a linha Radar IA</a>
     </section>
 
-    <section class="card c-sun">
+    <section class="card">
       <span class="tag">Fé · Rotina</span>
       <h3>Altar Diário</h3>
       <p>Um altar aceso em casa, em 5 a 10 minutos por dia: leitura, oração e constância para a família inteira.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/agHQHJV">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/altar-diario/">Ver a linha Altar Diário</a>
     </section>
 
-    <section class="card c-coral">
+    <section class="card">
       <span class="tag">Séries · Filmes</span>
       <h3>Maratona</h3>
       <p>Decida em 7 minutos. Assista hoje. Curadoria prática para acabar com a meia hora perdida escolhendo o que ver.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/yuqprgN">Comprar o Premium — R$ 27,90</a>
       <a class="btn btn-page" href="/loja/maratona/">Ver a linha Maratona</a>
     </section>
@@ -181,7 +214,7 @@ footer .small{font-size:.8rem;color:#8fa0bf;margin-top:14px;max-width:640px;marg
       <h3>Refúgio Sereno</h3>
       <p>21 dias para uma casa mais calma e uma rotina mais leve: um canto por vez, sem reforma e sem gastar muito.</p>
       <div class="spacer"></div>
-      <div class="price">a partir de <b>R$ 14,90</b></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 14,90</span></div>
       <a class="btn btn-buy" href="https://pay.kiwify.com.br/EeHMvmF">Comprar o Premium — R$ 37,90</a>
       <a class="btn btn-page" href="/loja/refugio-sereno/">Ver a linha Refúgio Sereno</a>
     </section>
@@ -192,10 +225,24 @@ footer .small{font-size:.8rem;color:#8fa0bf;margin-top:14px;max-width:640px;marg
     <h2>Garantia de 7 dias, sem burocracia</h2>
     <p>Comprou, baixou e testou. Se em até 7 dias você achar que não é para você, peça o reembolso pela plataforma de pagamento. Pagamento único via Pix ou cartão, acesso imediato após a confirmação.</p>
   </section>
+
+  <div class="adult-divider"><span class="label">Para adultos · Conteúdo de casal</span></div>
+
+  <div class="adult-grid">
+    <section class="card adult">
+      <span class="tag">Casal · 18+</span>
+      <h3>Fetiche em Segredo</h3>
+      <p>21 dias para voltar a ser casal — não só sócios da rotina. Desafios, caixinha de encontros e guia de intimidade, com discrição.</p>
+      <div class="spacer"></div>
+      <div class="price"><span class="from">a partir de</span><span class="value">R$ 19,90</span></div>
+      <a class="btn btn-buy" href="https://pay.kiwify.com.br/ka37bz9">Comprar o Premium — R$ 37,90</a>
+      <a class="btn btn-page" href="/loja/fetiche-em-segredo/">Ver a linha Fetiche em Segredo</a>
+    </section>
+  </div>
 </main>
 
 <footer>
-  <div class="brand">DASSH <span>Loja</span></div>
+  <div class="brand">DASSH <span>LOJA</span></div>
   <p>Suporte: <a href="mailto:suporte@dassh.com.br">suporte@dassh.com.br</a></p>
   <p class="small">Produtos digitais em PDF para uso pessoal/familiar. Preços em reais, pagamento único. Garantia de 7 dias pela Kiwify. © 2026 DASSH.</p>
 </footer>
