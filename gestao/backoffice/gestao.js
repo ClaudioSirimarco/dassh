@@ -135,7 +135,16 @@ async function sair(){
 }
 async function chave(gerar){
  const dialog=$("#janela")
- if(!confirm(gerar?"Gerar uma chave por 90 dias? A chave anterior deixará de funcionar.":"Revogar o acesso do Muse agora?"))return
+ dialog.innerHTML=`<h2>${gerar?"Conectar o Muse":"Revogar acesso"}</h2>
+ <p>${gerar?"A chave permite enviar registros por 90 dias. Se houver uma chave anterior, ela deixará de funcionar.":"O Muse deixará de enviar atualizações. Os dados atuais serão mantidos."}</p>
+ <button id="aceitar" class="botao ouro">${gerar?"Criar chave":"Confirmar revogação"}</button> <button class="botao" id="cancelar">Cancelar</button>`
+ const confirmado=await new Promise(resolve=>{
+  dialog.onclose=()=>{dialog.onclose=null;dialog.replaceChildren();resolve(dialog.returnValue==="sim")}
+  $("#aceitar").onclick=()=>dialog.close("sim")
+  $("#cancelar").onclick=()=>dialog.close("nao")
+  dialog.returnValue="";dialog.showModal()
+ })
+ if(!confirmado||saiu)return
  const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("")
  const token="dsh_"+hex(crypto.getRandomValues(new Uint8Array(32)))
  const resumo=hex(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token))))
