@@ -15,7 +15,12 @@ let email="",fator,ui,canal,intervalo,aoVivo=false,emCurso=false,outra=false,sai
 async function obter(req){const {data,error}=await req;if(error)throw error;return data}
 const suporta=!!window.PublicKeyCredential&&window.isSecureContext
 let obrigatorio=false,uid
-const guardar=()=>localStorage.setItem("dassh-gestao-retorno",new URLSearchParams(location.search).get("aba")||"inicio")
+const guardar=()=>{
+ const p=new URLSearchParams(location.search)
+ localStorage.setItem("dassh-gestao-retorno",p.get("aba")||"inicio")
+ if(p.get("recurso")==="saude_estudio")localStorage.setItem("dassh-gestao-recurso","saude_estudio")
+ else localStorage.removeItem("dassh-gestao-recurso")
+}
 async function validar(){
  const user=(await obter(c.auth.getUser())).user
  uid=user.id
@@ -222,7 +227,10 @@ async function iniciarLogin(){
  if(!codigo&&!url.searchParams.has("error")&&!url.hash.includes("error=")){entrada();return}
  const aba=localStorage.getItem("dassh-gestao-retorno")||"inicio"
  localStorage.removeItem("dassh-gestao-retorno")
- history.replaceState(null,"",url.pathname+(aba==="inicio"?"":"?aba="+encodeURIComponent(aba)))
+ const alvo=localStorage.getItem("dassh-gestao-recurso")
+ localStorage.removeItem("dassh-gestao-recurso")
+ if(aba==="plataforma"&&alvo==="saude_estudio")recurso="saude_estudio"
+ history.replaceState(null,"",url.pathname+(aba==="inicio"?"":"?aba="+encodeURIComponent(aba)+(aba==="plataforma"&&alvo==="saude_estudio"?"&recurso=saude_estudio":"")))
  try {
   if(!codigo)throw Error("link")
   await obter(c.auth.exchangeCodeForSession(codigo))
@@ -233,6 +241,7 @@ async function iniciarLogin(){
  }
 }
 const recursos={
+ saude_estudio:["Coleta de métricas do Estúdio","","estudio"],
  v_agentes:["Agentes","nome,versao,situacao,visto_em","agente"],
  rotinas:["Rotinas","nome,motor,ativa,pausada_ate,canal","agente"],
  eventos:["Eventos","em,nivel,tipo,mensagem","agente"],
@@ -246,7 +255,7 @@ const recursos={
  auditoria:["Auditoria","em,acao,ator_papel,alvo_tipo"],
  site_versoes:["Publicações","tag,estado,criada_em"]
 }
-let recurso="v_agentes",pagina=0,leitura=0
+let recurso=new URLSearchParams(location.search).get("recurso")==="saude_estudio"?"saude_estudio":"v_agentes",pagina=0,leitura=0
 function formatar(k,v){
  if(v==null)return "—"
  if(typeof v==="boolean")return v?"Sim":"Não"
@@ -264,6 +273,22 @@ async function plataforma(el){
  if(!pane.textContent)pane.textContent="Consultando…"
  const sort=col.find(k=>["em","criada_em","criado_em","visto_em","vencimento"].includes(k))
  try{
+  if(recurso==="saude_estudio"){
+   const r=await obter(c.schema("estudio").rpc("saude_metricas_gestao"))
+   if(id!==leitura||!pane.isConnected)return
+   const canais=r?.canais||[],dataRef=new Date(r.consultado_em).getTime()
+   const estado=v=>{
+    if(!v)return ["Sem coleta","sem"]
+    const t=Date.parse(v.length===19?v+"Z":v)
+    if(!Number.isFinite(t))return ["Data inválida","sem"]
+    return dataRef-t>48*3600*1000?["Desatualizada","atraso"]:["Recente","ok"]
+   }
+   const atrasados=canais.filter(x=>estado(x.snapshot)[1]!=="ok").length
+   pane.innerHTML=`<h3>Métricas no Supabase</h3><p>${canais.length} canais ativos · ${atrasados} sem coleta recente (48 h).</p>
+   <p>Datas registradas pela coleta. O histórico pode estar disponível no PC mesmo se a cópia na nuvem estiver atrasada.</p><div class="tabela"><table><thead><tr><th>Canal</th><th>Último snapshot</th><th>Último dia Analytics</th><th>Última coleta Data API</th><th>Estado na nuvem</th></tr></thead>
+   <tbody>${canais.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.snapshot||"—")}</td><td>${esc(x.ultimo_dia||"—")}</td><td>${esc(x.ultima_coleta_data||"—")}</td><td><span class="coleta-${estado(x.snapshot)[1]}">${estado(x.snapshot)[0]}</span>${x.coleta_ok===0?" · última tentativa falhou":""}</td></tr>`).join("")}</tbody></table></div><p>Fonte: Estúdio / Supabase. Atualização a cada 30 segundos. Estado aqui não confirma a execução do coletor local.</p>`
+   return
+  }
   const rows=await obter(c.schema(schema).from(recurso).select(campos).order(sort||col[0],{ascending:!sort,nullsFirst:false}).range(pagina*20,pagina*20+20))
   if(id!==leitura||!pane.isConnected)return
   pane.innerHTML=`<h3>${nome} · Página ${pagina+1}</h3>${rows.length?`<div class="tabela"><table><thead><tr>${col.map(k=>`<th>${k==="valor_centavos"?"Valor":k.replaceAll("_"," ")}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,20).map(row=>`<tr>${col.map(k=>`<td>${formatar(k,row[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:"<p>Nenhum registro disponível.</p>"}
