@@ -1,7 +1,7 @@
 import {createClient} from "./supabase.js"
-import {iniciar,esc,marca,aviso} from "./painel.js?v=1"
+import {iniciar,esc,marca,aviso} from "./painel.js?v=3"
 const base="https://dmtcsbxfamrzszpccolz.supabase.co", publica="sb_publishable_uFkxxNyV6WCKcyAsoZ5E7w_Dj1ive6J"
-// Somente o verificador transitório do link de e-mail é compartilhado entre abas.
+// Somente o verificador transitório do login é compartilhado entre abas.
 const memoria=new Map()
 const storage={
  getItem(k){return k.endsWith("-code-verifier")?localStorage.getItem(k):memoria.get(k)??null},
@@ -9,48 +9,122 @@ const storage={
  removeItem(k){if(k.endsWith("-code-verifier"))localStorage.removeItem(k);else memoria.delete(k)}
 }
 const retorno="https://dassh.com.br/gestao/backoffice/"
-const c=createClient(base,publica,{auth:{flowType:"pkce",storage,storageKey:"dassh-gestao-v2",persistSession:true,detectSessionInUrl:false,autoRefreshToken:true,experimental:{appendPkceFlowIdToRedirects:false}}})
+const c=createClient(base,publica,{auth:{flowType:"pkce",storage,storageKey:"dassh-gestao-v2",persistSession:true,detectSessionInUrl:false,autoRefreshToken:true,experimental:{passkey:true,appendPkceFlowIdToRedirects:false}}})
 const $=s=>document.querySelector(s),pl=c.schema("plataforma")
 let email="",fator,ui,canal,intervalo,aoVivo=false,emCurso=false,outra=false,saiu=false,ultimoToque=0
 async function obter(req){const {data,error}=await req;if(error)throw error;return data}
+const suporta=!!window.PublicKeyCredential&&window.isSecureContext
+let obrigatorio=false,uid
+const guardar=()=>localStorage.setItem("dassh-gestao-retorno",new URLSearchParams(location.search).get("aba")||"inicio")
+async function validar(){
+ const user=(await obter(c.auth.getUser())).user
+ uid=user.id
+ const pref=await obter(c.from("dassh_gestao_preferencias").select("exigir_mfa").eq("user_id",uid).maybeSingle())
+ obrigatorio=!!pref?.exigir_mfa
+ if(obrigatorio)return pedirFator()
+ await autorizar()
+}
+async function pedirFator(){
+ fator=(await obter(c.auth.mfa.listFactors())).totp.find(f=>f.status==="verified")
+ if(!fator)throw Error("mfa")
+ entrada(2)
+}
+async function autorizar(){
+ const {data,error}=await pl.rpc("sessao_iniciar",{p_navegador:"DASSH Gestão Web"})
+ if(error?.hint==="mfa")return pedirFator()
+ if(error)throw error
+ if(data?.papel!=="dono")throw Error("negado")
+ await abrir()
+}
+function falha(e){
+ if(e.code==="42501"||e.message==="negado")return "Acesso restrito ao titular da Gestão. Escolha a conta cadastrada."
+ if(e.message==="mfa")return "O segundo fator está ativo. Verifique seu autenticador."
+ if(e.code?.startsWith?.("PGRST"))return "Serviço de acesso indisponível ("+e.code+")."
+ return "Não foi possível validar o acesso. Tente novamente neste navegador."
+}
+async function social(provedor){
+ const b=$("#"+provedor)
+ b.disabled=true
+ $("#erro").textContent="Conectando…"
+ try{
+  if(provedor==="biometria"){await obter(c.auth.signInWithPasskey());await validar();return}
+  guardar()
+  await obter(c.auth.signInWithOAuth({provider:provedor,options:{redirectTo:retorno}}))
+ }catch(e){
+  b.disabled=false
+  if($("#erro"))$("#erro").textContent=provedor==="biometria"&&!e.code?"Use uma chave cadastrada ou entre com sua conta e cadastre uma em Segurança.":falha(e)
+ }
+}
 function entrada(passo=0){
- const titulo=["Acesse sua operação","Confira seu e-mail","Confirme sua identidade"][passo]
+ const titulo=["Entre na Gestão","Confira seu e-mail","Confirme sua identidade"][passo]
  $("#portal").innerHTML=`<div class="login"><section class="brand">${marca}
  <div class="pitch"><span class="eyebrow">CENTRAL DE OPERAÇÕES</span><h1>Da ideia<br>à <em>venda.</em></h1>
  <p>Portfólio, canais e campanhas no mesmo lugar.</p></div>
  <div class="trama" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
  <a href="/estudio/app/">Abrir o Estúdio ↗</a></section>
  <section class="acesso"><form id="acesso">
- <div class="passos">${[0,1,2].map(i=>`<i class="${i<=passo?"aceso":""}"></i>`).join("")}</div>
- <span class="eyebrow">ACESSO RESTRITO · 0${passo+1} / 03</span><h2>${titulo}</h2>
- <p>${["Entre com o e-mail cadastrado na equipe DASSH.","Enviamos um link para "+esc(email)+". Abra a mensagem mais recente neste mesmo navegador e clique em Log In. Na aba que abrir, use o aplicativo autenticador.","Use o código atual do seu aplicativo autenticador."][passo]}</p>
- ${passo===1?'<details><summary>Recebi um código numérico por e-mail</summary>':""}
+ <span class="eyebrow">DASSH · ÁREA RESTRITA</span><h2>${titulo}</h2>
+ <p>${["Use sua conta vinculada à equipe.","Abra o link enviado a "+esc(email)+" neste navegador.","Informe os seis dígitos do seu autenticador."][passo]}</p>
+ ${passo===0?`<button type="button" class="botao ouro" id="google">Continuar com Google</button>
+ <button type="button" class="botao" id="github" hidden>Continuar com GitHub</button>
+ ${suporta?'<button type="button" class="botao" id="biometria">Face ID, digital ou chave de acesso</button>':""}
+ <details><summary>Usar e-mail como alternativa</summary>`:""}
+ ${passo===1?'<details><summary>Recebi um código numérico</summary>':""}
  <label>${!passo?"E-mail":"Código"}<input id="valor" required ${!passo?'type="email" autocomplete="email" placeholder="nome@empresa.com"':'type="text" inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code" placeholder="Código de verificação"'}></label>
- <button class="botao ouro">${["Receber link de acesso","Verificar código","Entrar na Gestão"][passo]} →</button>
- ${passo===1?'</details><a class="botao" target="_blank" rel="noopener" href="https://mail.google.com/mail/u/0/#search/newer_than%3A1d+subject%3A%28Your+sign-in+link%29">Abrir Gmail ↗</a>':""}
+ <button type="submit" class="botao ouro">${["Receber link de acesso","Verificar código","Entrar na Gestão"][passo]} →</button>
+ ${passo===2?"":"</details>"}
  <div id="erro" role="alert"></div>
- ${passo?'<button type="button" id="voltar">Usar outro e-mail</button>':""}
- <small>Autenticação em duas etapas · Base de validação</small></form></section></div>`
+ ${passo?'<button type="button" id="voltar">Voltar ao login</button>':""}
+ </form></section></div>`
+ if(!passo){
+  for(const n of ["google","github","biometria"])if($("#"+n))$("#"+n).onclick=()=>social(n)
+  const git=$("#github")
+  fetch(base+"/auth/v1/settings",{headers:{apikey:publica},cache:"no-store"}).then(r=>r.json()).then(d=>{git.hidden=!d.external?.github}).catch(()=>{})
+ }
  if(passo)$("#voltar").onclick=()=>location.reload()
  $("#acesso").onsubmit=async e=>{
   e.preventDefault()
-  const v=$("#valor").value.trim(),b=e.target.querySelector("button");b.disabled=true;$("#erro").textContent="Verificando…"
+  const v=$("#valor").value.trim(),b=e.target.querySelector('[type=submit]');b.disabled=true;$("#erro").textContent="Verificando…"
   try{
-   if(!passo){email=v;localStorage.setItem("dassh-gestao-retorno",new URLSearchParams(location.search).get("aba")||"inicio")
+   if(!passo){email=v;guardar()
     await obter(c.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:retorno}}));entrada(1)}
-   else if(passo===1){
-    await obter(c.auth.verifyOtp({email,token:v,type:"email"}));fator=(await obter(c.auth.mfa.listFactors())).totp.find(f=>f.status==="verified")
-    if(!fator)throw Error("mfa");entrada(2)
-   }else{
-    await obter(c.auth.mfa.challengeAndVerify({factorId:fator.id,code:v}))
-    const s=await obter(pl.rpc("sessao_iniciar",{p_navegador:"DASSH Gestão Web"}))
-    if(s?.papel!=="dono")throw Error("negado")
-    await abrir()
-   }
+   else if(passo===1){await obter(c.auth.verifyOtp({email,token:v,type:"email"}));await validar()}
+   else{await obter(c.auth.mfa.challengeAndVerify({factorId:fator.id,code:v}));await autorizar()}
   }catch(error){
    b.disabled=false
-   if($("#erro"))$("#erro").textContent=error.message==="mfa"?"Esta conta precisa de um autenticador já cadastrado.":error.message==="negado"?"Painel disponível somente para o titular.":!passo?"Não foi possível enviar o código. Confira o cadastro e tente novamente em alguns minutos.":"Verificação recusada. Confira o código, a validade e o acesso à equipe."
+   if($("#erro"))$("#erro").textContent=passo?falha(error):"Não foi possível enviar o link. Verifique o cadastro."
   }
+ }
+}
+async function seguranca(){
+ const d=$("#janela")
+ d.innerHTML=`<h2>Segurança</h2><p>Use o desbloqueio do seu dispositivo para entrar na Gestão.</p>
+ ${suporta?'<button class="botao" id="registrar">Cadastrar chave de acesso</button>':"<p>Este navegador não oferece chaves de acesso.</p>"}
+ <h3>Segundo fator · ${obrigatorio?"ativo":"opcional"}</h3>
+ <p>Confirme a alteração com o seu autenticador. A preferência vale para os próximos acessos à Gestão.</p>
+ <form id="mfa"><input aria-label="Código do autenticador" required inputmode="numeric" autocomplete="one-time-code" placeholder="6 dígitos" pattern="[0-9]{6}" maxlength="6">
+ <button class="botao ouro">${obrigatorio?"Desativar":"Ativar"} segundo fator</button></form>
+ <p id="resposta" role="status"></p><button class="botao" id="ok">Fechar</button>`
+ d.showModal()
+ const status=$("#resposta"),r=$("#registrar")
+ $("#ok").onclick=()=>d.close()
+ d.onclose=()=>{d.replaceChildren();d.onclose=null}
+ if(r)r.onclick=async()=>{
+  r.disabled=true
+  try{await obter(c.auth.registerPasskey());status.textContent="Chave cadastrada."}
+  catch(e){status.textContent=e.status===403?"O provedor exige verificação adicional para cadastrar a chave.":"Cadastro cancelado ou indisponível neste dispositivo.";r.disabled=false}
+ }
+ $("#mfa").onsubmit=async e=>{
+  e.preventDefault()
+  const b=e.target.querySelector("button"),code=e.target.querySelector("input").value
+  b.disabled=true
+  try{
+   const f=(await obter(c.auth.mfa.listFactors())).totp.find(x=>x.status==="verified")
+   if(!f)throw Error("mfa")
+   await obter(c.auth.mfa.challengeAndVerify({factorId:f.id,code}))
+   await obter(c.from("dassh_gestao_preferencias").upsert({user_id:uid,exigir_mfa:!obrigatorio}).select().single())
+   obrigatorio=!obrigatorio;d.close();aviso(obrigatorio?"Segundo fator ativado":"Segundo fator desativado")
+  }catch(err){b.disabled=false;status.textContent=err.message==="mfa"?"Cadastre um autenticador na conta antes de ativar esta opção.":"A preferência não mudou. Confira o código e a sessão."}
  }
 }
 async function sair(){
@@ -89,7 +163,7 @@ async function atualizar(){
  finally{emCurso=false;if(outra){outra=false;void atualizar()}}
 }
 async function abrir(){
- ui=iniciar({sair,atualizar,chave,salvar:t=>obter(c.from("dassh_muse_tarefas").upsert(t).select("item").single())})
+ ui=iniciar({sair,atualizar,chave,seguranca,plataforma,salvar:t=>obter(c.from("dassh_muse_tarefas").upsert(t).select("item").single())})
  ui.situacao("Carregando…")
  await atualizar();if(saiu)return
  canal=c.channel("gestao-"+crypto.randomUUID())
@@ -112,13 +186,51 @@ async function iniciarLogin(){
  try {
   if(!codigo)throw Error("link")
   await obter(c.auth.exchangeCodeForSession(codigo))
-  fator=(await obter(c.auth.mfa.listFactors())).totp.find(f=>f.status==="verified")
-  if(!fator)throw Error("mfa")
-  entrada(2)
+  await validar()
  } catch(e) {
   entrada()
-  $("#erro").textContent=e.message==="mfa"?"Esta conta precisa de autenticador cadastrado.":"O link expirou ou foi aberto em outro navegador. Solicite um novo link e use a mensagem mais recente."
+  $("#erro").textContent=e.message==="link"?"O acesso foi cancelado ou expirou. Escolha uma conta.":falha(e)
  }
+}
+const recursos={
+ v_agentes:["Agentes","nome,versao,situacao,visto_em","agente"],
+ rotinas:["Rotinas","nome,motor,ativa,pausada_ate,canal","agente"],
+ eventos:["Eventos","em,nivel,tipo,mensagem","agente"],
+ servidores:["Servidores","nome,estado,regiao,provedor","agente"],
+ pools:["Pools","nome,regiao","agente"],
+ produtos:["Produtos","nome,codigo,ativo"],
+ clientes:["Clientes","nome,tipo,estado,criado_em"],
+ cobrancas:["Cobranças","valor_centavos,estado,vencimento,provedor"],
+ assinaturas:["Assinaturas","estado,periodo_ate,criada_em"],
+ equipe:["Equipe","nome,papel,ativo,ultimo_acesso"],
+ auditoria:["Auditoria","em,acao,ator_papel,alvo_tipo"],
+ site_versoes:["Publicações","tag,estado,criada_em"]
+}
+let recurso="v_agentes",pagina=0,leitura=0
+function formatar(k,v){
+ if(v==null)return "—"
+ if(typeof v==="boolean")return v?"Sim":"Não"
+ if(k==="valor_centavos")return (Number(v)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})
+ if(/^\d{4}-\d\d-\d\dT/.test(v))return new Date(v).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})
+ return esc(v)
+}
+async function plataforma(el){
+ const id=++leitura,[nome,campos,schema="plataforma"]=recursos[recurso],col=campos.split(",")
+ if(!$("#recurso")){
+  el.innerHTML=`<section class="card"><select aria-label="Área da plataforma" id="recurso">${Object.entries(recursos).map(([k,r])=>`<option value="${k}" ${recurso===k?"selected":""}>${r[0]}</option>`).join("")}</select><div id="infra" aria-live="polite"></div></section>`
+  $("#recurso").onchange=e=>{recurso=e.target.value;pagina=0;plataforma(el)}
+ }
+ const pane=$("#infra")
+ if(!pane.textContent)pane.textContent="Consultando…"
+ const sort=col.find(k=>["em","criada_em","criado_em","visto_em","vencimento"].includes(k))
+ try{
+  const rows=await obter(c.schema(schema).from(recurso).select(campos).order(sort||col[0],{ascending:!sort,nullsFirst:false}).range(pagina*20,pagina*20+20))
+  if(id!==leitura||!pane.isConnected)return
+  pane.innerHTML=`<h3>${nome} · Página ${pagina+1}</h3>${rows.length?`<div class="tabela"><table><thead><tr>${col.map(k=>`<th>${k==="valor_centavos"?"Valor":k.replaceAll("_"," ")}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,20).map(row=>`<tr>${col.map(k=>`<td>${formatar(k,row[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:"<p>Nenhum registro disponível.</p>"}
+  <button class="botao" id="antes" ${pagina?"":"disabled"}>Anterior</button> <button class="botao" id="depois" ${rows.length>20?"":"disabled"}>Próxima</button>`
+  $("#antes").onclick=()=>{pagina=Math.max(0,pagina-1);plataforma(el)}
+  $("#depois").onclick=()=>{pagina++;plataforma(el)}
+ }catch(e){if(id===leitura)pane.textContent="Não foi possível consultar "+nome+". "+(e.code||"Confira a conexão.")}
 }
 if(window.top===window.self)void iniciarLogin()
 else $("#portal").textContent="Abra a Gestão em uma aba própria."

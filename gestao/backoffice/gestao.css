@@ -16,3 +16,7 @@ dialog{width:min(490px,94vw);padding:28px;border-radius:21px;background:#151f2e;
 .acesso details{margin:14px 0;color:var(--muted)}.acesso summary{cursor:pointer;margin-bottom:15px}
 .acesso a.botao{width:100%;background:var(--gold);color:var(--bg);font-weight:700}
 #erro:not(:empty){margin-top:16px}
+.acesso .botao{margin-bottom:12px}.acesso details{margin-top:18px}.acesso summary{text-align:center}.acesso .botao:not(.ouro){background:#172334}.acesso .botao:hover{filter:brightness(1.13)}
+.tabela{overflow:auto;margin-bottom:20px}.tabela table{width:100%;text-align:left;border-collapse:collapse}.tabela th,.tabela td{padding:13px 10px;border-bottom:1px solid var(--line);min-width:115px;overflow-wrap:anywhere}.tabela th{text-transform:capitalize;color:var(--muted)}
+#infra h3,dialog h3{margin:22px 0 12px}#infra p{padding:12px 0}
+@media(max-width:580px){.rodape{flex-wrap:wrap;justify-content:flex-end}.rodape a{width:100%;justify-content:flex-end}.rodape button{font-size:11px}aside{grid-template-columns:auto 1fr}#infra{font-size:13px}}
