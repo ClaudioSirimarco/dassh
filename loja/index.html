@@ -79,6 +79,21 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
 .btn-buy strong{flex:0 0 auto}
 .featured-bar>span:first-child{min-width:0}
 .featured-cta{flex:0 0 auto;display:inline-flex;align-items:center;min-height:42px}
+
+/* ===== ACHADINHOS SHOPEE - GRADE NUMERADA ===== */
+.deals{margin-top:52px}
+.deals-sub{display:block;font-family:Inter,sans-serif;font-size:.95rem;font-weight:700;letter-spacing:0;color:var(--muted);margin-top:7px}
+.deals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.deal-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px 16px 16px;display:flex;flex-direction:column;box-shadow:0 2px 8px rgba(16,16,20,.035);transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.deal-card:hover{transform:translateY(-4px);box-shadow:0 18px 38px rgba(16,16,20,.12);border-color:#cfc9bc}
+.deal-num{font-family:Sora,sans-serif;font-size:1.9rem;font-weight:800;line-height:1;color:#ee4d2d;letter-spacing:-.02em}
+.deal-card h3{font-family:Sora,sans-serif;font-size:.99rem;line-height:1.28;letter-spacing:-.015em;margin:10px 0 12px}
+.deal-price{margin-top:auto;font-family:Sora,sans-serif;font-size:1.22rem;font-weight:800;line-height:1.1}
+.deal-price small{display:block;font-family:Inter,sans-serif;font-size:.64rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.deal-btn{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;background:var(--ink);color:#fff;border-radius:13px;padding:11px 12px;font-weight:800;font-size:.92rem;white-space:nowrap;transition:.18s}
+.deal-btn:hover{background:#ee4d2d}
+.deals-note{margin-top:14px;color:var(--muted);font-size:.78rem;text-align:center}
+@media(min-width:900px){.deals-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}}
 </style>
 </head>
 <body>
@@ -87,6 +102,7 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
     <a class="wordmark" href="/loja/" aria-label="DASSH Loja">DASSH <span>LOJA</span></a>
     <nav class="nav" aria-label="Navegação da loja">
       <a class="active" href="/loja/">Loja</a>
+      <a href="#achadinhos">Achadinhos</a>
       <a href="#garantia">Garantia</a>
       <a class="support" href="mailto:suporte@dassh.com.br">Suporte</a>
     </nav>
@@ -355,6 +371,76 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
       <div class="guarantee-step"><b>2. Pague na Kiwify</b><p>O botão de compra leva direto ao checkout seguro, via Pix ou cartão.</p></div>
       <div class="guarantee-step"><b>3. Receba na hora</b><p>Após a confirmação, o acesso é imediato. Se não for para você, a garantia é de 7 dias.</p></div>
     </div>
+  </section>
+
+  <section class="deals" id="achadinhos">
+    <div class="section-head">
+      <h2>Achadinhos Shopee<span class="deals-sub">Link na bio, peça pelo número</span></h2>
+      <p>Viu um número em um vídeo nosso? Ache o mesmo número aqui e toque em “Ver na Shopee”.</p>
+    </div>
+    <div class="deals-grid">
+      <article class="deal-card">
+        <span class="deal-num">01</span>
+        <h3>Creatina Monohidratada Pura 300g — Dark Lab</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 39,90</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/AKd4YOqHHY" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">02</span>
+        <h3>Colírio Lubrificante Pet Clean p/ Cão e Gato 10ml</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 37,99</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/6L6vn21N7i" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">03</span>
+        <h3>Copo Térmico Inox 1200ml c/ Tampa e Canudo</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 52,99</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/2VuDE0tE95" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">04</span>
+        <h3>Garrafa Térmica Inox 1L c/ Alça e Canudo</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 32,99</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/8VBQN2sS9m" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">05</span>
+        <h3>Kit Extensão de Cílios DIY 144 Clusters</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 27,45</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/5qAfCAO3tp" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">06</span>
+        <h3>Óleo Capilar Pro Oil Reflections 60ml</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 69,90</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/70McaIXICO" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">07</span>
+        <h3>Gel Modelador de Sobrancelha Melu</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 15,39</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/9fNNlCnbkC" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">08</span>
+        <h3>Marmitas Herméticas c/ Travas Laterais (kit)</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 22,90</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/6q3CO12FgR" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">09</span>
+        <h3>Jogo de Chaves Catraca c/ Soquetes 46 peças</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 28,99</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/5LEObDQm39" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="deal-card">
+        <span class="deal-num">10</span>
+        <h3>Jogo de Taças de Vidro Diamante 340ml c/ 6</h3>
+        <div class="deal-price"><small>na Shopee</small>R$ 34,90</div>
+        <a class="deal-btn" href="https://s.shopee.com.br/2qX3cfZDTJ" target="_blank" rel="noopener sponsored">Ver na Shopee <span aria-hidden="true">→</span></a>
+      </article>
+    </div>
+    <p class="deals-note">#publi · links de afiliado</p>
   </section>
 
   <section class="adult-wrap" id="adultSection">
