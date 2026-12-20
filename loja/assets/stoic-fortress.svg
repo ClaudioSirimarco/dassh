@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-label="STOIC FORTRESS">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c1a17"/><stop offset="1" stop-color="#6b5d43"/></linearGradient><radialGradient id="glow" cx="78%" cy="16%" r="62%"><stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="800" fill="url(#bg)"/><rect width="1200" height="800" fill="url(#glow)"/>
+<circle cx="1090" cy="690" r="210" fill="#ffffff" opacity=".07"/><circle cx="70" cy="60" r="150" fill="#000000" opacity=".1"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#ffffff"><text x="64" y="330" font-size="92" font-weight="900" letter-spacing="-2">STOIC</text><text x="64" y="424" font-size="92" font-weight="900" letter-spacing="-2">FORTRESS</text><text x="64" y="512" font-size="30" font-weight="650">30 dias · Uma ideia por dia, uma mente firme</text></g>
+<g transform="translate(806 168)" fill="#d9c08a"><path d="M20 84 L320 84 L292 46 L48 46 Z"/><rect x="52" y="98" width="34" height="196" rx="8"/><rect x="118" y="98" width="34" height="196" rx="8"/><rect x="184" y="98" width="34" height="196" rx="8"/><rect x="250" y="98" width="34" height="196" rx="8"/><path d="M20 308 L320 308 L320 344 L20 344 Z"/></g>
+</svg>
