@@ -15,10 +15,11 @@ let email="",fator,ui,canal,intervalo,aoVivo=false,emCurso=false,outra=false,sai
 async function obter(req){const {data,error}=await req;if(error)throw error;return data}
 const suporta=!!window.PublicKeyCredential&&window.isSecureContext
 let obrigatorio=false,uid
+const especial=k=>["supervisao","saude_estudio"].includes(k)
 const guardar=()=>{
  const p=new URLSearchParams(location.search)
  localStorage.setItem("dassh-gestao-retorno",p.get("aba")||"inicio")
- if(p.get("recurso")==="saude_estudio")localStorage.setItem("dassh-gestao-recurso","saude_estudio")
+ if(especial(p.get("recurso")))localStorage.setItem("dassh-gestao-recurso",p.get("recurso"))
  else localStorage.removeItem("dassh-gestao-recurso")
 }
 async function validar(){
@@ -229,8 +230,8 @@ async function iniciarLogin(){
  localStorage.removeItem("dassh-gestao-retorno")
  const alvo=localStorage.getItem("dassh-gestao-recurso")
  localStorage.removeItem("dassh-gestao-recurso")
- if(aba==="plataforma"&&alvo==="saude_estudio")recurso="saude_estudio"
- history.replaceState(null,"",url.pathname+(aba==="inicio"?"":"?aba="+encodeURIComponent(aba)+(aba==="plataforma"&&alvo==="saude_estudio"?"&recurso=saude_estudio":"")))
+ if(aba==="plataforma"&&especial(alvo))recurso=alvo
+ history.replaceState(null,"",url.pathname+(aba==="inicio"?"":"?aba="+encodeURIComponent(aba)+(aba==="plataforma"&&especial(alvo)?"&recurso="+alvo:"")))
  try {
   if(!codigo)throw Error("link")
   await obter(c.auth.exchangeCodeForSession(codigo))
@@ -241,6 +242,7 @@ async function iniciarLogin(){
  }
 }
 const recursos={
+ supervisao:["Supervisão das rotinas","","agente"],
  saude_estudio:["Coleta de métricas do Estúdio","","estudio"],
  v_agentes:["Agentes","nome,versao,situacao,visto_em","agente"],
  rotinas:["Rotinas","nome,motor,ativa,pausada_ate,canal","agente"],
@@ -255,7 +257,8 @@ const recursos={
  auditoria:["Auditoria","em,acao,ator_papel,alvo_tipo"],
  site_versoes:["Publicações","tag,estado,criada_em"]
 }
-let recurso=new URLSearchParams(location.search).get("recurso")==="saude_estudio"?"saude_estudio":"v_agentes",pagina=0,leitura=0
+const inicial=new URLSearchParams(location.search).get("recurso")
+let recurso=especial(inicial)?inicial:"v_agentes",pagina=0,leitura=0
 function formatar(k,v){
  if(v==null)return "—"
  if(typeof v==="boolean")return v?"Sim":"Não"
@@ -273,6 +276,24 @@ async function plataforma(el){
  if(!pane.textContent)pane.textContent="Consultando…"
  const sort=col.find(k=>["em","criada_em","criado_em","visto_em","vencimento"].includes(k))
  try{
+  if(recurso==="supervisao"){
+   const rows=await obter(c.schema("agente").from("supervisao").select("verificada_em,estado,desde,prevista,ultima,ultimo_ok,pulada_em,sinal,proxima,rotinas(motor)"))
+   if(id!==leitura||!pane.isConnected)return
+   if(!rows.length){pane.textContent="Nenhuma avaliação disponível para esta sessão.";return}
+   const nivel=x=>["erro","quarentena","sem execução","cancelada"].includes(x.estado)?0:x.estado==="ok"?2:1
+   const data=v=>formatar("",v)
+   const agora=Date.now(),referencia=Math.min(...rows.map(x=>Date.parse(x.verificada_em)))
+   const sinal=x=>!x.sinal||agora-Date.parse(x.sinal)>300000
+   rows.sort((a,b)=>nivel(a)-nivel(b)||String(a.rotinas?.motor).localeCompare(String(b.rotinas?.motor)))
+   pane.innerHTML=`<h3>Supervisão das rotinas</h3>
+    <p>${rows.length} rotinas · ${rows.filter(x=>!nivel(x)).length} com falha ou atraso · ${rows.filter(x=>x.estado==="ok").length} em dia</p>
+    <p>Conferência em ${data(new Date(referencia).toISOString())} · Brasília · a cada 5 min</p>
+    ${agora-referencia>600000?"<strong>Conferência desatualizada</strong>":""}
+    <div class="tabela"><table><thead><tr><th>Rotina</th><th>Último estado</th><th>Último sucesso</th><th>Último registro de pulo</th><th>Próximo horário teórico</th><th>Sinal do agente</th></tr></thead>
+    <tbody>${rows.map(x=>`<tr><td>${esc(x.rotinas?.motor||"—")}</td><td><span class="coleta-${["atraso","sem","ok"][nivel(x)]}">${esc(x.estado)}</span></td><td>${data(x.ultimo_ok)}</td><td>${data(x.pulada_em)}</td><td>${data(x.proxima)}</td><td>${sinal(x)?"Sem sinal recente · ":""}${data(x.sinal)}</td></tr>`).join("")}</tbody></table></div>
+    <p>A nuvem confere os registros do agente com 15 min de tolerância. Uma pausa registrada indica a última tentativa ignorada. Serviços contínuos ficam sem horário.</p>`
+   return
+  }
   if(recurso==="saude_estudio"){
    const r=await obter(c.schema("estudio").rpc("saude_metricas_gestao"))
    if(id!==leitura||!pane.isConnected)return
