@@ -84,6 +84,33 @@ html{scroll-padding-top:64px}
 <link rel="manifest" href="/loja/manifest.webmanifest">
 </head>
 <body>
+<!-- ===== ESTREIA DASSH - BARRA DE URGENCIA (oferta real ate 23/12/2026 23:59 -03) ===== -->
+<style>
+.urg-bar{background:linear-gradient(90deg,#0b1e3a,#16305a);color:#fff;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;position:relative;z-index:70}
+.urg-bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;text-align:center}
+.urg-txt{font-size:.92rem;line-height:1.45}
+.urg-txt strong{color:#ffd34d}
+.urg-count{font-size:.92rem;white-space:nowrap;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:99px}
+.urg-count b{font-variant-numeric:tabular-nums;color:#ffd34d}
+.urg-offer{background:#fff8e6;border-top:1px solid #f0dfa8;border-bottom:1px solid #f0dfa8;padding:34px 0;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+.urg-offer-in{max-width:680px;margin:0 auto;padding:0 20px;text-align:center}
+.urg-offer-title{font-size:1.3rem;font-weight:800;color:#0b1e3a;margin:0 0 8px}
+.urg-offer-txt{color:#48555f;font-size:.98rem;line-height:1.55;margin:0 0 16px}
+.urg-coupon{display:flex;gap:10px;justify-content:center;align-items:stretch;flex-wrap:wrap;margin-bottom:12px}
+.urg-coupon code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;font-weight:800;letter-spacing:.12em;color:#0b1e3a;background:#fff;border:2px dashed #c9a227;border-radius:10px;padding:10px 18px;display:flex;align-items:center}
+.urg-copy{background:#0b1e3a;color:#fff;border:0;font-weight:700;font-size:.95rem;padding:10px 20px;border-radius:10px;cursor:pointer;min-height:48px;font-family:inherit}
+.urg-copy:hover{opacity:.9}
+.urg-offer-count{font-size:.92rem;color:#7a6a1f;margin:0}
+.urg-offer-count b{font-variant-numeric:tabular-nums;color:#b03a1e}
+@media(max-width:560px){.urg-txt{font-size:.86rem}.urg-coupon code{font-size:1.1rem}}
+</style>
+<div class="urg-bar" id="urgBar">
+  <div class="urg-bar-in">
+    <span class="urg-txt" id="urgTxt">🔥 <strong>ESTREIA DASSH</strong> &mdash; <strong>10% OFF</strong> com o cupom <strong>ESTREIA10</strong> nos checkouts participantes. S&oacute; at&eacute; <strong>23/12 &agrave;s 23:59</strong>!</span>
+    <span class="urg-count" id="urgCount">Termina em <b class="urg-timer">--:--:--</b></span>
+  </div>
+</div>
+
 <nav class="loja-bar"><div class="wrap"><a href="https://dassh.com.br/loja/">← Loja DASSH</a></div></nav>
 
 <header><div class="wrap"><span class="logo">Fetiche em Segredo</span><small>por DASSH</small></div></header>
@@ -159,6 +186,16 @@ html{scroll-padding-top:64px}
 <p><b>E se não for para nós?</b>Você tem 7 dias de garantia para pedir reembolso pela plataforma.</p>
 </div></section>
 
+<!-- ===== ESTREIA DASSH - BLOCO DE OFERTA ===== -->
+<section class="urg-offer" data-urg-offer>
+<div class="urg-offer-in">
+<p class="urg-offer-title">🎉 Oferta de estreia: 10% OFF nesta linha</p>
+<p class="urg-offer-txt">Garanta o seu com <strong>10% de desconto</strong> usando o cupom abaixo no checkout. &Eacute; a semana de estreia da DASSH: a oferta vale <strong>s&oacute; at&eacute; 23/12 &agrave;s 23:59</strong> &mdash; depois, os produtos voltam ao pre&ccedil;o normal da p&aacute;gina.</p>
+<div class="urg-coupon"><code>ESTREIA10</code><button type="button" class="urg-copy" data-urg-copy>Copiar cupom</button></div>
+<p class="urg-offer-count">⏳ Termina em <b class="urg-timer">--:--:--</b> &mdash; garanta at&eacute; 23/12.</p>
+</div>
+</section>
+
 <section class="cta-final"><div class="wrap">
 <h2>Comece hoje</h2>
 <p>21 dias para voltar a ser casal — não só sócios da rotina</p>
@@ -172,5 +209,40 @@ html{scroll-padding-top:64px}
 </div></section>
 <footer><div class="wrap">Fetiche em Segredo · DASSH · Suporte: suporte@dassh.com.br · <a href="/loja/" style="color:#5a6a78;font-weight:700">Loja DASSH — todas as linhas</a> · <a href="https://dassh.com.br/loja/" style="color:#5a6a78;font-weight:700">← Voltar à loja</a></div></footer>
 <script src="/loja/ptr.js" defer></script>
+<script>
+/* ESTREIA DASSH - contagem regressiva real (termina 23/12/2026 23:59:59 -03, sem reset) */
+(function(){
+  var END = new Date('2026-12-23T23:59:59-03:00').getTime();
+  function pad(n){return (n<10?'0':'')+n;}
+  function fmt(diff){
+    var d=Math.floor(diff/86400000),h=Math.floor(diff%86400000/3600000),m=Math.floor(diff%3600000/60000),s=Math.floor(diff%60000/1000);
+    return (d>0?d+'d ':'')+pad(h)+':'+pad(m)+':'+pad(s);
+  }
+  var iv=null;
+  function tick(){
+    var diff = END - Date.now();
+    var timers = document.querySelectorAll('.urg-timer');
+    if(diff<=0){
+      var txt=document.getElementById('urgTxt');
+      if(txt){txt.innerHTML='<strong>ESTREIA DASSH encerrada.</strong> A oferta de 10% OFF com o cupom ESTREIA10 terminou em 23/12. Confira os produtos pelos pre&ccedil;os normais.';}
+      var c=document.getElementById('urgCount'); if(c){c.style.display='none';}
+      var offers=document.querySelectorAll('[data-urg-offer]');
+      for(var i=0;i<offers.length;i++){offers[i].style.display='none';}
+      for(var j=0;j<timers.length;j++){timers[j].textContent='00:00:00';}
+      if(iv){clearInterval(iv);}
+      return;
+    }
+    var f=fmt(diff);
+    for(var k=0;k<timers.length;k++){timers[k].textContent=f;}
+  }
+  iv=setInterval(tick,1000); tick();
+  var btn=document.querySelector('[data-urg-copy]');
+  if(btn){btn.addEventListener('click',function(){
+    function done(){btn.textContent='Cupom copiado \u2713'; setTimeout(function(){btn.textContent='Copiar cupom';},2200);}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText('ESTREIA10').then(done,done);}
+    else{var ta=document.createElement('textarea');ta.value='ESTREIA10';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(ta);done();}
+  });}
+})();
+</script>
 </body>
 </html>
