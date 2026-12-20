@@ -258,6 +258,7 @@ const recursos={
  site_versoes:["Publicações","tag,estado,criada_em"]
 }
 const inicial=new URLSearchParams(location.search).get("recurso")
+let periodo=""
 let recurso=especial(inicial)?inicial:"v_agentes",pagina=0,leitura=0
 function formatar(k,v){
  if(v==null)return "—"
@@ -308,6 +309,23 @@ async function plataforma(el){
    pane.innerHTML=`<h3>Métricas no Supabase</h3><p>${canais.length} canais ativos · ${atrasados} sem coleta recente (48 h).</p>
    <p>Datas registradas pela coleta. O histórico pode estar disponível no PC mesmo se a cópia na nuvem estiver atrasada.</p><div class="tabela"><table><thead><tr><th>Canal</th><th>Último snapshot</th><th>Último dia Analytics</th><th>Última coleta Data API</th><th>Estado na nuvem</th></tr></thead>
    <tbody>${canais.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.snapshot||"—")}</td><td>${esc(x.ultimo_dia||"—")}</td><td>${esc(x.ultima_coleta_data||"—")}</td><td><span class="coleta-${estado(x.snapshot)[1]}">${estado(x.snapshot)[0]}</span>${x.coleta_ok===0?" · última tentativa falhou":""}</td></tr>`).join("")}</tbody></table></div><p>Fonte: Estúdio / Supabase. Atualização a cada 30 segundos. Estado aqui não confirma a execução do coletor local.</p>`
+   try{
+    const semanas=await obter(c.schema("estudio").from("resumo_semanal").select("canal_id,fim,dias,visualizacoes,minutos,saldo_inscritos").order("fim",{ascending:false}).limit(1000))
+    if(id!==leitura||!pane.isConnected||!semanas.length)return
+    const datas=[...new Set(semanas.map(x=>x.fim))].slice(0,4)
+    if(!datas.includes(periodo))periodo=datas[0]
+    const fmt=v=>v==null?"—":Number(v).toLocaleString("pt-BR")
+    const nomes=new Map(canais.map(x=>[x.id,x.nome]))
+    const tabela=()=>{
+     const dados=semanas.filter(x=>x.fim===periodo).sort((a,b)=>b.dias-a.dias||b.visualizacoes-a.visualizacoes)
+     $("#totais").innerHTML=`<p>${dados.filter(x=>x.dias===7).length} de ${dados.length} canais com 7 dias. O traço indica dados insuficientes.</p>
+     <div class="tabela"><table><thead><tr><th>Canal</th><th>Dias</th><th>Visualizações</th><th>Minutos assistidos</th><th>Saldo de inscritos</th></tr></thead>
+     <tbody>${dados.map(x=>`<tr><td>${esc(nomes.get(x.canal_id)||x.canal_id)}</td><td>${fmt(x.dias)}/7</td><td>${fmt(x.visualizacoes)}</td><td>${fmt(x.minutos)}</td><td>${fmt(x.saldo_inscritos)}</td></tr>`).join("")}</tbody></table></div>`
+    }
+    pane.insertAdjacentHTML("beforeend",`<h3>YouTube · Resumo semanal</h3><label>Semana de sábado a sexta <select id="periodo">${datas.map(d=>`<option value="${esc(d)}" ${d===periodo?"selected":""}>Até ${esc(d.split("-").reverse().join("/"))}</option>`).join("")}</select></label><div id="totais"></div>`)
+    $("#periodo").onchange=e=>{periodo=e.target.value;tabela()}
+    tabela()
+   }catch{if(id===leitura&&pane.isConnected)pane.insertAdjacentHTML("beforeend","<p>Resumo semanal indisponível.</p>")}
    return
   }
   const rows=await obter(c.schema(schema).from(recurso).select(campos).order(sort||col[0],{ascending:!sort,nullsFirst:false}).range(pagina*20,pagina*20+20))
