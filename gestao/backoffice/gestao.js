@@ -305,10 +305,19 @@ async function plataforma(el){
     if(!Number.isFinite(t))return ["Data inválida","sem"]
     return dataRef-t>48*3600*1000?["Desatualizada","atraso"]:["Recente","ok"]
    }
+   const registros=await obter(c.schema("estudio").from("estado_youtube").select("canal_id,configurado,verificado,tentativa,resultado")).catch(()=>[])
+   if(id!==leitura||!pane.isConnected)return
+   const nuvem=new Map(registros.map(x=>[x.canal_id,x]))
+   const resumo=x=>{
+    if(!x||dataRef-Date.parse(x.verificado)>600000)return "Sem confirmação"
+    if(!x.configurado)return "Sem credencial"
+    const status={ok:"Concluída",parcial:"Parcial",sem_dias:"Sem dias",sem_retorno:"Sem retorno",pendente:"Pendente",executando:"Executando"}
+    return (x.resultado?(Object.hasOwn(status,x.resultado)?status[x.resultado]:"Falha · "+esc(x.resultado)):"Aguardando")+ (x.tentativa?" · "+formatar("",x.tentativa):"")
+   }
    const atrasados=canais.filter(x=>estado(x.snapshot)[1]!=="ok").length
    pane.innerHTML=`<h3>Métricas no Supabase</h3><p>${canais.length} canais ativos · ${atrasados} sem coleta recente (48 h).</p>
-   <p>Datas registradas pela coleta. O histórico pode estar disponível no PC mesmo se a cópia na nuvem estiver atrasada.</p><div class="tabela"><table><thead><tr><th>Canal</th><th>Último snapshot</th><th>Último dia Analytics</th><th>Última coleta Data API</th><th>Estado na nuvem</th></tr></thead>
-   <tbody>${canais.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.snapshot||"—")}</td><td>${esc(x.ultimo_dia||"—")}</td><td>${esc(x.ultima_coleta_data||"—")}</td><td><span class="coleta-${estado(x.snapshot)[1]}">${estado(x.snapshot)[0]}</span>${x.coleta_ok===0?" · última tentativa falhou":""}</td></tr>`).join("")}</tbody></table></div><p>Fonte: Estúdio / Supabase. Atualização a cada 30 segundos. Estado aqui não confirma a execução do coletor local.</p>`
+   <p>Datas registradas pela coleta. O histórico pode estar disponível no PC mesmo se a cópia na nuvem estiver atrasada.</p><div class="tabela"><table><thead><tr><th>Canal</th><th>Último snapshot</th><th>Último dia Analytics</th><th>Última coleta Data API</th><th>Dados</th><th>Coleta YouTube na nuvem</th></tr></thead>
+   <tbody>${canais.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.snapshot||"—")}</td><td>${esc(x.ultimo_dia||"—")}</td><td>${esc(x.ultima_coleta_data||"—")}</td><td><span class="coleta-${estado(x.snapshot)[1]}">${estado(x.snapshot)[0]}</span>${x.coleta_ok===0?" · última tentativa falhou":""}</td><td>${resumo(nuvem.get(x.id))}</td></tr>`).join("")}</tbody></table></div><p>Fonte: Estúdio / Supabase. Atualização a cada 30 segundos. Estado aqui não confirma a execução do coletor local.</p>`
    try{
     const semanas=await obter(c.schema("estudio").from("resumo_semanal").select("canal_id,fim,dias,visualizacoes,minutos,saldo_inscritos").order("fim",{ascending:false}).limit(1000))
     if(id!==leitura||!pane.isConnected||!semanas.length)return
