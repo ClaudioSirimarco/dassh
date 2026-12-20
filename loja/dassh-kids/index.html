@@ -294,12 +294,12 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
       <h1>30 atividades para brincar com as <span class="hl">letras</span> em 15 minutos por dia</h1>
       <p class="sub">Baixe o PDF, imprima a atividade do dia e faça junto com seu filho. O guia mostra por onde começar e o mapa ajuda a acompanhar cada conquista.</p>
       <div class="offer-top">
-        <p class="ot-note" id="kidsPromo" hidden>Com ESTREIA10, o Premium sai por R$ 25,11 à vista até 23/12. O botão já leva o cupom.</p>
+        <p class="ot-note" id="kidsPromo" hidden>Preço normal <s>R$ 27,90</s> · 10% OFF automático até 23/12</p>
         <div class="ot-row">
           <span class="ot-price">R$ 27,90</span>
           <span class="ot-per">à vista · parcelamento com acréscimo</span>
         </div>
-        <p class="ot-note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b8577" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span><b>Garantia incondicional de 7 dias:</b> se não for para a sua família, peça o reembolso pela plataforma e receba seu dinheiro de volta.</span></p>
+        <p class="ot-note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b8577" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span><b>Garantia incondicional de 7 dias:</b> reembolso pela Kiwify.</span></p>
         <a class="cta" href="https://pay.kiwify.com.br/syuQYfm" target="_blank" rel="noopener">Quero o Kit Premium →</a>
       </div>
       <ul class="checks">
@@ -521,7 +521,7 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
     <div class="final">
       <h2>Amanhã pode ser o Dia 1</h2>
       <p>15 minutos, uma atividade pronta e uma corujinha esperando. Comece hoje com a Edição Premium.</p>
-      <a class="cta" href="https://pay.kiwify.com.br/syuQYfm" target="_blank" rel="noopener">Quero o Kit Premium — R$ 27,90</a>
+      <a class="cta" href="https://pay.kiwify.com.br/syuQYfm" target="_blank" rel="noopener">Quero o Kit Premium →</a>
       <p style="margin-top:16px;font-size:.9rem">Pix ou cartão · Acesso imediato · Garantia de 7 dias</p>
     </div>
   </div>
@@ -595,7 +595,7 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
 </footer>
 
 <div class="sticky">
-  <div class="sp"><b>R$ 27,90</b><span>Kit Premium · só R$ 0,93/dia</span></div>
+  <div class="sp"><b>R$ 27,90</b><span>Kit Premium à vista</span></div>
   <a class="cta" href="https://pay.kiwify.com.br/syuQYfm" target="_blank" rel="noopener">Quero o Kit Premium →</a>
 </div>
 
@@ -621,6 +621,12 @@ document.querySelectorAll('.copybtn').forEach(function(btn){
 <script>
 (function () {
   var origem = new URLSearchParams(location.search);
+  var precos = [];
+  document.querySelectorAll('.offer-top .ot-price, .sticky .sp b, .price, .per').forEach(function(el) {
+    var normal = el.innerHTML;
+    var promo = normal.replace('R$ 27,90','R$ 25,11').replace('R$ 14,90','R$ 13,41').replace('R$ 0,93','R$ 0,84').replace('R$ 0,50','R$ 0,45').replace('único','à vista');
+    if (normal !== promo) precos.push({el:el,normal:normal,promo:promo});
+  });
   function atualizarLinks() {
     var ativa = Date.now() < Date.parse('2026-12-24T00:00:00-03:00');
     document.querySelectorAll('a[href^="https://pay.kiwify.com.br/"]').forEach(function(link) {
@@ -634,12 +640,17 @@ document.querySelectorAll('.copybtn').forEach(function(btn){
       }
       link.href = url.href;
     });
+    precos.forEach(function(item) {
+      var valor = ativa ? item.promo : item.normal;
+      if (item.el.innerHTML !== valor) item.el.innerHTML = valor;
+    });
     var aviso = document.getElementById('kidsPromo');
     aviso.hidden = !ativa;
     aviso.style.display = ativa ? 'block' : 'none';
   }
   atualizarLinks();
   window.addEventListener('pageshow', atualizarLinks);
+  document.addEventListener('kids:expirou', atualizarLinks);
   document.addEventListener('click', function(e) {
     if (e.target.closest('a[href^="https://pay.kiwify.com.br/"]')) atualizarLinks();
   }, true);
@@ -680,7 +691,7 @@ document.querySelectorAll('.copybtn').forEach(function(btn){
     var diff = END - Date.now();
     var timers = document.querySelectorAll('.urg-timer');
     if(diff<=0){
-      document.getElementById("kidsPromo").style.display="none";
+      document.dispatchEvent(new Event('kids:expirou'));
       var txt=document.getElementById('urgTxt');
       if(txt){txt.innerHTML='<strong>ESTREIA DASSH encerrada.</strong> A oferta de 10% OFF com o cupom ESTREIA10 terminou em 23/12. Confira os produtos pelos pre&ccedil;os normais.';}
       var c=document.getElementById('urgCount'); if(c){c.style.display='none';}
