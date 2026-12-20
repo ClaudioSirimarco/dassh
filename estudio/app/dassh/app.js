@@ -2851,6 +2851,11 @@ document.addEventListener("click", async (e) => {
     "kiwify-sair": () => ocupado(el, async () => { await api("/api/dassh/kiwify/desconectar", { metodo: "POST" }); verReceita(tela); }),
     "importar-csv": () => ocupado(el, async () => { const f = $("#csv-arq").files[0]; if (!f) throw new Error("Escolha o arquivo CSV."); const r = await api(`/api/comercial/${$("#csv-canal").value}`, { metodo: "POST", corpo: { csv: await f.text() } }); toast(`${r.pedidos} pedido(s) importados.`); verReceita(tela); }),
     "conectar-yt": () => ocupado(el, async () => {
+      if(WEB && (emPilotoYT || localStorage.getItem("dassh-modo-nuvem")==="1")){
+        if(!emPilotoYT&&!confirm("Atualizar agora os totais e dias do YouTube com a conta do titular? Esta leitura não habilita o agendamento."))return;
+        const y=await import(NUVEM_MODULOS+"nuvem-dados.js?v=yt1");
+        return y.iniciarYT(el.dataset.canal);
+      }
       const r = await api(`/api/canal/${el.dataset.canal}/conectar/youtube`, { metodo: "POST" });
       window.open(r.url, "_blank", "noopener");
       toast("Autorize na aba do Google. Esta tela confere sozinha.");
@@ -3163,7 +3168,32 @@ let _primeiraAbertura = true;
 async function iniciar() {
   try { await abrirEstudio(); } finally { arranque.encerrar(); }
 }
+let emPilotoYT=false;
+async function abrirPilotoYT(){
+  emPilotoYT=true;
+  app.innerHTML='<main class="conteudo" role="status">Consultando o Estúdio. Mantenha esta aba aberta.</main>';
+  const d=await import(NUVEM_MODULOS+"nuvem-dados.js?v=yt1");
+  let mensagem, canais=[];
+  try{
+    mensagem=await d.pilotoYT();
+    if(mensagem===null)return;
+  }catch(e){mensagem=e.message;}
+  try{
+    if(await d.chamar("papel",{})==="dono")canais=await d.canais();
+    else mensagem="Entre com a conta do titular do Estúdio.";
+  }catch{mensagem=mensagem+" Confira a entrada no Estúdio.";}
+  history.replaceState(null,"",location.pathname+"?nuvem=youtube");
+  app.innerHTML=`<main class="conteudo" id="tela" style="max-width:960px;margin:auto;padding:24px 16px">
+    <section class="secao"><div class="secao-topo"><h2>YouTube · Atualização pontual</h2></div>
+    <p class="painel pad" role="status">${esc(mensagem)}</p>
+    <p>Atualiza totais do canal e até 400 dias de histórico. A autorização vale para esta leitura. A coleta automática continua separada.</p>
+    <div class="linha-acoes"><a class="botao peq" href="/estudio/app/">Voltar ao Estúdio</a>
+    ${canais.length?"":'<a class="botao peq" href="?nuvem=youtube">Tentar novamente</a>'}</div>
+    <div class="canais">${canais.map(c=>`<article class="painel canal"><div class="canal-topo"><b>${esc(c.nome)}</b></div><div class="conexao"><span>${esc(c.handle)}</span><button class="botao peq primario" data-acao="conectar-yt" data-canal="${esc(c.id)}">Reconectar YouTube</button></div></article>`).join("")}</div></section></main>`;
+}
 async function abrirEstudio() {
+  const ytq=new URLSearchParams(location.search);
+  if(WEB && (ytq.get("nuvem")==="youtube" || (sessionStorage.getItem("dassh-yt-piloto") && (ytq.has("code")||ytq.has("error")||location.hash.includes("error=")))))return abrirPilotoYT();
   const abertura = _primeiraAbertura; _primeiraAbertura = false;
   const q = new URLSearchParams(location.search);
   const pareando = location.hash.includes("codigo=") || !!q.get("code");
