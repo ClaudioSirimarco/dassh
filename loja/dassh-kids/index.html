@@ -291,16 +291,13 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
   <div class="wrap hero-grid">
     <div>
       <span class="eyebrow">Kit Alfabetização 30 Dias · Edição Premium</span>
-      <h1>15 minutos por dia para seu filho se apaixonar pelas <span class="hl">letras</span></h1>
-      <p class="sub">Um roteiro pronto, dia a dia, com atividades coloridas, mascote coruja, mapa de progresso e selos de conquista — sem você precisar inventar o que fazer hoje.</p>
+      <h1>30 atividades para brincar com as <span class="hl">letras</span> em 15 minutos por dia</h1>
+      <p class="sub">Baixe o PDF, imprima a atividade do dia e faça junto com seu filho. O guia mostra por onde começar e o mapa ajuda a acompanhar cada conquista.</p>
       <div class="offer-top">
-        <div class="founder">
-          <span class="founder-badge">★ Turma Fundadora</span>
-          <p>Seja uma das <span class="founder-count">primeiras 500 famílias</span> atendidas pela plataforma DASSH Kids, com um sistema pedagógico único feito para a sua rotina. Turma de lançamento limitada a <b>500 vagas</b> — quem entra agora entra pelo preço de lançamento.</p>
-        </div>
+        <p class="ot-note" id="kidsPromo" hidden>Com ESTREIA10, o Premium sai por R$ 25,11 à vista até 23/12. O botão já leva o cupom.</p>
         <div class="ot-row">
           <span class="ot-price">R$ 27,90</span>
-          <span class="ot-per">pagamento único · só R$ 0,93 por dia</span>
+          <span class="ot-per">à vista · parcelamento com acréscimo</span>
         </div>
         <p class="ot-note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b8577" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span><b>Garantia incondicional de 7 dias:</b> se não for para a sua família, peça o reembolso pela plataforma e receba seu dinheiro de volta.</span></p>
         <a class="cta" href="https://pay.kiwify.com.br/syuQYfm" target="_blank" rel="noopener">Quero o Kit Premium →</a>
@@ -310,8 +307,6 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
         <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" fill="#14b8a6"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Imprime colorido ou em preto e branco — funciona dos dois jeitos</li>
         <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" fill="#14b8a6"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Guia dos pais, mapa de progresso, selos e certificado final</li>
       </ul>
-      <a class="cta" href="https://pay.kiwify.com.br/syuQYfm" target="_blank" rel="noopener">Quero o Kit Premium →</a>
-      <p class="price-line"><b>R$ 27,90</b> pagamento único · só R$ 0,93 por dia · Pix ou cartão</p>
       <div class="trust">
         <span>Acesso imediato ao PDF</span><span>Garantia de 7 dias</span><span>Uso em família</span>
       </div>
@@ -625,6 +620,29 @@ document.querySelectorAll('.copybtn').forEach(function(btn){
 </script>
 <script>
 (function () {
+  var origem = new URLSearchParams(location.search);
+  function atualizarLinks() {
+    var ativa = Date.now() < Date.parse('2026-12-24T00:00:00-03:00');
+    document.querySelectorAll('a[href^="https://pay.kiwify.com.br/"]').forEach(function(link) {
+      var url = new URL(link.href);
+      ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k) {
+        if (origem.get(k)) url.searchParams.set(k, origem.get(k));
+      });
+      if (/^\/(syuQYfm|5GVKcnx)$/.test(url.pathname)) {
+        if (ativa) url.searchParams.set('coupon','ESTREIA10');
+        else url.searchParams.delete('coupon');
+      }
+      link.href = url.href;
+    });
+    var aviso = document.getElementById('kidsPromo');
+    aviso.hidden = !ativa;
+    aviso.style.display = ativa ? 'block' : 'none';
+  }
+  atualizarLinks();
+  window.addEventListener('pageshow', atualizarLinks);
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('a[href^="https://pay.kiwify.com.br/"]')) atualizarLinks();
+  }, true);
   var produtos = {
     'syuQYfm': { content_name: 'Kit Alfabetização 30 Dias — Edição Premium', value: 27.90 },
     '5GVKcnx': { content_name: 'Kit Alfabetização 30 Dias — Edição Básica', value: 14.90 },
@@ -638,7 +656,7 @@ document.querySelectorAll('.copybtn').forEach(function(btn){
     var match = link.href.match(/pay\.kiwify\.com\.br\/([A-Za-z0-9]+)/);
     var produto = match ? produtos[match[1]] : null;
     if (!produto) return;
-    fbq('track', 'InitiateCheckout', {
+    fbq('trackCustom', 'CheckoutClick', {
       content_name: produto.content_name,
       content_type: 'product',
       value: produto.value,
@@ -662,6 +680,7 @@ document.querySelectorAll('.copybtn').forEach(function(btn){
     var diff = END - Date.now();
     var timers = document.querySelectorAll('.urg-timer');
     if(diff<=0){
+      document.getElementById("kidsPromo").style.display="none";
       var txt=document.getElementById('urgTxt');
       if(txt){txt.innerHTML='<strong>ESTREIA DASSH encerrada.</strong> A oferta de 10% OFF com o cupom ESTREIA10 terminou em 23/12. Confira os produtos pelos pre&ccedil;os normais.';}
       var c=document.getElementById('urgCount'); if(c){c.style.display='none';}
