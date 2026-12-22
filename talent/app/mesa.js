@@ -420,7 +420,7 @@
       .sort((a, b) => String(b.atualizada_em).localeCompare(String(a.atualizada_em)));
     $('mesa-passos-n').textContent = l.length ? l.length + (l.length === 1 ? ' vaga' : ' vagas') : '';
     escrever($('mesa-passos'), l.length ? '<ul class="mesa-passos">' + l.slice(0, passosVis).map(r => '<li data-chave="' + esc(r.chave) + '" tabindex="0"><div><b>' + esc(r.empresa || 'Empresa não informada') + '</b><span>' + esc(r.vaga || '') + '</span>' +
-      '<span class="tag ' + esc(ctx.tagClasse(r)) + '">' + esc(r.rotulo) + '</span></div><p>' + esc(ctx.fichaDe(r.chave).proximo_passo) + '</p></li>').join('') + '</ul>' + (l.length > passosVis ? '<button type="button" class="btn peq mais" data-passos-mais>Ver mais ' + Math.min(20, l.length - passosVis) + ' de ' + (l.length - passosVis) + '</button>' : '')
+      '<span class="tag ' + esc(ctx.tagClasse(r)) + '">' + esc(r.rotulo) + '</span></div><p>' + esc(ctx.fichaDe(r.chave).proximo_passo) + '</p></li>').join('') + '</ul>' + (l.length > passosVis ? '<button type="button" class="btn peq mais" data-passos-mais>Ver mais (' + (l.length - passosVis) + ')</button>' : '')
       : '<p class="vazio-mini">Nada pendente com você. Os agentes seguem trabalhando.</p>', 'passos');
   }
   function pintarFaixa() {

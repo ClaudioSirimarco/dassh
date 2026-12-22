@@ -143,7 +143,7 @@ window.TalentQuestions=(()=>{
   function depoisDeGravar(){pintarAvisos();const p=plano();pintarConta(p);if(tela.nome==='lista')pintarLista(p);else if(tela.fim)pintarFim(p);}
   function pintarAvisos(){
    const l=[...falhas].map(([k,f])=>({k,sig:f.titulo+f.motivo,fazer(){
-    const c=n('div',null,'fz-falha'),t=n('div');t.append(n('b',k==='niveis'?'Níveis não guardados':k.startsWith('desistir:')?'Não deu para desistir':'Resposta não gravada'),n('span',f.titulo),n('small',f.motivo));
+    const c=n('div',null,'fz-falha'),t=n('div');t.append(n('b',k==='niveis'?'Níveis não guardados':k.startsWith('desistir:')?'Não deu para desistir':'Resposta não gravada'),...(k==='niveis'?[]:[n('span',f.titulo)]),n('small',f.motivo));
     c.append(t,f.sessao?bt('Entrar','btn ink peq',reauth):bt('Tentar de novo','btn ink peq',()=>{f.de();pintarAvisos();}));return c;}}));
    sincronizarFilhos(avisos,l.slice(0,3));
   }
@@ -175,10 +175,10 @@ window.TalentQuestions=(()=>{
    por(resumo,erroLeitura?(erroLeitura==='sessao'?'Sua sessão expirou. Entre de novo para atualizar.':erroLeitura+' Mostrando a última consulta.'):q?'Responda uma vaga e ela volta para a fila do robô. As que rendem mais vêm primeiro.':'Quando um formulário pedir algo que só você sabe, a vaga aparece aqui.');
    const g=[];
    if(p.gerais.length){const nv=new Set(p.gerais.flatMap(x=>x.sks)).size;g.push({k:'gerais',sig:p.gerais.length+'|'+nv,fazer:()=>entrada('Valem para várias vagas','Responda uma vez'+(nv?' e ajude '+plural(nv,'vaga','vagas'):''),p.gerais.length,()=>abrir({origem:'gerais'}))});}
-   if(ft.itens.length){const nada=!ft.faltam;g.push({k:'ferr',sig:ft.fichas.length+'|'+ft.faltam+'|'+ft.vagas,fazer:()=>entrada('Ferramentas e experiências',(nada?'Tudo marcado. Confirme as respostas':'Marque seu nível em cada uma')+(ft.vagas?' · '+plural(ft.vagas,'vaga','vagas'):''),ft.faltam||ft.fichas.length,()=>abrir({origem:'ferramentas'}))});}
+   if(ft.itens.length){const nada=!ft.faltam;g.push({k:'ferr',sig:ft.fichas.length+'|'+ft.faltam+'|'+ft.vagas,fazer:()=>entrada('Ferramentas e experiências',(nada?'Tudo marcado. Confirme as respostas':'Marque seu nível')+(ft.vagas?' · '+plural(ft.vagas,'vaga','vagas'):''),ft.faltam||ft.fichas.length,()=>abrir({origem:'ferramentas'}))});}
    sincronizarFilhos(gerais,g);gerais.hidden=!g.length;
    sincronizarFilhos(vagas,p.vagas.slice(0,mostrar).map(v=>({k:v.sk,sig:JSON.stringify([v.empresa,v.vaga,meta(v),v.faltam,v.link]),fazer:()=>cartaoVaga(v)})));
-   const sobra=q-mostrar;mais.hidden=sobra<=0;por(mais,'Ver mais '+Math.min(PAGINA,sobra)+' de '+sobra);mais.onclick=()=>{mostrar+=PAGINA;const i=vagas.children.length;pintarLista(plano());vagas.children[i]?.querySelector('button')?.focus({preventScroll:true});};
+   const sobra=q-mostrar;mais.hidden=sobra<=0;por(mais,'Ver mais vagas ('+sobra+')');mais.onclick=()=>{mostrar+=PAGINA;const i=vagas.children.length;pintarLista(plano());vagas.children[i]?.querySelector('button')?.focus({preventScroll:true});};
    const r=[];
    if(p.semVaga.length)r.push({k:'sem',sig:String(p.semVaga.length)+p.semVaga.reduce((s,v)=>s+v.faltam,0),fazer:()=>entrada('Sem vaga identificada','O robô não disse de qual vaga veio',p.semVaga.reduce((s,v)=>s+v.faltam,0),()=>abrir({origem:'semvaga'}))});
    if(p.paradas.length)r.push({k:'paradas',sig:p.paradas.map(v=>v.sk).join(),fazer(){const t=n('details',null,'fz-paradas');t.append(n('summary',plural(p.paradas.length,'vaga parada','vagas paradas')+' sem o texto da pergunta'),n('p','O robô parou no formulário e não copiou a pergunta. Não há o que responder até ele voltar lá.','faint small'));for(const v of p.paradas.slice(0,20)){const l=n('p',null,'small');l.append(n('b',v.empresa||'Empresa não informada'),' · '+(v.vaga||'Cargo não informado')+' ');const a=linkAnuncio(v);if(a)l.append(a);t.append(l);}return t;}});
@@ -282,7 +282,7 @@ window.TalentQuestions=(()=>{
      const paint=()=>{for(const [b,v] of bs)b.setAttribute('aria-pressed',String(nivel(f.chave)===v));};
      for(const [v,nomeN] of F.NIVEIS){const b=bt(CURTO[v],'fz-nivel',()=>{niveisRascunho[f.chave]=v;erro.textContent='';paint();pintarPrevia();});b.title=nomeN;bs.push([b,v]);g.append(b);}
      paint();c.append(h,g);return c;}})));
-    mais.hidden=fichas.length<=vis.length;mais.textContent='Ver mais '+(fichas.length-vis.length);
+    mais.hidden=fichas.length<=vis.length;mais.textContent='Ver mais ('+(fichas.length-vis.length)+')';
    }
    pintarFichas();pintarPrevia();
    salvar.onclick=()=>{
@@ -301,9 +301,9 @@ window.TalentQuestions=(()=>{
    const v=tela.vaga&&acharVaga(p,tela.sk),resta=passosDe(p,tela).length,prox=p.vagas.find(x=>x.sk!==tela.sk),c=n('div',null,'fz-passo fz-fim');
    const pronto=!resta;c.append(titulo3(pronto?(tela.origem==='vaga'?'Pronto com esta vaga':'Tudo respondido'):plural(resta,'pergunta ficou','perguntas ficaram')+' para depois'));
    const st=n('p',gravando?'Gravando…':falhas.size?'Uma parte não foi gravada. Veja o aviso acima.':pronto?(tela.origem==='vaga'&&!v?(liberadas?'Ela voltou para a fila do robô.':'As respostas foram gravadas.'):liberadas?plural(liberadas,'vaga voltou','vagas voltaram')+' para a fila do robô.':'As respostas foram gravadas.'):'A vaga continua esperando na lista.','fz-nota');st.setAttribute('role','status');c.append(st);
-   const r=n('div',null,'fz-acoes fz-acoes-col');if(!pronto)r.append(bt('Responder o que ficou','btn'+(prox?'':' lime'),()=>abrir({origem:tela.origem,sk:tela.sk})));
+   const r=n('div',null,'fz-acoes fz-acoes-col'),ficou=pronto?null:bt('Responder o que ficou','btn'+(prox?'':' lime'),()=>abrir({origem:tela.origem,sk:tela.sk}));
    if(prox){const b=bt(null,'btn lime fz-prox',()=>abrirVaga(prox.sk));b.append(n('span','Próxima vaga'),n('small',[prox.empresa,prox.vaga].filter(Boolean).join(' · ')));r.append(b);}
-   r.append(bt('Voltar para a lista','btn',voltar));c.append(r);const foco=f.lastChild.contains(document.activeElement);f.lastChild.replaceWith(c);if(foco||document.activeElement===document.body)c.querySelector('h3').focus({preventScroll:true});
+   if(ficou)r.append(ficou);r.append(bt('Voltar para a lista','btn',voltar));c.append(r);const foco=f.lastChild.contains(document.activeElement);f.lastChild.replaceWith(c);if(foco||document.activeElement===document.body)c.querySelector('h3').focus({preventScroll:true});
   }
 
   esqueleto();if(ultimaConta==null)pintarConta(null);addEventListener('online',voltouRede);

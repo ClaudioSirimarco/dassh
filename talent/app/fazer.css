@@ -1,7 +1,7 @@
 /* DASSH Talent — aba Fazer: uma vaga por vez. Só tokens de app.css; animação contínua no período --batida (.esq). */
 .fz,.fz *{min-width:0}
 .fz [hidden]{display:none!important}
-.fz h2{margin:0;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.fz h2{margin:0;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
 .fz p{margin:0}
 .fz button:focus-visible,.fz a:focus-visible,.fz summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fz-link{border:0;background:none;padding:10px 0;font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
@@ -10,11 +10,12 @@
 
 /* avisos de gravação */
 .fz-avisos{display:grid;gap:8px}.fz-avisos:not(:empty){margin-bottom:12px}
-.fz-falha{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--card);border-left:3px solid var(--erro)}
+.fz-falha{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--erro);background:var(--raised)}
 .fz-falha>div{flex:1;display:grid;gap:1px}.fz-falha b{font-size:13.5px}.fz-falha span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fz-falha small{font-size:12px;color:var(--t2)}
 .fz .btn.ink.peq{background:var(--ink);color:#fff}
 
 /* lista */
+.fz-palco{container-type:inline-size}
 .fz-lista{display:grid;gap:12px}
 .fz-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .fz-resumo{font-size:13px;line-height:1.45;color:var(--t2);margin-top:-6px!important}
@@ -25,7 +26,7 @@
 .fz-num{flex:none;display:grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:12px;background:var(--lime);font-size:14px;font-variant-numeric:tabular-nums}
 .fz-resto .fz-num{background:var(--raised)}
 .fz-vaga{border:1px solid var(--line);border-radius:16px;background:var(--raised);transition:border-color .2s var(--ease)}
-.fz-vaga:hover{border-color:var(--t3)}
+@media(hover:hover){.fz-vaga:hover{border-color:#BDBDBD}}
 .fz-vaga-b{display:grid;gap:2px;width:100%;text-align:left;border:0;background:none;padding:13px 14px 4px;border-radius:16px 16px 0 0}
 .fz-vaga-b strong{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;overflow-wrap:anywhere}
 .fz-cargo{font-size:13.5px;line-height:1.35;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
@@ -38,7 +39,7 @@
 .fz-vazio{display:grid;justify-items:center;gap:6px;text-align:center;padding:36px 12px}.fz-vazio strong{font-size:17px}.fz-vazio p{font-size:13.5px;color:var(--t2);margin-bottom:8px}
 
 /* fluxo de uma vaga: empresa e cargo sempre no topo */
-#fazer:has(.fz-fluxo)>h1{display:none}
+body #fazer:has(.fz-fluxo)>h1{display:none!important}
 .fz-fluxo{display:grid;gap:14px}
 .fz-cab{position:sticky;top:0;z-index:2;display:grid;gap:4px;padding-bottom:12px;background:var(--raised);border-bottom:1px solid var(--line)}
 body.portal-product:not(.mesa) .fz-cab{top:58px}
@@ -82,5 +83,7 @@ body.mesa .fz-cab{top:-14px;padding-top:14px;margin-top:-14px}
 .fz-nivel[aria-pressed=true]{background:var(--lime);color:var(--ink)}
 .fz-previa{padding-top:12px;border-top:1px solid var(--line)}
 
-@media(min-width:760px){.fz-fluxo{max-width:680px;width:100%;margin:0 auto}.fz-fichas{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}}
+@media(min-width:760px){.fz-fluxo{max-width:680px;width:100%;margin:0 auto}}
+@container(min-width:600px){.fz-fichas{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}}
+body.mesa .fz-titulo{font-size:16px}
 @media(prefers-reduced-motion:reduce){.fz-entra{animation:none}.fz-prog i::after,.fz-vaga,.fz-nivel{transition:none}}

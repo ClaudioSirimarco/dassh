@@ -119,6 +119,9 @@ def main():
                 larg = pg.evaluate('[document.documentElement.scrollWidth, innerWidth]'); confere(larg[0] <= larg[1], nome + ': sem rolagem lateral ' + str(larg))
                 fora = pg.evaluate('''()=>[...document.querySelectorAll('.fz *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>innerWidth+1||r.left<-1)}).map(e=>e.className||e.tagName)'''); confere(not fora, f'{nome}: nada cortado {fora[:3]}')
                 if CAPS: pg.screenshot(path=os.path.join(CAPS, nome + '.png'), full_page=cheia)
+            def achar(pg, t):
+                while not pg.locator('.fz-vaga', has_text=t).count(): pg.click('.fz-lista>.fz-mais')
+                return pg.locator('.fz-vaga', has_text=t).first
             def fim(pg): confere(not pg.erros, 'sem erro de script: ' + str(pg.erros)); pg.context.close()
             espera_vagas = lambda b: len({f['source_key'] for f in b.F if f['estado'] == 'pergunta_pendente' and any(p not in ('p6', 'pretensao_salarial') for p in f['perguntas'])})
 
@@ -131,7 +134,7 @@ def main():
             confere('número 1' not in pg.inner_text('.fz') and 'R$ 2.000' not in pg.inner_text('.fz'), 'opção solta não aparece')
             pg.click('.fz-lista>.fz-mais'); confere(pg.locator('.fz-vaga').count() == 10, 'ver mais traz 5')
             # vaga com 4 perguntas: topo sempre visível, pular, voltar, erro e nova tentativa
-            pg.locator('.fz-vaga', has_text='Faltam 4 respostas').locator('.fz-vaga-b').click()
+            achar(pg, 'Faltam 4 respostas').locator('.fz-vaga-b').click()
             expect(pg.locator('.fz-cab h2')).to_have_text('Aurora Sistemas'); expect(pg.locator('.fz-cab .fz-cargo')).to_be_visible(); expect(pg.locator('.fz-prog span')).to_have_text('1 de 4'); foto(pg, '390-vaga-repetida')
             confere(pg.locator('.fz-qual').count() == 3, 'diz em quais 3 vagas vale'); expect(pg.locator('.fz-acoes .lime')).to_have_text('Usar nas 3 vagas')
             pg.locator('.fz-qual').nth(2).click(); expect(pg.locator('.fz-acoes .lime')).to_have_text('Usar nas 2 vagas')
@@ -143,7 +146,7 @@ def main():
             b.modo = 'ok'; pg.click('.fz-falha button'); expect(pg.locator('.fz-falha')).to_have_count(0); confere(any(c['p_resposta'] == {'valor': 'Texto que não pode se perder.'} for t, c in b.chamadas if t == 'responder'), 'nova tentativa grava o mesmo texto')
             pg.click('.tq-option:has-text("LGPD")'); pg.click('.tq-option:has-text("NIST")'); pg.click('.fz-acoes .lime'); expect(pg.locator('.fz-fim h3')).to_have_text('1 pergunta ficou para depois'); foto(pg, '390-fim')
             confere(b.chamadas[-1][1]['p_resposta'] == {'valor': ['LGPD', 'NIST']}, 'múltipla vai como lista')
-            pg.click('.fz-voltar'); confere(pg.locator('.fz-vaga', has_text='Aurora Sistemas').first.inner_text().find('Falta 1 resposta') > 0, 'cartão atualizado no lugar')
+            pg.click('.fz-voltar'); confere(achar(pg, '97%').inner_text().find('Falta 1 resposta') > 0, 'cartão atualizado no lugar')
             # ferramentas
             pg.click('.fz-entrada:has-text("Ferramentas")'); confere(pg.locator('.fz-ficha').count() == 6, '6 fichas por vez'); foto(pg, '390-ferramentas')
             pg.click('.fz-passo>.fz-mais'); confere(pg.locator('.fz-ficha').count() == 10, 'ver mais fichas')
@@ -178,7 +181,7 @@ def main():
             pg = abrir(360, 740, Banco(140), 'app'); foto(pg, '360-lista-140'); pg.click('.fz-entrada:has-text("Ferramentas")'); foto(pg, '360-ferramentas'); fim(pg)
             pg = abrir(390, 844, Banco(140), 'portal'); expect(pg.locator('[data-fazer-vagas]')).not_to_have_text('—'); pg.locator('#fazer').scroll_into_view_if_needed(); foto(pg, '390-portal'); fim(pg)
             # ---------- 1366 ----------
-            b = Banco(140); pg = abrir(1366, 768, b, 'portal'); confere(pg.locator('.fz-vaga').count() == 5, 'mesa: 5 vagas'); foto(pg, '1366-lista-140'); pg.locator('.fz-vaga', has_text='Faltam 4 respostas').locator('.fz-vaga-b').click(); foto(pg, '1366-vaga'); pg.click('.fz-voltar'); pg.click('.fz-entrada:has-text("Ferramentas")'); foto(pg, '1366-ferramentas'); fim(pg)
+            b = Banco(140); pg = abrir(1366, 768, b, 'portal'); confere(pg.locator('.fz-vaga').count() == 5, 'mesa: 5 vagas'); foto(pg, '1366-lista-140'); achar(pg, 'Faltam 4 respostas').locator('.fz-vaga-b').click(); foto(pg, '1366-vaga'); pg.click('.fz-voltar'); pg.click('.fz-entrada:has-text("Ferramentas")'); foto(pg, '1366-ferramentas'); fim(pg)
             pg = abrir(1366, 768, Banco(0), 'portal'); foto(pg, '1366-vazio'); fim(pg)
         finally: nav.close(); srv.shutdown()
     print(f'ok: tela da aba Fazer, {ok} conferências (0, 1 e 140 perguntas; 360, 390 e 1366 px; sem rede; erro ao gravar)')
