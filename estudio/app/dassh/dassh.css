@@ -488,6 +488,7 @@ table.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
 
 /* estados */
 .esqueleto { position: relative; overflow: hidden; background: var(--tinta-2); border-radius: 8px; min-height: 14px; }
+.bv-cartao .esqueleto { background: var(--linha); }   /* no cartão de abertura o esqueleto tinha a cor do fundo e sumia */
 .esqueleto:after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, var(--brilho), transparent); animation: brilho var(--batida) infinite; }
 @keyframes brilho { to { transform: translateX(100%); } }
