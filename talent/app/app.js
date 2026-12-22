@@ -721,10 +721,13 @@
             linhas=await nuvem('GET','/rest/v1/talent_cloud_registros?select=source_key,status,evidencia_url,dados,updated_at&source_key=in.('+encodeURIComponent(lista)+')&order=updated_at.desc&limit=20',undefined,contaSessao.access_token);
           }catch(_){linhas=[];}
         }
-        return window.TalentFicha.montar(bruta,Array.isArray(linhas)?linhas:[]);
+        const f=window.TalentFicha.montar(bruta,Array.isArray(linhas)?linhas:[]);
+        f.extras=extrasEvidencia(Array.isArray(linhas)?linhas:[]);
+        return f;
       },
+      print:verPrintConfirmacao,
       evidencia:f=>{const c=f.campos;abrirEvidencia({...v,local:c.local,modalidade:c.modalidade,jornada:c.jornada,salario_anunciado:c.salario_anunciado,
-        pretensao:c.pretensao_enviada,regime:c.regime,etapa:c.etapa,atividades:c.funcoes,tipo_evidencia:c.recibo_url?'Comprovante do portal registrado no Talent':''});}};
+        pretensao:c.pretensao_enviada,regime:c.regime,etapa:c.etapa,atividades:c.funcoes,tipo_evidencia:c.recibo_url?'Comprovante do portal registrado no Talent':'',recibo_url:c.recibo_url,...(f.extras||{})});}};
   }
 
   // ---------- cartão de evidência (imagem gerada no aparelho) ----------
@@ -733,26 +736,85 @@
     return classeVaga(c) === 'em_aberto' ? 'Sem inscrição' : 'Não enviada';
   }
 
+  // Protocolo e confirmação gravados pelo robô no diário (dados.protocolo, confirmacao...). Só texto curto e seguro.
+  function extrasEvidencia(linhas) {
+    const t = x => typeof x === 'string' && x.trim() ? x.trim().slice(0, 200) : typeof x === 'number' ? String(x) : '';
+    const out = {};
+    for (const r of linhas) {
+      const d = r && r.dados && typeof r.dados === 'object' ? r.dados : {};
+      out.protocolo = out.protocolo || t(d.protocolo);
+      const cap = t(d.evidencia_captura);
+      out.captura = out.captura || (/^talent-executor\/evidencias\/[A-Za-z0-9._\/-]+\.png$/.test(cap) && !cap.includes('..') ? cap : '');
+      out.confirmacao = out.confirmacao || t(d.confirmacao_portal) || t(d.confirmacao) || t(d.comprovante_texto);
+    }
+    return out;
+  }
+
+  // Print da confirmação do portal: URL assinada curta (60 s) pedida com o token do titular; a imagem vira blob local.
+  async function verPrintConfirmacao(caminho, botao) {
+    if (!contaSessao || !caminho) return;
+    const rotulo = botao ? botao.textContent : '';
+    if (botao) { botao.disabled = true; botao.textContent = 'Abrindo o print…'; }
+    try {
+      await renovarSessao();
+      const r = await nuvem('POST', '/storage/v1/object/sign/' + caminho, { expiresIn: 60 }, contaSessao.access_token);
+      const rel = r && r.signedURL; if (!rel) throw new Error('sem url');
+      const resp = await fetch(NUVEM + '/storage/v1' + rel, { cache: 'no-store' });
+      if (!resp.ok) throw new Error('leitura');
+      const url = URL.createObjectURL(await resp.blob());
+      const d = document.createElement('dialog'); d.className = 'card'; d.style.cssText = 'max-width:min(94vw,640px);width:100%;border:0;max-height:90vh;overflow:auto';
+      d.innerHTML = '<h2>Print da confirmação do portal</h2><img alt="Print da tela de confirmação do portal" style="width:100%;border-radius:12px"><p><button class="btn" type="button">Fechar</button></p>';
+      d.querySelector('img').src = url; d.querySelector('button').onclick = () => d.close();
+      d.addEventListener('close', () => { URL.revokeObjectURL(url); d.remove(); }, { once: true });
+      document.body.append(d); d.showModal();
+    } catch (_) { toast('Não foi possível abrir o print agora. Tente de novo.'); }
+    finally { if (botao) { botao.disabled = false; botao.textContent = rotulo; } }
+  }
+
+  // Nome do titular: conta (login) primeiro; depois o perfil guardado. Nunca digitado e nunca trava.
+  let nomePerfilCache = '';
+  async function nomeDoTitular(c) {
+    const direto = String(c.candidato_nome || contaSessao?.nome || nomePerfilCache || '').trim();
+    if (direto) return direto;
+    if (!contaSessao) return '';
+    try {
+      const a = await Promise.race([
+        nuvem('GET', '/rest/v1/talent_perfil_revisoes?select=nome&order=criado_em.desc,revisao.desc&limit=1', undefined, contaSessao.access_token),
+        new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 3000))]);
+      nomePerfilCache = String(Array.isArray(a) && a[0] && a[0].nome || '').trim();
+    } catch (_) {}
+    return nomePerfilCache;
+  }
+
+  // Só entram na imagem os dados que existem para a inscrição; nada é digitado e nada vira "—".
   function camposEvidencia(c, nome) {
     const v = (...xs) => xs.find(x => typeof x === 'string' && x.trim() || typeof x === 'number' && Number.isFinite(x)) ?? '';
     const enviada = classeVaga(c) === 'enviada';
+    const link = x => { try { const u = new URL(String(x || '')); return /^https:$/.test(u.protocol) ? u.host + u.pathname.replace(/\/$/, '') : ''; } catch (_) { return ''; } };
+    const pretBase = [v(c.pretensao), !c.pretensao && c.pretensao_brl_mes ? Number(c.pretensao_brl_mes).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' / mês' : ''].filter(Boolean).join(' · ');
+    const pret = pretBase ? [pretBase, v(c.regime)].filter(Boolean).join(' · ') : '';
+    const lista = [
+      ['CANDIDATO', v(nome)],
+      ['DATA E HORA DA INSCRIÇÃO', enviada ? (c.data_inscricao ? horaBrasilia(c.data_inscricao) : '') : ''],
+      ['PORTAL', v(c.portal, c.plataforma)],
+      ['IDENTIFICADORES', [v(c.id_vaga) && 'Vaga '+c.id_vaga, v(c.id_candidatura) && 'Inscrição '+c.id_candidatura].filter(Boolean).join(' · ')],
+      ['PROTOCOLO', v(c.protocolo)],
+      ['CONFIRMAÇÃO DO PORTAL', v(c.confirmacao)],
+      ['LINK DA INSCRIÇÃO', link(c.recibo_url)],
+      ['COMPROVANTE', c.captura ? 'Print da confirmação guardado no Talent' : ''],
+      ['SITUAÇÃO', v(c.etapa, c.situacao, c.rotulo) || (enviada ? '' : dataInscricao(c))],
+      ['LOCAL / MODALIDADE / JORNADA', [v(c.local), v(c.modalidade), v(c.jornada, c.horario)].filter(Boolean).join(' · ')],
+      ['SALÁRIO OFERECIDO PELA EMPRESA', v(c.salario_anunciado, c.remuneracao_oficial, c.faixa_salarial, c.remuneracao_anunciada) || 'Não registrado'],
+      ['PRETENSÃO QUE ENVIAMOS', (/^n[aã]o (solicitada|foi pedida)/i.test(pretBase) ? 'Não foi pedida no formulário' : pret) || 'Não registrada'],
+      ['ATIVIDADES DA VAGA', v(c.atividades, c.descricao_resumida, c.resumo_vaga)]
+    ].filter(x => x[1]);
     return {
       titulo: enviada ? 'Candidatura enviada' : 'Resumo da vaga',
       status: enviada ? 'ENVIO REGISTRADO NO TALENT' : 'ENVIO NÃO COMPROVADO',
       empresa: v(c.empresa) || 'Empresa não informada',
       vaga: v(c.vaga) || 'Vaga não informada',
-      campos: [
-        ['CANDIDATO', v(nome) || 'Não informado'],
-        ['DATA E HORA DE INSCRIÇÃO', dataInscricao(c)],
-        ['PORTAL / IDENTIFICADOR', [v(c.portal, c.plataforma),v(c.id),v(c.id_vaga) && 'Vaga '+c.id_vaga,v(c.id_candidatura) && 'Inscrição '+c.id_candidatura].filter(Boolean).join(' · ') || 'Não informado'],
-        ['LOCAL / MODALIDADE / JORNADA', [v(c.local),v(c.modalidade),v(c.jornada,c.horario)].filter(Boolean).join(' · ') || 'Não informado'],
-        ['REMUNERAÇÃO ANUNCIADA', v(c.salario_anunciado,c.faixa_salarial,c.remuneracao_anunciada) || 'Não informada'],
-        ['PRETENSÃO REGISTRADA', [v(c.pretensao),!c.pretensao && c.pretensao_brl_mes ? Number(c.pretensao_brl_mes).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' / mês' : '',v(c.regime)].filter(Boolean).join(' · ') || 'Não informada'],
-        ['ETAPA ATUAL', v(c.etapa,c.rotulo,c.situacao) || 'Não informada'],
-        ['ATIVIDADES DA VAGA', v(c.atividades,c.descricao_resumida,c.resumo_vaga) || 'Não informadas'],
-        ['FONTE DA EVIDÊNCIA', v(c.tipo_evidencia,c.fonte_evidencia) || 'Dados do DASSH Talent']
-      ],
-      rodape: 'Resumo gerado pelo DASSH Talent. Não substitui o recibo oficial do portal. Dados ausentes não foram estimados.'
+      campos: lista,
+      rodape: 'Resumo gerado pelo DASSH Talent a partir dos dados guardados da inscrição. Não substitui o recibo oficial do portal.'
     };
   }
 
@@ -822,18 +884,21 @@
     dialog.id='dialog-evidencia';
     dialog.className='card';
     dialog.style.cssText='max-width:min(94vw,480px);width:100%;border:0;max-height:90vh;overflow:auto';
-    dialog.innerHTML='<h2>Gerar evidência</h2><p class="faint">Prévia de um resumo do Talent; não substitui o comprovante do portal. Confira o nome antes de compartilhar.</p><label for="ev-nome">Nome do candidato</label><input class="campo" id="ev-nome" autocomplete="name" maxlength="160"><p><button class="btn ink" id="ev-gerar">Gerar imagem</button> <button class="btn" id="ev-fechar">Fechar</button></p><p id="ev-status" aria-live="polite"></p><img id="ev-previa" alt="Prévia do cartão de evidência" hidden style="width:100%;border-radius:12px"><p id="ev-acoes" hidden><button class="btn ink" id="ev-share">Compartilhar</button> <button class="btn" id="ev-save">Salvar PNG</button> <button class="btn" id="ev-copy">Copiar imagem</button></p>';
+    dialog.innerHTML='<h2>Evidência</h2><p id="ev-status" aria-live="polite" class="faint">Preparando a evidência com os dados da inscrição…</p><div id="ev-esq" style="height:min(60vh,420px);border-radius:12px;background:var(--line,#e8e8e8);animation:ev-bat var(--batida,1.6s) ease-in-out infinite"></div><img id="ev-previa" alt="Prévia do cartão de evidência" hidden style="width:100%;border-radius:12px"><p id="ev-acoes" hidden><button class="btn ink" id="ev-share">Compartilhar</button> <button class="btn" id="ev-save">Salvar PNG</button> <button class="btn" id="ev-copy">Copiar imagem</button></p><p><button class="btn" id="ev-fechar">Fechar</button></p><style>@keyframes ev-bat{50%{opacity:.5}}@media (prefers-reduced-motion:reduce){#ev-esq{animation:none!important}}</style>';
     document.body.append(dialog);
     const el=id=>dialog.querySelector('#'+id);
-    el('ev-nome').value=String(c.candidato_nome || contaSessao?.nome || '');
-    let blob=null,url=null;
-    dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
+    let blob=null,url=null,vivo=true;
+    dialog.addEventListener('close',()=>{vivo=false;if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
     el('ev-fechar').onclick=()=>dialog.close();
-    el('ev-gerar').onclick=async()=>{
-      const nome=el('ev-nome').value.trim();if(!nome){el('ev-status').textContent='Informe o nome que deve constar no cartão.';return;}
-      el('ev-gerar').disabled=true;el('ev-acoes').hidden=true;
-      try{blob=await gerarImagemEvidencia(c,nome);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);el('ev-previa').src=url;el('ev-previa').hidden=false;el('ev-acoes').hidden=false;el('ev-status').textContent='Imagem pronta. Escolha como compartilhar.';}catch(e){el('ev-status').textContent='Não foi possível gerar a imagem com a identidade oficial. Confira a conexão e tente novamente.';}finally{el('ev-gerar').disabled=false;}
-    };
+    (async()=>{
+      try{
+        const nome=await nomeDoTitular(c);
+        blob=await gerarImagemEvidencia(c,nome);
+        if(!vivo)return;
+        url=URL.createObjectURL(blob);el('ev-previa').src=url;el('ev-previa').hidden=false;el('ev-esq').hidden=true;el('ev-acoes').hidden=false;
+        el('ev-status').textContent='Evidência pronta. Escolha como compartilhar.';
+      }catch(e){if(vivo){el('ev-esq').hidden=true;el('ev-status').textContent='Não foi possível gerar a imagem com a identidade oficial. Confira a conexão e feche e abra de novo.';}}
+    })();
     el('ev-save').onclick=()=>{if(!url)return;const a=document.createElement('a');a.href=url;a.download='dassh-talent-evidencia.png';a.click();};
     el('ev-share').onclick=async()=>{if(!blob)return;const arquivo=new File([blob],'dassh-talent-evidencia.png',{type:'image/png'});try{if(navigator.canShare?.({files:[arquivo]}))await navigator.share({files:[arquivo],title:'DASSH Talent'});else el('ev-status').textContent='Compartilhamento de arquivos indisponível aqui. Salve o PNG e anexe no WhatsApp ou e-mail.';}catch(e){if(e.name!=='AbortError')el('ev-status').textContent='Não foi possível compartilhar. Use Salvar PNG.';}};
     el('ev-copy').onclick=async()=>{if(!blob)return;try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);el('ev-status').textContent='Imagem copiada.';}catch(e){el('ev-status').textContent='Cópia indisponível neste navegador. Use Salvar PNG.';}};

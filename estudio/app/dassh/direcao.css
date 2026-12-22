@@ -1,0 +1,13 @@
+.direcao{padding:clamp(18px,2vw,30px);background:radial-gradient(ellipse at 100% 0,#174252,transparent 68%),linear-gradient(115deg,#0c172c,#132337);border:1px solid #354661;border-radius:20px;margin:0 0 24px;color:#f4f7ff;box-shadow:0 16px 40px #0001}
+.direcao .d-cab,.direcao .d-atalhos{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.direcao .d-label{font-size:10px;color:#ffca69;letter-spacing:.17em;font-weight:750}
+.direcao .d-cab h2{margin:5px 0 0;letter-spacing:-.045em;font-size:clamp(23px,2.6vw,34px);font-weight:710;color:#fff;line-height:1.16}
+.direcao a{color:inherit;text-decoration:none}.direcao .d-atalhos{justify-content:start;gap:8px}
+.direcao .d-atalhos a{padding:10px 15px;border-radius:9px;font-size:13px;background:#1a3148;border:1px solid #4b677d;font-weight:650}
+.direcao .d-atalhos a:first-child{background:#ffbe45;color:#111b2b;border-color:#ffbe45}.direcao a:hover{filter:brightness(1.16)}
+.direcao .d-grade{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin:22px 0 0}
+.direcao .d-kpi{display:flex;flex-direction:column;border-radius:13px;gap:8px;padding:16px 18px;background:#08132383;border:1px solid #9eb8dc30;min-width:0}
+.direcao .d-kpi b{font-size:clamp(22px,2.4vw,32px);line-height:1.15;letter-spacing:-.045em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.direcao .d-kpi small{font-size:12px;color:#c0cee2}
+.direcao .d-kpi:nth-child(2) b{color:#7cdec9}.direcao .d-kpi:nth-child(3) b{color:#ffce76}
+.direcao .d-rank{margin-top:22px;display:grid;gap:10px}.direcao .d-rank div{display:grid;grid-template-columns:minmax(92px,26%) 1fr minmax(45px,12%);gap:10px;align-items:center;font-size:13px}.direcao .d-rank span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.direcao .d-rank b{text-align:right}.direcao progress{width:100%;height:8px;appearance:none;border:0;border-radius:6px;overflow:hidden;background:#283f56;accent-color:#fbc156}.direcao progress::-webkit-progress-bar{background:#283f56}.direcao progress::-webkit-progress-value{background:linear-gradient(90deg,#e49c3d,#ffda79);border-radius:6px}
+@media(max-width:950px){.direcao .d-grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.direcao .d-kpi{padding:12px}.direcao .d-atalhos a{font-size:12px;padding:9px}.direcao .d-kpi small{font-size:11px}.direcao .d-rank div{font-size:12px}.direcao{padding:15px}}

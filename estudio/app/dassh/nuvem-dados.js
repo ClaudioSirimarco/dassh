@@ -99,3 +99,77 @@ export async function canais() {
 
 /* TODO (Copilot): metricas(cid) = porte de analise.analisar_canal / analisar_todos (D:\Claude\DasshEstudio\estudio\nucleo\analise.py)
    lendo met_snapshot, met_dia, met_video, met_recorte, met_dia_tipo. Ver docs/MIGRACAO-NUVEM-ESTUDIO.md. */
+
+const YT = "dassh-yt-piloto";
+export async function iniciarYT(canal) {
+  const verifier=aleatorio(48);
+  const challenge=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
+  sessionStorage.setItem(YT,JSON.stringify({canal,verifier,inicio:Date.now()}));
+  const scopes="openid email profile https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly";
+  location.assign(NUVEM.url+"/auth/v1/authorize?"+new URLSearchParams({
+    provider:"google",redirect_to:location.origin+location.pathname,scopes,code_challenge:challenge,
+    code_challenge_method:"s256",prompt:"select_account"
+  }));
+}
+export async function pilotoYT() {
+  const raw=sessionStorage.getItem(YT);
+  const q=new URLSearchParams(location.search);
+  if(q.get("nuvem")==="youtube"){
+    sessionStorage.removeItem(YT);
+    if(!await logado()){
+      sessionStorage.setItem(YT,"login");
+      await entrar("google");
+      return null;
+    }
+  }else if(raw){
+    sessionStorage.removeItem(YT);
+    if(raw==="login"){
+      if(!await voltaDoLogin())throw Error("Entrada cancelada. Tente novamente.");
+    }else{
+      history.replaceState(null,"",location.pathname+"?nuvem=youtube");
+      const {canal,verifier,inicio}=JSON.parse(raw);
+      if(!q.has("code")||Date.now()-inicio>600000)throw Error("Autorização cancelada ou expirada.");
+      const t=await auth("token?grant_type=pkce",{auth_code:q.get("code"),code_verifier:verifier});
+      if(!t.provider_token||!t.user?.id)throw Error("Faltou a autorização do YouTube.");
+      const original=await token();
+      const resp=await fetch(NUVEM.url+"/auth/v1/user",{headers:{apikey:NUVEM.chave,Authorization:"Bearer "+original}});
+      if(!resp.ok||(await resp.json()).id!==t.user.id||await chamar("papel",{})!=="dono")
+        throw Error("Use a mesma conta Google do titular do Estúdio.");
+      const c=(await canais()).find(x=>x.id===canal);
+      if(!c?.handle)throw Error("Canal sem identificador no Estúdio.");
+      return importarYT(c,t.provider_token,chamar);
+    }
+  }
+  history.replaceState(null,"",location.pathname+"?nuvem=youtube");
+  return "Escolha o canal da conta Google do titular. Autorize a leitura e mantenha a aba aberta até a confirmação.";
+}
+export async function importarYT(c,access,gravar){
+  const get=async(url,params)=>{
+    const r=await fetch(url+"?"+new URLSearchParams(params),{headers:{Authorization:"Bearer "+access},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(20000)});
+    if(!r.ok)throw Error("Google HTTP "+r.status);
+    return r.json();
+  };
+  const {items=[]}=await get("https://www.googleapis.com/youtube/v3/channels",{mine:"true",part:"snippet,statistics"});
+  const matches=items.filter(x=>x.snippet?.customUrl?.toLowerCase()===c.handle.toLowerCase()&&/^UC[\w-]{22}$/.test(x.id));
+  if(matches.length!==1)throw Error("O canal autorizado não corresponde a "+c.handle+". Nada foi gravado.");
+  const ch=matches[0], s=ch.statistics, canal_id=c.id;
+  const agora=Date.now(), quando=new Date(agora).toISOString().slice(0,19);
+  const dia=n=>new Date(agora-n*86400000).toISOString().slice(0,10);
+  const lote=async(t,l)=>{if(await gravar("metricas_gravar",{p_tabela:t,p_linhas:l})!==l.length)throw Error("Gravação não confirmada.");};
+  if(s?.viewCount==null||s.videoCount==null)throw Error("Estatísticas indisponíveis.");
+  await lote("met_snapshot",[{canal_id,quando,titulo_canal:ch.snippet.title,inscritos:s.subscriberCount??null,views:s.viewCount,videos:s.videoCount}]);
+  const resumo=c.handle+" · "+Number(s.viewCount).toLocaleString("pt-BR")+" visualizações acumuladas. ";
+  const metrics="views,estimatedMinutesWatched,subscribersGained,subscribersLost,averageViewDuration,averageViewPercentage,likes,shares";
+  try{
+    const r=await get("https://youtubeanalytics.googleapis.com/v2/reports",{ids:"channel=="+ch.id,dimensions:"day",startDate:dia(400),endDate:dia(1),metrics});
+    if(r.columnHeaders?.map(h=>h.name).join(",")!=="day,"+metrics)throw Error("Colunas inesperadas");
+    if(!r.rows?.length)return resumo+"O Analytics não retornou dias.";
+    const rows=r.rows.map(row=>{
+      const [dia,views,minutos,inscritos_ganhos,inscritos_perdidos,duracao_media_s,pct_assistido,likes,compartilhamentos]=row;
+      if(row.length!==9||!/^\d{4}-\d\d-\d\d$/.test(dia)||!row.slice(1).every(Number.isFinite))throw Error("Dia inválido");
+      return {canal_id,dia,views,minutos,inscritos_ganhos,inscritos_perdidos,duracao_media_s,pct_assistido,likes,compartilhamentos};
+    });
+    await lote("met_dia",rows);
+    return resumo+rows.length+(rows.length===1?" dia gravado até ":" dias gravados até ")+rows.map(r=>r.dia).sort().at(-1)+".";
+  }catch(e){return resumo+"Total salvo. Dados diários sem confirmação"+(/^Google HTTP \d+$/.test(e.message)?" ("+e.message+")":"")+".";}
+}

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maratona | Séries e Filmes — DASSH</title>
+<meta name="description" content="Método de escolha por tempo, clima e companhia + fichas de 30 noites. Você paga streaming todo mês: pare de dormir sem assistir nada.">
+<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','1242683561445308');fbq('track','PageView');</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#1d2733;background:#fbfaf7;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+header{background:#141428;color:#fff;padding:14px 0}
+header .wrap{display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:800;letter-spacing:.4px}
+header small{opacity:.85}
+.hero{background:linear-gradient(135deg,#141428,#e94560);color:#fff;padding:56px 0 48px;text-align:center}
+.hero .eyebrow{font-size:.85rem;opacity:.92;margin-bottom:14px}
+.hero h1{font-size:2.1rem;line-height:1.2;max-width:760px;margin:0 auto 14px}
+.hero p{max-width:680px;margin:0 auto;opacity:.95}
+section{padding:44px 0}
+h2{font-size:1.5rem;margin-bottom:8px}
+.sec-sub{color:#5a6a78;margin-bottom:24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #e7e2d8;border-radius:14px;padding:20px}
+.card h3{margin-bottom:6px;font-size:1.05rem}
+.card p{color:#48555f;font-size:.95rem}
+.steps .card{text-align:center}
+.num{width:38px;height:38px;border-radius:50%;background:#e94560;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
+.prod{display:flex;flex-direction:column}
+.prod .price{font-size:1.35rem;font-weight:800;color:#141428;margin:10px 0 4px}
+.prod .tag{display:inline-block;background:#e94560;color:#fff;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:99px;margin-bottom:8px;align-self:flex-start}
+.btn{display:inline-block;background:#141428;color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:10px;text-align:center;margin-top:auto}
+.btn:hover{opacity:.9}
+.note{background:#fff;border:1px solid #e7e2d8;border-left:5px solid #e94560;border-radius:10px;padding:20px}
+.faq p{margin-bottom:14px}
+.faq b{display:block;margin-bottom:2px}
+.cta-final{background:#141428;color:#fff;text-align:center}
+.cta-final .btn{background:#e94560;margin-top:16px}
+footer{padding:26px 0;text-align:center;color:#7a8794;font-size:.85rem}
+@media(max-width:560px){.hero h1{font-size:1.6rem}}
+
+.loja-bar{position:sticky;top:0;z-index:60;background:#141428;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.loja-bar .wrap{display:flex;align-items:center}
+.loja-bar a{color:#fff;text-decoration:none;font-weight:700;font-size:.92rem;padding:9px 0;display:inline-block}
+.loja-bar a:hover{opacity:.88}
+
+.cross-sell{text-align:center;background:#fff;border-top:1px solid #e7e2d8}
+.cross-sell h2{margin-bottom:16px}
+
+/* ===== PADRAO DASSH - CARD DE PRODUTO (SIMETRIA) ===== */
+html{scroll-padding-top:64px}
+.cards{align-items:stretch}
+.card{height:100%}
+.prod{position:relative;padding-top:48px}
+.prod .tag{position:absolute;top:16px;left:20px;margin:0;line-height:1.2;z-index:2}
+.prod h3{line-height:1.3;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.prod p{line-height:1.5;min-height:4.28rem;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.prod .price{margin-top:auto;padding-top:12px;margin-bottom:4px}
+.prod .btn{margin-top:10px}
+
+/* ===== PADRAO DASSH - SELOS E BOTOES (altura unica, texto sempre dentro) ===== */
+.tag{height:26px;display:inline-flex;align-items:center;padding:0 12px;line-height:1;white-space:nowrap}
+.btn{min-height:48px}
+</style>
+<link rel="manifest" href="/loja/manifest.webmanifest">
+</head>
+<body>
+<!-- ===== ESTREIA DASSH - BARRA DE URGENCIA (oferta real ate 23/12/2026 23:59 -03) ===== -->
+<style>
+.urg-bar{background:linear-gradient(90deg,#0b1e3a,#16305a);color:#fff;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;position:relative;z-index:70}
+.urg-bar-in{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;text-align:center}
+.urg-txt{font-size:.92rem;line-height:1.45}
+.urg-txt strong{color:#ffd34d}
+.urg-count{font-size:.92rem;white-space:nowrap;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:99px}
+.urg-count b{font-variant-numeric:tabular-nums;color:#ffd34d}
+.urg-offer{background:#fff8e6;border-top:1px solid #f0dfa8;border-bottom:1px solid #f0dfa8;padding:34px 0;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+.urg-offer-in{max-width:680px;margin:0 auto;padding:0 20px;text-align:center}
+.urg-offer-title{font-size:1.3rem;font-weight:800;color:#0b1e3a;margin:0 0 8px}
+.urg-offer-txt{color:#48555f;font-size:.98rem;line-height:1.55;margin:0 0 16px}
+.urg-coupon{display:flex;gap:10px;justify-content:center;align-items:stretch;flex-wrap:wrap;margin-bottom:12px}
+.urg-coupon code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;font-weight:800;letter-spacing:.12em;color:#0b1e3a;background:#fff;border:2px dashed #c9a227;border-radius:10px;padding:10px 18px;display:flex;align-items:center}
+.urg-copy{background:#0b1e3a;color:#fff;border:0;font-weight:700;font-size:.95rem;padding:10px 20px;border-radius:10px;cursor:pointer;min-height:48px;font-family:inherit}
+.urg-copy:hover{opacity:.9}
+.urg-offer-count{font-size:.92rem;color:#7a6a1f;margin:0}
+.urg-offer-count b{font-variant-numeric:tabular-nums;color:#b03a1e}
+@media(max-width:560px){.urg-txt{font-size:.86rem}.urg-coupon code{font-size:1.1rem}}
+</style>
+<div class="urg-bar" id="urgBar">
+  <div class="urg-bar-in">
+    <span class="urg-txt" id="urgTxt">🔥 <strong>ESTREIA DASSH</strong> &mdash; <strong>10% OFF</strong> com o cupom <strong>ESTREIA10</strong> nos checkouts participantes. S&oacute; at&eacute; <strong>23/12 &agrave;s 23:59</strong>!</span>
+    <span class="urg-count" id="urgCount">Termina em <b class="urg-timer">--:--:--</b></span>
+  </div>
+</div>
+
+<nav class="loja-bar"><div class="wrap"><a href="https://dassh.com.br/loja/">← Loja DASSH</a></div></nav>
+
+<header><div class="wrap"><span class="logo">Maratona | Séries e Filmes</span><small>por DASSH</small></div></header>
+<div class="hero"><div class="wrap">
+<p class="eyebrow">Guias de maratona · PDF com acesso imediato · Garantia de 7 dias</p>
+<h1>Decida em 7 minutos. Assista hoje.</h1>
+<p>Método de escolha por tempo, clima e companhia + fichas de 30 noites. Você paga streaming todo mês: pare de dormir sem assistir nada.</p>
+<div style="margin-top:22px"><a class="btn" href="https://pay.kiwify.com.br/yuqprgN" style="font-size:1.02rem;padding:14px 28px">Começar agora →</a><p style="margin-top:12px;font-size:.88rem;opacity:.95">Produtos a partir de R$ 14,90 · Pagamento seguro · Acesso imediato · Garantia de 7 dias</p></div>
+
+</div></div>
+
+<section><div class="wrap">
+<h2>Você conhece essa cena?</h2>
+<div class="cards">
+<div class="card"><h3>Rola, rola… e dorme</h3><p>Abre o app, passa 40 minutos escolhendo e vai dormir sem ver nada.</p></div>
+<div class="card"><h3>Não é falta de catálogo</h3><p>É falta de sistema: tempo, clima e companhia decidem por você.</p></div>
+<div class="card"><h3>Noite de cinema vira discussão</h3><p>Cada um quer uma coisa e a noite acaba antes do filme começar.</p></div>
+</div></div></section>
+
+<section class="steps" style="background:#fff"><div class="wrap">
+<h2>Como funciona</h2><p class="sec-sub">Simples de começar hoje.</p>
+<div class="cards">
+<div class="card"><div class="num">1</div><h3>Receba o PDF na hora</h3><p>Acesso imediato para usar na TV, no tablet ou imprimir.</p></div>
+<div class="card"><div class="num">2</div><h3>Aplique os 3 filtros</h3><p>Tempo, clima e companhia — e a regra 3–2–1 para desempatar.</p></div>
+<div class="card"><div class="num">3</div><h3>Siga as fichas</h3><p>30 noites prontas por gênero, clima e duração, com mapa de progresso.</p></div>
+</div></div></section>
+
+<section><div class="wrap">
+<h2>Escolha seu produto</h2><p class="sec-sub">Pagamento único via Pix ou cartão · Acesso imediato · Garantia de 7 dias</p>
+<div class="cards">
+<div class="card prod"><span class="tag">Mais completo</span><h3>Guia Maratona Perfeita 30 Noites — Premium</h3><p>Método completo + 30 fichas, mapa de progresso e rituais de sessão.</p><div class="price">R$ 27,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/yuqprgN">Quero este →</a></div>
+<div class="card prod"><h3>Guia Maratona Perfeita 30 Noites</h3><p>Método + 30 fichas rápidas, sem enrolação.</p><div class="price">R$ 14,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/MDlJidu">Quero este →</a></div>
+<div class="card prod"><h3>Noite Cinema Família — Premium</h3><p>Noites de cinema em família planejadas: escolha, ritual e diversão sem briga.</p><div class="price">R$ 27,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/u2KX2Of">Quero este →</a></div>
+<div class="card prod"><h3>Noite Cinema Família</h3><p>O essencial para a noite de cinema em família funcionar.</p><div class="price">R$ 14,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/POiIPHn">Quero este →</a></div>
+<div class="card prod"><h3>Caixinha da Maratona 365</h3><p>365 cartões de sugestão por gênero, clima e duração.</p><div class="price">R$ 19,90 <small style="font-size:.8rem;color:#7a8794">único</small></div><a class="btn" href="https://pay.kiwify.com.br/euGDECf">Quero este →</a></div>
+
+</div></div></section>
+
+<section style="background:#fff"><div class="wrap">
+<h2>Base honesta, sem exagero</h2>
+<div class="note"><p>Não é lista de títulos protegidos nem promessa de que um filme ou série específico estará em algum catálogo. Não indica pirataria: use os serviços legais que você já assina, TV aberta ou sua coleção. Conteúdo 100% original.</p></div>
+<h2 style="margin-top:28px">Garantia de 7 dias</h2>
+<p>Compre, baixe e teste. Se em até 7 dias você achar que não é para você, peça o reembolso pela plataforma de pagamento — sem burocracia.</p>
+</div></section>
+
+<section class="faq"><div class="wrap">
+<h2>Perguntas frequentes</h2>
+<p><b>Preciso assinar mais streaming?</b>Não. O guia funciona com o que você já assina.</p>
+<p><b>Tem lista de filmes?</b>As fichas trabalham com gênero, clima e duração — sem depender de catálogo específico.</p>
+<p><b>Como recebo?</b>PDF com acesso imediato após a confirmação do pagamento, pela Kiwify.</p>
+<p><b>E se não for para mim?</b>Você tem 7 dias de garantia para pedir reembolso pela plataforma.</p>
+</div></section>
+
+<!-- ===== ESTREIA DASSH - BLOCO DE OFERTA ===== -->
+<section class="urg-offer" data-urg-offer>
+<div class="urg-offer-in">
+<p class="urg-offer-title">🎉 Oferta de estreia: 10% OFF nesta linha</p>
+<p class="urg-offer-txt">Garanta o seu com <strong>10% de desconto</strong> usando o cupom abaixo no checkout. &Eacute; a semana de estreia da DASSH: a oferta vale <strong>s&oacute; at&eacute; 23/12 &agrave;s 23:59</strong> &mdash; depois, os produtos voltam ao pre&ccedil;o normal da p&aacute;gina.</p>
+<div class="urg-coupon"><code>ESTREIA10</code><button type="button" class="urg-copy" data-urg-copy>Copiar cupom</button></div>
+<p class="urg-offer-count">⏳ Termina em <b class="urg-timer">--:--:--</b> &mdash; garanta at&eacute; 23/12.</p>
+</div>
+</section>
+
+<section class="cta-final"><div class="wrap">
+<h2>Comece hoje</h2>
+<p>Decida em 7 minutos. Assista hoje.</p>
+<a class="btn" href="https://pay.kiwify.com.br/yuqprgN">Quero começar — R$ 27,90</a>
+<p style="margin-top:12px;font-size:.85rem;opacity:.9">Pix ou cartão · Acesso imediato · Garantia de 7 dias</p>
+</div></section>
+
+<section class="cross-sell"><div class="wrap">
+<h2>Conheça nossos outros produtos</h2>
+<a class="btn" href="https://dassh.com.br/loja/">Acessar a loja</a>
+</div></section>
+<footer><div class="wrap">Maratona | Séries e Filmes · DASSH · Suporte: suporte@dassh.com.br · <a href="/loja/" style="color:#5a6a78;font-weight:700">Loja DASSH — todas as linhas</a> · <a href="https://dassh.com.br/loja/" style="color:#5a6a78;font-weight:700">← Voltar à loja</a></div></footer>
+<script src="/loja/ptr.js" defer></script>
+<script>
+/* ESTREIA DASSH - contagem regressiva real (termina 23/12/2026 23:59:59 -03, sem reset) */
+(function(){
+  var END = new Date('2026-12-23T23:59:59-03:00').getTime();
+  function pad(n){return (n<10?'0':'')+n;}
+  function fmt(diff){
+    var d=Math.floor(diff/86400000),h=Math.floor(diff%86400000/3600000),m=Math.floor(diff%3600000/60000),s=Math.floor(diff%60000/1000);
+    return (d>0?d+'d ':'')+pad(h)+':'+pad(m)+':'+pad(s);
+  }
+  var iv=null;
+  function tick(){
+    var diff = END - Date.now();
+    var timers = document.querySelectorAll('.urg-timer');
+    if(diff<=0){
+      var txt=document.getElementById('urgTxt');
+      if(txt){txt.innerHTML='<strong>ESTREIA DASSH encerrada.</strong> A oferta de 10% OFF com o cupom ESTREIA10 terminou em 23/12. Confira os produtos pelos pre&ccedil;os normais.';}
+      var c=document.getElementById('urgCount'); if(c){c.style.display='none';}
+      var offers=document.querySelectorAll('[data-urg-offer]');
+      for(var i=0;i<offers.length;i++){offers[i].style.display='none';}
+      for(var j=0;j<timers.length;j++){timers[j].textContent='00:00:00';}
+      if(iv){clearInterval(iv);}
+      return;
+    }
+    var f=fmt(diff);
+    for(var k=0;k<timers.length;k++){timers[k].textContent=f;}
+  }
+  iv=setInterval(tick,1000); tick();
+  var btn=document.querySelector('[data-urg-copy]');
+  if(btn){btn.addEventListener('click',function(){
+    function done(){btn.textContent='Cupom copiado \u2713'; setTimeout(function(){btn.textContent='Copiar cupom';},2200);}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText('ESTREIA10').then(done,done);}
+    else{var ta=document.createElement('textarea');ta.value='ESTREIA10';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(ta);done();}
+  });}
+})();
+</script>
+</body>
+</html>
