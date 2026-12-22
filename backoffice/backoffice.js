@@ -239,7 +239,7 @@ function saude(d,bo){
   const c=bo.banco.conexoes,p=100*c.em_uso/c.limite;
   it.push(['Conexões do banco',p>=85?'falha':p>=60?'atencao':'ok',c.em_uso+' de '+c.limite+' em uso','banco']);
   const ex=bo.recursos.executor||{},ult=bo.agentes.executor.ultima_execucao;
-  it.push(['Robô de inscrições',ex.pausado?'atencao':idadeMin(ult)<=720?'ok':'atencao',ex.pausado?'Pausado':'Última execução '+ha(ult),'agents']);
+  const [rn,rt]=estadoRobo(ex,bo.conexoes.robo||{},ult);it.push(['Robô de inscrições',rn,rt+' · última execução '+ha(ult),'agents']);
   it.push(['Radar de vagas',idadeMin(bo.agentes.radar.ultima_carga)<=90?'ok':'atencao','Última carga '+ha(bo.agentes.radar.ultima_carga),'agents']);
  }
  if(probes){const ruins=probes.lista.filter(x=>!x.ok);it.push(['Site, app e banco (sondas)',ruins.length?'falha':'ok',ruins.length?ruins.map(x=>x.nome).join(', ')+' sem resposta':'Todos respondendo','app'])}
@@ -358,6 +358,14 @@ function vBusca(c,d){
 // ---- Agentes e limites
 function nivelJobs(js){if(!js.length)return['neutro','Sem rotina'];if(js.some(j=>Number(j.falhas_24h)>0))return['falha',js.reduce((a,j)=>a+Number(j.falhas_24h),0)+' falha(s) em 24 h'];if(js.some(j=>!j.ativo))return['atencao','Rotina desligada'];if(js.some(j=>idadeMin(j.ultimo_fim)>180))return['atencao','Sem rodar há horas'];return['ok','Funcionando']}
 function cartao(c,nome,desc,nivel,txt,linhas,extra){const p=n('section',null,'panel cartao');p.append(cabecalho(nome,nivel,txt),n('p',desc,'faint small'));lines(p,linhas);if(extra)p.append(extra);c.append(p)}
+// O robô só está "Funcionando" quando já enviou: rodar sem concluir nenhuma inscrição é Atenção.
+function estadoRobo(ex,rb,ultima){
+ const pl=rb.placar;
+ if(ex.pausado)return['atencao','Pausado'];
+ if(pl&&!Number(pl.enviadas))return['atencao',Number(pl.execucoes)?'Roda, mas ainda não enviou':'Ainda não rodou'];
+ return rb.execucoes_24h>0||idadeMin(ultima)<=720?['ok',NIVEL.ok]:['atencao',ultima?'Sem rodar há '+Math.round(idadeMin(ultima)/60)+' h':'Ainda não rodou'];
+}
+function linhasPlacar(pl){return pl?[['Inscrições enviadas por ele',num(pl.enviadas)],['Tentativas que viraram pergunta',num(pl.perguntas)],['Falhas / anúncio encerrado',num(pl.falhas)+' / '+num(pl.encerradas)]]:[]}
 function vAgentes(c,d,bo){
  const m=d.motor||{},r=d.radar||{},o=d.operacao||{},e=m.estados||{};
  if(!bo)semBo(c,'Agentes e limites');
@@ -366,9 +374,9 @@ function vAgentes(c,d,bo){
   const g=n('div',null,'cartoes');
   const jr=J(['talent-radar']);{const [nv,tx]=nivelJobs(jr);cartao(g,'Radar','Procura vagas novas nos portais de TI.',nv,tx,[['Rotina',jr[0]?hum(jr[0].quando):'—'],['Última execução',ha(jr[0]?.ultimo_fim)],['Duração média',seg(jr[0]?.duracao_media_s)],['Falhas em 24 h',num(jr[0]?.falhas_24h)],['Última carga de vagas',ha(ag.radar.ultima_carga)],['Vagas coletadas na última carga',num(bo.conexoes.radar?.coletados_ultima)],['Anúncios guardados',num(ag.radar.anuncios)]])}
   const ja=J(['talent-analista','talent-engine-repor-triagem']);{const [nv,tx]=nivelJobs(ja);cartao(g,'Analista','Lê cada vaga, compara com o seu perfil e decide: robô, Match ou descarte.',nv,tx,[['Rotinas',ja.map(j=>j.job.replace('talent-','')+' ('+hum(j.quando)+')').join(' · ')||'—'],['Última execução',ha(ja.map(j=>j.ultimo_fim).sort().pop())],['Na fila para analisar',num(ag.analista.fila)],['Match esperando você',num(ag.analista.match)],['Liberadas para o robô',num(ag.analista.liberadas)],['Concluídas / esgotadas',num(ag.analista.concluidas)+' / '+num(ag.analista.esgotadas)],['Reservas expiradas',num(ag.analista.reservas_expiradas)],['Última análise concluída',ha(ag.analista.ultima_analise)]])}
-  {const nv=ex.pausado?'atencao':(rb.execucoes_24h>0||idadeMin(ag.executor.ultima_execucao)<=720?'ok':'atencao');
+  {const [nv,tx]=estadoRobo(ex,rb,ag.executor.ultima_execucao);
    const ult=(rb.ultimas||[])[0],extra=ult&&ult.run_id?n('p',null,'faint small'):null;if(extra){extra.append('Última execução no GitHub: ',link('abrir no GitHub','https://github.com/ClaudioSirimarco/DASSH-talent/actions/runs/'+encodeURIComponent(ult.run_id)))}
-   cartao(g,'Robô de inscrições (executor)','Envia as candidaturas liberadas, em horários fixos, pelo GitHub Actions.',nv,ex.pausado?'Pausado':NIVEL[nv],[['Horários','9h25, 12h25, 15h25 e 18h25 (Brasília)'],['Última execução',ha(ag.executor.ultima_execucao)],['Execuções nas últimas 24 h',num(rb.execucoes_24h)],['Fila: liberadas para ele',num(fp.liberada??0)],['Fila: esperando resposta sua',num(fp.pergunta_pendente??0)],['Mais antiga na fila',ha(ag.executor.mais_antiga_liberada)],['Aviso do robô',ag.executor.aviso||'Nenhum']],extra)}
+   cartao(g,'Robô de inscrições (executor)','Envia as candidaturas liberadas, em horários fixos, pelo GitHub Actions.',nv,tx,[...linhasPlacar(rb.placar),['Horários','9h25, 12h25, 15h25 e 18h25 (Brasília)'],['Última execução',ha(ag.executor.ultima_execucao)],['Execuções nas últimas 24 h',num(rb.execucoes_24h)],['Fila: liberadas para ele',num(fp.liberada??0)],['Fila: esperando resposta sua',num(fp.pergunta_pendente??0)],['Mais antiga na fila',ha(ag.executor.mais_antiga_liberada)],['Aviso do robô',ag.executor.aviso||'Nenhum']],extra)}
   const jt=J(['talent-retomada']);{const [nv,tx]=nivelJobs(jt);cartao(g,'Retomada','Pega formulários da Gupy que ficaram pela metade e devolve à fila do robô.',nv,tx,[['Rotina',jt[0]?hum(jt[0].quando):'—'],['Última execução',ha(jt[0]?.ultimo_fim)],['Falhas em 24 h',num(jt[0]?.falhas_24h)],['Na fila do robô agora',num(ag.retomada.na_fila)]])}
   c.append(g);
   const l=panel('Limites e filas');
