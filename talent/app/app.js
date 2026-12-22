@@ -483,7 +483,13 @@
     if(!s?.access_token||!s?.refresh_token||!s?.user?.id){loginBusy=false;veu(false);return telaEntrada('Sessão inválida. Entre novamente.');}
     try{sessionStorage.removeItem(VOLTA_SS);}catch(_){}
     try{if(metodo)localStorage.setItem(METODO_LS,metodo);localStorage.setItem(ULTIMO_LS,new Date().toISOString());}catch(_){}
-    if(!op.restaurado){try{if(op.manter)await U.guardar({userId:s.user.id,refreshToken:s.refresh_token,email:s.user.email||'',metodo});else await U.apagar();}catch(_){}}
+    // Face ID já ligado para esta conta neste aparelho continua ligado: um login novo aqui não o rebaixa.
+    if(!op.restaurado){try{
+      const salvo=await U.estado(),comBiometria=salvo?.userId===s.user.id&&salvo.modo!=='aparelho';
+      if(comBiometria)await U.regravar(s.user.id,s.refresh_token);
+      else if(op.manter)await U.guardar({userId:s.user.id,refreshToken:s.refresh_token,email:s.user.email||'',metodo});
+      else await U.apagar();
+    }catch(_){}}
     const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
     try{await U.passar({userId:s.user.id,email:s.user.email||'',accessToken:s.access_token,refreshToken:s.refresh_token,expira});}
     catch(_){loginBusy=false;veu(false);return telaEntrada('Não foi possível abrir o Back-office. Tente de novo.');}
