@@ -270,6 +270,7 @@ body.mobile-product #conteudo h2{font-size:17px}
 body.mobile-product .card{padding:16px;margin:0 0 12px}
 body.mobile-product #fazer .tq-card{padding:12px}
 body.mobile-product #conteudo #fazer{background:none;border-radius:0;padding:0}
+body.mobile-product #fazer .fz-cab{background:var(--bg)}
 @media(min-width:901px){body.portal-product .abas{display:flex!important;flex-direction:column;position:fixed;left:0;top:65px;bottom:0;width:192px;padding:20px 10px;gap:8px;background:var(--raised);border-right:1px solid var(--line);z-index:6}
 body.portal-product .abas a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;text-decoration:none;color:var(--t2);font-size:14px;font-weight:600}
 body.portal-product .abas a[aria-current]{background:var(--lime-soft);color:var(--ink)}

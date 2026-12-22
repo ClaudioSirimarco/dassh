@@ -84,7 +84,7 @@ window.TalentTitular=(()=>{
    por(frase,t.inicio);
    const [txt,ir]=proximoPasso(esp||0,match||0);por(acao,txt);acao.onclick=()=>ctx.ir('#'+ir);
    // Sem a contagem no resumo (banco sem vagas_esperando), espera a da aba Fazer antes de sugerir o próximo passo.
-   const conta=esp==null&&ctx.lendoFazer();acao.disabled=conta;acao.classList.toggle('tt-esq',conta);casas.fazer.classList.toggle('esq',conta);
+   const conta=esp==null&&ctx.lendoFazer();const nova=conta&&!casas.fazer.classList.contains('esq');acao.disabled=conta;acao.classList.toggle('tt-esq',conta);casas.fazer.classList.toggle('esq',conta);if(nova)UI.alinhar(kpis);
    for(const [k,v] of [['enviada',num?.enviada],['hoje',num?.hoje],['match',match],['fazer',esp]])por(casas[k],v==null?'–':v);
    const ultimas=ctx.linhas().filter(v=>v.classe==='enviada').sort(ctx.porInscricao).slice(0,4);
    ctx.sincronizar(lista,ultimas.length?ultimas.map(v=>({k:v.chave,sig:JSON.stringify([v.empresa,v.vaga,v.status,v.data_inscricao]),fazer:()=>recente(v)})):[{k:'vazio',sig:String(!!num),fazer:()=>n('p',num?'As inscrições aparecem aqui assim que forem enviadas.':'Não foi possível carregar as inscrições.','faint small')}]);
@@ -161,6 +161,7 @@ window.TalentTitular=(()=>{
    const radar=st.parte==='radar';por(h1,radar?'Seu radar':'Minhas vagas');
    for(const k in segs)segs[k].setAttribute('aria-selected',String(k===st.parte));
    const num=ctx.numeros();por(segs.vagas.lastChild,num?num.total:'–');por(segs.radar.lastChild,st.radar?st.radar.length+(st.radar.length===500?'+':''):'–');
+   for(const k in segs)segs[k].lastChild.hidden=segs[k].lastChild.textContent==='–';
    pv.el.hidden=radar;pr.el.hidden=!radar;(radar?pr:pv).pintar();
   }};
  }

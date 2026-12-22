@@ -132,6 +132,7 @@ def onboarding(T):
     b = Banco(pausado=True); t = T(b, nome='onboarding'); t.abrir(); p = t.p; p.wait_for_timeout(500); assert p.locator('.ob').count() == 0, 'não força quem já configurou'
     t.ir('perfil'); p.get_by_text('Minha busca').click(); p.wait_for_timeout(400); t.cap('perfil-busca', 2)
     p.get_by_text('Rever configuração inicial').first.click(); p.wait_for_selector('.ob'); p.wait_for_timeout(700)
+    CAPS and p.screenshot(path=str(CAPS / 'onboarding-00-comecar.png')); p.locator('.ob').get_by_text('Só rever as respostas').click(); p.wait_for_timeout(600)
     antes = len([c for c in b.chamadas if c[1]])
     for i in range(3):
         t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'onboarding-{t.i:02d}-passo.png')); assert p.evaluate("document.querySelector('.ob').scrollWidth") <= t.w
@@ -175,9 +176,9 @@ def troca(T, convidado=False):
         assert sum(c[0] == 'token' for c in b.chamadas) == entradas, 'pediu login de novo'
         if not convidado: assert p.evaluate('location.hash') == '#operacao' and p.locator('.pv-radar').count(), 'volta para a mesma tela'
         p.evaluate(volta); p.wait_for_timeout(6500); assert p.evaluate("performance.getEntriesByType('navigation').length") == 1 and p.evaluate(novo)
-        t.cap('depois', 4)
+        if not convidado: t.cap('depois', 4)
         # sem rede o app instalado ainda abre (casco guardado)
-        srv.shutdown(); srv.server_close(); p.reload(); p.wait_for_selector('.marca'); assert p.evaluate(novo); t.erros.clear(); t.fim()
+        srv.shutdown(); srv.server_close(); p.reload(); p.wait_for_timeout(1500); assert p.evaluate(novo) and p.evaluate("document.querySelectorAll('#raiz button').length"), 'sem rede o casco não abriu'; t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'troca-{t.i:02d}-sem-rede.png')); t.erros.clear(); t.fim()
     finally: srv.shutdown(); shutil.rmtree(pasta, ignore_errors=True)
 
 

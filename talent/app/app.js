@@ -1039,7 +1039,7 @@
     entradaBackoffice();
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
-    raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 15; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
+    raiz.querySelectorAll('.chip[data-f]').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 15; raiz.querySelectorAll('.chip[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
     let t; $('#busca').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { busca = e.target.value; limite = 15; pintarLista(); }, 180); });
     sincronizar();
   }

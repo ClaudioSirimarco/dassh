@@ -77,6 +77,9 @@ class Banco:
         if fim('talent_executor_config'): return s.j(route, [dict(pausado=s.pausado)]) if s.config else s.j(route, dict(message='x'), 403)
         if fim('talent_portais_catalogo'): return s.j(route, [dict(codigo='gupy', nome='Gupy', ativo=True, busca=True, inscricao=True), dict(codigo='linkedin', nome='LinkedIn', ativo=True, busca=True, inscricao=False)])
         if fim('talent_perfil_revisoes'): return s.j(route, [REVISAO])
+        if fim('talent_perfil_profissional_iniciar') or fim('talent_perfil_profissional'):
+            linha = dict(user_id=UID, nome_exibicao='Marcos Modelo', experiencias=[], formacao=[], certificacoes=[], idiomas=[], competencias=['Azure', 'Redes'], origem={}, onboarding_concluido_em='2026-12-01T10:00:00Z', onboarding_passo='pronto', onboarding_respostas={})
+            return s.j(route, linha if m == 'POST' else [linha])
         if fim('talent_fila_envio'):
             l = [f for f in s.fila if f['perguntas']] if 'perguntas' in qs else s.fila
             return s.j(route, l[int(qs.get('offset', 0)):][:1000])
