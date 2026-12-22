@@ -1,152 +1,547 @@
 <!doctype html>
-<html lang="pt-BR" data-tema="escuro">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DASSH IT Services — tecnologia sob medida, do projeto ao suporte</title>
-<meta name="description" content="Aplicativos, sites e plataformas, automação com IA, infraestrutura e consultoria. A DASSH entende o problema, desenha, constrói e continua responsável depois da entrega.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DASSH — Tecnologia e negócios digitais</title>
+<meta name="description" content="Conheça os produtos da DASSH e contrate projetos de sites, aplicativos, automação com IA, infraestrutura em nuvem e consultoria em tecnologia.">
 <link rel="canonical" href="https://dassh.com.br/">
-<meta name="theme-color" content="#0b0d0c">
-<meta name="color-scheme" content="dark light">
-<script>(function(d){var h=d.documentElement,t;try{t=localStorage.getItem("dassh-tema")}catch(e){}h.dataset.tema=t==="claro"?"claro":"escuro";h.classList.add("js");try{var v=+sessionStorage.getItem("dassh-veu");sessionStorage.removeItem("dassh-veu");if(v&&Date.now()-v<4000&&!matchMedia("(prefers-reduced-motion: reduce)").matches)h.classList.add("veu-ativo","chegando")}catch(e){}})(document)</script>
-<link rel="preload" href="/raiz/fontes/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/raiz/fontes/newsreader-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/raiz/raiz.css?v=5a2d1d4d2a">
+<meta name="theme-color" content="#030509">
 <link rel="icon" href="/marca/simbolo.svg" type="image/svg+xml">
-<link rel="icon" href="/marca/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/marca/apple-touch-icon.png">
+<link rel="preload" as="font" href="/raiz/fontes/inter-latin.woff2" type="font/woff2" crossorigin>
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:site_name" content="DASSH IT Services">
-<meta property="og:title" content="DASSH IT Services — tecnologia sob medida, do projeto ao suporte">
-<meta property="og:description" content="Aplicativos, sites e plataformas, automação com IA, infraestrutura e consultoria. A DASSH entende o problema, desenha, constrói e continua responsável depois da entrega.">
+<meta property="og:site_name" content="DASSH">
+<meta property="og:title" content="DASSH — Tecnologia e negócios digitais">
+<meta property="og:description" content="Criamos e operamos negócios digitais. Conheça nossos produtos e veja o que podemos construir com você.">
 <meta property="og:url" content="https://dassh.com.br/">
-<meta property="og:image" content="https://dassh.com.br/raiz/og/inicio.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="DASSH IT Services — tecnologia sob medida, do projeto ao suporte">
+<meta property="og:image" content="https://dassh.com.br/raiz/og/dassh-digital.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DASSH IT Services — tecnologia sob medida, do projeto ao suporte">
-<meta name="twitter:description" content="Aplicativos, sites e plataformas, automação com IA, infraestrutura e consultoria. A DASSH entende o problema, desenha, constrói e continua responsável depois da entrega.">
-<meta name="twitter:image" content="https://dassh.com.br/raiz/og/inicio.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://dassh.com.br/#organizacao","name":"DASSH IT Services","alternateName":"DASSH","url":"https://dassh.com.br/","logo":{"@type":"ImageObject","url":"https://dassh.com.br/marca/simbolo-512.png","width":512,"height":512},"slogan":"Tecnologia sob medida, do projeto ao suporte.","email":"claudio.sirimarco@dassh.com.br","founder":{"@type":"Person","@id":"https://dassh.com.br/sobre/#claudio","name":"Claudio Sirimarco"},"contactPoint":{"@type":"ContactPoint","contactType":"sales","email":"claudio.sirimarco@dassh.com.br","availableLanguage":"pt-BR"},"knowsAbout":["Desenvolvimento de aplicativos","Sites e plataformas web","Automação de processos","Inteligência artificial aplicada","Infraestrutura de TI","Computação em nuvem","Suporte técnico","Consultoria em tecnologia"],"brand":[{"@type":"Brand","name":"DASSH Code","url":"https://dassh.com.br/code/"},{"@type":"Brand","name":"DASSH Estúdio","url":"https://dassh.com.br/estudio/"},{"@type":"Brand","name":"DASSH Talent","url":"https://dassh.com.br/talent/"}]},{"@type":"WebSite","@id":"https://dassh.com.br/#site","url":"https://dassh.com.br/","name":"DASSH IT Services","inLanguage":"pt-BR","publisher":{"@id":"https://dassh.com.br/#organizacao"}},{"@type":"WebPage","@id":"https://dassh.com.br/#pagina","url":"https://dassh.com.br/","name":"DASSH IT Services — tecnologia sob medida, do projeto ao suporte","description":"Aplicativos, sites e plataformas, automação com IA, infraestrutura e consultoria. A DASSH entende o problema, desenha, constrói e continua responsável depois da entrega.","isPartOf":{"@id":"https://dassh.com.br/#site"},"inLanguage":"pt-BR","about":{"@id":"https://dassh.com.br/#organizacao"}}]}</script>
-<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": ["/code/app/*", "/estudio/app/*", "/talent/app/*", "/app/*", "/ao-vivo.html*"]}}]}, "eagerness": "moderate"}]}</script>
-<script src="/raiz/raiz.js?v=3631eec3ca" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"DASSH","alternateName":"DASSH IT Services","url":"https://dassh.com.br/","logo":"https://dassh.com.br/marca/apple-touch-icon.png","description":"Estúdio de tecnologia e negócios digitais. Produtos próprios, software sob medida, automação com IA e consultoria em infraestrutura e nuvem."}</script>
+<style>
+@font-face{font-family:Inter;src:url(/raiz/fontes/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Jet;src:url(/raiz/fontes/jetbrains-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
+:root{color-scheme:dark;--bg:#030509;--ink:#f7f9ff;--muted:#aab3c3;--line:#ffffff22;--aqua:#55ebdd;--max:1360px;--bar:84px;scroll-padding-top:var(--bar);scroll-behavior:smooth}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,ul,ol{margin:0}
+body{background:var(--bg);font:16px/1.55 Inter,Arial,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}button,select,textarea{font:inherit;color:inherit}button,summary,select{cursor:pointer}button{padding:0;border:0;background:none}
+:focus-visible{outline:3px solid #72caff;outline-offset:5px}
+[hidden]{display:none!important}
+img,svg,canvas{display:block;max-width:100%}
+svg{width:1.25em;height:1.25em;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex:none}
+::selection{background:#8ddfff;color:#050712}
+.wrap{width:min(88%,var(--max));margin:auto}
+.skip{position:fixed;top:-150px;background:white;color:black;z-index:12;padding:14px}.skip:focus{top:10px}
+.top{position:sticky;top:0;z-index:10;background:#030509db;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-bottom:1px solid #ffffff14}
+.top .wrap,.brand,nav,.btn,.link,.actions,.label,.ctrl,.out,.footlinks{display:flex;align-items:center}
+.top .wrap{height:var(--bar);justify-content:space-between;gap:30px}
+.brand{width:fit-content;font-size:26px;letter-spacing:-1.35px;font-weight:820;line-height:1;gap:10px}
+.brand svg{width:35px;height:35px;stroke:none}
+nav{gap:clamp(26px,3.2vw,56px);font-weight:480;color:#c2c8d4;font-size:14px;letter-spacing:-.015em}
+nav a,.footlinks a{transition:color .18s}
+nav a:hover,.footlinks a:hover,.link:hover{color:var(--aqua)}
+.out{gap:5px}.out svg{width:14px;height:14px}
+.btn,.link{width:fit-content;gap:16px;justify-content:center;font-size:15px;font-weight:590;line-height:1.25;letter-spacing:-.025em;transition:background .22s,color .22s,transform .22s,border-color .22s}
+.btn{border-radius:50px;padding:0 25px;min-height:55px;border:1px solid transparent;background:#f4f8ff;color:#090e18}
+.btn svg,.link svg{transition:transform .22s}
+.btn:hover{transform:translateY(-2px);background:#fff}.btn:hover svg,.link:hover svg{transform:translate(2px,-2px)}
+.top .btn{min-height:43px;padding:0 19px;gap:12px;font-size:14px}
+.primary{background:var(--aqua);color:#001b1c}.primary:hover{background:#99fff0}
+.ghost{background:#ffffff05;border-color:#ffffff40;color:white}
+.ghost:hover{background:#ffffff10;border-color:#ffffff88}
+.menu{display:none}
+.hero{position:relative;isolation:isolate;overflow:hidden;overflow:clip}
+.hero .wrap{position:relative;display:flex;align-items:center;min-height:clamp(576px,48vw,790px);padding:88px 0 94px}
+.copy{position:relative;z-index:1}
+.copy a{pointer-events:auto}
+.label{font:500 12px/1.5 Jet,monospace;gap:13px;letter-spacing:.105em;text-transform:uppercase;color:#a5b5cc}
+.label:before{content:"";display:inline-block;width:32px;height:2px;background:var(--aqua)}
+h1,h2,h3{font-weight:570;line-height:1.04;letter-spacing:-.06em;text-wrap:balance}
+h1{font-size:clamp(48px,5.2vw,82px);margin:26px 0 24px;line-height:1.055;letter-spacing:-.067em;font-weight:590}
+h1 span{display:block;width:fit-content;padding-right:.055em;padding-bottom:.08em;color:#6eeedb;background:linear-gradient(102deg,#74fbe1 0%,#5dd1ff 51%,#838bff 98%);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.lead{max-width:28em;width:43vw;font-size:clamp(17px,1.36vw,21px);letter-spacing:-.017em;color:#b1bbcb;line-height:1.62}
+.actions{gap:14px;flex-wrap:wrap;margin-top:34px}
+.art{width:59%;position:absolute;right:-7.5%;top:49%;transform:translateY(-50%);aspect-ratio:1;z-index:-1;background:radial-gradient(ellipse,#0d2555,transparent 68%)}
+.art canvas{width:100%;height:100%;mask-image:radial-gradient(ellipse,#000 61%,transparent 72%)}
+.ctrl{position:absolute;bottom:23px;right:0;justify-content:center;width:40px;height:40px;background:#090d1777;border:1px solid var(--line);border-radius:50%;color:#d5def0}
+.ctrl:hover{background:#202639}.ctrl svg{width:16px;height:16px;fill:currentColor;stroke:none}
+#projetos{border-block:1px solid var(--line);background:linear-gradient(115deg,#080c13,#070810)}
+.choices{display:grid;grid-template-columns:repeat(5,1fr);margin:0;padding:0;list-style:none}
+.choices a{display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(18px,1.55vw,25px);letter-spacing:-.045em;font-weight:600;color:#bbc2d0;min-height:108px;position:relative;transition:color .2s,background .2s}
+.choices li+li a:before{position:absolute;left:0;content:"";height:27px;border-left:1px solid var(--line)}
+.choices svg{width:1.45em;height:1.45em;stroke-width:1.8;color:var(--accent)}
+.choices a[aria-current],.choices a:hover{color:white;background:linear-gradient(transparent 35%,color-mix(in srgb,var(--accent) 8%,transparent))}
+.choices a[aria-current]:after{content:"";position:absolute;bottom:0;left:15%;right:15%;height:2px;background:var(--accent)}
+.project{position:relative;display:grid;align-items:center;grid-template-columns:39% 55%;gap:6%;padding:clamp(60px,6.5vw,100px) 0}
+.project .label{color:var(--accent)}.project .label:before{background:currentColor}
+h2{font-size:clamp(40px,4.15vw,68px)}
+.project h2{margin:22px 0;font-size:clamp(38px,3.8vw,64px)}
+.project p:not(.label),.service p,.about p:not(.label),.talk p:not(.label){font-size:clamp(16px,1.25vw,20px);line-height:1.65;color:var(--muted);letter-spacing:-.01em}
+.project p+p{margin-top:14px}
+.project .link,.service .link,.about .link{margin-top:28px;color:var(--ink);padding-bottom:5px;border-bottom:1px solid #ffffff52}
+.link:hover{border-color:currentColor;color:var(--aqua)}
+.stage{isolation:isolate;position:relative;display:flex;align-items:center;justify-content:center;gap:4%;aspect-ratio:1.45;overflow:hidden;border-radius:22px;background:radial-gradient(ellipse at 70% 14%,color-mix(in srgb,var(--accent) 24%,transparent),transparent 67%),linear-gradient(145deg,#1a2331,#080c14);border:1px solid var(--line)}
+.stage:before{position:absolute;inset:0;content:"";background:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:42px 42px;z-index:-1;mask-image:linear-gradient(180deg,#0008,transparent)}
+.stage img{object-fit:contain;box-shadow:0 14px 44px #0008;border:1px solid #ffffff30}
+.desktop{width:92%;border-radius:10px}
+.phone{width:26%;border-radius:10% / 5%;transform:translateY(-4%) rotate(-6deg)}
+.phone+.phone{transform:translateY(4%) rotate(5deg)}
+.phone.solo{transform:rotate(-7deg);width:29%}
+.steps{width:41%;display:grid;gap:1em;font-size:clamp(12px,1.25vw,20px);font-weight:550;letter-spacing:-.02em}
+.steps span{display:flex;align-items:center;gap:10px}.steps svg{stroke:var(--accent)}
+.covers{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:86%;transform:rotate(-6deg)}
+.covers img{border-radius:8px;transition:transform .2s}
+.covers a:hover img{transform:translateY(-5px)}
+.controls{display:flex;align-items:center;gap:10px;margin-top:36px}
+.controls button{width:44px;height:44px;display:grid;place-items:center;border:1px solid #ffffff38;border-radius:50%;transition:background .2s}
+.controls button:hover{background:#fff2}
+.controls span{font:500 12px Jet,monospace;color:var(--muted);margin-left:8px}
+.flip{transform:rotate(180deg)}
+.project.enter{animation:appear .36s ease-out}
+@keyframes appear{from{opacity:.2;transform:translateY(9px)}}
+.section{padding:clamp(78px,8vw,138px) 0}
+.about{background:#e9eef3;color:#0d1220}
+.about .label{color:#334458}.about .label:before{background:#1c5be3}
+.about h2,.talk h2,.services h2{margin:26px 0}
+.about h2{max-width:16em}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:7%;margin:48px 0 0}
+.about .story p{color:#364354;font-size:clamp(17px,1.32vw,21px)}
+.story h3{font-size:clamp(23px,2vw,32px);font-weight:600;margin:16px 0}
+.story>div{padding-top:22px;border-top:1px solid #16243b44}
+.story svg{width:32px;height:32px;stroke:#1956ce}
+.about .link{color:#174bac;border-color:#174bac55}.about .link svg{stroke:currentColor;width:18px;height:18px}
+.services .wrap,.talk .wrap{display:grid;grid-template-columns:40% 1fr;gap:8%;align-items:start}
+.service{border-top:1px solid var(--line)}
+.service:last-child{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:18px;font-weight:520;letter-spacing:-.035em;line-height:1.3;font-size:clamp(20px,1.86vw,30px);list-style:none;padding:26px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";margin-left:auto;font-size:26px;font-weight:360;color:#99aec6}
+[open] summary:after{content:"−";color:var(--aqua)}
+summary:hover{color:var(--aqua)}
+.service p{max-width:38em}.service .link{margin:20px 0 30px}
+.talk{border-top:1px solid var(--line);background:radial-gradient(ellipse at 0 108%,#0f2e50,transparent 62%),#0a0e17}
+.talk .link{margin-top:26px;color:var(--aqua)}
+form{display:grid;gap:16px}
+label{display:grid;gap:8px;font-weight:540;font-size:15px}
+textarea,select{font-weight:420;border-radius:12px;background:#0d1421;border:1px solid #ffffff35;padding:15px 17px;display:block;width:100%;min-width:0;font-size:16px}
+textarea{min-height:120px;resize:vertical}textarea::placeholder{color:#939fb0}
+form small{color:#aab3c3;line-height:1.45}
+footer{padding:54px 0}
+footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px}
+.footlinks{gap:16px 24px;flex-wrap:wrap;font-size:14px;color:#b7c1cf}
+footer small{color:#99a5b7}
+@media(max-width:1050px){
+ .wrap{width:90%}.hero .wrap{min-height:550px}.art{right:-9%;width:57%}
+ .lead{width:47vw}.actions .btn{padding:0 18px;gap:10px}
+ .project{grid-template-columns:44% 52%;gap:4%}
+ .stage{aspect-ratio:1.16}.phone{width:31%}.phone.solo{width:35%}
+ .choices a{gap:9px}
+ .services .wrap,.talk .wrap{gap:5%}
+}
+@media(max-width:850px){
+ :root{--bar:70px}.brand{font-size:22px;gap:8px}.brand svg{width:30px;height:30px}
+ .top .wrap{gap:16px}.top .btn{margin-left:auto;min-height:40px;font-size:13px;padding:0 16px}
+ .menu{display:grid;place-items:center;width:40px;height:44px}.menu svg{width:24px;height:24px}
+ nav{position:absolute;display:none;background:#080d16;top:100%;left:0;right:0;padding:12px 5% 28px;border-bottom:1px solid var(--line);box-shadow:0 24px 34px #0005}
+ nav.active{display:grid;gap:0}nav a{padding:16px 0;font-size:18px;border-top:1px solid var(--line)}
+ h1{font-size:5.4vw}.hero .wrap{min-height:500px;padding:64px 0}.lead{font-size:16px}
+ .actions{gap:10px}.actions .btn{min-height:48px;padding:0 15px;font-size:14px}
+ .choices a{font-size:16px;min-height:94px}
+ .project{grid-template-columns:1fr 1fr;gap:4%}
+ .stage{aspect-ratio:.9}.phone{width:37%}.phone.solo{width:40%}.steps{width:48%}
+ .services .wrap,.talk .wrap{grid-template-columns:1fr;gap:30px}
+ .talk p{max-width:36em}.talk h2,.services h2{max-width:14em}.services h2{margin-bottom:8px}
+}
+@media(max-width:700px){
+ :root{--bar:66px}.top .wrap{gap:10px}.wrap{width:89.5%}.brand{font-size:20px}.brand svg{width:28px;height:28px}.top .btn{padding:0 14px;gap:7px;min-height:38px}
+ .menu{width:32px}.hero .wrap{display:block;padding:52px 0 0;min-height:auto}
+ h1{font-size:clamp(30px,9.08vw,58px);line-height:1.085;margin:20px 0 16px}
+ .lead{width:auto;max-width:34em;font-size:clamp(16px,3.55vw,19px);line-height:1.52}
+ .label{font-size:10.5px;letter-spacing:.075em;gap:10px}.label:before{width:24px}
+ .actions{margin-top:24px;gap:10px}
+ .actions .btn{padding:0 16px;min-height:48px;font-size:14px}
+ .art{position:relative;top:auto;right:auto;width:min(115%,500px);left:50%;transform:translateX(-50%);margin:-2% 0 -1%}
+ .ctrl{bottom:18px}
+ .choices a{min-height:84px;flex-direction:column;font-size:clamp(11px,2.95vw,15px);gap:7px;letter-spacing:-.02em}
+ .choices svg{width:24px;height:24px}.choices li+li a:before{display:none}
+ .choices{width:100vw;margin-left:calc((89.5vw - 100vw)/2)}
+ .project{display:flex;flex-direction:column;align-items:stretch;gap:28px;padding:40px 0 46px}
+ .stage{aspect-ratio:1.3;border-radius:16px}.phone{width:29%}.phone.solo{width:32%}.steps{width:44%;font-size:clamp(11px,3.4vw,16px)}.steps span{gap:6px}
+ .project h2{margin:20px 0 14px;font-size:clamp(32px,8.7vw,44px)}
+ .project .link{margin-top:20px}.controls{margin-top:22px}.project .details{display:contents}
+ .project .details>div:first-child{order:0}.stage{order:1}.controls{order:2;margin:0;justify-content:center}
+ .section{padding:64px 0}.story{grid-template-columns:1fr;gap:38px;margin-top:36px}
+ h2{font-size:clamp(35px,8vw,46px)}
+ .footlinks{width:100%;gap:12px 20px}footer{padding:40px 0}
+ .services .wrap{gap:20px}summary{padding:21px 0;font-size:20px}
+}
+@media(max-width:389px){
+ .actions{gap:8px}.actions .btn{font-size:13px;gap:6px;padding:0 12px}
+ .top .btn{font-size:12px;padding:0 11px}.label{font-size:9.5px}
+ .brand{gap:5px;font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*:after,*:before{transition:none!important;animation:none!important}}
+@media(forced-colors:active){h1 span{-webkit-text-fill-color:currentColor}.btn{border:1px solid}}
+</style>
+<noscript><style>.ctrl,.controls,form,.art,.menu{display:none}.choices a{pointer-events:auto}.hero .wrap{padding-bottom:40px}</style></noscript>
 </head>
-<body>
-<div class="veu" aria-hidden="true"><img src="/marca/simbolo.svg" alt="" width="52" height="52"></div>
-<a class="pular" href="#conteudo">Pular para o conteúdo</a>
-<header class="topo">
-  <div class="cont topo-cont">
-    <a class="marca" href="/" aria-label="DASSH IT Services, página inicial"><img class="marca-simbolo" src="/marca/simbolo.svg" alt="" width="30" height="30"><span class="marca-nome">DASSH</span><span class="marca-sub">IT Services</span></a>
-    <nav class="nav" aria-label="Principal"><a href="/solucoes/">Soluções</a><a href="/produtos/">Produtos</a><a href="/sobre/">Sobre</a><a href="/contato/">Contato</a></nav>
-    <button class="botao-tema" type="button" data-tema-botao aria-label="Usar o tema claro"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.6a6.4 6.4 0 0 1 0 12.8z" fill="currentColor"/></svg><span data-tema-rotulo>Tema claro</span></button>
-    <button class="botao-menu" type="button" aria-expanded="false" aria-controls="menu"><span class="riscos" aria-hidden="true"></span><span data-menu-rotulo>Menu</span></button>
-  </div>
+<body id="inicio">
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="mark" viewBox="0 0 36 36"><path fill="currentColor" fill-rule="evenodd" d="M2 2h15a16 16 0 0 1 0 32H2zm7 7v18h8a9 9 0 0 0 8.5-6H15v-6h10.5A9 9 0 0 0 17 9Z"/></symbol>
+ <symbol id="ne" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="east" viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></symbol>
+ <symbol id="studio" viewBox="0 0 28 28"><path d="M4 6.4c0-2.4 2.7-4 4.8-2.8l14 7.9a3 3 0 0 1 0 5.1l-14 7.9C6.7 25.7 4 24.2 4 21.8Z"/><path d="m10 10 7 4-7 4Z" fill="currentColor"/></symbol>
+ <symbol id="icon-code" viewBox="0 0 28 28"><path d="m8 7-6 7 6 7m12-14 6 7-6 7M17 3l-6 22"/></symbol>
+ <symbol id="icon-talent" viewBox="0 0 28 28"><rect x="2.5" y="7" width="23" height="17.5" rx="4"/><path d="M9 7V5q0-2 2-2h6q2 0 2 2v2M9 16l3 3 7-7"/></symbol>
+ <symbol id="back" viewBox="0 0 28 28"><rect x="3" y="3" width="9" height="12" rx="2"/><rect x="16" y="3" width="9" height="7" rx="2"/><rect x="3" y="19" width="9" height="6" rx="2"/><rect x="16" y="14" width="9" height="11" rx="2"/></symbol>
+ <symbol id="store" viewBox="0 0 28 28"><path d="M5 8h18l2 15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 12V8a5 5 0 0 1 10 0v4"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></symbol>
+</svg>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+ <div class="wrap">
+ <a class="brand" href="#inicio" aria-label="DASSH, início"><svg aria-hidden="true"><use href="#mark"/></svg>DASSH</a>
+ <nav id="nav" aria-label="Principal">
+  <a href="#empresa">A DASSH</a><a href="#projetos">Projetos</a><a href="#solucoes">Soluções</a>
+  <a class="out" href="/loja/">Loja <svg aria-hidden="true"><use href="#ne"/></svg></a>
+ </nav>
+ <a href="#contato" class="btn">Fale conosco <svg aria-hidden="true"><use href="#ne"/></svg></a>
+ <button type="button" class="menu" aria-expanded="false" aria-label="Menu" aria-controls="nav"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8h20M2 16h20"/></svg></button>
+ </div>
 </header>
-<div class="folha-menu" id="menu" role="dialog" aria-modal="true" aria-label="Menu">
-  <nav aria-label="Menu do celular"><ol><li><a href="/" aria-current="page"><span class="n">00</span>Início</a></li><li><a href="/solucoes/"><span class="n">01</span>Soluções</a></li><li><a href="/produtos/"><span class="n">02</span>Produtos</a></li><li><a href="/sobre/"><span class="n">03</span>Sobre</a></li><li><a href="/contato/"><span class="n">04</span>Contato</a></li></ol></nav>
-  <div class="folha-base"><a class="link-seta" href="mailto:claudio.sirimarco@dassh.com.br">claudio.sirimarco@dassh.com.br</a><button class="botao-tema" type="button" data-tema-botao aria-label="Usar o tema claro"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.6a6.4 6.4 0 0 1 0 12.8z" fill="currentColor"/></svg><span data-tema-rotulo>Tema claro</span></button></div>
-</div>
-<main id="conteudo" tabindex="-1">
-<section class="abertura" aria-labelledby="titulo">
-  <div class="cont">
-    <div class="abertura-rotulo"><p class="rotulo">DASSH IT Services</p><p class="rotulo">Entender / Desenhar / Construir / Sustentar</p></div>
-    <h1 class="titulo-abertura" id="titulo"><span class="l">Tecnologia</span> <span class="l">sob medida,</span> <span class="l recuo">do projeto</span> <span class="l ultima recuo">ao suporte.<span class="sinal " aria-hidden="true"><span class="sinal-linha"></span><svg class="sinal-pulso" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points="0,20 30,20 36,9 44,33 51,4 57,26 61,20 96,20"/></svg><span class="sinal-linha curta"></span><span class="sinal-ponto"></span></span></span></h1>
-    <span class="sinal sinal-movel" aria-hidden="true"><span class="sinal-linha"></span><svg class="sinal-pulso" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points="0,20 30,20 36,9 44,33 51,4 57,26 61,20 96,20"/></svg><span class="sinal-linha curta"></span><span class="sinal-ponto"></span></span>
-    <div class="abertura-base">
-      <nav class="indice-curto" aria-label="Frentes"><p class="rotulo">Frentes</p><ol><li><a href="/solucoes/aplicativos/"><span class="n">01</span>Aplicativos</a></li><li><a href="/solucoes/sites-e-plataformas/"><span class="n">02</span>Sites e plataformas</a></li><li><a href="/solucoes/automacao-e-ia/"><span class="n">03</span>Automação e IA aplicada</a></li><li><a href="/solucoes/infraestrutura-e-suporte/"><span class="n">04</span>Infraestrutura, nuvem e suporte</a></li><li><a href="/solucoes/consultoria/"><span class="n">05</span>Consultoria em tecnologia</a></li></ol></nav>
-      <p class="lead">Fazemos aplicativos, sites e plataformas, automações com IA e cuidamos da infraestrutura que sustenta tudo isso. A mesma equipe entende o problema, desenha a solução, constrói e continua responsável depois que ela entra no ar.</p>
-      <div class="acoes">
-        <a class="botao principal" href="/contato/">Contar o seu projeto <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
-        <a class="botao" href="/solucoes/">Ver as soluções <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
-      </div>
-    </div>
+<main id="conteudo">
+<section class="hero" aria-labelledby="headline">
+ <div class="wrap">
+  <div class="copy">
+   <p class="label">Tecnologia e negócios digitais</p>
+   <h1 id="headline">Criamos produtos. <span>Operamos negócios.</span></h1>
+   <p class="lead">A DASSH desenvolve software e opera seus próprios canais e lojas. Levamos essa experiência à sua empresa com sites, aplicativos, automações com IA e consultoria em nuvem.</p>
+   <div class="actions">
+    <a class="btn primary" href="#projetos">Ver projetos <svg aria-hidden="true"><use href="#down"/></svg></a>
+    <a class="btn ghost" href="#contato">Iniciar um projeto <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div>
   </div>
+  <div class="art" aria-hidden="true"><canvas width="840" height="840"></canvas></div>
+  <button class="ctrl" type="button" aria-label="Pausar animação" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg></button>
+ </div>
 </section>
-
-<section class="secao" aria-labelledby="t-frentes">
-  <div class="cont">
-    <header class="secao-cabeca"><p class="rotulo"><span class="n">01</span> — O que fazemos</p><h2 class="h-secao" id="t-frentes">Cinco frentes, uma equipe só.</h2><p class="texto">Projetos de verdade cruzam frentes: o aplicativo precisa de servidor, a automação precisa de alguém de plantão. Por isso cuidamos das cinco.</p></header>
-    <div data-revelar><ol class="frentes"><li><a class="frente" href="/solucoes/aplicativos/"><span class="frente-n">01</span><span class="frente-nome">Aplicativos</span><span class="frente-desc">iOS, Android e desktop. Do protótipo à loja, com atualização e suporte depois do lançamento.</span><svg class="frente-seta" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 14h19M16 6.5 23.5 14 16 21.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></li><li><a class="frente" href="/solucoes/sites-e-plataformas/"><span class="frente-n">02</span><span class="frente-nome">Sites e plataformas</span><span class="frente-desc">Sites institucionais, portais com login, sistemas internos e PWAs que abrem no celular como app.</span><svg class="frente-seta" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 14h19M16 6.5 23.5 14 16 21.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></li><li><a class="frente" href="/solucoes/automacao-e-ia/"><span class="frente-n">03</span><span class="frente-nome">Automação e IA aplicada</span><span class="frente-desc">Rotinas que hoje dependem de planilha e copia-e-cola passam a rodar sozinhas, com registro de cada passo.</span><svg class="frente-seta" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 14h19M16 6.5 23.5 14 16 21.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></li><li><a class="frente" href="/solucoes/infraestrutura-e-suporte/"><span class="frente-n">04</span><span class="frente-nome">Infraestrutura, nuvem e suporte</span><span class="frente-desc">Redes, servidores, nuvem e o suporte do dia a dia, com documentação e evidência do que foi feito.</span><svg class="frente-seta" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 14h19M16 6.5 23.5 14 16 21.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></li><li><a class="frente" href="/solucoes/consultoria/"><span class="frente-n">05</span><span class="frente-nome">Consultoria em tecnologia</span><span class="frente-desc">Diagnóstico, escolha de ferramentas e um plano de execução antes de gastar com a coisa errada.</span><svg class="frente-seta" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 14h19M16 6.5 23.5 14 16 21.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></li></ol></div>
+<section id="projetos" aria-label="Projetos da DASSH">
+ <div class="wrap">
+  <ul class="choices" aria-label="Escolha um projeto">
+   <li><a href="#estudio" style="--accent:#ffc26b" aria-current="true"><svg aria-hidden="true"><use href="#studio"/></svg>Estúdio</a></li>
+   <li><a href="#code" style="--accent:#52ecd5"><svg aria-hidden="true"><use href="#icon-code"/></svg>Code</a></li>
+   <li><a href="#talent" style="--accent:#bff781"><svg aria-hidden="true"><use href="#icon-talent"/></svg>Talent</a></li>
+   <li><a href="#backoffice" style="--accent:#80b7ff"><svg aria-hidden="true"><use href="#back"/></svg>Backoffice</a></li>
+   <li><a href="#loja" style="--accent:#c5a3ff"><svg aria-hidden="true"><use href="#store"/></svg>Loja</a></li>
+  </ul>
+  <div id="vitrine" aria-live="polite">
+  <article class="project" id="estudio" style="--accent:#ffc26b">
+   <div class="details"><div>
+    <p class="label">Conteúdo · Uso interno</p>
+    <h2>DASSH Estúdio</h2>
+    <p>Como cuidar de vários canais sem perder de vista o que falta publicar?</p>
+    <p>O Estúdio reúne pautas, roteiros e vídeos em uma fila de produção. Agentes de IA ajudam a preparar o conteúdo. Uma pessoa revisa e decide o que vai ao ar.</p>
+    <a class="link" href="/estudio/">Conhecer o Estúdio <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div></div>
+   <figure class="stage"><img class="phone" src="/raiz/img/estudio-pulso-780.webp" alt="Painel de produção dos canais no Estúdio"><img class="phone" src="/raiz/img/estudio-revisao-780.webp" alt="Fila de vídeos para revisão no celular"></figure>
+  </article>
+  <article class="project" id="code" style="--accent:#52ecd5">
+   <div class="details"><div>
+    <p class="label">Infraestrutura · Em testes</p>
+    <h2>DASSH Code</h2>
+    <p>Uma intervenção em um servidor precisa deixar um registro claro do que mudou.</p>
+    <p>O Code reúne terminais, conexões remotas e sessões compartilhadas. O técnico pode registrar os comandos e gerar um relatório do atendimento.</p>
+    <a class="link" href="/code/">Conhecer o Code <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div></div>
+   <figure class="stage"><img loading="lazy" class="desktop" src="/raiz/img/code-telemetria-1400.webp" alt="Simulação de telemetria de um datacenter no DASSH Code"></figure>
+  </article>
+  <article class="project" id="talent" style="--accent:#bff781">
+   <div class="details"><div>
+    <p class="label">Carreira · Por convite</p>
+    <h2>DASSH Talent</h2>
+    <p>Quem busca emprego em vários portais precisa acompanhar vagas, respostas e prazos espalhados.</p>
+    <p>O Talent compara as oportunidades com o perfil do candidato, organiza as etapas e prepara a candidatura para aprovação.</p>
+    <a class="link" href="/talent/">Conhecer o Talent <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div></div>
+   <figure class="stage"><img loading="lazy" class="phone solo" src="/raiz/img/talent-inicio-780.webp" alt="Página do DASSH Talent no celular"><div class="steps"><span><svg aria-hidden="true"><use href="#check"/></svg>Busca de vagas</span><span><svg aria-hidden="true"><use href="#check"/></svg>Triagem</span><span><svg aria-hidden="true"><use href="#check"/></svg>Aprovação</span><span><svg aria-hidden="true"><use href="#check"/></svg>Candidatura</span></div></figure>
+  </article>
+  <article class="project" id="backoffice" style="--accent:#80b7ff">
+   <div class="details"><div>
+    <p class="label">Gestão · Sistema interno</p>
+    <h2>DASSH Backoffice</h2>
+    <p>Qual rotina parou? Quais canais precisam de atenção? O que aconteceu com as vendas?</p>
+    <p>Nosso painel interno reúne indicadores de audiência, vendas e execução de agentes. Ele mostra onde investigar antes de tomar uma decisão.</p>
+    <a class="link" href="#contato" data-service="Aplicações e sistemas">Quero um painel para minha operação <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div></div>
+   <figure class="stage">
+    <svg viewBox="0 0 600 370" style="width:94%;height:auto;stroke:none;fill:white" role="img" aria-label="Exemplo ilustrativo de painel interno, sem dados reais">
+     <rect x="10" y="12" width="580" height="346" rx="18" fill="#0c1424" stroke="#334761"/>
+     <text x="40" y="58" font-size="21" font-weight="600">Visão geral</text><text x="555" y="56" fill="#9eb1ca" font-size="16" text-anchor="end">Dados ilustrativos</text>
+     <g fill="#162338"><rect x="38" y="85" width="166" height="84" rx="9"/><rect x="217" y="85" width="166" height="84" rx="9"/><rect x="396" y="85" width="166" height="84" rx="9"/></g>
+     <g fill="#bacce5" font-size="17"><text x="55" y="114">Canais</text><text x="234" y="114">Vendas</text><text x="413" y="114">Rotinas</text><text x="40" y="211">Visualizações por dia</text></g>
+     <g font-size="23" font-weight="600"><text x="55" y="150">08</text><text x="234" y="150">126</text><text x="413" y="150">15 / 16</text></g>
+     <path d="M40 240H560M40 280H560M40 320H560" stroke="#26384d"/><path d="M40 313L78 284 119 299 170 278 218 286 243 254 285 269 318 250 351 283 396 267 422 276 473 246 511 256 558 222V320H40Z" fill="#619bff22"/><path d="M40 313L78 284 119 299 170 278 218 286 243 254 285 269 318 250 351 283 396 267 422 276 473 246 511 256 558 222" fill="none" stroke="#67c5ff" stroke-width="4"/>
+    </svg>
+   </figure>
+  </article>
+  <article class="project" id="loja" style="--accent:#c5a3ff">
+   <div class="details"><div>
+    <p class="label">Comércio digital · Catálogo</p>
+    <h2>Loja DASSH</h2>
+    <p>O que acontece depois que alguém se interessa por um vídeo?</p>
+    <p>Na loja, cada linha de conteúdo ganha uma oferta própria. O DASSH Kids reúne atividades para imprimir. O Radar IA ensina a usar inteligência artificial em tarefas do dia a dia.</p>
+    <a class="link" href="/loja/">Explorar a loja <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div></div>
+   <figure class="stage"><div class="covers">
+    <a href="/loja/dassh-kids/"><img loading="lazy" src="/loja/assets/dassh-kids.svg" alt="DASSH Kids"></a>
+    <a href="/loja/radar-ia/"><img loading="lazy" src="/loja/assets/radar-ia.svg" alt="Radar IA"></a>
+    <a href="/loja/bolso-blindado/"><img loading="lazy" src="/loja/assets/bolso-blindado.svg" alt="Bolso Blindado"></a>
+    <a href="/loja/pet-esperto/"><img loading="lazy" src="/loja/assets/pet-esperto.svg" alt="Pet Esperto"></a>
+   </div></figure>
+  </article>
   </div>
+  <div class="controls" hidden>
+   <button type="button" aria-label="Projeto anterior"><svg class="flip" aria-hidden="true"><use href="#east"/></svg></button>
+   <button type="button" aria-label="Próximo projeto"><svg aria-hidden="true"><use href="#east"/></svg></button>
+   <span>01 / 05</span>
+  </div>
+ </div>
 </section>
-
-<section class="secao" aria-labelledby="t-quem">
-  <div class="cont">
-    <header class="secao-cabeca"><p class="rotulo"><span class="n">02</span> — Para quem</p><h2 class="h-secao" id="t-quem">Para quem precisa de tecnologia própria sem montar um departamento.</h2></header>
-    <div class="corpo"><ul class="situacoes larga" data-revelar>
-      <li class="situacao"><span class="rotulo n-acento">a</span><p>A operação cresceu em planilhas e e-mails e já não cabe neles.</p></li>
-      <li class="situacao"><span class="rotulo n-acento">b</span><p>Você precisa de um aplicativo ou de um portal para clientes e não sabe por onde começar.</p></li>
-      <li class="situacao"><span class="rotulo n-acento">c</span><p>O time de TI precisa de reforço em infraestrutura, nuvem ou automação.</p></li>
-      <li class="situacao"><span class="rotulo n-acento">d</span><p>Já existe um sistema, e falta quem cuide dele depois da entrega.</p></li>
-    </ul></div>
+<section class="section about" id="empresa">
+ <div class="wrap">
+  <p class="label">A DASSH</p>
+  <h2>Somos um estúdio de tecnologia e negócios digitais.</h2>
+  <div class="story">
+   <div>
+    <svg aria-hidden="true"><use href="#studio"/></svg>
+    <h3>Do conteúdo à venda</h3>
+    <p>Criamos canais para atrair público com vídeos e publicações. Acompanhamos visualizações, visitas à loja e vendas. Além dos produtos digitais próprios, exploramos a monetização dos canais, a venda de produtos físicos e o dropshipping, em que o fornecedor envia o pedido ao cliente.</p>
+    <a class="link" href="/loja/">Visitar a Loja DASSH <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div>
+   <div>
+    <svg aria-hidden="true"><use href="#icon-code"/></svg>
+    <h3>Da rotina ao software</h3>
+    <p>Para publicar em vários canais, precisávamos saber quais vídeos já tinham aprovação. Criamos uma fila de revisão no Estúdio. A mesma lógica pode organizar pedidos, propostas ou atendimentos na sua empresa, com responsáveis, prazos e um histórico de cada decisão.</p>
+    <a class="link" href="#solucoes">Ver soluções sob medida <svg aria-hidden="true"><use href="#down"/></svg></a>
+   </div>
   </div>
+ </div>
 </section>
-
-<section class="secao" id="metodo" aria-labelledby="t-metodo">
-  <div class="cont">
-    <header class="secao-cabeca"><p class="rotulo"><span class="n">03</span> — Como trabalhamos</p><h2 class="h-secao" id="t-metodo">Entender, desenhar, construir, sustentar.</h2><p class="texto">Quatro etapas, sempre nessa ordem. Cada uma termina com algo que você pode ver, testar ou guardar, e a última continua depois da entrega.</p></header>
-    <div data-revelar><ol class="metodo"><li class="passo"><span class="passo-no" aria-hidden="true"></span><p class="passo-n">01</p><h3 class="passo-nome">Entender</h3><p class="passo-texto">Conversamos com quem usa, lemos o que já existe e separamos o problema do sintoma.</p><p class="passo-entrega"><span class="rotulo">Você recebe</span>Escopo por escrito: o que entra, o que fica de fora e o que define pronto.</p></li><li class="passo"><span class="passo-no" aria-hidden="true"></span><p class="passo-n">02</p><h3 class="passo-nome">Desenhar</h3><p class="passo-texto">Telas, fluxo e arquitetura antes da primeira linha de código. Mudar no desenho custa pouco.</p><p class="passo-entrega"><span class="rotulo">Você recebe</span>Protótipo navegável e plano de entrega em etapas.</p></li><li class="passo"><span class="passo-no" aria-hidden="true"></span><p class="passo-n">03</p><h3 class="passo-nome">Construir</h3><p class="passo-texto">Entregas curtas, testadas em homologação antes de ir para produção. Você acompanha desde a primeira.</p><p class="passo-entrega"><span class="rotulo">Você recebe</span>Software funcionando num ambiente que você acessa a cada etapa.</p></li><li class="passo passo-final"><span class="passo-no" aria-hidden="true"></span><span class="passo-pulso" aria-hidden="true"><svg class="sinal-pulso" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points="0,20 30,20 36,9 44,33 51,4 57,26 61,20 96,20"/></svg><span class="sinal-linha"></span></span><p class="passo-n">04</p><h3 class="passo-nome">Sustentar</h3><p class="passo-texto">Monitoramento, atualizações e suporte depois do lançamento. Quem construiu continua por perto.</p><p class="passo-entrega"><span class="rotulo">Você recebe</span>Canal direto de suporte e registro do que foi feito em cada atendimento.</p></li></ol></div>
+<section id="solucoes" class="section services">
+ <div class="wrap">
+  <div><p class="label">Soluções</p><h2>O que podemos construir com você?</h2></div>
+  <div>
+   <details class="service" open>
+    <summary>Sites e lojas virtuais</summary>
+    <p>Desenhamos a jornada da primeira visita ao pedido. Você recebe um site responsivo, com páginas de produto, formulários ou integração com o checkout e medição das ações mais importantes.</p>
+    <a class="link" href="#contato" data-service="Sites e lojas virtuais">Conversar sobre um site <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </details>
+   <details class="service">
+    <summary>Aplicações e sistemas</summary>
+    <p>Transformamos o fluxo da sua equipe em um aplicativo, portal ou painel. Desenhamos o protótipo, definimos permissões e conectamos o sistema às ferramentas que você já usa.</p>
+    <a class="link" href="#contato" data-service="Aplicações e sistemas">Planejar uma aplicação <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </details>
+   <details class="service">
+    <summary>Agentes de IA e automação</summary>
+    <p>Mapeamos tarefas repetitivas, como classificar solicitações, preparar respostas e atualizar cadastros. Definimos o que o agente pode executar, o que precisa de aprovação e como conferir o resultado.</p>
+    <a class="link" href="#contato" data-service="Agentes de IA e automação">Automatizar uma rotina <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </details>
+   <details class="service">
+    <summary>Infraestrutura e nuvem</summary>
+    <p>Avaliamos servidores, redes, acessos e custos em Azure, AWS e Google Cloud. Planejamos migrações e implementamos monitoramento, cópias de segurança e rotinas de suporte com documentação técnica.</p>
+    <a class="link" href="#contato" data-service="Infraestrutura e nuvem">Avaliar meu ambiente <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </details>
+   <details class="service">
+    <summary>Consultoria em tecnologia</summary>
+    <p>Antes de investir em software, avaliamos o processo e as ferramentas atuais. Você recebe um diagnóstico com alternativas, prioridades e um plano de implantação por etapas.</p>
+    <a class="link" href="#contato" data-service="Consultoria em tecnologia">Pedir um diagnóstico <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </details>
+   <details class="service">
+    <summary>Conteúdo, produtos e afiliados</summary>
+    <p>Estruturamos o caminho entre o conteúdo orgânico e a oferta, com páginas de venda e acompanhamento de conversões. Também divulgamos produtos de parceiros como afiliados e oferecemos materiais para quem quer promover produtos da DASSH.</p>
+    <a class="link" href="#contato" data-service="Conteúdo, produtos e afiliados">Propor uma parceria <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </details>
   </div>
+ </div>
 </section>
-
-<section class="secao" aria-labelledby="t-produtos">
-  <div class="cont">
-    <header class="secao-cabeca"><p class="rotulo"><span class="n">04</span> — Produtos em uso</p><h2 class="h-secao" id="t-produtos">Também construímos para nós.</h2><p class="texto">Três produtos próprios, desenhados, construídos e mantidos pela mesma equipe. São a prova mais direta do método, e estão no ar para você conferir.</p></header>
-    <div class="produtos-grade">
-      <figure class="figura produto-code-fig"><div class="tela"><picture><source type="image/avif" srcset="/raiz/img/code-telemetria-600.avif 600w, /raiz/img/code-telemetria-900.avif 900w, /raiz/img/code-telemetria-1400.avif 1400w, /raiz/img/code-telemetria-2000.avif 2000w" sizes="(min-width: 1520px) 960px, (min-width: 1100px) 64vw, calc(100vw - 40px)"><source type="image/webp" srcset="/raiz/img/code-telemetria-600.webp 600w, /raiz/img/code-telemetria-900.webp 900w, /raiz/img/code-telemetria-1400.webp 1400w, /raiz/img/code-telemetria-2000.webp 2000w" sizes="(min-width: 1520px) 960px, (min-width: 1100px) 64vw, calc(100vw - 40px)"><img src="/raiz/img/code-telemetria-1400.webp" width="2000" height="1059" alt="Plataforma web do DASSH Code em modo demonstração: simulação de telemetria de datacenter com oito racks, mapa de calor, energia e eventos, ao lado dos painéis de atendimento, evidência e envio." decoding="async" loading="lazy"></picture></div><figcaption><span class="fig">Fig. 1</span><span>DASSH Code na web, simulação “Telemetria de datacenter”. Dados fictícios.</span></figcaption></figure>
-      <div class="produto-txt produto-code-txt" data-revelar>
-        <p class="rotulo"><span class="selo">Versão de testes</span></p>
-        <h3 class="produto-nome">DASSH Code</h3>
-        <p>Operação técnica num lugar só: Serial, SSH, PowerShell, nuvem e IA em abas, com evidência SHA-256 de cada comando e sessão ao vivo cifrada de ponta a ponta.</p>
-        <div class="produto-links"><a class="link-seta" href="/code/">Conhecer o DASSH Code <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a><a class="link-seta" href="/code/app/">Abrir a plataforma web <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></div>
-      </div>
-      <figure class="figura produto-estudio-fig"><div class="celular"><div class="tela"><picture><source type="image/avif" srcset="/raiz/img/estudio-pulso-520.avif 520w, /raiz/img/estudio-pulso-780.avif 780w" sizes="(min-width: 700px) 312px, 78vw"><source type="image/webp" srcset="/raiz/img/estudio-pulso-520.webp 520w, /raiz/img/estudio-pulso-780.webp 780w" sizes="(min-width: 700px) 312px, 78vw"><img src="/raiz/img/estudio-pulso-780.webp" width="780" height="1688" alt="Portal do DASSH Estúdio no celular, tela Pulso: a matriz de produção do radar à venda, com 36 itens esperando revisão." decoding="async" loading="lazy"></picture></div></div><figcaption><span class="fig">Fig. 2</span><span>DASSH Estúdio no celular: o pulso dos canais, do radar à venda.</span></figcaption></figure>
-      <div class="produto-txt produto-estudio-txt" data-revelar>
-        <p class="rotulo"><span class="selo">Assinaturas em breve</span></p>
-        <h3 class="produto-nome">DASSH Estúdio</h3>
-        <p>Canais de vídeo que produzem, publicam e vendem com aprovação humana: do radar de pautas à venda, num portal só.</p>
-        <div class="produto-links"><a class="link-seta" href="/estudio/">Conhecer o DASSH Estúdio <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a><a class="link-seta" href="/estudio/app/">Entrar no Estúdio <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></div>
-      </div>
-      <figure class="figura produto-talent-fig"><div class="celular"><div class="tela"><picture><source type="image/avif" srcset="/raiz/img/talent-inicio-520.avif 520w, /raiz/img/talent-inicio-780.avif 780w" sizes="(min-width: 700px) 312px, 78vw"><source type="image/webp" srcset="/raiz/img/talent-inicio-520.webp 520w, /raiz/img/talent-inicio-780.webp 780w" sizes="(min-width: 700px) 312px, 78vw"><img src="/raiz/img/talent-inicio-780.webp" width="780" height="1688" alt="Página do DASSH Talent no celular: sua busca de emprego trabalha enquanto você vive, com as etapas radar, triagem, aprovação e candidatura." decoding="async" loading="lazy"></picture></div></div><figcaption><span class="fig">Fig. 3</span><span>DASSH Talent: a página do produto no celular.</span></figcaption></figure>
-      <div class="produto-txt produto-talent-txt" data-revelar>
-        <p class="rotulo"><span class="selo">Piloto</span></p>
-        <h3 class="produto-nome">DASSH Talent</h3>
-        <p>Busca de emprego com agentes: encontra vagas aderentes, prepara cada candidatura e acompanha os prazos. Você aprova cada envio.</p>
-        <div class="produto-links"><a class="link-seta" href="/talent/">Conhecer o DASSH Talent <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a><a class="link-seta" href="/talent/app/">Entrar no Talent <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a></div>
-      </div>
-    </div>
+<section id="contato" class="section talk">
+ <div class="wrap">
+  <div>
+   <p class="label">Contato</p><h2>O que você quer resolver?</h2>
+   <p>Conte como funciona hoje, quem vai usar a solução e o que precisa mudar. Se já tiver um prazo, inclua na mensagem.</p>
+   <a class="link" href="mailto:suporte@dassh.com.br?subject=Projeto%20DASSH">suporte@dassh.com.br <svg aria-hidden="true"><use href="#ne"/></svg></a>
   </div>
-</section>
-
-<section class="chamada" aria-labelledby="chamada-titulo" data-revelar>
-  <div class="cont chamada-grade">
-    <p class="rotulo"><span class="n">05</span> — Contato</p>
-    <h2 class="chamada-titulo" id="chamada-titulo">Tem um projeto parado?</h2>
-    <p class="texto">Conte em poucas linhas o que precisa resolver e em que prazo. A primeira conversa serve para entender o problema; o orçamento vem depois, dividido por etapa.</p>
-    <div class="acoes">
-      <a class="botao principal" href="mailto:claudio.sirimarco@dassh.com.br?subject=Projeto">Mandar um e-mail <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
-      <a class="botao" href="/contato/">Outras formas de contato <svg class="seta" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
-    </div>
-  </div>
+  <form action="mailto:suporte@dassh.com.br" method="post" enctype="text/plain">
+   <label>Assunto
+    <select name="assunto" id="assunto">
+     <option>Quero conversar sobre uma ideia</option>
+     <option>Sites e lojas virtuais</option><option>Aplicações e sistemas</option><option>Agentes de IA e automação</option><option>Infraestrutura e nuvem</option><option>Consultoria em tecnologia</option><option>Conteúdo, produtos e afiliados</option><option>Produtos DASSH</option>
+    </select>
+   </label>
+   <label>Seu projeto<textarea name="projeto" required rows="4" maxlength="800" placeholder="Hoje, minha equipe precisa…"></textarea></label>
+   <button class="btn primary" type="submit">Preparar e-mail <svg aria-hidden="true"><use href="#ne"/></svg></button>
+   <small>O botão abre seu aplicativo de e-mail. Você revisa a mensagem e confirma o envio por lá.</small>
+  </form>
+ </div>
 </section>
 </main>
-<footer class="rodape">
-  <div class="cont">
-    <div class="rodape-grade">
-      <div class="rodape-marca">
-        <a class="marca" href="/" aria-label="DASSH IT Services, página inicial"><img src="/marca/simbolo.svg" alt="" width="30" height="30" class="marca-simbolo-fixa" style="width:30px;height:30px"><span class="marca-nome">DASSH</span><span class="marca-sub">IT Services</span></a>
-        <p>Tecnologia sob medida, do projeto ao suporte.</p>
-        <a class="email" href="mailto:claudio.sirimarco@dassh.com.br">claudio.sirimarco@dassh.com.br</a>
-      </div>
-      <nav class="rodape-col" aria-labelledby="r-empresa"><h2 id="r-empresa">Empresa</h2><ul><li><a href="/sobre/">Sobre</a></li><li><a href="/solucoes/">Soluções</a></li><li><a href="/produtos/">Produtos</a></li><li><a href="/contato/">Contato</a></li></ul></nav>
-      <nav class="rodape-col" aria-labelledby="r-solucoes"><h2 id="r-solucoes">Frentes</h2><ul><li><a href="/solucoes/aplicativos/">Aplicativos</a></li><li><a href="/solucoes/sites-e-plataformas/">Sites e plataformas</a></li><li><a href="/solucoes/automacao-e-ia/">Automação e IA aplicada</a></li><li><a href="/solucoes/infraestrutura-e-suporte/">Infraestrutura, nuvem e suporte</a></li><li><a href="/solucoes/consultoria/">Consultoria em tecnologia</a></li></ul></nav>
-      <nav class="rodape-col" aria-labelledby="r-produtos"><h2 id="r-produtos">Produtos</h2><ul><li><a href="/code/">DASSH Code</a></li><li><a href="/code/app/">DASSH Code na web</a></li><li><a href="/baixar/">Baixar o DASSH Code</a></li><li><a href="/estudio/">DASSH Estúdio</a></li><li><a href="/talent/">DASSH Talent</a></li><li><a href="/docs/">Documentação</a></li><li><a href="/status/">Status</a></li></ul></nav>
-      <nav class="rodape-col" aria-labelledby="r-legal"><h2 id="r-legal">Legal</h2><ul><li><a href="/privacidade/">Privacidade</a></li><li><a href="/termos/">Termos de uso</a></li><li><a href="/cookies/">Cookies</a></li><li><a href="/cancelamento/">Cancelamento e reembolso</a></li><li><a href="/ia/">Uso de IA</a></li><li><a href="/fornecedor/">Identificação do fornecedor</a></li><li><a href="/creditos/">Créditos</a></li></ul></nav>
-    </div>
-    <div class="rodape-base"><p class="rotulo">© 2026 DASSH IT Services</p><p class="rotulo"><a href="#conteudo" data-sem-veu>Voltar ao topo</a></p></div>
+<footer>
+ <div class="wrap">
+  <a class="brand" href="#inicio" aria-label="DASSH, voltar ao início"><svg aria-hidden="true"><use href="#mark"/></svg>DASSH</a>
+  <div class="footlinks">
+   <a href="/estudio/">Estúdio</a><a href="/code/">Code</a><a href="/talent/">Talent</a><a href="/loja/">Loja</a>
+   <a href="/privacidade/">Privacidade</a><a href="/termos/">Termos</a><a href="/cookies/">Cookies</a><a href="/cancelamento/">Reembolso</a>
+   <a href="/ia/">Uso de IA</a><a href="/fornecedor/">Fornecedor</a><a href="/creditos/">Créditos</a>
   </div>
+  <small>© 2026 DASSH IT Services</small>
+ </div>
 </footer>
+<script>
+(()=>{
+ 'use strict';
+ const one=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
+ const menu=one('.menu'),nav=one('#nav');
+ function showMenu(open){
+  menu.setAttribute('aria-expanded',String(open));nav.classList.toggle('active',open);
+  menu.querySelector('path').setAttribute('d',open?'M4 4l16 16M4 20 20 4':'M2 8h20M2 16h20');
+ }
+ menu.onclick=()=>showMenu(!nav.classList.contains('active'));
+ document.addEventListener('click',e=>{if(!menu.contains(e.target))showMenu(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('active')){showMenu(false);menu.focus()}});
+ document.addEventListener('focusin',e=>{if(!e.target.closest('.top'))showMenu(false)});
+ const list=all('.project'),choices=all('.choices a'),arrows=one('.controls'),box=one('#projetos');
+ let selected=0;
+ function select(i,animate=true){
+  selected=(i+list.length)%list.length;
+  list.forEach((item,n)=>{
+   item.hidden=n!==selected;
+   item.classList.toggle('enter',animate&&n===selected);
+   if(n===selected)choices[n].setAttribute('aria-current','true');
+   else choices[n].removeAttribute('aria-current');
+  });
+  list[selected].querySelector('.details').append(arrows);
+  arrows.querySelector('span').textContent='0'+(selected+1)+' / 0'+list.length;
+ }
+ function fromHash(){
+  const index=list.findIndex(el=>'#'+el.id===location.hash);
+  if(index>=0){select(index,false);requestAnimationFrame(()=>box.scrollIntoView({behavior:'instant'}))}
+ }
+ select(0,false);arrows.hidden=false;fromHash();
+ window.addEventListener('hashchange',fromHash);
+ function go(i,scroll){
+  const focused=document.activeElement;
+  select(i);
+  if(location.protocol!=='file:')history.replaceState(null,'','#'+list[selected].id);
+  if(focused&&arrows.contains(focused))focused.focus({preventScroll:true});
+  if(scroll)box.scrollIntoView({block:'start'});
+ }
+ choices.forEach((el,i)=>el.addEventListener('click',e=>{
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();go(i,true);
+ }));
+ arrows.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>go(selected+(i?1:-1),false));
+ const subject=one('#assunto'),form=one('form');
+ all('[data-service]').forEach(el=>el.onclick=()=>{subject.value=el.dataset.service});
+ form.addEventListener('submit',e=>{
+  e.preventDefault();
+  const field=form.elements.projeto;
+  if(!field.value.trim()){field.value='';field.reportValidity();return}
+  const query=new URLSearchParams({subject:'Projeto DASSH | '+subject.value,body:field.value.trim()});
+  location.href=form.getAttribute('action')+'?'+query.toString().replace(/\+/g,'%20');
+ });
+})();
+</script>
+<script>
+(()=>{
+'use strict';
+function flow(canvas) {
+ const ctx=canvas.getContext('2d',{alpha:false}), {sin,cos,PI}=Math, tau=2*PI;
+ const low=canvas.clientWidth<560, N=low?272:400, L=low?102:146;
+ const X=new Float32Array(N+1),Y=new Float32Array(N+1),C=new Float32Array(N+1),S=new Float32Array(N+1);
+ for(let j=0;j<=N;j++){C[j]=cos(j*tau/N);S[j]=sin(j*tau/N)}
+ const noise=[];let seed=471;
+ function rand(){seed=16807*seed%2147483647;return seed/2147483647}
+ for(let i=0;i<1450;i++)noise.push([rand()-.5,rand()-.5,rand(),rand()*tau])
+ return function render(t,mx=0,my=0){
+ const w=canvas.width,h=canvas.height;
+ ctx.setTransform(w,0,0,h,w*.5,h*.5);
+ ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.fillStyle='#030509';ctx.fillRect(-.51,-.51,1.02,1.02);
+ let aura=ctx.createRadialGradient(.01,.02,.02,0,0,.5);
+ aura.addColorStop(0,'#061129');aura.addColorStop(.52,'#082044');aura.addColorStop(1,'#030509');
+ ctx.fillStyle=aura;ctx.fillRect(-.5,-.5,1,1);ctx.globalCompositeOperation='lighter';
+ let hue=ctx.createLinearGradient(-.22,-.26,.22,.26);
+ hue.addColorStop(0,'#18ffd7');hue.addColorStop(.37,'#169bff');hue.addColorStop(.69,'#393aff');hue.addColorStop(1,'#b469ff');
+ ctx.strokeStyle=hue;ctx.fillStyle=hue;
+ for(let i=0;i<L;i++){
+  const f=i/L, a=t*.18+f*tau, ca=cos(a),sa=sin(a),cc=cos(a*2+t*.16),ss=sin(a*2+t*.16);
+  const A=.5*sin(t*.23)+mx*.45,B=.51*cos(t*.27)+my*.52;
+  const p=cos(A),q=sin(A),b=cos(B),d=sin(B);
+  const R=.246+.096*ca, Z=.158*sa;
+  ctx.beginPath();
+  for(let j=0;j<=N;j++){
+    let x=C[j],y=S[j],u=2*x*y,v=x*x-y*y;
+    let rad=R+.087*(u*sa+v*ca)+.039*(cc*x-ss*y)+.029*(u*x+v*y);
+    let z=Z+.044*(u*u-v*v)+.12*(v*sa-u*ca)+.085*(v*y+u*x);
+    let dx=rad*x,dy=rad*y,rz=b*z+d*dy;
+    let xx=p*dx+q*rz, yy=b*dy-d*z, depth=p*rz-q*dx;
+    let scale=.94/(1-.62*depth);
+    X[j]=scale*(xx*.88+yy*.47);Y[j]=scale*(yy*.88-xx*.47);
+    if(j===0)ctx.moveTo(X[j],Y[j]);else ctx.lineTo(X[j],Y[j])
+  }
+  ctx.globalAlpha=.17+.083*ca;ctx.lineWidth=.00098;ctx.stroke();
+  if(i%4===0){ctx.globalAlpha=.029;ctx.lineWidth=.012;ctx.stroke()}
+  ctx.globalAlpha=.62+.29*sa;
+  for(let k=0;k<N;k+=2){
+   let j=(k+i%2),r=.00155+.00057*C[(k+3*i)%N];
+   ctx.fillRect(X[j],Y[j],r,r);
+  }
+ }
+ for(let [x,y,r,a] of noise){
+  ctx.globalAlpha=r*r*(.46+.33*sin(a+t));let sz=.0022*r;
+  ctx.fillRect(x+.012*sin(t*.26+a),y+.018*cos(t*.29+a),sz,sz)
+ }
+ }
+}
+const canvas=document.querySelector('canvas'),button=document.querySelector('.ctrl'),hero=document.querySelector('.hero');
+const media=matchMedia('(prefers-reduced-motion: reduce)');
+let paused=media.matches,visible=true,t=1,x=0,y=0,tx=0,ty=0,last=0,frame=0,draw;
+function fit(){
+ const size=Math.min(1120,Math.round(canvas.clientWidth*Math.min(2,window.devicePixelRatio||1)));
+ if(!size)return;
+ if(draw&&size===canvas.width)return;
+ canvas.width=canvas.height=size;draw=flow(canvas);draw(t,x,y);
+}
+function tick(now){
+ if(now-last>=40){
+  t+=Math.min(.075,(now-last)*.001);last=now;
+  x+=(tx-x)*.085;y+=(ty-y)*.085;draw(t,x,y);
+ }
+ frame=requestAnimationFrame(tick);
+}
+function sync(){
+ cancelAnimationFrame(frame);
+ const label=paused?'Ativar animação':'Pausar animação';
+ button.setAttribute('aria-label',label);button.title=label;
+ button.querySelector('path').setAttribute('d',paused?'M4 2L18 10 4 18Z':'M4 3h4v14H4zm8 0h4v14h-4z');
+ if(!paused&&visible&&!document.hidden){last=performance.now();frame=requestAnimationFrame(tick)}
+}
+fit();if(!draw)return;
+button.hidden=false;button.onclick=()=>{paused=!paused;sync()};
+hero.addEventListener('pointermove',e=>{
+ if(paused||e.pointerType==='touch')return;
+ const b=canvas.getBoundingClientRect();
+ tx=Math.max(-1,Math.min(1,2*(e.clientX-b.left)/b.width-1));ty=Math.max(-1,Math.min(1,2*(e.clientY-b.top)/b.height-1));
+});
+hero.addEventListener('pointerleave',()=>{tx=ty=0});
+window.addEventListener('resize',fit);
+document.addEventListener('visibilitychange',sync);
+if(media.addEventListener)media.addEventListener('change',()=>{paused=media.matches;sync()});
+if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(hero);
+sync();
+})();
+</script>
 </body>
 </html>
