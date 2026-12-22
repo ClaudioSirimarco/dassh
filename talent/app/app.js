@@ -6,6 +6,7 @@
    - tudo que vem dos dados entra na tela por esc() (sem HTML cru), links só http(s), CSP fechada no index.html. */
 (() => {
   'use strict';
+  if(window.TalentCargaFalhou)return; // faltou uma parte do app: brand.js recarrega ou avisa
   const MODO_LS = 'dassh-talent:modo';
   const ULTIMO_LS = 'dassh-talent:ultimo';
   const DICA_LS = 'dassh-talent:dica-instalar';

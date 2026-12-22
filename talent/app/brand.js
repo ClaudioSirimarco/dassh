@@ -1,4 +1,22 @@
 /* DASSH Talent — identidade única. O símbolo e a tipografia vêm dos arquivos oficiais. */
+/* Arquivo do app que não chegou (rede ruim): recarrega sozinho uma vez; se repetir, avisa e oferece "Tentar de novo".
+   Fica no primeiro script da página para ouvir a falha de todos os outros. app.js não inicia se faltar uma parte. */
+(()=>{
+  'use strict';
+  const K='dassh-talent:recarga';
+  const ultima=()=>{try{return Number(sessionStorage.getItem(K))||0;}catch{return Date.now();}};
+  const marcar=()=>{try{sessionStorage.setItem(K,String(Date.now()));}catch{}};
+  addEventListener('error',e=>{
+    if(e.target?.tagName!=='SCRIPT'||window.TalentCargaFalhou)return;
+    window.TalentCargaFalhou=true;
+    if(Date.now()-ultima()>60000){marcar();setTimeout(()=>location.reload(),800);return;}
+    const raiz=document.getElementById('raiz'),d=document.createElement('div'),h=document.createElement('h2'),p=document.createElement('p'),b=document.createElement('button');
+    d.className='falha';d.setAttribute('role','alert');h.textContent='O Talent não carregou por inteiro';
+    p.textContent=navigator.onLine===false?'Você está sem internet.':'A conexão falhou no meio do caminho.';
+    b.type='button';b.className='btn lime grande';b.textContent='Tentar de novo';b.onclick=()=>{b.disabled=true;location.reload();};
+    d.append(h,p,b);raiz.replaceChildren(d);
+  },true);
+})();
 window.TalentBrand = (() => {
   'use strict';
   const asset='../marca/simbolo.svg';

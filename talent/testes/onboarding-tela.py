@@ -4,6 +4,7 @@ Uma instância de navegador; cada cenário usa um contexto novo."""
 import functools, http.server, json, pathlib, re, sys, threading, traceback
 from urllib.parse import urlparse, parse_qs, unquote
 from playwright.sync_api import sync_playwright
+http.server.ThreadingHTTPServer.request_queue_size = 128  # com a fila padrão (5), a máquina cheia recusava arquivos do app
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 CAPS = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -206,7 +207,17 @@ def computador(T):
     b = Banco(); t = T(b, 1366, 768, 'pc', 'no-preference'); t.abrir(); t.ob(); t.cap('inicio'); t.op('Sem arquivo'); t.espera('Quem'); t.cap('quem'); t.seguir(); t.espera('Em que área'); t.chip('Comercial'); t.espera('nível'); t.cap('nivel'); t.op('Gerência'); t.espera('já trabalhou'); t.p.locator('.fe-ficha').first.click(); t.cap('ferramentas'); t.pular(); t.espera('Que cargos'); t.cap('cargos'); t.pular(); t.espera('outro nível'); t.pular(); t.espera('Como você'); t.cap('modalidade'); t.fim()
 
 
-CENARIOS = [ti_curriculo, fora_de_ti, pular_tudo, voltar_fechar_retomar, sem_rede, quem_ja_usa, perfil, computador]
+def arquivo_que_falta(T):
+    b = Banco(revisao=dict(REVISAO)); t = T(b, 390, 844, 'falta1'); vezes = []
+    t.cx.route('**/profile.js*', lambda r: (vezes.append(1), r.abort() if len(vezes) == 1 else r.continue_())[1])
+    t.abrir(); t.p.wait_for_selector('#raiz .abas', timeout=15000); assert len(vezes) == 2, 'recarrega sozinho uma vez'; t.fim()
+    b = Banco(revisao=dict(REVISAO)); t = T(b, 390, 844, 'falta2'); ruim = [True]
+    t.cx.route('**/profile.js*', lambda r: r.abort() if ruim[0] else r.continue_())
+    t.p.goto(f'http://127.0.0.1:{t.porta}/talent/app/?view=app&code=x'); t.p.wait_for_selector('.falha button', timeout=15000); t.cap('aviso'); assert not b.chamadas, 'não gasta o login'
+    ruim[0] = False; t.p.locator('.falha button').click(); t.p.wait_for_selector('#raiz .abas', timeout=15000); t.fim()
+
+
+CENARIOS = [ti_curriculo, fora_de_ti, pular_tudo, voltar_fechar_retomar, sem_rede, quem_ja_usa, perfil, computador, arquivo_que_falta]
 
 
 class Mudo(http.server.SimpleHTTPRequestHandler):

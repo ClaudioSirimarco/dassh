@@ -3,6 +3,7 @@ Uso: python talent/testes/convidado-tela.py [pasta-das-capturas] [cenario ...]  
 import functools, http.server, json, pathlib, re, sys, threading, traceback
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
+http.server.ThreadingHTTPServer.request_queue_size = 128  # com a fila padrão (5), a máquina cheia recusava arquivos do app
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 CAPS = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
