@@ -414,12 +414,13 @@
     escrever($('mesa-portais'), pp.length ? '<div class="barras-h">' + pp.map(([p, n]) => '<div><span>' + esc(p) + '</span><i style="--w:' + Math.round(100 * n / mx) + '%"></i><b class="mono">' + n + '</b></div>').join('') + '</div>'
       : '<p class="vazio-mini">Sem inscrições ainda.</p>', 'portais');
   }
+  let passosVis = 20;
   function pintarFazer() {
     const l = base.filter(r => r.classe !== 'descartada' && r.status !== 'enviada_e_encerrada' && (ctx.fichaDe(r.chave) || {}).proximo_passo)
       .sort((a, b) => String(b.atualizada_em).localeCompare(String(a.atualizada_em)));
     $('mesa-passos-n').textContent = l.length ? l.length + (l.length === 1 ? ' vaga' : ' vagas') : '';
-    escrever($('mesa-passos'), l.length ? '<ul class="mesa-passos">' + l.slice(0, 200).map(r => '<li data-chave="' + esc(r.chave) + '" tabindex="0"><div><b>' + esc(r.empresa || 'Empresa não informada') + '</b><span>' + esc(r.vaga || '') + '</span>' +
-      '<span class="tag ' + esc(ctx.tagClasse(r)) + '">' + esc(r.rotulo) + '</span></div><p>' + esc(ctx.fichaDe(r.chave).proximo_passo) + '</p></li>').join('') + '</ul>'
+    escrever($('mesa-passos'), l.length ? '<ul class="mesa-passos">' + l.slice(0, passosVis).map(r => '<li data-chave="' + esc(r.chave) + '" tabindex="0"><div><b>' + esc(r.empresa || 'Empresa não informada') + '</b><span>' + esc(r.vaga || '') + '</span>' +
+      '<span class="tag ' + esc(ctx.tagClasse(r)) + '">' + esc(r.rotulo) + '</span></div><p>' + esc(ctx.fichaDe(r.chave).proximo_passo) + '</p></li>').join('') + '</ul>' + (l.length > passosVis ? '<button type="button" class="btn peq mais" data-passos-mais>Ver mais ' + Math.min(20, l.length - passosVis) + ' de ' + (l.length - passosVis) + '</button>' : '')
       : '<p class="vazio-mini">Nada pendente com você. Os agentes seguem trabalhando.</p>', 'passos');
   }
   function pintarFaixa() {
@@ -474,7 +475,9 @@
     el.busca.addEventListener('input', () => { clearTimeout(t1); t1 = setTimeout(() => { f.q = el.busca.value; aplicarFiltro(); }, 180); });
     el.rbusca.addEventListener('input', () => { clearTimeout(t2); t2 = setTimeout(() => { rf.q = el.rbusca.value; tabRadar.limparCursor(); tabRadar.topo(); pintarRadar(); }, 180); });
     // Linhas das listas curtas (Início, Fazer, atividade e "Ver ficha da vaga" do radar) abrem a ficha no painel.
-    el.conteudo.addEventListener('click', e => { const t = e.target.closest('[data-chave]'); if (t && !e.target.closest('a')) abrirVaga(t.dataset.chave); });
+    el.conteudo.addEventListener('click', e => {
+      if (e.target.closest('[data-passos-mais]')) { passosVis += 20; pintarFazer(); return; }
+      const t = e.target.closest('[data-chave]'); if (t && !e.target.closest('a')) abrirVaga(t.dataset.chave); });
     el.conteudo.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-chave]:not(button)')) { e.preventDefault(); abrirVaga(e.target.dataset.chave); } });
     document.removeEventListener('keydown', teclas); document.addEventListener('keydown', teclas);
     pintar();
