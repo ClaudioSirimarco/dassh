@@ -182,7 +182,7 @@ async function mount(host,session,api,login,agents,pilot=false){
     else if(c.tipo!=='area'){v.type=c.tipo==='mes'?'month':'text';if(c.tipo==='ano'){v.inputMode='numeric';v.maxLength=4;v.pattern='[0-9]{4}';v.placeholder='AAAA';}else v.maxLength=c.max||160;if(c.tipo==='mes')v.placeholder='AAAA-MM';if(c.placeholder)v.placeholder=c.placeholder;}
     else v.maxLength=c.max||2000;
     v.value=it[c.k]??'';v.oninput=v.onchange=()=>{it[c.k]=v.value;};
-    if(c.desligaSe){deps.push(()=>{v.disabled=!!it[c.desligaSe];if(v.disabled){v.value='';it[c.k]='';}});}
+    if(c.desligaSe){deps.push(()=>{v.disabled=!!it[c.desligaSe];v.closest('.tp-label').hidden=v.disabled;if(v.disabled){v.value='';it[c.k]='';}});}
     wrap.append(n('span',c.rotulo),v);f.append(wrap);
    }
    deps.forEach(d=>d());
@@ -275,15 +275,15 @@ async function mount(host,session,api,login,agents,pilot=false){
  const portais=portaisIniciais(p?.portais,catalogo);
  const plist=n('div',null,'tp-portais');
  if(!catalogo.length)plist.append(n('p','Não foi possível carregar a lista de portais agora. A busca continua em todos os portais ativos.','faint small'));
- const breve=n('div',null,'tp-portais');
+ const breve=n('div',null,'tp-portais'),funciona=c=>c.busca!==false||c.inscricao===true,ligados=()=>catalogo.filter(c=>funciona(c)&&(!buscaOk||portais.has(c.codigo))).length;
  for(const c of catalogo){
   const b=n('button',null,'tp-portal');b.type='button';b.disabled=!buscaOk;
   const nome=n('span',null,'tp-portal-nome');nome.append(n('strong',c.nome||c.codigo));
   const tag=c.inscricao===true?n('small','Automática','tp-pill ok'):c.busca===true?n('small','Só busca','tp-pill'):(c.inscricao===false||c.busca===false)?n('small','Em breve','tp-pill'):null;
   if(tag)nome.append(tag);b.append(n('span','','tp-check'),nome);
   const paint=()=>b.setAttribute('aria-pressed',String(portais.has(c.codigo)));
-  b.onclick=()=>{if(portais.has(c.codigo)){if(portais.size===1){plistMsg.textContent='Deixe pelo menos um portal marcado.';return;}portais.delete(c.codigo);}else portais.add(c.codigo);plistMsg.textContent='';paint();b.dispatchEvent(new Event('change',{bubbles:true}));};
-  paint();(c.busca===true||c.inscricao===true?plist:breve).append(b);
+  b.onclick=()=>{if(portais.has(c.codigo)){if(funciona(c)&&ligados()===1){plistMsg.textContent='Deixe pelo menos um portal marcado.';return;}portais.delete(c.codigo);}else portais.add(c.codigo);plistMsg.textContent='';paint();b.dispatchEvent(new Event('change',{bubbles:true}));};
+  paint();(funciona(c)?plist:breve).append(b);
  }
  const plistMsg=n('p','','small erro');plistMsg.setAttribute('role','status');
  if(breve.children.length){const d=n('details',null,'pf-breve');d.append(n('summary','Em breve ('+breve.children.length+')'),breve);plist._breve=d;}
@@ -341,7 +341,7 @@ async function mount(host,session,api,login,agents,pilot=false){
    const nf=Object.keys(ferr).length;set('ferramentas',nf?nf+(nf===1?' respondida':' respondidas'):'Com o que você já trabalhou');
    set('formacao',draft.formacao.length?draft.formacao.map(f=>f.curso||f.instituicao).slice(0,2).join(' · '):'Cursos e graduação');
    const sts=draft.certificacoes.map(c=>D_.situacaoCert(c)),v=sts.filter(x=>x==='valida').length,vc=sts.filter(x=>x==='vencida').length;
-   set('certificacoes',draft.certificacoes.length?[draft.certificacoes.length+(draft.certificacoes.length===1?' certificação':' certificações'),v?v+(v===1?' válida':' válidas'):'',vc?vc+(vc===1?' vencida':' vencidas'):''].filter(Boolean).join(' · '):'Com validade e código');
+   set('certificacoes',draft.certificacoes.length?[v||vc?'':draft.certificacoes.length+(draft.certificacoes.length===1?' certificação':' certificações'),v?v+(v===1?' válida':' válidas'):'',vc?vc+(vc===1?' vencida':' vencidas'):''].filter(Boolean).join(' · '):'Com validade e código');
    set('idiomas',[draft.competencias.length?draft.competencias.length+' competências':'',draft.idiomas.map(i=>i.idioma).slice(0,3).join(', ')].filter(Boolean).join(' · ')||'Idiomas e habilidades');
   }else set('sobre',val('nome')||'Nome, resumo e formação');
   set('vagas',areas.length?areas.slice(0,2).join(' · ')+(areas.length>2?' +'+(areas.length-2):''):'Áreas, contratação e modalidade');
@@ -351,7 +351,7 @@ async function mount(host,session,api,login,agents,pilot=false){
   set('cvs',val('cv_principal')||'Gerenciar arquivos PDF');
   set('respostas','Indicações, experiência e formação');
   set('regras','Preferências e restrições');
-  set('busca',(auto.checked?'Automática':'Escolho no Match')+(catalogo.length?' · '+(buscaOk?portais.size:catalogo.length)+' portais':''));
+  set('busca',(auto.checked?'Automática':'Escolho no Match')+(catalogo.length?' · '+ligados()+(ligados()===1?' portal':' portais'):''));
  }
  updateMenu();
  const mark=e=>{

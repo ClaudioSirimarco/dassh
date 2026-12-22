@@ -76,9 +76,9 @@ class Banco:
 
 
 class Tela:
-    def __init__(s, nav, porta, banco, w, h, nome):
+    def __init__(s, nav, porta, banco, w, h, nome, movimento='reduce'):
         s.b, s.w, s.nome, s.i, s.porta, s.erros, s.fora = banco, w, nome, 0, porta, [], []
-        s.cx = nav.new_context(viewport=dict(width=w, height=h), service_workers='block', reduced_motion='reduce', has_touch=w < 700, locale='pt-BR')
+        s.mov = movimento != 'reduce'; s.cx = nav.new_context(viewport=dict(width=w, height=h), service_workers='block', reduced_motion=movimento, has_touch=w < 700, locale='pt-BR')
         s.cx.route(lambda u: '127.0.0.1' not in u, banco.tratar)
         s.cx.on('request', lambda r: s.fora.append(r.url) if not re.search(r'127\.0\.0\.1|supabase\.co|photon\.komoot|^blob:|^data:', r.url) else None)
         s.p = s.cx.new_page(); s.p.on('pageerror', lambda e: s.erros.append(str(e)))
@@ -92,10 +92,10 @@ class Tela:
     def h1(s): return s.p.locator('.ob-tela h1').last.inner_text()
 
     def espera(s, titulo):
-        s.p.wait_for_function("t => { const h=[...document.querySelectorAll('.ob-tela h1')].pop(); return h && h.textContent.includes(t) }", arg=titulo, timeout=6000); s.p.wait_for_timeout(190)
+        s.p.wait_for_function("t => { const h=[...document.querySelectorAll('.ob-tela h1')].pop(); return h && h.textContent.includes(t) }", arg=titulo, timeout=6000); s.p.wait_for_timeout(420 if s.mov else 190)
 
     def cap(s, nome):
-        s.i += 1; s.p.wait_for_timeout(120)
+        s.i += 1; s.p.wait_for_timeout(500 if s.mov else 120)
         larg = s.p.evaluate("Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('.ob-palco,.tp-shell')].map(e => e.scrollWidth - e.clientWidth + innerWidth))")
         assert larg <= s.w + 5, f'{nome}: vazou na largura ({larg} > {s.w})'
         if CAPS: s.p.screenshot(path=str(CAPS / f'{s.nome}-{s.i:02d}-{nome}.png'))
@@ -114,13 +114,13 @@ class Tela:
 def ti_curriculo(T):
     b = Banco(nome=''); t = T(b, 390, 844, 'ti'); t.abrir(); t.ob(); t.espera('Boas-vindas'); t.cap('inicio')
     t.op('Com o meu currículo'); t.espera('currículo'); t.cap('importar')
-    antes = len(b.chamadas); t.p.set_input_files('.pi input[type=file]', PDF); t.p.wait_for_selector('.pi-rev'); t.cap('conferir-arquivo')
+    antes = len(b.chamadas); t.p.set_input_files('.pi input[type=file]', PDF); t.p.wait_for_selector('.pi-rev'); t.espera('Encontramos isto'); t.cap('conferir-arquivo')
     assert not [c for c in b.chamadas[antes:] if 'talent_perfil' not in c[1] and c[0] == 'POST'], 'o arquivo não pode gerar envio'
     t.p.get_by_text('Usar estes dados').click(); t.espera('Confira quem você é'); t.cap('quem'); assert t.p.locator('.ob input').first.input_value() == 'Ciclana Exemplo Prado'
     assert not b.linha.get('nome_exibicao'), 'nada do currículo é salvo antes de confirmar'
     t.seguir(); t.espera('Em que área'); t.cap('setor'); t.seguir() if t.p.locator('.ob-chip[aria-pressed=true]').count() else t.chip('Tecnologia')
     t.espera('especialidade'); t.cap('especialidade'); t.chip('DevOps'); t.espera('nível hoje'); t.cap('nivel'); t.op('Sênior')
-    t.espera('já usou'); t.cap('ferramentas'); assert t.p.locator('.fe-ficha[aria-pressed=true]').count() == 0, 'nenhuma ficha vem marcada'
+    t.espera('já trabalhou'); t.cap('ferramentas'); assert t.p.locator('.fe-ficha[aria-pressed=true]').count() == 0, 'nenhuma ficha vem marcada'
     t.p.locator('.fe-ficha').get_by_text('Terraform', exact=True).click(); t.p.get_by_role('button', name='Estudei').click(); t.p.locator('.fe-ficha').get_by_text('Kubernetes', exact=True).click(); t.cap('ferramentas-nivel'); t.p.get_by_role('button', name='Domino').click(); t.cap('ferramentas-ok'); t.seguir()
     t.espera('outro nível'); t.chip('Pleno'); t.cap('outros-niveis'); t.seguir(); t.espera('Como você quer trabalhar'); t.op('Remoto'); t.op('Híbrido'); t.cap('modalidade'); t.seguir()
     t.espera('De onde você sai'); t.p.locator('.ob input[type=text]').fill('Recife'); t.p.wait_for_selector('.tg-option', timeout=5000); t.cap('cidade'); t.p.locator('.tg-option').first.click(); t.seguir()
@@ -135,7 +135,7 @@ def ti_curriculo(T):
 def fora_de_ti(T):
     b = Banco(acesso='piloto'); t = T(b, 360, 740, 'saude'); t.abrir(); t.ob(); t.espera('Oi, Joana'); t.cap('inicio'); t.op('Sem arquivo')
     t.espera('Quem é você'); t.cap('quem'); t.p.locator('.ob input').nth(1).fill('Técnica de enfermagem'); t.seguir(); t.espera('Em que área'); t.cap('setor'); assert t.p.locator('.ob-chip[aria-pressed=true]').inner_text() == 'Saúde'; t.seguir()
-    t.espera('nível hoje'); t.cap('nivel'); assert not t.p.locator('.ob-op', has_text='Arquitetura').count(); t.op('Pleno'); t.espera('já usou'); t.cap('ferramentas'); assert not t.p.locator('.fe-ficha').get_by_text('Azure').count()
+    t.espera('nível hoje'); t.cap('nivel'); assert not t.p.locator('.ob-op', has_text='Arquitetura').count(); t.op('Pleno'); t.espera('já trabalhou'); t.cap('ferramentas'); assert not t.p.locator('.fe-ficha').get_by_text('Azure').count()
     t.p.locator('.fe-nova input').fill('Bomba de infusão'); t.p.locator('.fe-nova button').click(); t.p.get_by_role('button', name='Uso na prática').click(); t.cap('ferramentas-ok'); t.seguir()
     t.espera('Que cargos'); t.cap('cargos'); t.p.locator('.fe-nova input').fill('Técnica de enfermagem'); t.p.locator('.fe-nova button').click(); t.p.locator('.fe-nova input').fill('Instrumentadora'); t.cap('cargos-ok'); t.seguir()
     t.espera('outro nível'); t.seguir(); t.espera('Como você quer'); t.op('Presencial'); t.seguir(); t.espera('De onde'); t.pular(); t.espera('contratação'); t.op('CLT'); t.espera('ganhar por mês'); t.cap('pretensao-sem-tabela')
@@ -148,26 +148,26 @@ def fora_de_ti(T):
 
 def pular_tudo(T):
     b = Banco(respostas_ok=False); t = T(b, 390, 844, 'pular'); t.abrir(); t.ob(); t.op('Com o meu LinkedIn'); t.espera('LinkedIn'); t.cap('linkedin'); t.pular(); t.espera('Quem é você'); t.seguir()
-    t.espera('Em que área'); t.chip('Tecnologia'); t.espera('especialidade'); t.chip('Suporte'); t.espera('nível hoje'); t.op('Júnior'); t.espera('já usou'); t.pular()
+    t.espera('Em que área'); t.chip('Tecnologia'); t.espera('especialidade'); t.chip('Suporte'); t.espera('nível hoje'); t.op('Júnior'); t.espera('já trabalhou'); t.pular()
     t.espera('Como você quer'); t.op('Remoto'); t.seguir(); t.espera('contratação'); t.op('PJ'); t.espera('ganhar'); t.p.get_by_text('Prefiro que o Talent').click(); t.espera('Onde'); t.seguir(); t.espera('robô'); t.op('Só com'); t.espera('Tudo pronto'); t.cap('pronto'); t.seguir(); t.p.wait_for_selector('.ob', state='detached')
     r = b.revs[-1]; assert (r['salario_modo'], r['niveis'], r['raio_km'], r['origem_distancia'], r['candidaturas_automaticas']) == ('inteligente', ['Júnior'], None, '', False); assert not b.resp; t.fim()
 
 
 def voltar_fechar_retomar(T):
     b = Banco(); t = T(b, 390, 844, 'retomar'); t.abrir(); t.ob(); assert t.p.locator('.ob-icone').first.is_disabled(); t.op('Sem arquivo'); t.espera('Quem'); t.seguir(); t.espera('Em que área'); t.chip('Tecnologia'); t.espera('especialidade'); t.chip('Dados'); t.espera('nível')
-    t.p.get_by_label('Voltar').click(); t.espera('especialidade'); assert t.p.locator('.ob-chip[aria-pressed=true]').inner_text() == 'Dados'; t.p.get_by_label('Voltar').click(); t.espera('Em que área'); t.chip('Finanças'); t.espera('nível'); t.op('Pleno'); t.espera('já usou')
+    t.p.get_by_label('Voltar').click(); t.espera('especialidade'); assert t.p.locator('.ob-chip[aria-pressed=true]').inner_text() == 'Dados'; t.p.get_by_label('Voltar').click(); t.espera('Em que área'); t.chip('Finanças'); t.espera('nível'); t.op('Pleno'); t.espera('já trabalhou')
     assert not t.p.locator('.fe-ficha').get_by_text('Tableau').count(); t.p.wait_for_timeout(200)
-    t.abrir(); t.ob(); t.espera('já usou'); t.cap('retomou-apos-fechar-aba')
+    t.abrir(); t.ob(); t.espera('já trabalhou'); t.cap('retomou-apos-fechar-aba')
     t.p.get_by_label('Terminar depois').click(); t.p.wait_for_selector('.ob', state='detached'); t.p.wait_for_timeout(300); t.cap('terminou-depois'); assert b.linha['onboarding_respostas']['_adiado']
     t.abrir(); t.p.wait_for_timeout(900); assert not t.p.locator('.ob').count(), 'não insiste logo depois'
-    t.p.evaluate("location.hash='#perfil'"); t.p.wait_for_selector('.tp-continuar'); t.cap('perfil-continuar'); t.p.locator('.tp-continuar').click(); t.ob(); t.espera('já usou'); t.fim()
+    t.p.evaluate("location.hash='#perfil'"); t.p.wait_for_selector('.tp-continuar'); t.cap('perfil-continuar'); t.p.locator('.tp-continuar').click(); t.ob(); t.espera('já trabalhou'); t.fim()
 
 
 def sem_rede(T):
     b = Banco(); t = T(b, 360, 740, 'rede'); t.abrir(); t.ob(); t.op('Sem arquivo'); t.espera('Quem'); t.seguir(); t.espera('Em que área'); t.p.wait_for_timeout(200); b.fora = True; t.chip('Tecnologia'); t.espera('especialidade'); t.p.wait_for_timeout(300); t.cap('sem-conexao')
     assert 'Sem conexão' in t.p.locator('.ob-aviso').inner_text(); t.chip('Redes'); t.espera('nível'); t.p.wait_for_timeout(250); assert t.p.evaluate("!!sessionStorage.getItem('talent:onboarding')"); b.fora = False
     assert b.linha['onboarding_passo'] == 'setor'
-    t.abrir(); t.ob(); t.espera('nível'); assert 'Sem' not in t.p.locator('.ob-aviso').inner_text(); t.op('Pleno'); t.espera('já usou'); t.p.wait_for_timeout(250); assert b.linha['onboarding_respostas']['area'] == 'Redes' and not t.p.evaluate("!!sessionStorage.getItem('talent:onboarding')")
+    t.abrir(); t.ob(); t.espera('nível'); assert 'Sem' not in t.p.locator('.ob-aviso').inner_text(); t.op('Pleno'); t.espera('já trabalhou'); t.p.wait_for_timeout(250); assert b.linha['onboarding_respostas']['area'] == 'Redes' and not t.p.evaluate("!!sessionStorage.getItem('talent:onboarding')")
     t.pular(); t.espera('outro nível'); t.pular(); t.espera('Como você'); t.op('Remoto'); t.seguir(); t.espera('contratação'); t.op('CLT'); t.espera('ganhar'); t.seguir(); t.espera('Onde'); t.seguir(); t.espera('robô'); t.op('Só com'); t.espera('Tudo pronto'); t.p.wait_for_timeout(200); b.fora = True; t.seguir(); t.p.wait_for_timeout(500); t.cap('falha-ao-concluir'); assert 'Não foi possível' in t.p.locator('.ob-aviso').inner_text()
     b.fora = False; t.seguir(); t.p.wait_for_selector('.ob', state='detached'); assert len(b.revs) == 1; t.fim()
 
@@ -191,6 +191,7 @@ def perfil(T):
         for txt, gav, c in [('Sobre você', 'Perfil profissional', 'sobre'), ('Experiência', 'Perfil profissional', 'experiencia'), ('Idiomas e', 'Perfil profissional', 'idiomas'), ('Ferramentas e', 'Perfil profissional', 'ferramentas'), ('Importar', 'Perfil profissional', 'importar'), ('Ver como', 'Perfil profissional', 'vitrine'), ('Vagas de interesse', 'Minha busca', 'vagas'), ('Busca e inscrição', 'Minha busca', 'busca'), ('Pretensão', 'Minha busca', 'salario'), ('Respostas frequentes', 'Documentos', 'respostas')]:
             if w == 360 and c not in ('ferramentas', 'vitrine', 'experiencia'): continue
             linha(txt, gav); t.cap(c)
+            if c == 'experiencia': t.p.get_by_role('button', name='Editar').first.click(); t.cap('experiencia-editar'); assert not t.p.locator('.pf-form label:visible', has_text='Fim').count(), 'emprego atual não pede fim'; t.p.get_by_role('button', name='Cancelar', exact=True).click(); t.p.wait_for_timeout(100)
             if c == 'vitrine': assert not re.search('Júnior|Pleno', t.p.locator('.vt').inner_text()), 'busca não aparece no cartão do perfil'
             if c == 'ferramentas' and w != 1366:
                 t.p.locator('.fe-ficha').get_by_text('Azure', exact=True).click(); t.p.get_by_role('button', name='Domino').click(); t.p.wait_for_timeout(100); t.cap('ferramentas-marcada'); t.p.get_by_text('Salvar alterações').click(); t.p.wait_for_timeout(400); assert b.resp[-1]['resposta']['itens'] == {'azure': 'dominio'} and len(b.revs) == 1, (b.resp, len(b.revs))
@@ -202,7 +203,7 @@ def perfil(T):
 
 
 def computador(T):
-    b = Banco(); t = T(b, 1366, 768, 'pc'); t.abrir(); t.ob(); t.cap('inicio'); t.op('Sem arquivo'); t.espera('Quem'); t.cap('quem'); t.seguir(); t.espera('Em que área'); t.chip('Comercial'); t.espera('nível'); t.cap('nivel'); t.op('Gerência'); t.espera('já usou'); t.p.locator('.fe-ficha').first.click(); t.cap('ferramentas'); t.pular(); t.espera('Que cargos'); t.cap('cargos'); t.pular(); t.espera('outro nível'); t.pular(); t.espera('Como você'); t.cap('modalidade'); t.fim()
+    b = Banco(); t = T(b, 1366, 768, 'pc', 'no-preference'); t.abrir(); t.ob(); t.cap('inicio'); t.op('Sem arquivo'); t.espera('Quem'); t.cap('quem'); t.seguir(); t.espera('Em que área'); t.chip('Comercial'); t.espera('nível'); t.cap('nivel'); t.op('Gerência'); t.espera('já trabalhou'); t.p.locator('.fe-ficha').first.click(); t.cap('ferramentas'); t.pular(); t.espera('Que cargos'); t.cap('cargos'); t.pular(); t.espera('outro nível'); t.pular(); t.espera('Como você'); t.cap('modalidade'); t.fim()
 
 
 CENARIOS = [ti_curriculo, fora_de_ti, pular_tudo, voltar_fechar_retomar, sem_rede, quem_ja_usa, perfil, computador]

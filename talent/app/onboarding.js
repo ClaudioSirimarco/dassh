@@ -200,7 +200,7 @@ window.TalentOnboarding = (() => {
           };
           corpo.append(campo('nome_exibicao', 'Como quer ser chamado', { autocomplete: 'name' }), campo('titulo', 'Sua profissão ou título', { max: 220, placeholder: 'Ex.: Assistente administrativo' }));
           const duas = el('div', null, 'pf-duas pf-local'); duas.append(campo('cidade', 'Cidade', { max: 120, autocomplete: 'address-level2' }), campo('uf', 'UF', { opcoes: [['', '—'], ...R.UFS.map(u => [u, u])] })); corpo.append(duas);
-          const n = [[perfil.experiencias.length, 'experiência', 'experiências'], [perfil.formacao.length, 'formação', 'formações'], [perfil.certificacoes.length, 'certificação', 'certificações'], [perfil.idiomas.length, 'idioma', 'idiomas'], [perfil.competencias.length, 'competência', 'competências']].filter(x => x[0]).map(x => x[0] + ' ' + (x[0] === 1 ? x[1] : x[2]));
+          const n = [[perfil.experiencias.length, 'experiência', 'experiências'], [perfil.formacao.length, 'formação', 'formações'], [perfil.certificacoes.length, 'certificação', 'certificações'], [perfil.idiomas.length, 'idioma', 'idiomas'], [perfil.competencias.length, 'competência', 'competências']].filter(x => x[0]).map(x => x[0] + '\u00a0' + (x[0] === 1 ? x[1] : x[2]));
           if (importado && n.length) corpo.append(el('p', 'Também vão para o seu perfil: ' + n.join(', ') + '.', 'ob-nota'));
           principal.textContent = 'Confirmar';
           principal.onclick = () => { perfil.nome_exibicao = String(perfil.nome_exibicao || '').trim(); if (!D().validarPasso('quem', r, perfil)) confirmado = true; avancar(); };
@@ -245,7 +245,7 @@ window.TalentOnboarding = (() => {
           h.textContent = 'Que cargos você procura?'; dica.textContent = 'Pode incluir mais de um.';
           const meus = r.cargos = (r.cargos || []).slice(), ideias = [perfil.cargo_atual].concat(perfil.experiencias.map(e => e.cargo)).map(x => String(x || '').trim().slice(0, 60)).filter(x => x && x !== 'Cargo não informado');
           const linha = el('div', null, 'fe-nova'), inp = el('input', null, 'campo'), mais = btn('Incluir', 'btn'), g = el('div', null, 'ob-grade');
-          inp.type = 'text'; inp.maxLength = 60; inp.placeholder = 'Ex.: ' + ({ 'Saúde': 'Técnico de enfermagem', 'Educação': 'Professor de matemática', 'Comercial': 'Consultor de vendas', 'Finanças': 'Analista financeiro', 'Logística': 'Auxiliar de estoque', 'Marketing': 'Analista de marketing', 'Engenharia': 'Técnico em edificações', 'Recursos Humanos': 'Analista de RH' }[r.setor] || 'Assistente administrativo'); inp.setAttribute('aria-label', 'Cargo'); inp.enterKeyHint = 'done';
+          inp.type = 'text'; inp.maxLength = 60; inp.placeholder = 'Ex.: ' + ({ 'Saúde': 'Enfermeiro', 'Educação': 'Professor', 'Comercial': 'Consultor de vendas', 'Finanças': 'Analista financeiro', 'Logística': 'Auxiliar de estoque', 'Marketing': 'Analista de marketing', 'Engenharia': 'Engenheiro civil', 'Recursos Humanos': 'Analista de RH' }[r.setor] || 'Recepcionista'); inp.setAttribute('aria-label', 'Cargo'); inp.enterKeyHint = 'done';
           const tem = c => meus.findIndex(x => R.sem(x) === R.sem(c));
           const pinta = () => { g.replaceChildren(); for (const c of [...new Set(meus.concat(ideias.filter(i => tem(i) < 0)))].slice(0, 14)) { const b = btn(c, 'chip ob-chip'); b.setAttribute('aria-pressed', String(tem(c) >= 0)); b.onclick = () => { const i = tem(c); if (i < 0) meus.push(c); else { meus.splice(i, 1); if (!ideias.includes(c)) ideias.push(c); } pinta(); }; g.append(b); } principal.hidden = !meus.length; };
           const somar = () => { const c = inp.value.replace(/\s+/g, ' ').trim(); if (c && tem(c) < 0) meus.push(c); inp.value = ''; pinta(); };
@@ -335,8 +335,8 @@ window.TalentOnboarding = (() => {
             ['Você', [perfil.titulo || perfil.area_principal, perfil.senioridade].filter(Boolean).join(' · ')],
             ['Vagas', [(r.cargos || []).length && r.setor !== 'Tecnologia' ? r.cargos.join(', ') : pay.areas.join(', '), pay.niveis.join(', ')].filter(Boolean).join(' · ')],
             ['Onde', pay.modalidades.join(', ') + (pay.origem_distancia ? ' · ' + pay.origem_distancia.split(',')[0] + (pay.raio_km ? ' até ' + pay.raio_km + ' km' : '') : '')],
-            ['Contratação', pay.salario_modo === 'faixa' ? pay.regimes.map(g => g + ' ' + faixa(g.toLowerCase())).join(' · ') : pay.regimes.join(' e ') + ' · valor calculado em cada vaga'],
-            op.piloto ? null : ['Inscrição', r.automacao === 'sim' ? 'Automática' : 'Com a sua aprovação, no Match']].filter(x => x && x[1]);
+            ['Contratação', pay.salario_modo === 'faixa' ? pay.regimes.map(g => g + '\u00a0' + faixa(g.toLowerCase())).join(', ') : pay.regimes.join(' e ') + ' · valor calculado em cada vaga'],
+            op.piloto ? null : ['Inscrição', r.automacao === 'sim' ? 'Automática' : 'Com a sua aprovação, no Match']].filter((x, i, t) => x && x[1] && !(i === 0 && x[1] === t[1][1])).map(([a, b]) => [a, b.replace(/ · /g, '\u00a0· ')]);
           const dl = el('dl', null, 'ob-resumo'); for (const [a, b] of linhas) { const d = el('div'); d.append(el('dt', a), el('dd', b)); dl.append(d); }
           corpo.append(dl); principal.textContent = op.refazer ? 'Salvar' : 'Começar'; principal.onclick = concluir;
           break;
