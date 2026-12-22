@@ -34,7 +34,7 @@ async function pedir(caminho) {
 }
 
 (async () => {
-  if (!slug) { caixa.innerHTML = '<p class="estado">Endereço de mídia kit incompleto.</p>'; return; }
+  if (!slug) { caixa.innerHTML = '<p class="estado">Este link está incompleto. Peça o endereço do mídia kit a quem administra o canal.<br><a href="../">Conhecer o DASSH Estúdio</a></p>'; return; }
   try {
     const r = await pedir(`/api/publico/midiakit/${slug}`);
     if (r.status !== 200) { caixa.innerHTML = '<p class="estado">Este mídia kit não está publicado.</p>'; return; }
@@ -51,5 +51,5 @@ async function pedir(caminho) {
         <img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg"><b>${esc(v.titulo)}</b><small>${num(v.views)} views</small></a>`).join("")}</div>
       ${k.contato ? `<div class="contato"><b>Parcerias e publicidade</b><br>${esc(k.contato)}</div>` : ""}
       <p class="rodape">Números ao vivo${k.atualizado ? `, atualizados em ${esc(String(k.atualizado).replace("T", " ").slice(0, 16))}` : ""}. Mídia kit gerado pelo <a href="../">DASSH Estúdio</a>.</p>`;
-  } catch (e) { caixa.innerHTML = `<p class="estado">${esc(e.message)}</p>`; }
+  } catch (e) { caixa.innerHTML = `<p class="estado">Não deu para carregar os números: ${esc(e.message)}.<br><button type="button" class="de-novo">Tentar de novo</button></p>`; caixa.querySelector(".de-novo").onclick = () => location.reload(); }
 })();
