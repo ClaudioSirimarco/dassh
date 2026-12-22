@@ -14,9 +14,9 @@ function parse(features){
 function attach(input,p){
  let selection=Number.isFinite(p?.origem_lat)&&Number.isFinite(p?.origem_lon)&&p?.origem_geo_id?{label:input.value,lat:p.origem_lat,lon:p.origem_lon,id:p.origem_geo_id}:null;
  let timer=null,controller=null,serial=0,lastAt=0;
- input.autocomplete='off';input.placeholder='Ex.: Barra da Tijuca, Rio de Janeiro';
+ input.autocomplete='off';input.placeholder='Ex.: Centro, Belo Horizonte';
  const box=document.createElement('div');box.className='tg-box';
- const note=document.createElement('p');note.className='faint small';note.textContent='Bairro ou cidade, sem endereço completo. Sugestões externas do mapa.';
+ const note=document.createElement('p');note.className='faint small';note.textContent='Só bairro ou cidade, sem o endereço.';
  const status=document.createElement('div');status.className='faint small';status.setAttribute('role','status');
  const list=document.createElement('div');list.className='tg-list';list.setAttribute('aria-label','Sugestões de localização');
  const source=document.createElement('a');source.href='https://www.openstreetmap.org/copyright';source.target='_blank';source.rel='noopener noreferrer';source.className='faint small';source.textContent='Mapa: Photon · © OpenStreetMap';

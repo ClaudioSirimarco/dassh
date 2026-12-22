@@ -10,6 +10,10 @@
   const NIVEIS = ['Júnior', 'Pleno', 'Sênior', 'Especialista', 'Coordenação', 'Supervisão', 'Arquitetura', 'Gerência'];
   const AREAS = ['Infraestrutura', 'Cloud', 'Segurança', 'DevOps', 'Redes', 'Suporte', 'Gestão de TI', 'Desenvolvimento', 'Dados', 'Inteligência Artificial', 'Avaliação de IA e Busca', 'Recursos Humanos', 'Administração', 'Finanças', 'Comercial', 'Marketing', 'Logística', 'Engenharia', 'Educação', 'Saúde', 'Outras'];
   const AREAS_TI = ['Infraestrutura', 'Cloud', 'Segurança', 'DevOps', 'Redes', 'Suporte', 'Gestão de TI', 'Dados', 'Desenvolvimento', 'Inteligência Artificial'];
+  // No onboarding a primeira pergunta é o setor (serve para qualquer profissão); a especialidade só aparece para Tecnologia.
+  const EH_TI = a => AREAS_TI.includes(a) || a === 'Avaliação de IA e Busca';
+  const SETORES = ['Tecnologia'].concat(AREAS.filter(a => !EH_TI(a) && a !== 'Outras'), 'Outras');
+  const setorDe = a => !AREAS.includes(a) ? '' : EH_TI(a) ? 'Tecnologia' : a;
   const MODALIDADES = ['Remoto', 'Híbrido', 'Presencial'];
   const NIVEIS_IDIOMA = ['Básico', 'Intermediário', 'Avançado', 'Fluente', 'Nativo'];
   const ESTADOS = { AC: 'acre', AL: 'alagoas', AP: 'amapa', AM: 'amazonas', BA: 'bahia', CE: 'ceara', DF: 'distrito federal', ES: 'espirito santo', GO: 'goias', MA: 'maranhao', MT: 'mato grosso', MS: 'mato grosso do sul', MG: 'minas gerais', PA: 'para', PB: 'paraiba', PR: 'parana', PE: 'pernambuco', PI: 'piaui', RJ: 'rio de janeiro', RN: 'rio grande do norte', RS: 'rio grande do sul', RO: 'rondonia', RR: 'roraima', SC: 'santa catarina', SP: 'sao paulo', SE: 'sergipe', TO: 'tocantins' };
@@ -61,7 +65,9 @@
   const NAO_NOME = /\b(certified|certifica|certificate|administrator|associate|foundation|professional|specialist|engineer|developer|manager|analyst|analista|engenheir|desenvolvedor|gerente|coordenador|tecnico|técnico|consultor|especialista|diretor|supervisor|arquitet|assistente|auxiliar|estagi|universidade|faculdade|escola|instituto|ltda|s\.a\.)/i;
   const pareceNome = l => { const p = String(l).trim().split(/\s+/); return !NAO_NOME.test(l) && l.length <= 60 && p.length >= 2 && p.length <= 6 && !/\d|@|:|\//.test(l) && p.every(w => /^[A-ZÀ-Ý][\p{L}'.-]*$/u.test(w) || /^(da|de|do|das|dos|e|van|von|del)$/.test(w)); };
   const pareceLocal = l => { const s = sem(l); if (s.length > 80 || /@|https?:|www\.|:/.test(s) || /\.$/.test(s)) return false; return /\b(brasil|brazil|remoto|remote|regiao|area metropolitana|metropolitan area)\b/.test(s) || /,\s*([a-z]{2}|[a-z ]{3,})$/.test(s) && s.split(',').length <= 4 && s.split(' ').length <= 9 || /\b(ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$/.test(s) && s.split(' ').length <= 6; };
-  const pareceContato = l => /@|https?:\/\/|www\.|linkedin\.com|github\.com|^\+?\d[\d ()-]{7,}$|\((linkedin|mobile|celular|home|work|company|personal)\)/i.test(l);
+  // Linhas que nunca viram nome nem título: contato, endereço, idade, estado civil, documentos.
+  const DADO_PESSOAL = /^(tel|telefone|telefones|cel|celular|whatsapp|fone|e-?mail|endereco|rua|av|avenida|travessa|bairro|cep|data de nascimento|nascimento|idade|estado civil|nacionalidade|cpf|rg|cnh|habilitacao)\b\.?|\b(brasileir[oa]|solteir[oa]|casad[oa]|divorciad[oa]|viuv[oa])\b|^\d{1,2} anos\b|^\(?\d{2}\)?\s?9?\d{4}[- ]?\d{4}/;
+  const pareceContato = l => /@|https?:\/\/|www\.|linkedin\.com|github\.com|^\+?\d[\d ()-]{7,}$|\((linkedin|mobile|celular|home|work|company|personal)\)/i.test(l) || DADO_PESSOAL.test(sem(l));
   // "Rio de Janeiro, Rio de Janeiro, Brasil" | "Niterói, RJ" → { cidade, uf }
   function localDe(texto) {
     const partes = String(texto || '').split(/[,\-–]/).map(x => x.trim()).filter(x => x && !/^(brasil|brazil)$/i.test(x));
@@ -143,7 +149,27 @@
     // Linha de curso que ficou sem instituição seguida de outra: mantém como está.
     return out.filter(f => f.instituicao || f.curso).slice(0, 20);
   }
+  // Currículos brasileiros comuns: "Empresa: X", "Cargo: Y", "Período: 03/2019 a 05/2022" e "Empresa X (03/2019 - 05/2022)".
+  const MES_ANO = '(?:\\d{1,2}[\\/.-]\\d{4}|[A-Za-zçÇ]{3,9}\\.?(?:\\s+de\\s+|\\s*[\\/-]\\s*|\\s+)\\d{4}|\\d{4})';
+  const FIM_LINHA = new RegExp('^(.{3,90}?)\\s*(?:[(|·,•]|\\s[-–—])\\s*(' + MES_ANO + '\\s*(?:-|–|—|a|até|ate)\\s*(?:' + MES_ANO + '|atual|atualmente|presente|o momento|momento|hoje))\\s*\\)?\\.?$', 'i');
+  function arrumarExperiencia(linhas) {
+    const out = []; let bloco = null;
+    const fechar = () => { if (!bloco) return; if (bloco.periodo) { if (bloco.empresa) out.push(bloco.empresa); out.push(bloco.cargo || 'Cargo não informado', bloco.periodo); } else out.push(...bloco.cruas); bloco = null; };
+    for (const l of linhas) {
+      const m = /^(empresa|cargo|fun[cç][aã]o|per[ií]odo|data)\s*:\s*(.+)$/i.exec(l);
+      if (m) {
+        const k = sem(m[1]), c = k === 'empresa' ? 'empresa' : k === 'cargo' || k === 'funcao' ? 'cargo' : 'periodo';
+        if (bloco && bloco[c]) fechar(); bloco = bloco || { cruas: [] };
+        bloco[c] = m[2]; bloco.cruas.push(l); continue;
+      }
+      if (bloco) fechar();
+      const f = !periodoDe(l) && FIM_LINHA.exec(l);
+      if (f && periodoDe(f[2])) out.push(f[1].replace(/[\s(|·,•–—-]+$/, ''), f[2]); else out.push(l.replace(/^(atividades|principais atividades|atribui[cç][oõ]es)\s*:\s*/i, ''));
+    }
+    fechar(); return out.filter(Boolean);
+  }
   function experienciasDe(linhas, fonte) {
+    if (fonte !== 'linkedin') linhas = arrumarExperiencia(linhas);
     const datas = []; linhas.forEach((l, i) => { const p = periodoDe(l); if (p) datas.push({ i, p }); });
     const out = []; let empresaAnterior = '', fimCabecalhoAnterior = -1;
     const cabe = [];
@@ -292,18 +318,78 @@
   }
   const iniciais = nome => String(nome || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 
+  // ---------------------------------------------------------------- ferramentas e experiências
+  // Uma resposta global só (pergunta_id 'experiencia_ferramentas'): {"itens":{"terraform":"estudei"}}. O nível é sempre da pessoa.
+  const NIVEIS_FERRAMENTA = [['nunca', 'Nunca usei'], ['estudei', 'Estudei'], ['pratica', 'Uso na prática'], ['dominio', 'Domino']];
+  const NIVEL_OK = NIVEIS_FERRAMENTA.map(x => x[0]);
+  const FERRAMENTAS = {
+    'Infraestrutura': ['Windows Server', 'Linux', 'Active Directory', 'VMware', 'Hyper-V', 'Azure', 'AWS', 'Microsoft 365', 'Veeam', 'PowerShell', 'Zabbix'],
+    'Cloud': ['Azure', 'AWS', 'Google Cloud', 'Terraform', 'Kubernetes', 'Docker', 'Ansible', 'Linux', 'PowerShell', 'Python'],
+    'Segurança': ['Fortinet', 'Palo Alto', 'Splunk', 'Microsoft Defender', 'CrowdStrike', 'SIEM', 'ISO 27001', 'LGPD', 'Pentest', 'IAM'],
+    'DevOps': ['Docker', 'Kubernetes', 'Terraform', 'Ansible', 'Jenkins', 'GitHub Actions', 'GitLab CI', 'Linux', 'Python', 'Grafana'],
+    'Redes': ['Cisco', 'Fortinet', 'MikroTik', 'Juniper', 'Aruba', 'SD-WAN', 'VPN', 'BGP', 'Wi-Fi corporativo', 'Zabbix'],
+    'Suporte': ['Windows', 'Microsoft 365', 'Active Directory', 'ServiceNow', 'Jira', 'GLPI', 'Acesso remoto', 'Hardware', 'Impressoras', 'ITIL'],
+    'Gestão de TI': ['ITIL', 'COBIT', 'Scrum', 'Kanban', 'Jira', 'ServiceNow', 'Power BI', 'Orçamento', 'Gestão de equipe', 'Gestão de fornecedores'],
+    'Desenvolvimento': ['JavaScript', 'TypeScript', 'React', 'Node.js', 'Java', 'C#', 'Python', 'PHP', 'SQL', 'Git'],
+    'Dados': ['SQL', 'Python', 'Power BI', 'Excel', 'Tableau', 'Databricks', 'Spark', 'Airflow', 'BigQuery', 'Snowflake'],
+    'Inteligência Artificial': ['Python', 'LLMs', 'Engenharia de prompt', 'PyTorch', 'TensorFlow', 'Scikit-learn', 'LangChain', 'MLOps', 'SQL'],
+    'Avaliação de IA e Busca': ['Avaliação de respostas', 'Anotação de dados', 'Engenharia de prompt', 'Pesquisa na web', 'Inglês escrito'],
+    'Recursos Humanos': ['Recrutamento e seleção', 'Folha de pagamento', 'Admissão e demissão', 'eSocial', 'Treinamento', 'Benefícios', 'Gupy', 'TOTVS Protheus', 'Excel'],
+    'Administração': ['Excel', 'Word', 'SAP', 'TOTVS Protheus', 'Emissão de notas', 'Contas a pagar', 'Compras', 'Atendimento ao cliente', 'Arquivo e documentos'],
+    'Finanças': ['Excel', 'SAP', 'TOTVS Protheus', 'Contas a pagar', 'Contas a receber', 'Conciliação bancária', 'Fluxo de caixa', 'Rotina fiscal', 'Power BI'],
+    'Comercial': ['Prospecção', 'Negociação', 'Pós-venda', 'Vendas externas', 'Televendas', 'Atendimento em loja', 'Salesforce', 'HubSpot', 'Excel'],
+    'Marketing': ['Redes sociais', 'Google Ads', 'Meta Ads', 'Google Analytics', 'SEO', 'Canva', 'Photoshop', 'RD Station', 'Redação'],
+    'Logística': ['Controle de estoque', 'Inventário', 'Expedição', 'Recebimento', 'Roteirização', 'Empilhadeira', 'WMS', 'SAP', 'Excel'],
+    'Engenharia': ['AutoCAD', 'Revit', 'SolidWorks', 'MS Project', 'Orçamento de obras', 'Leitura de projetos', 'Manutenção', 'NR-10', 'NR-35'],
+    'Educação': ['Planejamento de aulas', 'Educação infantil', 'Ensino fundamental', 'Ensino médio', 'Educação especial', 'Google Sala de Aula', 'Moodle', 'Libras'],
+    'Saúde': ['Prontuário eletrônico', 'Triagem', 'Curativos', 'Medicação', 'UTI', 'Pronto-socorro', 'Suporte básico de vida', 'Tasy', 'MV'],
+    'Outras': ['Atendimento ao cliente', 'Caixa', 'Vendas', 'Controle de estoque', 'Excel', 'Word', 'WhatsApp Business', 'Direção']
+  };
+  const APELIDOS = { 'microsoft azure': 'azure', 'amazon web services': 'aws', 'amazon aws': 'aws', 'google cloud platform': 'google cloud', 'gcp': 'google cloud', 'office 365': 'microsoft 365', 'pacote office': 'microsoft office', 'vmware vsphere': 'vmware', 'ms excel': 'excel', 'microsoft excel': 'excel', 'microsoft word': 'word', 'fortigate': 'fortinet', 'k8s': 'kubernetes' };
+  const chaveFerramenta = t => { const k = sem(t).replace(/\s+/g, ' ').slice(0, 60).trim(); return Object.prototype.hasOwnProperty.call(APELIDOS, k) ? APELIDOS[k] : k; };
+  const ROTULOS = new Map(); for (const l of Object.values(FERRAMENTAS)) for (const x of l) ROTULOS.set(chaveFerramenta(x), x);
+  const rotuloFerramenta = (k, dado) => ROTULOS.get(k) || dado || (k ? k[0].toUpperCase() + k.slice(1) : '');
+  function itensValidos(itens) {
+    const out = {}; if (!itens || typeof itens !== 'object' || Array.isArray(itens)) return out;
+    for (const [k, v] of Object.entries(itens)) { const c = chaveFerramenta(k); if (c && c !== '__proto__' && NIVEL_OK.includes(v) && Object.keys(out).length < 150) out[c] = v; }
+    return out;
+  }
+  // Fichas para escolher: respondidas, depois as do currículo, depois as comuns da área. Nenhuma vem com nível marcado.
+  function sugerirFerramentas(perfil, areas, itens) {
+    perfil = perfil || {}; const cv = (perfil.competencias || []).concat((perfil.experiencias || []).flatMap(e => e.tecnologias || []));
+    const lista = Object.keys(itensValidos(itens)).map(k => ({ chave: k, rotulo: rotuloFerramenta(k), cv: false }))
+      .concat(cv.filter(x => typeof x === 'string' && x.length <= 40).slice(0, 16).map(x => ({ chave: chaveFerramenta(x), rotulo: rotuloFerramenta(chaveFerramenta(x), limpa(x, 60)), cv: true })))
+      .concat([].concat(areas || []).flatMap(a => FERRAMENTAS[a] || []).map(x => ({ chave: chaveFerramenta(x), rotulo: x, cv: false })));
+    return unicos(lista.filter(x => x.chave), x => x.chave);
+  }
+
+  // ---------------------------------------------------------------- palpites a partir do currículo (a pessoa confirma)
+  const PISTAS_AREA = [['Segurança', /seguranca da informacao|ciberseguranca|cybersecurity|cyber|\bsoc\b|pentest/], ['DevOps', /devops|\bsre\b|confiabilidade/], ['Inteligência Artificial', /inteligencia artificial|machine learning|\bia\b|\bllm/], ['Dados', /\b(analista|engenheir[oa]|cientista|arquitet[oa]) de dados|business intelligence|\bbi\b|\bdba\b/], ['Desenvolvimento', /desenvolvedor|programador|software|front-?end|back-?end|full-?stack/], ['Cloud', /\bcloud\b|nuvem/], ['Redes', /\bredes\b(?! sociais)|telecom/], ['Gestão de TI', /(gerente|coordenador[a]?|gestor[a]?|diretor[a]?) de (ti|tecnologia|sistemas)\b/], ['Infraestrutura', /infraestrutura|sysadmin|administrador de sistemas/], ['Suporte', /suporte|service desk|help ?desk|tecnic[oa] de informatica/],
+    ['Saúde', /enferm|medic[oa]\b|farmac|fisioterap|nutricion|psicolog|odonto|dentista|cuidador|saude|radiolog/], ['Educação', /professor|pedagog|docente|educador|monitor[a]? escolar/], ['Recursos Humanos', /recursos humanos|\brh\b|recrutador|departamento pessoal/], ['Finanças', /financ|contab|contador|fiscal|tesour|credito|cobranca/], ['Marketing', /marketing|publicid|social media|redes sociais|designer/], ['Comercial', /comercial|vendas|vendedor|consultor[a]? de negocios|representante/], ['Logística', /logistic|estoque|almoxarif|motorista|expedicao|conferente|empilhadeira/], ['Engenharia', /engenheir|obras|edificacoes|eletric|mecanic|manutencao/], ['Administração', /administrativ|recepcion|secretari|\badministra/]];
+  const PISTAS_NIVEL = [['Gerência', /\b(gerente|diretor[a]?|head)\b/], ['Coordenação', /\bcoordenador/], ['Supervisão', /\b(supervisor|encarregad)/], ['Arquitetura', /\barquitet[oa] (de|cloud)\b/], ['Especialista', /\bespecialista/], ['Sênior', /\b(senior|sr)\b/], ['Pleno', /\b(pleno|pl)\b/], ['Júnior', /\b(junior|jr|trainee|estagi|auxiliar|assistente)/]];
+  function palpite(perfil) {
+    const t = sem([perfil && perfil.cargo_atual, perfil && perfil.titulo].filter(Boolean).join(' | '));
+    if (!t) return {};
+    const area = (PISTAS_AREA.find(([, x]) => x.test(t)) || [])[0], nivel = (PISTAS_NIVEL.find(([, x]) => x.test(t)) || [])[0];
+    return { area, nivel: nivel === 'Arquitetura' && !EH_TI(area) ? undefined : nivel };
+  }
+
   // ---------------------------------------------------------------- configuração inicial (onboarding)
-  const PASSOS = ['boas_vindas', 'comecar', 'importar', 'quem', 'area', 'senioridade', 'outros_niveis', 'modalidade', 'cidade', 'regime', 'pretensao', 'portais', 'automacao', 'pronto'];
+  const PASSOS = ['comecar', 'importar', 'quem', 'setor', 'area', 'senioridade', 'ferramentas', 'cargos', 'outros_niveis', 'modalidade', 'cidade', 'regime', 'pretensao', 'portais', 'automacao', 'pronto'];
+  const ETAPAS = [['Você', ['comecar', 'importar', 'quem', 'setor', 'area', 'senioridade', 'ferramentas']], ['Sua busca', ['cargos', 'outros_niveis', 'modalidade', 'cidade']], ['Condições', ['regime', 'pretensao']], ['Automação', ['portais', 'automacao']]];
+  const niveisPara = setor => setor === 'Tecnologia' || !setor ? NIVEIS.slice() : NIVEIS.filter(n => n !== 'Arquitetura');
   // Níveis vizinhos que fazem sentido aceitar por estratégia. Vazio = a pergunta não aparece.
   const VIZINHOS = { 'Júnior': [], 'Pleno': ['Júnior', 'Sênior'], 'Sênior': ['Pleno', 'Especialista'], 'Especialista': ['Sênior', 'Arquitetura'], 'Arquitetura': ['Especialista', 'Sênior'], 'Supervisão': ['Sênior', 'Coordenação'], 'Coordenação': ['Supervisão', 'Sênior', 'Gerência'], 'Gerência': ['Coordenação'] };
-  const outrosNiveis = s => (VIZINHOS[s] || []).slice();
+  const outrosNiveis = (s, setor) => (VIZINHOS[s] || []).filter(n => niveisPara(setor).includes(n));
   const soRemoto = m => Array.isArray(m) && m.length === 1 && m[0] === 'Remoto';
   // Lista de passos para as respostas dadas até agora (recalculada a cada resposta).
   function passos(r, op) {
     r = r || {}; op = op || {};
     return PASSOS.filter(p => {
       if (p === 'importar') return r.comecar === 'curriculo' || r.comecar === 'linkedin';
-      if (p === 'outros_niveis') return !r.senioridade || outrosNiveis(r.senioridade).length > 0;
+      if (p === 'area') return r.setor === 'Tecnologia';
+      if (p === 'cargos') return !!r.setor && r.setor !== 'Tecnologia';   // fora de TI, o cargo é o que guia a busca
+      if (p === 'outros_niveis') return !r.senioridade || outrosNiveis(r.senioridade, r.setor).length > 0;
       if (p === 'cidade') return !soRemoto(r.modalidades);
       if (p === 'portais') return !op.semPortais;
       if (p === 'automacao') return !op.piloto;
@@ -313,32 +399,40 @@
   function proximo(r, atual, op) { const l = passos(r, op), i = l.indexOf(atual); return i < 0 ? l[0] : l[Math.min(i + 1, l.length - 1)]; }
   function anterior(r, atual, op) { const l = passos(r, op), i = l.indexOf(atual); return i <= 0 ? null : l[i - 1]; }
   function progresso(r, atual, op) { const l = passos(r, op), i = Math.max(0, l.indexOf(atual)); return { atual: i + 1, total: l.length, fracao: l.length > 1 ? i / (l.length - 1) : 1, restantes: l.length - 1 - i }; }
+  // Barra em quatro etapas: o total de perguntas pode mudar com as respostas sem a barra "andar para trás".
+  function etapas(r, atual, op) {
+    const l = passos(r, op), i = l.indexOf(atual);
+    return ETAPAS.map(([nome, ps]) => { const meus = l.filter(p => ps.includes(p)); if (!meus.length) return null; const feitos = meus.filter(p => l.indexOf(p) < i).length; return { nome, fracao: atual === 'pronto' ? 1 : feitos / meus.length, atual: ps.includes(atual) }; }).filter(Boolean);
+  }
   // Retomar: o passo salvo se ainda existir nesse caminho; senão, o começo.
-  function retomar(r, passo, op) { const l = passos(r, op); return l.includes(passo) ? passo : l[0]; }
-  const OBRIGATORIO = { area: r => AREAS.includes(r.area), senioridade: r => NIVEIS.includes(r.senioridade), modalidade: r => Array.isArray(r.modalidades) && r.modalidades.length > 0, regime: r => ['CLT', 'PJ', 'ambos'].includes(r.regime), quem: (r, p) => !!limpa(p && p.nome_exibicao, 160) };
-  const podePular = passo => !OBRIGATORIO[passo] && !['boas_vindas', 'pronto'].includes(passo);
+  // Currículo importado e não confirmado não é guardado: nesse caso volta para a importação.
+  function retomar(r, passo, op) { const l = passos(r, op); if (passo === 'quem' && l.includes('importar') && !(r && r._confirmado)) return 'importar'; return l.includes(passo) ? passo : l[0]; }
+  const OBRIGATORIO = { setor: r => SETORES.includes(r.setor), area: r => AREAS.includes(r.area), senioridade: r => NIVEIS.includes(r.senioridade), modalidade: r => Array.isArray(r.modalidades) && r.modalidades.length > 0, regime: r => ['CLT', 'PJ', 'ambos'].includes(r.regime), quem: (r, p) => !!limpa(p && p.nome_exibicao, 160) };
+  const podePular = passo => !OBRIGATORIO[passo] && passo !== 'pronto';
   function validarPasso(passo, r, perfil) {
-    const f = OBRIGATORIO[passo]; if (f && !f(r || {}, perfil)) return ({ area: 'Escolha a sua área principal.', senioridade: 'Escolha o seu nível hoje.', modalidade: 'Escolha pelo menos um jeito de trabalhar.', regime: 'Escolha o tipo de contratação.', quem: 'Diga como quer ser chamado.' })[passo];
+    const f = OBRIGATORIO[passo]; if (f && !f(r || {}, perfil)) return ({ setor: 'Escolha a sua área.', area: 'Escolha a sua especialidade.', senioridade: 'Escolha o seu nível hoje.', modalidade: 'Escolha pelo menos um jeito de trabalhar.', regime: 'Escolha o tipo de contratação.', quem: 'Diga como quer ser chamado.' })[passo];
     if (passo === 'pretensao' && r.pretensao && r.pretensao.modo === 'faixa') {
       for (const reg of regimesDe(r)) { const v = r.pretensao[reg.toLowerCase()] || []; if (!(v[0] > 0) || !(v[1] > 0)) return 'Preencha a faixa ' + reg + '.'; if (v[0] > v[1]) return 'Na faixa ' + reg + ', o mínimo precisa ser menor que o máximo.'; }
     }
     return '';
   }
   const regimesDe = r => r.regime === 'ambos' ? ['CLT', 'PJ'] : r.regime === 'PJ' ? ['PJ'] : r.regime === 'CLT' ? ['CLT'] : [];
-  // Sugestão de faixa mensal (R$) a partir do nível e da área. É um ponto de partida editável, não um dado oficial.
-  const BASE_CLT = { 'Júnior': [3500, 5000], 'Pleno': [6000, 9000], 'Sênior': [9500, 14000], 'Especialista': [13000, 18000], 'Arquitetura': [15000, 22000], 'Supervisão': [9000, 13000], 'Coordenação': [13000, 18000], 'Gerência': [16000, 25000] };
-  const FATOR_AREA = { 'Cloud': 1.1, 'Segurança': 1.1, 'DevOps': 1.1, 'Dados': 1.1, 'Inteligência Artificial': 1.15, 'Desenvolvimento': 1.05, 'Suporte': 0.75, 'Redes': 0.95 };
-  const arred = v => Math.round(v / 500) * 500;
+  // Ponto de partida editável (R$/mês), igual à tabela oficial do Talent (docs/PRETENSAO-SALARIAL.md): piso e teto por cargo e nível.
+  // Só existe referência para Tecnologia; nas outras áreas a tela pede o valor, sem chutar.
+  const FAIXAS = { 'Júnior': [4500, 7000], 'Pleno': [7000, 10500], 'Sênior': [10000, 14500], 'Especialista': [13000, 19000], 'Arquitetura': [15000, 22000], 'Supervisão': [7000, 11000], 'Coordenação': [15000, 22000], 'Gerência': [18000, 27000] };
+  const FAIXAS_AREA = { 'Suporte': { 'Júnior': [3000, 4500], 'Pleno': [4000, 6500], 'Sênior': [7000, 10500] }, 'Segurança': { 'Gerência': [22000, 32000] } };
   function sugerirPretensao(area, nivel) {
-    const b = BASE_CLT[nivel] || BASE_CLT['Pleno'], f = FATOR_AREA[area] || 1;
-    const clt = [arred(b[0] * f), arred(b[1] * f)];
-    return { clt, pj: [arred(clt[0] * 1.4), arred(clt[1] * 1.4)] };
+    if (!EH_TI(area)) return null;
+    const clt = ((FAIXAS_AREA[area] || {})[nivel] || FAIXAS[nivel] || FAIXAS['Pleno']).slice();
+    return { clt, pj: clt.map(v => Math.round(v * 1.4 / 1000) * 1000) };
   }
   // Respostas iniciais a partir da última configuração de busca salva (para "Refazer configuração inicial").
   function respostasDeRevisao(rev, perfil) {
     const r = {}; if (!rev && !perfil) return r;
     rev = rev || {}; perfil = perfil || {};
     r.area = AREAS.includes(perfil.area_principal) ? perfil.area_principal : (rev.areas || []).find(a => AREAS.includes(a));
+    if (r.area) r.setor = setorDe(r.area);
+    if ((rev.termos_personalizados || []).length) r.cargos = rev.termos_personalizados.slice();
     r.areas = (rev.areas || []).filter(a => AREAS.includes(a));
     r.senioridade = NIVEIS.includes(perfil.senioridade) ? perfil.senioridade : undefined;
     if (r.senioridade) r.outros_niveis = (rev.niveis || []).filter(n => n !== r.senioridade && NIVEIS.includes(n));
@@ -357,7 +451,8 @@
   function montarRevisao(ant, r, perfil, op) {
     ant = ant || {}; r = r || {}; op = op || {};
     const idt = identidadeTexto(perfil);
-    const areas = unicos([r.area].concat(r.areas || []).filter(a => AREAS.includes(a)));
+    const principal = r.setor && r.setor !== 'Tecnologia' ? r.setor : r.area;
+    const areas = unicos([principal].concat(r.areas || []).filter(a => AREAS.includes(a)));
     const niveis = unicos([r.senioridade].concat(r.outros_niveis || []).filter(n => NIVEIS.includes(n)));
     const modalidades = MODALIDADES.filter(m => (r.modalidades || []).includes(m));
     const regimes = regimesDe(r).length ? regimesDe(r) : (ant.regimes || []);
@@ -382,7 +477,7 @@
       for (const reg of regimes) { const v = r.pretensao[reg.toLowerCase()]; if (v && (reg === 'CLT' || reg === 'PJ')) { pay[reg.toLowerCase() + '_min'] = Number(v[0]); pay[reg.toLowerCase() + '_max'] = Number(v[1]); } }
       if (regimes.some(g => (g === 'CLT' || g === 'PJ') && pay[g.toLowerCase() + '_min'] == null)) { pay.salario_modo = 'inteligente'; pay.clt_min = pay.clt_max = pay.pj_min = pay.pj_max = null; }
     }
-    if (op.comPortais) { pay.portais = Array.isArray(r.portais) && r.portais.length ? r.portais.slice() : null; pay.termos_personalizados = Array.isArray(ant.termos_personalizados) ? ant.termos_personalizados : []; }
+    if (op.comPortais) { pay.portais = Array.isArray(r.portais) && r.portais.length ? r.portais.slice() : null; pay.termos_personalizados = Array.isArray(r.cargos) ? unicos(r.cargos.map(c => limpa(c, 60)).filter(Boolean)).slice(0, 30) : Array.isArray(ant.termos_personalizados) ? ant.termos_personalizados : []; }
     return pay;
   }
   function faltasRevisao(p) {
@@ -392,9 +487,10 @@
   }
 
   return Object.freeze({
-    NIVEIS, AREAS, AREAS_TI, MODALIDADES, NIVEIS_IDIOMA, UFS, PASSOS,
+    NIVEIS, AREAS, AREAS_TI, SETORES, NIVEIS_FERRAMENTA, FERRAMENTAS, MODALIDADES, NIVEIS_IDIOMA, UFS, PASSOS,
     sem, secaoDe, dataDe, periodoDe, localDe, analisarCurriculo, resumoAchado,
     PERFIL_VAZIO, mesclar, situacaoCert, dataCurta, periodoTexto, duracao, identidadeTexto, perfilParaGravar, iniciais,
+    setorDe, palpite, niveisPara, chaveFerramenta, rotuloFerramenta, itensValidos, sugerirFerramentas, etapas,
     outrosNiveis, soRemoto, passos, proximo, anterior, progresso, retomar, podePular, validarPasso, regimesDe, sugerirPretensao, respostasDeRevisao, montarRevisao, faltasRevisao
   });
 });

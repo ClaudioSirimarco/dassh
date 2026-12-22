@@ -486,7 +486,7 @@
     if(contaSessao!==sessao)return;
     entrou(); retomarDestino();
     // Primeira entrada (ou configuração inicial pela metade): abre o onboarding por cima, sem atrasar a tela.
-    if(window.TalentOnboarding)window.TalentOnboarding.talvez(sessao,nuvem);
+    if(window.TalentOnboarding)window.TalentOnboarding.talvez(sessao,nuvem,{aoTerminar:()=>{if(contaSessao===sessao&&perfilVisivel){sairPerfil();entrarPerfil();}}});
     carregarOperacaoDepois(sessao);
     if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
   }
@@ -1059,7 +1059,7 @@
     sincronizar();
   }
 
-  async function sairConta(){ sessionStorage.removeItem(MATCH_INTENT); window.TalentOnboarding?.fechar(); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; document.body.classList.remove('mesa'); telaEntrada(); }
+  async function sairConta(){ sessionStorage.removeItem(MATCH_INTENT); window.TalentOnboarding?.fechar(true); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; document.body.classList.remove('mesa'); telaEntrada(); }
 
   // ---------- mesa de trabalho (computador ≥ 1100 px) ----------
   function telaMesa(hash){return ({'#fazer':'fazer','#cands':'cands','#operacao':'operacao','#ativ-sec':'inicio'})[hash]||'inicio';}

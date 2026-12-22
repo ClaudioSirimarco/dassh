@@ -164,12 +164,68 @@ t('Texto para as colunas lidas pelos agentes', () => {
 
 // ---------- 4. Onboarding: ramificação ----------
 t('Caminho do zero, só remoto, piloto sem automação', () => {
-  const r = { comecar: 'zero', senioridade: 'Júnior', modalidades: ['Remoto'] };
+  const r = { comecar: 'zero', setor: 'Tecnologia', senioridade: 'Júnior', modalidades: ['Remoto'] };
   const l = D.passos(r, { piloto: true });
-  assert.deepStrictEqual(l, ['boas_vindas', 'comecar', 'quem', 'area', 'senioridade', 'modalidade', 'regime', 'pretensao', 'portais', 'pronto']);
+  assert.deepStrictEqual(l, ['comecar', 'quem', 'setor', 'area', 'senioridade', 'ferramentas', 'modalidade', 'regime', 'pretensao', 'portais', 'pronto']);
+});
+t('Fora de TI: pergunta o cargo, não a especialidade', () => {
+  const r = { comecar: 'zero', setor: 'Saúde', senioridade: 'Pleno', modalidades: ['Presencial'] };
+  const l = D.passos(r);
+  assert.ok(l.includes('cargos') && !l.includes('area'));
+  assert.ok(!D.niveisPara('Saúde').includes('Arquitetura') && D.niveisPara('Tecnologia').includes('Arquitetura'));
+  assert.deepStrictEqual(D.outrosNiveis('Especialista', 'Saúde'), ['Sênior']);
+  assert.strictEqual(D.sugerirPretensao('Saúde', 'Pleno'), null, 'sem tabela fora de TI: não chuta');
+  const p = D.montarRevisao({}, { setor: 'Saúde', area: 'Saúde', cargos: ['Técnica de Enfermagem', 'técnica de enfermagem'], senioridade: 'Pleno', modalidades: ['Presencial'], regime: 'CLT', pretensao: { modo: 'inteligente' }, automacao: 'aprovar' }, { nome_exibicao: 'X Y' }, { comPortais: true });
+  assert.deepStrictEqual([p.areas, p.termos_personalizados, p.portais, p.mba_concluido, p.candidaturas_automaticas, p.escopo], [['Saúde'], ['Técnica de Enfermagem'], null, null, false, 'brasil']);
+  assert.deepStrictEqual(D.faltasRevisao(p), []);
+});
+t('Barra por etapas nunca anda para trás', () => {
+  const r = { comecar: 'curriculo', setor: 'Tecnologia', senioridade: 'Pleno', modalidades: ['Híbrido'], regime: 'CLT' };
+  let ant = -1; for (const p of D.passos(r)) { const s = D.etapas(r, p).reduce((a, e) => a + e.fracao, 0); assert.ok(s >= ant, p); ant = s; }
+  assert.deepStrictEqual(D.etapas(r, 'quem').map(e => e.nome), ['Você', 'Sua busca', 'Condições', 'Automação']);
+  assert.ok(D.etapas(r, 'pronto').every(e => e.fracao === 1));
+});
+t('Ferramentas: chaves normalizadas, sem nível de fábrica e nada fixo de TI', () => {
+  assert.strictEqual(D.chaveFerramenta('  Terraform '), 'terraform'); assert.strictEqual(D.chaveFerramenta('Microsoft Azure'), 'azure'); assert.strictEqual(D.chaveFerramenta('Conciliação  Bancária'), 'conciliacao bancaria');
+  assert.deepStrictEqual(D.itensValidos({ Terraform: 'estudei', fortinet: 'pratica', x: 'talvez', y: { a: 1 } }), { terraform: 'estudei', fortinet: 'pratica' });
+  assert.deepStrictEqual(D.itensValidos([1]), {});
+  const f = D.sugerirFerramentas({ competencias: ['Pacote contábil', 'Excel'], experiencias: [] }, 'Finanças', { sap: 'dominio' });
+  assert.deepStrictEqual(f.slice(0, 3).map(x => [x.chave, x.rotulo]), [['sap', 'SAP'], ['pacote contabil', 'Pacote contábil'], ['excel', 'Excel']]);
+  assert.ok(f.every(x => !('nivel' in x))); assert.strictEqual(new Set(f.map(x => x.chave)).size, f.length);
+  for (const a of D.AREAS) assert.ok((D.FERRAMENTAS[a] || []).length >= 5, 'faltam fichas em ' + a);
+});
+t('Palpite de área e nível pelo currículo', () => {
+  const g = (cargo) => D.palpite({ cargo_atual: cargo });
+  assert.deepStrictEqual(g('Técnica de Enfermagem'), { area: 'Saúde', nivel: undefined });
+  assert.deepStrictEqual(g('Coordenadora Administrativa'), { area: 'Administração', nivel: 'Coordenação' });
+  assert.deepStrictEqual(g('Analista de Infraestrutura Sênior'), { area: 'Infraestrutura', nivel: 'Sênior' });
+  assert.deepStrictEqual(g('Analista de Redes Sociais Pleno'), { area: 'Marketing', nivel: 'Pleno' });
+  assert.deepStrictEqual(D.palpite({}), {});
+});
+t('Currículo fora de TI, com rótulos e dados pessoais no topo', () => {
+  const r = D.analisarCurriculo(`MARIA MODELO DA SILVA
+Brasileira, 34 anos, casada
+Rua das Flores, 10 - Centro
+Telefone: (31) 90000-0000
+Belo Horizonte - MG
+OBJETIVO
+Atuar como técnica de enfermagem.
+EXPERIÊNCIA PROFISSIONAL
+Empresa: Hospital Modelo
+Cargo: Técnica de Enfermagem
+Período: 03/2019 a 05/2022
+Atividades: Curativos e medicação.
+Clínica Exemplo (06/2022 - atual)
+Atendimento e triagem.
+ESCOLARIDADE
+Curso Técnico em Enfermagem - Escola Modelo (2017 - 2018)`, 'curriculo');
+  assert.strictEqual(r.nome_exibicao, 'MARIA MODELO DA SILVA'); assert.ok(!/anos|casada|Rua|Telefone/i.test(r.titulo), r.titulo);
+  assert.deepStrictEqual([r.cidade, r.uf], ['Belo Horizonte', 'MG']);
+  assert.deepStrictEqual([r.experiencias[0].empresa, r.experiencias[0].cargo, r.experiencias[0].inicio, r.experiencias[0].fim, r.experiencias[0].descricao], ['Hospital Modelo', 'Técnica de Enfermagem', '2019-03', '2022-05', 'Curativos e medicação.'], JSON.stringify(r.experiencias));
+  assert.ok(r.experiencias[1] && r.experiencias[1].atual && /Clínica Exemplo/.test(r.experiencias[1].cargo + r.experiencias[1].empresa), JSON.stringify(r.experiencias));
 });
 t('Caminho com LinkedIn, Pleno e híbrido', () => {
-  const r = { comecar: 'linkedin', senioridade: 'Pleno', modalidades: ['Híbrido', 'Remoto'] };
+  const r = { comecar: 'linkedin', setor: 'Tecnologia', senioridade: 'Pleno', modalidades: ['Híbrido', 'Remoto'] };
   const l = D.passos(r);
   assert.ok(l.includes('importar') && l.includes('outros_niveis') && l.includes('cidade') && l.includes('automacao'));
   assert.strictEqual(D.proximo(r, 'comecar'), 'importar'); assert.strictEqual(D.anterior(r, 'quem'), 'importar');
@@ -180,19 +236,21 @@ t('Progresso recalculado pela resposta', () => {
   const a = D.progresso({ comecar: 'zero' }, 'quem'), b = D.progresso({ comecar: 'curriculo' }, 'quem');
   assert.strictEqual(a.total + 1, b.total); assert.strictEqual(b.atual, a.atual + 1);
   assert.strictEqual(D.progresso({}, 'pronto').fracao, 1);
-  assert.strictEqual(D.retomar({ comecar: 'zero' }, 'importar'), 'boas_vindas');
+  assert.strictEqual(D.retomar({ comecar: 'zero' }, 'importar'), 'comecar');
+  assert.strictEqual(D.retomar({ comecar: 'curriculo' }, 'quem'), 'importar', 'importação não confirmada recomeça na importação');
+  assert.strictEqual(D.retomar({ comecar: 'curriculo', _confirmado: true }, 'quem'), 'quem');
   assert.strictEqual(D.retomar({ comecar: 'zero' }, 'regime'), 'regime');
 });
 t('Níveis vizinhos e quando a pergunta some', () => {
   assert.deepStrictEqual(D.outrosNiveis('Júnior'), []); assert.deepStrictEqual(D.outrosNiveis('Sênior'), ['Pleno', 'Especialista']);
   assert.ok(!D.passos({ senioridade: 'Júnior' }).includes('outros_niveis'));
   assert.ok(!D.podePular('area') && D.podePular('outros_niveis') && D.podePular('pretensao'));
-  assert.strictEqual(D.validarPasso('area', {}), 'Escolha a sua área principal.');
+  assert.strictEqual(D.validarPasso('area', {}), 'Escolha a sua especialidade.');
   assert.strictEqual(D.validarPasso('quem', {}, { nome_exibicao: ' ' }), 'Diga como quer ser chamado.');
 });
 t('Sugestão de pretensão', () => {
   const s = D.sugerirPretensao('Cloud', 'Sênior');
-  assert.deepStrictEqual(s.clt, [10500, 15500]); assert.ok(s.pj[0] > s.clt[0]);
+  assert.deepStrictEqual(s.clt, [10000, 14500]); assert.deepStrictEqual(s.pj, [14000, 20000]);
   assert.strictEqual(D.validarPasso('pretensao', { regime: 'CLT', pretensao: { modo: 'faixa', clt: [9000, 8000] } }), 'Na faixa CLT, o mínimo precisa ser menor que o máximo.');
 });
 t('Revisão de busca no mesmo formato do perfil', () => {
@@ -230,7 +288,17 @@ const amostra = path.join(__dirname, 'amostras', 'curriculo-ficticio.pdf');
       assert.ok(r.certificacoes.some(c => /Kubernetes Administrator/.test(c.nome)));
     });
   } else console.log('(amostra de PDF ausente: pulei a leitura de PDF)');
-  await assert.rejects(PDF.textoDoPdf(new TextEncoder().encode('não é pdf')), /PDF/);
-  ok++;
+  await assert.rejects(PDF.textoDoPdf(new TextEncoder().encode('não é pdf')), /não é um PDF/);
+  // PDF quebrado, protegido, sem texto e com ASCII85: sempre uma frase para a pessoa, nunca erro técnico.
+  const enc = t => new TextEncoder().encode(t);
+  const minimo = (extra, cont, filtro) => enc('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<<' + (filtro || '') + '/Length ' + cont.length + '>>stream\n' + cont + '\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R' + extra + '>>');
+  await assert.rejects(PDF.textoDoPdf(minimo('/Encrypt 9 0 R', 'BT ET')), /protegido/);
+  await assert.rejects(PDF.textoDoPdf(minimo('', 'BT ET')), /Não encontrei texto/);
+  await assert.rejects(PDF.textoDoPdf(enc('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R')), /Cole o texto/);
+  const linha = 'BT /F1 12 Tf 20 700 Td (Joana Modelo Exemplo) Tj 0 -20 Td (Assistente administrativa) Tj ET';
+  const a85 = t => { let o = ''; for (let i = 0; i < t.length; i += 4) { const g = t.slice(i, i + 4), n = g.length; let v = 0; for (let k = 0; k < 4; k++) v = v * 256 + (k < n ? g.charCodeAt(k) : 0); let c = ''; for (let k = 0; k < 5; k++) { c = String.fromCharCode(33 + v % 85) + c; v = Math.floor(v / 85); } o += c.slice(0, n + 1); } return o + '~>'; };
+  assert.strictEqual(await PDF.textoDoPdf(minimo('', linha)), 'Joana Modelo Exemplo\nAssistente administrativa');
+  assert.strictEqual(await PDF.textoDoPdf(minimo('', a85(linha), '/Filter/ASCII85Decode')), 'Joana Modelo Exemplo\nAssistente administrativa');
+  ok += 6;
   console.log('perfil-onboarding: ' + ok + ' verificações passaram');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -32,7 +32,7 @@ window.TalentPerfilUI = (() => {
       }
       raiz.append(escolha);
     }
-    pintarDica();
+    pintarDica(); if (op.aoRevisar) dica.textContent = fonte === 'linkedin' ? 'No LinkedIn, abra o seu perfil, toque em “Mais” e em “Salvar em PDF”.' : ''; dica.hidden = !dica.textContent;
     raiz.append(dica, arquivo, pegar, colar, esq, status);
     box.replaceChildren(raiz);
     async function analisar(texto) {
@@ -52,7 +52,7 @@ window.TalentPerfilUI = (() => {
   // Tela "Encontramos isto, confira": nada é gravado sem o usuário tocar em "Usar estes dados".
   function revisar(box, a, op) {
     const raiz = el('div', null, 'pi-rev'), grupos = {};
-    raiz.append(el('h3', 'Encontramos isto, confira'), el('p', 'Desmarque o que não quiser trazer. Nada é salvo antes de você confirmar.', 'faint small'));
+    if (!op.aoRevisar) raiz.append(el('h3', 'Encontramos isto, confira'), el('p', 'Desmarque o que não quiser trazer. Nada é salvo antes de você confirmar.', 'faint small'));
     const item = (chave, titulo, corpo) => {
       const lab = el('label', null, 'pi-item'), ck = el('input'); ck.type = 'checkbox'; ck.checked = true; grupos[chave] = ck;
       const txt = el('span', null, 'pi-txt'); txt.append(el('strong', titulo)); if (corpo) txt.append(corpo);
@@ -69,13 +69,60 @@ window.TalentPerfilUI = (() => {
     if (a.competencias.length) item('competencias', 'Competências (' + a.competencias.length + ')', el('span', a.competencias.slice(0, 12).join(', ') + (a.competencias.length > 12 ? '…' : '')));
     if (a.linkedin_url || a.github_url || a.site_url) item('links', 'Links', el('span', [a.linkedin_url, a.github_url, a.site_url].filter(Boolean).join(' · ')));
     const acoes = el('div', null, 'pi-acoes');
-    acoes.append(btn(op.rotuloUsar || 'Usar estes dados', 'btn lime grande', () => {
+    const usarTudo = () => {
       const u = k => !grupos[k] || grupos[k].checked;
       const usar = { nome_exibicao: u('nome'), titulo: u('nome'), cidade: u('local'), uf: u('local'), resumo: u('resumo'), experiencias: u('experiencias'), cargo_atual: u('experiencias'), empresa_atual: u('experiencias'), formacao: u('formacao'), certificacoes: u('certificacoes'), idiomas: u('idiomas'), competencias: u('competencias'), linkedin_url: u('links'), github_url: u('links'), site_url: u('links') };
       op.usar && op.usar(a, usar);
-    }), btn('Ler outro arquivo', 'btn fantasma', () => importador(box, op)));
+    };
+    // No onboarding o botão principal é o do rodapé, sempre à vista; aqui dentro fica só a troca de arquivo.
+    if (!op.aoRevisar) acoes.append(btn(op.rotuloUsar || 'Usar estes dados', 'btn lime grande', usarTudo));
+    acoes.append(btn('Ler outro arquivo', 'btn fantasma', () => { importador(box, op); op.aoEscolher && op.aoEscolher(); }));
     raiz.append(acoes); box.replaceChildren(raiz);
+    if (op.aoRevisar) { op.aoRevisar(usarTudo); return; }
     raiz.querySelector('h3').tabIndex = -1; raiz.querySelector('h3').focus({ preventScroll: true });
+  }
+
+  // ---------- ferramentas e experiências: fichas com nível ----------
+  // op: { itens (vivo: {chave: nivel}), fichas [{chave, rotulo, cv}], aoMudar(chave, nivel|null) }. Nada vem marcado.
+  function ferramentas(box, op) {
+    const raiz = el('div', null, 'fe'), fichas = el('div', null, 'fe-fichas'), painel = el('div', null, 'fe-painel');
+    const NIV = D.NIVEIS_FERRAMENTA, curto = { nunca: 'nunca', estudei: 'estudei', pratica: 'na prática', dominio: 'domino' };
+    const itens = op.itens, lista = op.fichas.slice(); let aberta = null, todas = lista.length <= 14;
+    painel.setAttribute('role', 'group'); painel.setAttribute('aria-live', 'polite');
+    function pintarPainel() {
+      painel.replaceChildren(); const f = lista.find(x => x.chave === aberta);
+      painel.hidden = !f; if (!f) return;
+      painel.append(el('strong', f.rotulo)); const g = el('div', null, 'fe-niveis');
+      for (const [v, t] of NIV) { const b = btn(t, 'fe-nivel', () => { const tira = itens[f.chave] === v; if (tira) delete itens[f.chave]; else itens[f.chave] = v; op.aoMudar && op.aoMudar(f.chave, tira ? null : v); pintar(); const alvo = [...painel.querySelectorAll('.fe-nivel')][NIV.findIndex(x => x[0] === v)]; alvo && alvo.focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', String(itens[f.chave] === v)); g.append(b); }
+      painel.append(g);
+    }
+    function pintarFichas() {
+      fichas.replaceChildren();
+      for (const f of todas ? lista : lista.slice(0, 12)) {
+        const n = itens[f.chave], b = btn(null, 'chip fe-ficha', () => { aberta = aberta === f.chave ? null : f.chave; pintar(); const eu = [...fichas.children].find(x => x.dataset.k === f.chave); eu && eu.focus({ preventScroll: true }); });
+        b.dataset.k = f.chave; b.setAttribute('aria-pressed', String(!!n)); if (aberta === f.chave) b.classList.add('aberta');
+        b.append(el('span', f.rotulo)); if (n) b.append(el('small', curto[n])); fichas.append(b);
+      }
+      if (!todas) fichas.append(btn('Ver mais', 'chip fe-mais', () => { todas = true; pintarFichas(); }));
+    }
+    const pintar = () => { pintarFichas(); pintarPainel(); };
+    const linha = el('div', null, 'fe-nova'), campo = el('input', null, 'campo'), mais = btn('Incluir', 'btn');
+    campo.type = 'text'; campo.maxLength = 60; campo.placeholder = 'Outra experiência'; campo.setAttribute('aria-label', 'Incluir outra ferramenta ou experiência'); campo.enterKeyHint = 'done';
+    const incluir = () => { const t = campo.value.replace(/\s+/g, ' ').trim(), k = D.chaveFerramenta(t); if (!k) return; if (!lista.some(x => x.chave === k)) lista.unshift({ chave: k, rotulo: D.rotuloFerramenta(k, t), cv: false }); campo.value = ''; aberta = k; pintar(); };
+    mais.onclick = incluir; campo.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); incluir(); } });
+    linha.append(campo, mais); raiz.append(fichas, linha, painel); box.append(raiz); pintar();
+  }
+  const RESP = '/rest/v1/talent_respostas_candidato', PID = 'experiencia_ferramentas';
+  async function lerFerramentas(req) {
+    const a = await req('GET', RESP + '?select=resposta&pergunta_id=eq.' + PID + '&source_key=is.null&order=criado_em.desc,resposta_id.desc&limit=1');
+    if (!Array.isArray(a)) throw Error('respostas'); return a[0] ? a[0].resposta || {} : {};
+  }
+  // A tabela só recebe linhas novas (vale a última): lê a atual, aplica só o que mudou aqui e grava uma resposta global.
+  async function salvarFerramentas(req, mudancas) {
+    const atual = await lerFerramentas(req), itens = D.itensValidos(atual.itens);
+    for (const [k, v] of Object.entries(mudancas)) { if (v == null) delete itens[k]; else itens[k] = v; }
+    await req('POST', RESP, { pergunta_id: PID, source_key: null, resposta: Object.assign({}, atual, { itens: D.itensValidos(itens) }) }, { Prefer: 'return=minimal' });
+    return itens;
   }
 
   // ---------- vitrine (prévia privada, no estilo de uma página de perfil) ----------
@@ -98,6 +145,8 @@ window.TalentPerfilUI = (() => {
     topo.append(capa, foto, cab); art.append(topo);
     const secao = (titulo, corpo) => { const s = el('section', null, 'vt-sec'); s.append(el('h3', titulo), corpo); art.append(s); };
     if (p.resumo) secao('Sobre', el('p', p.resumo, 'vt-resumo'));
+    // Mostra os primeiros e guarda o resto atrás de um toque, como numa página de perfil: nada de rolagem sem fim.
+    const recolher = (pai, max, um) => { const extra = [...pai.children].slice(max); if (extra.length < 2) return pai; extra.forEach(x => { x.hidden = true; }); const cx = el('div', null, 'vt-rec'); cx.append(pai, btn(um + ' (' + pai.children.length + ')', 'vt-mais', e => { extra.forEach(x => { x.hidden = false; }); e.currentTarget.remove(); })); return cx; };
     if (p.experiencias.length) {
       const ol = el('ol', null, 'vt-linha');
       for (const e of p.experiencias) {
@@ -108,9 +157,9 @@ window.TalentPerfilUI = (() => {
         if ((e.tecnologias || []).length) { const t = el('div', null, 'vt-chips'); for (const x of e.tecnologias) t.append(el('span', x, 'chip')); li.append(t); }
         ol.append(li);
       }
-      secao('Experiência', ol);
+      secao('Experiência', recolher(ol, 3, 'Ver todas as experiências'));
     }
-    if (p.formacao.length) { const ul = el('ul', null, 'vt-lista'); for (const f of p.formacao) { const li = el('li'); li.append(el('strong', f.instituicao || f.curso)); if (f.instituicao && f.curso) li.append(el('span', f.curso)); if (f.inicio || f.fim) li.append(el('small', [f.inicio, f.fim].filter(Boolean).join(' – '))); ul.append(li); } secao('Formação', ul); }
+    if (p.formacao.length) { const ul = el('ul', null, 'vt-lista'); for (const f of p.formacao) { const li = el('li'); li.append(el('strong', f.instituicao || f.curso)); if (f.instituicao && f.curso) li.append(el('span', f.curso)); if (f.inicio || f.fim) li.append(el('small', [f.inicio, f.fim].filter(Boolean).join(' – '))); ul.append(li); } secao('Formação', recolher(ul, 3, 'Ver toda a formação')); }
     if (p.certificacoes.length) {
       const ul = el('ul', null, 'vt-lista');
       for (const c of p.certificacoes) {
@@ -119,12 +168,12 @@ window.TalentPerfilUI = (() => {
         li.append(linha); const det = [c.emissor, c.obtida_em ? 'emitida em ' + D.dataCurta(c.obtida_em) : '', c.codigo ? 'código ' + c.codigo : ''].filter(Boolean).join(' · '); if (det) li.append(el('small', det));
         ul.append(li);
       }
-      secao('Licenças e certificados', ul);
+      secao('Licenças e certificados', recolher(ul, 3, 'Ver todos os certificados'));
     }
-    if (p.competencias.length) { const d = el('div', null, 'vt-chips'); for (const c of p.competencias) d.append(el('span', c, 'chip')); secao('Competências', d); }
+    if (p.competencias.length) { const d = el('div', null, 'vt-chips'); for (const c of p.competencias) d.append(el('span', c, 'chip')); secao('Competências', recolher(d, 12, 'Ver todas as competências')); }
     if (p.idiomas.length) { const ul = el('ul', null, 'vt-lista'); for (const i of p.idiomas) { const li = el('li'); li.append(el('strong', i.idioma)); if (i.nivel) li.append(el('span', i.nivel)); ul.append(li); } secao('Idiomas', ul); }
     if (art.querySelectorAll('.vt-sec').length === 0) art.append(el('p', 'Seu perfil ainda está vazio. Importe o currículo ou o LinkedIn para preencher em segundos.', 'faint vt-vazio'));
     return art;
   }
-  return { el, btn, selo, importador, revisar, vitrine };
+  return { el, btn, selo, importador, revisar, vitrine, ferramentas, lerFerramentas, salvarFerramentas };
 })();

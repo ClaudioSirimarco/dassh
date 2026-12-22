@@ -2,7 +2,7 @@
 window.TalentPilot=(()=>{
  const n=(tag,t,cls)=>{const x=document.createElement(tag);if(t!=null)x.textContent=t;if(cls)x.className=cls;return x};
  let generation=0;
- function stop(){generation++;window.TalentProfile.clear();window.TalentMatch.stop();}
+ function stop(){generation++;window.TalentOnboarding?.fechar(true);window.TalentProfile.clear();window.TalentMatch.stop();}
  async function start(root,session,api,exit){
   stop();const id=generation;
   const header=n('header',null,'topo'),line=n('div',null,'cont pilot-top');line.append(window.TalentBrand.logo());
@@ -49,6 +49,8 @@ window.TalentPilot=(()=>{
    }catch(e){if(visible())status.textContent='Não foi possível carregar sua seleção. Verifique a conexão.';}
   }
   show('inicio');
+  // Primeira entrada: configuração inicial por cima. Depois do fim, a tela de baixo recomeça já com os dados.
+  window.TalentOnboarding?.talvez(session,api,{piloto:true,aoTerminar:()=>{if(active())show('radar');}});
  }
  return {start,stop};
 })();

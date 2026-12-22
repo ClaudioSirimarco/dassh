@@ -12,15 +12,25 @@
   const bytesDe = s => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; };
   const DELIM = /[\s\/\[\]<>(){}%]/;
 
+  const LIMITE = 40 * 1024 * 1024;   // texto descomprimido por fluxo: acima disso é arquivo malformado
+  // Mensagem para a pessoa. Qualquer outro erro vira um texto amigável em textoDoPdf.
+  const aviso = m => Object.assign(Error(m), { amigavel: true });
+  // ASCII85 (alguns geradores de currículo embrulham o Flate nele).
+  function ascii85(s) {
+    let out = ''; const g = []; s = s.replace(/\s+/g, '').replace(/^<~/, '').replace(/~>[\s\S]*$/, '');
+    const solta = n => { let v = 0; for (let i = 0; i < 5; i++) v = v * 85 + (i < g.length ? g[i] : 84); for (let i = 0; i < n; i++) out += String.fromCharCode(Math.floor(v / Math.pow(256, 3 - i)) & 255); g.length = 0; };
+    for (const c of s) { if (c === 'z' && !g.length) { out += '\0\0\0\0'; continue; } const v = c.charCodeAt(0) - 33; if (v < 0 || v > 84) continue; g.push(v); if (g.length === 5) solta(4); }
+    if (g.length > 1) solta(g.length - 1); return out;
+  }
   async function inflar(bytes) {
-    if (typeof DecompressionStream === 'undefined') throw Error('Este navegador não consegue abrir este PDF. Cole o texto abaixo.');
+    if (typeof DecompressionStream === 'undefined') throw aviso('Este navegador não consegue abrir este PDF. Cole o texto abaixo.');
     for (const fmt of ['deflate', 'deflate-raw']) {
       const partes = []; let total = 0;
       try {
         const ds = new DecompressionStream(fmt), w = ds.writable.getWriter();
         w.write(bytes).catch(() => {}); w.close().catch(() => {});
         const r = ds.readable.getReader();
-        for (;;) { const { done, value } = await r.read(); if (done) break; partes.push(value); total += value.length; }
+        for (;;) { const { done, value } = await r.read(); if (done) break; partes.push(value); total += value.length; if (total > LIMITE) { r.cancel().catch(() => {}); break; } }
       } catch (_) { if (!total) continue; }   // fluxo com lixo no fim: fica com o que já saiu
       const out = new Uint8Array(total); let o = 0; for (const p of partes) { out.set(p, o); o += p.length; }
       return out;
@@ -58,7 +68,14 @@
       const filtro = valor(o.dict, 'Filter') || '';
       let t = '';
       if (!filtro) t = o.dados;
-      else if (/^\/FlateDecode$|^\[\s*\/FlateDecode\s*\]$/.test(filtro.trim())) { const b = await inflar(bytesDe(o.dados)); t = b ? latin1(b) : ''; }
+      else {
+        const nomes = filtro.match(/\/\w+/g) || []; t = o.dados;
+        for (const f of nomes) {
+          if (f === '/FlateDecode' || f === '/Fl') { const b = await inflar(bytesDe(t)); t = b ? latin1(b) : ''; }
+          else if (f === '/ASCII85Decode' || f === '/A85') t = ascii85(t);
+          else { t = ''; break; }   // imagens e afins
+        }
+      }
       o._txt = t; return t;
     };
     // Objetos guardados dentro de object streams (PDF 1.5+).
@@ -207,10 +224,10 @@
       fim() { if (atual.trim()) linhas.push(atual.trim()); atual = ''; y = null; xFim = null; return linhas; }
     };
   }
-  async function textoDoPdf(bytes) {
-    if (!bytes || bytes.length < 8 || latin1(bytes.subarray(0, 1024)).indexOf('%PDF-') < 0) throw Error('O arquivo não parece ser um PDF.');
+  async function lerPdf(bytes) {
+    if (!bytes || bytes.length < 8 || latin1(bytes.subarray(0, 1024)).indexOf('%PDF-') < 0) throw aviso('Este arquivo não é um PDF. Se for Word, salve como PDF ou cole o texto abaixo.');
     const pdf = await abrir(bytes);
-    if (/\/Encrypt\s/.test(pdf.s.slice(-4096)) || [...pdf.objs.values()].some(o => /\/Type\s*\/XRef/.test(o.dict) && /\/Encrypt\s/.test(o.dict))) throw Error('Este PDF está protegido. Cole o texto abaixo.');
+    if (/\/Encrypt\s/.test(pdf.s.slice(-4096)) || [...pdf.objs.values()].some(o => /\/Type\s*\/XRef/.test(o.dict) && /\/Encrypt\s/.test(o.dict))) throw aviso('Este PDF está protegido. Cole o texto abaixo.');
     // Páginas na ordem da árvore /Pages; se a árvore falhar, na ordem dos objetos.
     let paginas = [];
     const cat = [...pdf.objs.values()].find(o => /\/Type\s*\/Catalog/.test(o.dict));
@@ -234,8 +251,15 @@
       const saida = montarLinhas(); textoDoConteudo(txt, fontes, saida); saidaTotal.push(...saida.fim());
     }
     const texto = saidaTotal.join('\n').replace(/\u0000/g, '').replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl').replace(/\u00ad/g, '');
-    if (texto.replace(/\s/g, '').length < 20) throw Error('Não encontrei texto neste PDF (pode ser uma imagem escaneada). Cole o texto abaixo.');
+    if (texto.replace(/\s/g, '').length < 20) throw aviso('Não encontrei texto neste PDF (pode ser uma imagem escaneada). Cole o texto abaixo.');
+    // Fonte sem tabela de caracteres vira sopa de símbolos: melhor pedir o texto do que preencher errado.
+    const visiveis = texto.replace(/\s/g, ''), legiveis = (visiveis.match(/[\p{L}\p{N}.,;:@\/()+-]/gu) || []).length;
+    if (legiveis / visiveis.length < 0.7) throw aviso('Este PDF usa letras que não consigo ler. Cole o texto abaixo.');
     return texto;
+  }
+  async function textoDoPdf(bytes) {
+    try { return await lerPdf(bytes); }
+    catch (e) { throw e && e.amigavel ? e : aviso('Não consegui ler este PDF. Cole o texto abaixo.'); }
   }
   return Object.freeze({ textoDoPdf, lerCMap, valor });
 });
