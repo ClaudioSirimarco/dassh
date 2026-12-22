@@ -86,7 +86,7 @@
       button.onclick=()=>{mobilePage+=i?1:-1;pintarCandidaturasApp();$('#conteudo').scrollTop=0;};
     });
   }
-  let dentro = false, filtro = 'todas', busca = '', limite = 40;
+  let dentro = false, filtro = 'todas', busca = '', limite = 15;
 
   // ---------- batida do coração: todas as animações contínuas na mesma fase ----------
   function sincronizar() {
@@ -1049,7 +1049,7 @@
       <div class="kpis kpis-esteira">
         <div class="kpi" title="Vagas liberadas pelo Analista; o robô se inscreve nos horários"><b data-total-vagas="esteira_fila">${v('esteira_fila')??'—'}</b><span>na fila do robô</span></div>
         <div class="kpi" title="Vagas esperando você dizer quero ou não quero"><b data-total-vagas="esteira_match">${v('esteira_match')??'—'}</b><span>no Match</span></div>
-        <div class="kpi" title="Perguntas que travam inscrições; responda em Fazer"><b data-total-vagas="perguntas_abertas">${v('perguntas_abertas')??'—'}</b><span>perguntas para você</span></div>
+        <div class="kpi" title="Vagas paradas por uma resposta sua; responda em Fazer"><b data-fazer-vagas>—</b><span>esperando você</span></div>
       </div>
       <p class="faint small portal-only explica-numeros">Uma vaga entra nos números quando o Talent registra uma inscrição, uma tentativa ou um descarte com motivo. Radar, fila do robô e Match ainda não contam.</p>
       </section>
@@ -1107,7 +1107,7 @@
     $('#app-cands-search').oninput=e=>{mobileQuery=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     $('#app-filter').onchange=e=>{mobileFilter=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     pintarCandidaturasApp();if(modoApp())aplicarTelaApp(location.hash,false);
-    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas);
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{
       if(perfilVisivel&&a.dataset.s==='perfil'){e.preventDefault();window.TalentProfile.home();return;}
       if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}
@@ -1120,8 +1120,8 @@
     entradaBackoffice();
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
-    raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
-    let t; $('#busca').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { busca = e.target.value; limite = 40; pintarLista(); }, 180); });
+    raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 15; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
+    let t; $('#busca').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { busca = e.target.value; limite = 15; pintarLista(); }, 180); });
     sincronizar();
   }
 
@@ -1157,7 +1157,7 @@
     $('#sair').onclick=sairConta;
     $('#csv').onclick=baixarCSV;
     $('#aparelho-ajustes').onclick=abrirAjustesAparelho;entradaBackoffice();
-    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas);
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{e.preventDefault();if(perfilVisivel&&a.dataset.s==='perfil'){window.TalentProfile.home();return;}irMesa(a.dataset.s);});
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{e.preventDefault();irMesa('inicio');};
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -1222,7 +1222,7 @@
       </tbody></table>${l.length > limite ? `<button class="btn mais" id="mais">Mostrar mais (${l.length - limite})</button>` : ''}`
       : '<div class="vazio">Nenhuma vaga com esse filtro.</div>';
     raiz.querySelectorAll('[data-ev]').forEach(b => { b.onkeydown = e => e.stopPropagation(); b.onclick = e => { e.stopPropagation(); abrirEvidencia(vis[Number(b.dataset.ev)]); }; });
-    const m = $('#mais'); if (m) m.onclick = () => { limite += 60; pintarLista(); };
+    const m = $('#mais'); if (m) m.onclick = () => { limite += 25; pintarLista(); };
   }
 
   const TIPOS_TITULAR=new Set(['envio','envio_confirmado','etapa_verificada','formulario_pendente','anuncio_encerrado','tentativa_formulario','verificacao','checagem_portal']);
