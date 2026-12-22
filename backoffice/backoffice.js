@@ -125,7 +125,7 @@ function confirmarSair(){
 // ---- porta: cartão simples no lugar da casca (autenticador, recusa, falha). Nunca mostra dado do painel.
 function cartaoPorta(titulo,texto){
  shell=null;root.className='porta';root.removeAttribute('aria-busy');
- const c=n('section',null,'porta-c'),m=n('span',null,'marca-bo'),img=n('img'),t=n('span','DASSH');img.src='../talent/marca/simbolo.svg';img.alt='';t.append(n('small','BACK-OFFICE'));m.append(img,t);
+ const c=n('section',null,'porta-c'),m=n('span',null,'marca-bo'),img=n('img'),t=n('span','DASSH');img.src='marca.svg';img.alt='';t.append(n('small','BACK-OFFICE'));m.append(img,t);
  c.append(m,n('h1',titulo));if(texto)c.append(n('p',texto,'faint'));
  root.replaceChildren(c);clearTimeout(veuTimer);veu.classList.remove('on');return c;
 }
@@ -148,8 +148,11 @@ function lines(p,items){for(const [l,v] of items){const x=n('div',null,'line');x
 // Regras: a tela nasce uma vez (cabeçalho, abas, véu); cada atualização compara o que mudou e mexe só nisso (morph).
 // Tudo aqui é LEITURA: os dados vêm de talent_admin_snapshot (dados.backoffice, dados.retaguarda…) e de sondas do próprio navegador.
 const BATIDA=1600; // ms — igual a --batida (1,6 s) em admin.css
-const TABS=[['overview','Visão geral'],['busca','Busca e esteira'],['agents','Agentes e limites'],['app','Aplicação'],['banco','Banco'],['conexoes','Conexões'],['recursos','Recursos'],['clients','Clientes e acessos'],['finance','Financeiro'],['security','Segurança'],['mapa','Mapa e história']];
+const TABS=[['overview','Visão e donos'],['busca','Busca e esteira'],['agents','Agentes e limites'],['app','Aplicação'],['banco','Banco'],['conexoes','Conexões'],['recursos','Recursos'],['clients','Acessos e clientes'],['finance','Financeiro'],['security','Segurança'],['mapa','Mapa e história']];
 // endereço de cada seção no padrão do console da plataforma: /backoffice/#/talent/<seção>
+// ícones de traço (mesmo estilo do Estúdio)
+const ICONE={overview:'M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',agents:'M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01M3 12v3M21 12v3',app:'M7 3h10v18H7zM11 18h2',banco:'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',conexoes:'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',recursos:'M4 8h10M18 8h2M16 6v4M4 16h2M10 16h10M8 14v4',clients:'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8a3 3 0 0 1 0 6M22 20c0-3-2-4-4-5',finance:'M12 3v18M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',security:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',mapa:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',fora:'M7 17L17 7M9 7h8v8'};
+function icone(id){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const [k,v] of [['d',ICONE[id]],['fill','none'],['stroke','currentColor'],['stroke-width','1.8'],['stroke-linecap','round'],['stroke-linejoin','round']])p.setAttribute(k,v);s.append(p);return s}
 const ROTA={overview:'visao',busca:'busca',agents:'agentes',app:'aplicacao',banco:'banco',conexoes:'conexoes',recursos:'recursos',clients:'clientes',finance:'financeiro',security:'seguranca',mapa:'mapa'};
 const DE_ROTA=Object.fromEntries(Object.entries(ROTA).map(([k,v])=>[v,k]));
 const hashDe=id=>'#/talent/'+ROTA[id];
@@ -207,7 +210,7 @@ function skeleton(){const c=n('div',null,'esqueleto');c.setAttribute('aria-busy'
  for(let i=0;i<3;i++){const p=n('section',null,'panel');p.append(esq('40%','22px'));const g=n('div',null,'grid');for(let k=0;k<4;k++){const q=n('div',null,'kpi');q.append(esq('60%','28px'),esq('80%','12px'));g.append(q)}p.append(g);c.append(p)}
  return c}
 const veu=document.getElementById('veu'),veuTexto=document.getElementById('veu-texto');
-function veuLigar(on,texto){clearTimeout(veuTimer);if(on){if(texto)veuTexto.textContent=texto;veu.hidden=false;requestAnimationFrame(()=>{veu.classList.add('on');sincronizar()})}else{veuTimer=setTimeout(()=>veu.classList.remove('on'),240)}}
+function veuLigar(on,texto){clearTimeout(veuTimer);if(on){if(texto)veuTexto.textContent=texto;veu.classList.add('on');sincronizar()}else{veuTimer=setTimeout(()=>veu.classList.remove('on'),240)}}
 // ---- motivo legível do erro
 const motivo=e=>e&&e.message?e.message:'Não foi possível consultar os dados.';
 // ---- sondas do navegador: tudo na mesma origem do painel (a política de segurança só permite essas) e o login do Supabase
@@ -252,9 +255,11 @@ function garantirShell(){
  if(shell&&shell.conteudo.isConnected)return;
  root.className='bo';root.removeAttribute('aria-busy');
  const lateral=n('aside',null,'lateral'),marca=n('a',null,'marca-bo'),img=n('img'),mt=n('span','DASSH');
- marca.href=hashDe('overview');img.src='../talent/marca/simbolo.svg';img.alt='';mt.append(n('small','BACK-OFFICE'));marca.append(img,mt);
+ marca.href=hashDe('overview');img.src='marca.svg';img.alt='';mt.append(n('small','BACK-OFFICE'));marca.append(img,mt);
  const nav=n('nav',null,'nav');nav.setAttribute('aria-label','Seções do Back-office');nav.append(n('div','Talent','nav-grupo'));
- const links={};for(const [id,label] of TABS){const a=n('a',label);a.href=hashDe(id);nav.append(a);links[id]=a}
+ const links={};for(const [id,label] of TABS){const a=n('a');a.href=hashDe(id);a.append(icone(id),n('span',label));nav.append(a);links[id]=a}
+ nav.append(n('div','Família DASSH','nav-grupo'));
+ for(const [label,href] of [['Gestão','../gestao/backoffice/'],['Estúdio','../estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=href;a.append(icone('fora'),n('span',label));nav.append(a)}
  const conta=n('div',null,'conta'),quem=n('div',null,'quem');quem.append(n('strong',session?.email||'Conta DASSH'),n('div',session?.papel?PAPEL[session.papel]||session.papel:'',''));
  conta.append(quem,button('Sair',confirmarSair));
  lateral.append(marca,nav,conta);
@@ -284,7 +289,7 @@ async function load(manual){
  if(session!==s||g!==generation){carregando=false;return}
  garantirShell();
  if(manual)shell.atualizar.disabled=true;
- if(!last){shell.conteudo.replaceChildren(skeleton());sincronizar();veuLigar(true)}
+ if(!last){shell.conteudo.replaceChildren(skeleton());sincronizar();veuLigar(false)} // o véu sai logo: quem espera vê o esqueleto
  try{
   const rows=await api('GET','/rest/v1/talent_admin_snapshot?select=atualizado_em,dados&limit=1',undefined,s.access_token);
   if(session!==s||g!==generation)return;
@@ -346,7 +351,7 @@ function vBusca(c,d){
  const eixo=n('div',null,'eixo');dias.forEach(z=>eixo.append(n('span',dia(z.dia))));p2.append(b,eixo);c.append(p2);
  const g=n('div',null,'duas');
  const p3=panel('Inscrições por portal');lines(p3,Object.entries(t.por_portal||{}));g.append(p3);
- const p4=panel('Esteira e executor');lines(p4,[['Executor',x.pausado?'Pausado':'Ligado'],['Janela',x.janela||'—'],['Lote / execuções por dia',(x.lote??'—')+' / '+(x.por_dia??'—')],['Execuções hoje',num(x.execucoes_hoje)],['Minutos no mês',num(x.minutos_mes)+' de '+num(x.teto_min_mes)],['Última execução',dt(x.ultima)],...Object.entries(t.fila||{}).map(([a,v])=>['Fila · '+a,num(v)])]);g.append(p4);c.append(g);
+ const p4=panel('Esteira e executor');lines(p4,[['Executor',x.pausado?'Pausado':'Ligado'],['Janela',x.janela||'—'],['Lote / execuções por dia',(x.lote??'—')+' / '+(x.por_dia??'—')],['Execuções hoje',num(x.execucoes_hoje)],['Minutos no mês',num(x.minutos_mes)+' de '+num(x.teto_min_mes)],['Última execução',dt(x.ultima)],...Object.entries(t.fila||{}).map(([a,v])=>['Fila · '+a.replace(/_/g,' '),num(v)])]);g.append(p4);c.append(g);
  const p5=panel('Rotinas na nuvem');lines(p5,(t.jobs||[]).map(j=>[j.job+' ('+hum(j.quando)+')',(j.ativo?'':'desligado · ')+(j.status==='succeeded'?'ok':j.status||'sem execução')+' · '+dt(j.ultimo)]));c.append(p5);
  const p6=panel('Atividade dos agentes');const ul=n('ul',null,'diario');for(const e of t.agentes||[]){const li=n('li');li.append(n('b',dt(e.em)+' · '+String(e.tipo||'').replace(/_/g,' ')));if(e.texto)li.append(n('div',e.texto,'faint'));ul.append(li)}if(!ul.children.length)ul.append(n('li','Sem atividade.','faint'));p6.append(ul);c.append(p6);
 }
@@ -439,11 +444,13 @@ function vConexoes(c,d,bo){
   for(const x of cx.robo.ultimas||[]){const l=n('div',null,'tab-i'),cab=n('div',null,'tab-c');cab.append(n('strong',dt(x.quando)),x.run_id?link('Abrir no GitHub','https://github.com/ClaudioSirimarco/DASSH-talent/actions/runs/'+encodeURIComponent(x.run_id)):n('span','sem link'));l.append(cab,n('small',num(x.liberados)+' liberadas (limite '+num(x.limite)+') · '+num(x.minutos)+' min'+(x.observacao?' · '+x.observacao:''),'faint'));g.append(l)}
   nota(g,'O repositório do robô é privado: os dados vêm do registro de execuções no banco, não da API do GitHub. Os links abrem só para quem tem acesso.');c.append(g);
  }else semBo(c,'Robô e chamadas');
- const p=panel('Radar e serviços');lines(p,[['Última carga',dt(r.ultima_carga)],...Object.entries(r.portais||{}).map(([k,v])=>[k,num(v)])]);nota(p,'Estoque observado, não disponibilidade em tempo real. Navegadores, cofre externo e push remoto ainda não integrados.');c.append(p);
+ const p=panel('Radar e serviços');lines(p,[['Última carga',dt(r.ultima_carga)],...porPortal(r.portais).map(([k,v])=>[k,num(v)])]);nota(p,'Estoque observado, não disponibilidade em tempo real. Navegadores, cofre externo e push remoto ainda não integrados.');c.append(p);
  const i=panel('Integrações');
  lines(i,[['Banco e login','Supabase (São Paulo)'],['Site e app','GitHub Pages em dassh.com.br'],['Robô de inscrições','GitHub Actions (repositório privado)'],['Radar','Rotina do banco + função talent-radar']]);
  nota(i,'Integrações externas ainda sem leitura de estado (Google, e-mail, cobrança) entram na fase 2.');c.append(i);
 }
+// o radar grava o mesmo portal com grafias diferentes ("gupy" e "Gupy"): soma numa linha só, a maior primeiro
+function porPortal(o){const m=new Map();for(const [k,v] of Object.entries(o||{})){const c=k.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),a=m.get(c)||[k,0];if(k[0]!==k[0].toLowerCase())a[0]=k;a[1]+=Number(v);m.set(c,a)}return [...m.values()].sort((a,b)=>b[1]-a[1])}
 // ---- Recursos: chaves liga/desliga, só leitura
 function chave(c,nome,ligado,txt,explica,linhas){const p=n('section',null,'panel cartao');p.append(cabecalho(nome,ligado===null?'neutro':ligado?'ok':'atencao',txt),n('p',explica,'faint small'));if(linhas)lines(p,linhas);c.append(p)}
 function vRecursos(c,d,bo){
@@ -467,7 +474,7 @@ function vClientes(c,d,bo){
  if((a.assinaturas||[]).length)lines(u,a.assinaturas.map(x=>['Plano '+x.plano+' · '+x.status,num(x.n)]));else nota(u,'Nenhuma assinatura registrada ainda.');
  c.append(u);
  const ad=panel('Quem é administrador');
- for(const x of a.admins||[]){const l=n('div',null,'tab-i'),cab=n('div',null,'tab-c');cab.append(n('strong',x.email+' · '+x.papel),selo(x.ativo?'Ativo':'Desativado',x.ativo?'ok':'neutro'));l.append(cab,n('small','Segundo fator: '+(x.segundo_fator?'sim':'NÃO') +' · último acesso '+ha(x.ultimo_acesso)+' · administrador desde '+dt(x.desde),'faint'));ad.append(l)}
+ for(const x of a.admins||[]){const l=n('div',null,'tab-i'),cab=n('div',null,'tab-c');cab.append(n('strong',x.email+' · '+(PAPEL[x.papel]||x.papel)),selo(x.ativo?'Ativo':'Desativado',x.ativo?'ok':'neutro'));l.append(cab,n('small','Segundo fator: '+(x.segundo_fator?'sim':'NÃO') +' · último acesso '+ha(x.ultimo_acesso)+' · administrador desde '+dt(x.desde),'faint'));ad.append(l)}
  nota(ad,'E-mails aparecem mascarados. O acesso a este painel exige segundo fator.');c.append(ad);
  const ls=panel('Últimos acessos');
  for(const x of a.lista||[]){const l=n('div',null,'tab-i'),cab=n('div',null,'tab-c');const papeis=[x.admin&&'administrador',x.piloto&&'piloto',x.legado&&'titular legado'].filter(Boolean).join(', ')||'conta comum';cab.append(n('strong',x.email),selo(x.segundo_fator?'2º fator':'sem 2º fator',x.segundo_fator?'ok':'neutro'));l.append(cab,n('small',papeis+' · entrou '+ha(x.ultimo_acesso)+' · criada em '+dt(x.criado),'faint'));ls.append(l)}

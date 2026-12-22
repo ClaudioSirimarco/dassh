@@ -490,6 +490,30 @@
     location.replace(destino);
   }
   const AVISO_BO='Entre com a sua conta DASSH para abrir o Back-office.';
+  // Quem é da equipe ganha o atalho dentro do app e entra no Back-office com a sessão já aberta.
+  // É só o atalho: o acesso continua decidido no Back-office e no banco (talent_admin_membros + autenticador).
+  async function entradaBackoffice(){
+    const s=contaSessao;if(!s)return;
+    if(s.equipe===undefined){
+      s.equipe=false;
+      try{const m=await nuvem('GET','/rest/v1/talent_admin_membros?select=papel&ativo=eq.true&user_id=eq.'+encodeURIComponent(s.user_id)+'&limit=1',undefined,s.access_token);s.equipe=Array.isArray(m)&&m.length>0;}
+      catch(_){s.equipe=undefined;return;}
+    }
+    if(contaSessao!==s||!s.equipe)return;
+    for(const ref of [$('#sair2'),$('#aparelho-ajustes')]){
+      if(!ref||ref.parentElement.querySelector('.abrir-bo'))continue;
+      const b=document.createElement('button');b.type='button';b.className=(ref.id==='sair2'?'linkbtn':'btn peq')+' abrir-bo';b.textContent='Abrir o Back-office';b.onclick=abrirBackoffice;ref.before(b);
+    }
+  }
+  async function abrirBackoffice(){
+    const s=contaSessao;if(!s)return;veu(true);
+    if(!await renovarSessao()||contaSessao!==s){veu(false);return;}
+    try{await window.TalentUnlock.passar({userId:s.user_id,email:s.email,accessToken:s.access_token,refreshToken:s.refresh_token,expira:s.expira});}
+    catch(_){veu(false);return;}
+    location.assign(new URL('../../backoffice/#/talent/visao',location.href).href);
+  }
+  // voltar do Back-office pelo botão do navegador não pode deixar o véu parado
+  addEventListener('pageshow',e=>{if(e.persisted)veu(false);});
   // op: { manter, biometria, restaurado (veio do acesso salvo) }
   async function entrarComConta(s, metodo, op = {}) {
     if(!$('#veu'))veu(true);
@@ -1085,6 +1109,7 @@
     const sair = sairConta;
     $('#perfil-topo').onclick=entrarPerfil;
     if($('#aparelho-ajustes'))$('#aparelho-ajustes').onclick=abrirAjustesAparelho;if($('#aparelho-app'))$('#aparelho-app').onclick=abrirAjustesAparelho;pintarAparelho();
+    entradaBackoffice();
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -1123,7 +1148,7 @@
     $('#view-toggle').onclick=mudarModo;
     $('#sair').onclick=sairConta;
     $('#csv').onclick=baixarCSV;
-    $('#aparelho-ajustes').onclick=abrirAjustesAparelho;
+    $('#aparelho-ajustes').onclick=abrirAjustesAparelho;entradaBackoffice();
     window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{e.preventDefault();if(perfilVisivel&&a.dataset.s==='perfil'){window.TalentProfile.home();return;}irMesa(a.dataset.s);});
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{e.preventDefault();irMesa('inicio');};

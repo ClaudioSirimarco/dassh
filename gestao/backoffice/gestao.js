@@ -1,5 +1,5 @@
 import {createClient} from "./supabase.js"
-import {iniciar,esc,marca,aviso} from "./painel.js?v=5"
+import {iniciar,esc,marca,aviso} from "./painel.js?v=6"
 import {ler,desenhar,faixa} from "./operacao.js?v=1"
 const base="https://dmtcsbxfamrzszpccolz.supabase.co", publica="sb_publishable_uFkxxNyV6WCKcyAsoZ5E7w_Dj1ive6J"
 // Somente o verificador transitório do login é compartilhado entre abas.
