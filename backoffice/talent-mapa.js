@@ -1,7 +1,7 @@
 // Seção Talent do DASSH Back-office, aba "Mapa e história": infraestrutura, proposta e evolução desde o primeiro dia.
 // Conteúdo estático (não lê o banco). Fontes: PortalVagas (Log_Agentes, plano-produto, ARQUITETURA),
 // DASSH-talent (git e docs/historico), dassh (git), Supabase produção (cron, Edge Functions) e Cloudflare.
-// Atualizado em 16/12/2026, 21h30 de Brasília.
+// Atualizado em 22/12/2026.
 (() => {
   'use strict'
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e }
@@ -155,13 +155,14 @@
       ['12/12', 'Regras escritas: respostas autorizadas, repescagem, lotes, Match, perfil versionado. Admin separado (talent/admin) com autenticador obrigatório; custos internos saem do app.'],
       ['14/12', 'Radar só de TI. Uma linha por vaga (talent_vagas) e o resumo único. Data sem hora vale o dia de Brasília.'],
     ] },
-    { nome: 'Fase 5 · Fonte única e esteira', periodo: '15/12 a 17/12', cor: 'f5', itens: [
+    { nome: 'Fase 5 · Fonte única e esteira', periodo: '15/12 a 22/12', cor: 'f5', itens: [
       ['15/12', 'Fonte única: o histórico do notebook (334 linhas) entra no banco. De 185 vagas / 48 enviadas para 466 / 262.'],
       ['15/12', 'Descoberto que o notebook ainda rodava tarefas antigas. Plano ponta a ponta com seis frentes (ficha, esteira, radar, app, Match, executor).'],
       ['16/12', 'Radar disparado pelo próprio banco (pg_cron). Esteira: Analista, Match, perguntas e retomada. Duplicatas juntadas por regra (R1–R4).'],
       ['16/12', 'App: ficha da vaga, Face ID, "manter conectado", número único em todas as telas, widget do iPhone. O modo Fundador vai para o back-office.'],
       ['16/12', 'Executor da Gupy no GitHub Actions, sem token guardado: entra logado, aperta "Começar" e "Responder agora" e chega às perguntas. Tarefas do notebook desativadas.'],
       ['17/12', 'Back-office do Talent em dassh.com.br/backoffice, no padrão do console da plataforma: mesma entrada e mesma sessão do app, autenticador obrigatório.'],
+      ['22/12', 'Perfil profissional e primeiros passos guiados; aba Fazer por vaga, sem perguntas repetidas; pretensão calculada por cargo, regime e local; back-office mostra se o robô já enviou de verdade.'],
     ] },
   ]
 
@@ -171,13 +172,13 @@
     ['262', 'inscrições depois da fonte única (15/12)'],
     ['270', 'inscrições confirmadas (16/12)'],
     ['465', 'vagas únicas no banco (16/12)'],
-    ['5', 'rotinas no pg_cron'],
+    ['6', 'rotinas no pg_cron (22/12)'],
     ['4', 'Edge Functions'],
     ['0', 'tarefas rodando no notebook'],
   ]
 
   const PROXIMOS = [
-    ['Agora', 'Responder as 7 perguntas gerais e tirar a pausa do robô; etapa de entrevista volta ao titular; formulário que não avança.'],
+    ['Agora', 'Primeiro envio real do robô próprio: até 22/12 ele chegou aos formulários, mas não concluiu nenhuma inscrição. Ensaio com 1 ou 2 vagas, leitura do registro e só então o ritmo normal.'],
     ['Back-office completo', 'Aplicação, banco, conexões, funções, assinaturas, acessos, domínios, agentes e pools num console só (o Talent entra no back-office da plataforma).'],
     ['Mais portais', 'LinkedIn, InfoJobs, Pandapé e Recrutei no executor, um de cada vez, com teste assistido.'],
     ['Produto', 'Multiusuário com convite, planos e franquias, checkout hospedado, push no iPhone e custos reais por assinante.'],
@@ -209,7 +210,7 @@
     for (const [v, l] of NUMEROS) { const k = el('div', 'kpi'); k.append(el('b', null, v), el('span', null, l)); g.append(k) }
     n.append(g)
 
-    const h = secao('Como começou e como evoluímos', 'De 20/10/2026 a 16/12/2026')
+    const h = secao('Como começou e como evoluímos', 'De 20/10/2026 a 22/12/2026')
     for (const f of FASES) {
       const bloco = el('div', 'mapa-fase ' + f.cor)
       const cab = el('div', 'mapa-fase-cab'); cab.append(el('b', null, f.nome), el('span', 'faint small', f.periodo)); bloco.append(cab)
