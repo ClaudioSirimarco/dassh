@@ -199,7 +199,8 @@
     if(carregarOperacao&&contaSessao===s){const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);if(contaSessao===s){if(o.status==='rejected')window.TalentOps.clear();opsNeedsPaint=true;}}
     return ok&&contaSessao===s;
   }
-  function lerResumo(s){return nuvem('GET','/rest/v1/talent_vagas_resumo?select=total,enviadas,descartadas,em_aberto,enviadas_hoje,aberto_robo,aberto_voce,aberto_conferir,aberto_decidir,esteira_fila,esteira_match,perguntas_abertas',undefined,s.access_token);}
+  // Uma linha só. select=* de propósito: pedir pelo nome uma coluna que o banco ainda não tem derrubaria todos os números.
+  function lerResumo(s){return nuvem('GET','/rest/v1/talent_vagas_resumo?select=*',undefined,s.access_token);}
   // Radar e eventos da operação (pesados) chegam depois que o app já abriu, sem travar a entrada.
   async function carregarOperacaoDepois(s){
     const [o]=await Promise.allSettled([window.TalentOps.load(s,nuvem),lerExtras(s)]);
@@ -217,8 +218,8 @@
     const x=Array.isArray(r)?(r[0]||{}):null;
     if(!x)throw Error('Resumo inválido');
     const out={total:Number(x.total)||0,enviada:Number(x.enviadas)||0,descartada:Number(x.descartadas)||0,em_aberto:Number(x.em_aberto)||0,hoje:Number(x.enviadas_hoje)||0};
-    // em aberto por dono e a esteira (fila do robô, Match, perguntas): a esteira ainda NÃO está nos números acima
-    for(const k of ['aberto_robo','aberto_voce','aberto_conferir','aberto_decidir','esteira_fila','esteira_match','perguntas_abertas'])if(x[k]!=null)out[k]=Number(x[k])||0;
+    // em aberto por dono e a esteira (fila do robô, Match, vagas esperando a pessoa): a esteira ainda NÃO está nos números acima
+    for(const k of ['aberto_robo','aberto_voce','aberto_conferir','aberto_decidir','esteira_fila','esteira_match','vagas_esperando'])if(x[k]!=null)out[k]=Number(x[k])||0;
     return out;
   }
   const diaBrasilia=v=>{if(!v)return '';if(/^\d{4}-\d{2}-\d{2}$/.test(String(v)))return String(v);const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';};
@@ -1050,7 +1051,7 @@
       <div class="kpis kpis-esteira">
         <div class="kpi" title="Vagas liberadas pelo Analista; o robô se inscreve nos horários"><b data-total-vagas="esteira_fila">${v('esteira_fila')??'—'}</b><span>na fila do robô</span></div>
         <div class="kpi" title="Vagas esperando você dizer quero ou não quero"><b data-total-vagas="esteira_match">${v('esteira_match')??'—'}</b><span>no Match</span></div>
-        <div class="kpi" title="Vagas paradas por uma resposta sua; responda em Fazer"><b data-fazer-vagas>—</b><span>esperando você</span></div>
+        <div class="kpi" title="Vagas paradas por uma resposta sua; responda em Fazer"><b data-fazer-vagas>${cloudResumo?.vagas_esperando??'—'}</b><span>esperando você</span></div>
       </div>
       <p class="faint small portal-only explica-numeros">Uma vaga entra nos números quando o Talent registra uma inscrição, uma tentativa ou um descarte com motivo. Radar, fila do robô e Match ainda não contam.</p>
       </section>
@@ -1108,7 +1109,7 @@
     $('#app-cands-search').oninput=e=>{mobileQuery=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     $('#app-filter').onchange=e=>{mobileFilter=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     pintarCandidaturasApp();if(modoApp())aplicarTelaApp(location.hash,false);
-    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas);
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas,()=>cloudResumo?.vagas_esperando);
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{
       if(perfilVisivel&&a.dataset.s==='perfil'){e.preventDefault();window.TalentProfile.home();return;}
       if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}
@@ -1158,7 +1159,7 @@
     $('#sair').onclick=sairConta;
     $('#csv').onclick=baixarCSV;
     $('#aparelho-ajustes').onclick=abrirAjustesAparelho;entradaBackoffice();
-    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas);
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas,()=>cloudResumo?.vagas_esperando);
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{e.preventDefault();if(perfilVisivel&&a.dataset.s==='perfil'){window.TalentProfile.home();return;}irMesa(a.dataset.s);});
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{e.preventDefault();irMesa('inicio');};
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));

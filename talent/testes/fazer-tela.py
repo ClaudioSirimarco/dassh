@@ -52,7 +52,7 @@ def base(qtd):
     return P, F, R, V
 
 class Banco:
-    def __init__(s, qtd): s.P, s.F, s.R, s.V = base(qtd); s.resp, s.chamadas, s.modo, s.lentidao = [], [], 'ok', 0
+    def __init__(s, qtd): s.P, s.F, s.R, s.V = base(qtd); s.resp, s.chamadas, s.modo, s.lentidao, s.espera = [], [], 'ok', 0, 7
     def tratar(s, metodo, url, corpo):
         u = urlparse(url); q = {k: v[0] for k, v in parse_qs(u.query).items()}; cam = u.path
         if cam.startswith('/auth/v1/token'): return 200, dict(access_token='t', refresh_token='r', expires_in=3600, expires_at=int(time.time()) + 3600, user=dict(id='u1', email='pessoa@exemplo.test'))
@@ -74,6 +74,8 @@ class Banco:
         if cam == '/rest/v1/rpc/talent_match_decidir':
             if s.modo == 'erro': return 500, {}
             s.chamadas.append(('decidir', corpo)); next(f for f in s.F if f['source_key'] == corpo['p_source_key'])['estado'] = 'cancelada'; return 200, dict(estado='descartada_triagem')
+        if cam == '/rest/v1/rpc/talent_vaga_desistir':
+            s.chamadas.append(('desistir', corpo)); next(f for f in s.F if f['source_key'] == corpo['p_source_key'])['estado'] = 'cancelada'; s.P = [p for p in s.P if p['contexto'].get('source_key') != corpo['p_source_key']]; return 200, dict(estado='cancelada')
         if cam == '/rest/v1/talent_respostas_candidato':
             if metodo == 'POST':
                 return 403, dict(code='42501', message='row-level security')
@@ -81,7 +83,7 @@ class Banco:
         if cam == '/rest/v1/talent_perguntas': return 200, [p for p in s.P if 'pergunta_id' not in q or p['pergunta_id'] == q['pergunta_id'][3:]]
         if cam == '/rest/v1/talent_fila_envio': return 200, [f for f in s.F if f['perguntas']]
         if cam == '/rest/v1/talent_cloud_radar': return 200, [r for r in s.R if 'source_key' not in q or r['source_key'] in q['source_key']]
-        if cam == '/rest/v1/talent_vagas_resumo': return 200, [dict(total=2, enviadas=1, descartadas=0, em_aberto=1, enviadas_hoje=0, aberto_robo=1, aberto_voce=0, aberto_conferir=0, aberto_decidir=0, esteira_fila=3, esteira_match=2, perguntas_abertas=len(s.P))]
+        if cam == '/rest/v1/talent_vagas_resumo': return 200, [dict(total=2, enviadas=1, descartadas=0, em_aberto=1, enviadas_hoje=0, aberto_robo=1, aberto_voce=0, aberto_conferir=0, aberto_decidir=0, esteira_fila=3, esteira_match=2, perguntas_abertas=len(s.P), vagas_esperando=s.espera)]
         if cam == '/rest/v1/talent_vagas': return 200, [dict(chave=f'v|gupy|{n}', plataforma='Gupy', empresa=EMP[n], vaga=CARGO[n], id_vaga=str(n), status='x', classe=c, situacao='robo', origens=[f'gupy:{n}'], atualizada_em='2026-12-20', ficha=dict(proximo_passo='Conferir o e-mail')) for n, c in ((1, 'enviada'), (2, 'em_aberto'))]
         if cam == '/rest/v1/talent_acesso': return 200, [dict(user_id='u1')]
         return 200, []
@@ -178,7 +180,10 @@ def main():
             b = Banco(1); pg = abrir(360, 740, b, 'app'); expect(pg.locator('.fz-topo h2')).to_have_text('1 vaga esperando você'); foto(pg, '360-lista-1'); pg.click('.fz-vaga-b'); confere(pg.locator('.fz-prog').is_hidden(), 'uma pergunta só não tem progresso'); foto(pg, '360-vaga-1')
             pg.fill('.fz textarea', 'Intermediário'); pg.click('.fz-acoes .lime'); expect(pg.locator('.fz-fim')).to_contain_text('voltou para a fila do robô'); foto(pg, '360-fim-1'); pg.click('.fz-acoes button:has-text("Voltar")'); expect(pg.locator('.fz-topo h2')).to_have_text('Nada esperando você'); confere(pg.locator('[data-s=fazer] .tq-badge').is_hidden(), 'selo some'); fim(pg)
             pg = abrir(360, 740, Banco(0), 'app'); foto(pg, '360-vazio'); fim(pg)
-            b = Banco(1); b.modo = 'leitura'; pg = abrir(360, 740, b, 'app', esperar=False); expect(pg.locator('.fz-vazio')).to_contain_text('Não deu para carregar'); foto(pg, '360-erro-leitura'); b.modo = 'ok'; pg.click('.fz-vazio button'); expect(pg.locator('.fz-vaga')).to_have_count(1); fim(pg)
+            b = Banco(1); b.modo = 'leitura'; pg = abrir(360, 740, b, 'app', esperar=False); expect(pg.locator('.fz-vazio')).to_contain_text('Não deu para carregar'); expect(pg.locator('[data-s=fazer] .tq-badge')).to_have_text('7'); foto(pg, '360-erro-leitura'); b.modo = 'ok'; pg.click('.fz-vazio button'); expect(pg.locator('.fz-vaga')).to_have_count(1); fim(pg)
+            # candidatura começada na Gupy: desistir usa a função própria, não o Match
+            b = Banco(1); b.F[0]['source_key'] = b.P[0]['contexto']['source_key'] = 'Gupy:candidatura:77'; b.R = []; pg = abrir(360, 740, b, 'app'); pg.click('.fz-vaga-b'); pg.click('.fz-desistir .fz-link'); expect(pg.locator('.fz-desistir')).not_to_contain_text('Match'); foto(pg, '360-desistir-candidatura')
+            pg.click('.fz-desistir .ink'); expect(pg.locator('.fz-topo h2')).to_have_text('Nada esperando você'); confere(b.chamadas == [('desistir', dict(p_source_key='Gupy:candidatura:77'))], 'desistência da candidatura gravada'); fim(pg)
             pg = abrir(360, 740, Banco(140), 'app'); foto(pg, '360-lista-140'); pg.click('.fz-entrada:has-text("Ferramentas")'); foto(pg, '360-ferramentas'); fim(pg)
             pg = abrir(390, 844, Banco(140), 'portal'); expect(pg.locator('[data-fazer-vagas]')).not_to_have_text('—'); pg.locator('#fazer').scroll_into_view_if_needed(); foto(pg, '390-portal'); fim(pg)
             # ---------- 1366 ----------
