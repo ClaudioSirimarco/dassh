@@ -5,6 +5,8 @@
      Sem PRF, a chave AES fica no IndexedDB como CryptoKey não extraível e o Face ID funciona como trava local.
    - Sem biometria ("manter conectado"): chave AES não extraível no IndexedDB.
    - Os tokens giram: cada token novo é cifrado de novo. Sair apaga tudo.
+   - O Back-office (/backoffice/, mesma origem) usa esta MESMA sessão: recebe-a do app por passar()/receber() e mantém o
+     token salvo em dia; atual() deixa cada aba renovar com o token mais novo (evita reuso de token já girado).
    Funções de cifra puras exportadas para teste em Node (webcrypto). */
 (function (raiz, fabrica) {
   const api = fabrica();
@@ -12,7 +14,7 @@
   else raiz.TalentUnlock = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const BANCO = 'dassh-talent-sessao', LOJA = 'acesso', CHAVE = 'atual';
+  const BANCO = 'dassh-talent-sessao', LOJA = 'acesso', CHAVE = 'atual', PASSAGEM = 'passagem';
   const INFO = 'dassh-talent:sessao:v1';
   const sutil = () => globalThis.crypto.subtle;
   const aleatorio = n => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -144,14 +146,49 @@
     memoria = { userId: r.userId, chave };
     return { refreshToken: claro.refresh_token, userId: r.userId, email: r.email, metodo: r.metodo, modo: r.modo };
   }
+  // Chave do acesso salvo sem pedir biometria: a da sessão aberta nesta aba ou, sem ela, a guardada no aparelho
+  // (modos "aparelho" e "trava"). No modo Face ID (prf) a chave só existe depois do desbloqueio.
+  const chaveDe = (r, userId) => memoria && memoria.userId === userId ? memoria.chave : (r && r.chave) || null;
   // Tokens giram a cada renovação: cifra o novo com a mesma chave.
   async function regravar(userId, refreshToken) {
-    if (!memoria || memoria.userId !== userId || !refreshToken) return false;
+    if (!userId || !refreshToken) return false;
     const r = await ler();
-    if (!r || r.userId !== userId) return false;
-    const p = await cifrar(memoria.chave, { refresh_token: refreshToken }, userId);
+    if (!r || r.v !== 1 || r.userId !== userId) return false;
+    const chave = chaveDe(r, userId);
+    if (!chave) return false;
+    const p = await cifrar(chave, { refresh_token: refreshToken }, userId);
     await gravar({ ...r, iv: p.iv, ct: p.ct, atualizado: Date.now() });
     return true;
+  }
+  // O token mais novo guardado no aparelho (outra aba do app ou o Back-office pode ter girado o token).
+  // Só para quem JÁ tem uma sessão aberta desta conta; não pede biometria. Sem acesso salvo, devolve null.
+  async function atual(userId) {
+    const r = await ler();
+    if (!r || r.v !== 1 || r.userId !== userId) return null;
+    const chave = chaveDe(r, userId);
+    if (!chave) return null;
+    try { return (await decifrar(chave, { iv: r.iv, ct: r.ct }, userId)).refresh_token || null; } catch (_) { return null; }
+  }
+  // Passagem app → Back-office (mesma origem, mesma aba): a sessão vai cifrada no IndexedDB por poucos segundos e é
+  // apagada na leitura. Nunca vai para a URL, localStorage ou sessionStorage. A chave do acesso salvo vai junto
+  // (CryptoKey não extraível) para o Back-office continuar cifrando os tokens que giram.
+  async function passar({ userId, email, accessToken, refreshToken, expira }) {
+    if (!userId || !accessToken || !refreshToken) throw Error('Sessão incompleta.');
+    const chave = await chaveNova();
+    const p = await cifrar(chave, { access_token: accessToken, refresh_token: refreshToken, expira: Number(expira) || 0 }, userId);
+    await loja('readwrite', s => s.put({ v: 1, em: Date.now(), userId, email: email || '', chave, iv: p.iv, ct: p.ct,
+      chaveAcesso: memoria && memoria.userId === userId ? memoria.chave : null }, PASSAGEM));
+  }
+  async function receber(validadeMs = 60000) {
+    let r = null;
+    try { r = await loja('readonly', s => s.get(PASSAGEM)); } catch (_) {}
+    try { await loja('readwrite', s => s.delete(PASSAGEM)); } catch (_) {}
+    const idade = r ? Date.now() - Number(r.em) : Infinity;
+    if (!r || r.v !== 1 || !(idade >= -5000 && idade <= validadeMs)) return null;
+    let claro;
+    try { claro = await decifrar(r.chave, { iv: r.iv, ct: r.ct }, r.userId); } catch (_) { return null; }
+    if (r.chaveAcesso) memoria = { userId: r.userId, chave: r.chaveAcesso };
+    return { userId: r.userId, email: r.email || '', accessToken: claro.access_token, refreshToken: claro.refresh_token, expira: Number(claro.expira) || 0 };
   }
   async function apagar() {
     const r = await ler();
@@ -161,5 +198,5 @@
     }
     try { await loja('readwrite', s => s.delete(CHAVE)); } catch (_) {}
   }
-  return Object.freeze({ cifrar, decifrar, chaveDePrf, suporte, nomeBiometria, estado, guardar, ativarBiometria, desbloquear, regravar, apagar });
+  return Object.freeze({ cifrar, decifrar, chaveDePrf, suporte, nomeBiometria, estado, guardar, ativarBiometria, desbloquear, regravar, atual, passar, receber, apagar });
 });

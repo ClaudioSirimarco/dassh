@@ -68,6 +68,8 @@
       for (const r of rows) { if (t) break; t = deDados(r.dados, k); }
       campos[k] = corta(t, LIMITE[k]);
     }
+    // Quem inscreveu: só o nome já conferido pelo banco; o rótulo cru do diário não serve de prova.
+    campos.agente = corta(texto(base.agente), 40);
     // Pretensão numérica antiga ganha o regime, como no contrato ("R$ 9.000 CLT").
     if (campos.pretensao_enviada && campos.regime && /por mês$/.test(campos.pretensao_enviada) && !campos.pretensao_enviada.includes(campos.regime))
       campos.pretensao_enviada += ' · ' + campos.regime;
@@ -126,7 +128,7 @@
       '<section class="ficha-sec"><h3>Onde e como</h3><dl class="ficha-dl">' + linha('Local', 'local') + linha('Modalidade', 'modalidade') +
       linha('Regime', 'regime') + linha('Jornada', 'jornada') + linha('Nível', 'nivel') + linha('Publicada em', 'publicada_em') + '</dl></section>' +
       bloco('Funções', 'funcoes') + bloco('Requisitos', 'requisitos') + bloco('Benefícios', 'beneficios') +
-      '<section class="ficha-sec"><h3>Andamento</h3><dl class="ficha-dl">' + linha('Etapa atual', 'etapa') + linha('Próximo passo', 'proximo_passo') + '</dl>' +
+      '<section class="ficha-sec"><h3>Andamento</h3><dl class="ficha-dl">' + linha('Etapa atual', 'etapa') + linha('Próximo passo', 'proximo_passo') + (c.agente ? linha('Quem inscreveu', 'agente') : '') + '</dl>' +
       (f.pendencias.length ? '<h4>Pendências</h4><ul class="ficha-pend">' + f.pendencias.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
       (c.observacao ? '<h4>Observação</h4><p>' + esc(c.observacao) + '</p>' : '') + '</section>' +
       '<section class="ficha-sec"><h3>Comprovante e identificadores</h3><p>' +

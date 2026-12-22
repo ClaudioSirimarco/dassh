@@ -77,8 +77,8 @@ window.TalentOps = (function createTalentOps(){
     }
     return [...assigned.entries()].map(([k,e])=>({e,p:progress.get(k),r:idx.byKey.get(e.source_key)})).sort((a,b)=>String(b.e.dados.lote_id).localeCompare(String(a.e.dados.lote_id))||Number(a.e.dados.ordem)-Number(b.e.dados.ordem));
   }
-  let generation=0,state={radar:null,events:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=30;
-  function clear(){generation++;state={radar:null,events:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=30;}
+  let generation=0,state={radar:null,events:null,errors:[],at:'',partial:false},tab='radar',query='',geo='',limit=12;
+  function clear(){generation++;state={radar:null,events:null,errors:[],at:'',partial:false};tab='radar';query='';geo='';limit=12;}
   async function pages(nuvem,path,token){
     let rows=[]; const size=500;
     for(let offset=0;offset<10000;offset+=size){const a=await nuvem('GET',path+'&limit='+size+'&offset='+offset,undefined,token);if(!Array.isArray(a))throw Error('Resposta inválida');rows.push(...a);if(a.length<size)return {rows,partial:false};}
@@ -119,12 +119,12 @@ window.TalentOps = (function createTalentOps(){
       const k=node('div',null,'kpi');k.append(node('b',v??'—'),node('span',n));stats.append(k);
     }root.append(stats);
     const filters=node('div',null,'filtros'),tabs=[['radar','Radar'],['triagem','Em aberto'],['enviadas','Enviadas'],['fila','Atividade'],['descartadas','Descartadas'],['repescagem','Repescagem']];
-    for(const [id,label] of tabs){const b=button(label,()=>{tab=id;query='';geo='';limit=30;mount(root,rows,refresh,openMatch);});b.classList.add('ops-tab');b.setAttribute('aria-pressed',String(tab===id));filters.append(b);}
+    for(const [id,label] of tabs){const b=button(label,()=>{tab=id;query='';geo='';limit=12;mount(root,rows,refresh,openMatch);});b.classList.add('ops-tab');b.setAttribute('aria-pressed',String(tab===id));filters.append(b);}
     const search=node('input',null,'busca');search.type='search';search.placeholder='Buscar empresa, vaga ou ID';search.setAttribute('aria-label','Buscar operação');search.value=query;
     filters.append(search);root.append(filters);
     const region=node('select',null,'ops-select');region.setAttribute('aria-label','Filtro geográfico do radar');
     for(const [v,label] of [['','Todas as localizações'],['RJ','Rio de Janeiro'],['remoto_BR_a_validar','Remoto a validar'],['outros','Outras classificações']]){const opt=node('option',label);opt.value=v;region.append(opt);}region.value=geo;region.hidden=tab!=='radar';root.append(region);
-    const count=node('p',null,'faint small'),list=node('div',null,'proc'),more=button('Mostrar mais',()=>{limit+=40;paint();});more.classList.add('mais');root.append(count,list,more);
+    const count=node('p',null,'faint small'),list=node('div',null,'proc'),more=button('Mostrar mais',()=>{limit+=20;paint();});more.classList.add('mais');root.append(count,list,more);
     function paint(){
       list.replaceChildren();const q=norm(query);let data=[];
       const match=v=>!q||norm(v.join(' ')).includes(q);
@@ -159,9 +159,9 @@ window.TalentOps = (function createTalentOps(){
       count.textContent=data.length+unidade+(tab==='repescagem'?' para reavaliar, não são inscrições novas.':'.');
       if(!data.length)list.append(node('div',tab==='fila'?'Nenhuma atividade nesta consulta.':'Nenhuma vaga com este filtro.','vazio'));more.hidden=data.length<=limit;
     }
-    search.oninput=()=>{query=search.value;limit=30;paint();};region.onchange=()=>{geo=region.value;limit=30;paint();};paint();
+    search.oninput=()=>{query=search.value;limit=12;paint();};region.onchange=()=>{geo=region.value;limit=12;paint();};paint();
   }
-  function openSent(root,rows,refresh,openMatch){tab='enviadas';query='';geo='';limit=30;mount(root,rows,refresh,openMatch);}
+  function openSent(root,rows,refresh,openMatch){tab='enviadas';query='';geo='';limit=12;mount(root,rows,refresh,openMatch);}
   // Leitura do último radar para a mesa de trabalho do computador (a mesa não altera o estado).
   const snapshot=()=>state;
   return {load,mount,openSent,clear,reason,indexRows,radarState,lots,isDiscarded,isSent,isUnconfirmed,statusLabel,followUp,snapshot};

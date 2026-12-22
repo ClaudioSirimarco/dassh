@@ -6,6 +6,7 @@
    - tudo que vem dos dados entra na tela por esc() (sem HTML cru), links só http(s), CSP fechada no index.html. */
 (() => {
   'use strict';
+  if(window.TalentCargaFalhou)return; // faltou uma parte do app: brand.js recarrega ou avisa
   const MODO_LS = 'dassh-talent:modo';
   const ULTIMO_LS = 'dassh-talent:ultimo';
   const DICA_LS = 'dassh-talent:dica-instalar';
@@ -86,7 +87,7 @@
       button.onclick=()=>{mobilePage+=i?1:-1;pintarCandidaturasApp();$('#conteudo').scrollTop=0;};
     });
   }
-  let dentro = false, filtro = 'todas', busca = '', limite = 40;
+  let dentro = false, filtro = 'todas', busca = '', limite = 15;
 
   // ---------- batida do coração: todas as animações contínuas na mesma fase ----------
   function sincronizar() {
@@ -328,6 +329,10 @@
     if(renovacao?.sessao===s)return renovacao.promise;
     const promise=(async()=>{
       try{
+        // outra aba (ou o Back-office) pode já ter girado o token: renova com o mais novo guardado neste aparelho
+        const guardado=await window.TalentUnlock.atual(s.user_id).catch(()=>null);
+        if(contaSessao!==s)return false;
+        if(guardado&&guardado!==s.refresh_token)s.refresh_token=guardado;
         const novo=await nuvem('POST','/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh_token});
         if(contaSessao!==s||novo?.user?.id!==s.user_id||!novo.access_token||!novo.refresh_token)return false;
         const expira=Number(novo.expires_at)>0?Number(novo.expires_at)*1000:Date.now()+Math.max(0,Number(novo.expires_in)||0)*1000;
@@ -370,7 +375,7 @@
   }
   function pedirConta(paraMatch=false) {
     sessionStorage.setItem(MATCH_INTENT,paraMatch?'#match':perfilVisivel?'#perfil':(['#fazer','#operacao','#cands'].includes(location.hash)?location.hash:'#inicio'));history.replaceState(null,'',location.pathname+location.search);
-    const anterior=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
+    const anterior=contaSessao;contaSessao=null;window.TalentOnboarding?.fechar();window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
     cloudVagas=null;cloudResumo=null;cloudError='';cloudAt='';visaoCache=undefined;window.TalentOps.clear();dentro=false;
     if(anterior)sairDaNuvem(anterior);
     telaEntrada('',paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Sua sessão terminou. Entre de novo para continuar.');scrollTo(0,0);
@@ -457,9 +462,70 @@
     if([a,r,p].every(x=>x.status==='rejected'))throw Error('Sem resposta do servidor.');
     return 'nenhum';
   }
+  // ---------- Back-office: a entrada é ESTA (mesma tela, mesmos provedores, mesma sessão) ----------
+  // /backoffice/ manda para cá com ?volta=backoffice quando não há sessão; depois de entrar, a sessão passa para lá
+  // (TalentUnlock.passar) e a aba volta ao Back-office. Quem decide o acesso ao Back-office é o próprio Back-office
+  // (talent_admin_membros + autenticador), então aqui não se confere assinatura.
+  const VOLTA_SS='dassh-talent:volta';
+  function lerPedidoVolta(){
+    const q=new URLSearchParams(location.search);if(q.get('volta')!=='backoffice')return;
+    const rota=q.get('rota')||'';
+    try{sessionStorage.setItem(VOLTA_SS,JSON.stringify({rota:/^\/[a-z0-9/-]{0,60}$/.test(rota)?rota:'',em:Date.now()}));}catch(_){}
+    q.delete('volta');q.delete('rota');const qs=q.toString();
+    history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
+  }
+  function voltaPendente(){
+    let v=null;try{v=JSON.parse(sessionStorage.getItem(VOLTA_SS)||'null');}catch(_){}
+    if(!v||!(Date.now()-Number(v.em)<900000)){try{sessionStorage.removeItem(VOLTA_SS);}catch(_){}return '';}
+    return new URL('../../backoffice/'+(v.rota?'#'+v.rota:''),location.href).href;
+  }
+  async function irParaBackoffice(s,metodo,op,destino){
+    const U=window.TalentUnlock;
+    if(!s?.access_token||!s?.refresh_token||!s?.user?.id){loginBusy=false;veu(false);return telaEntrada('Sessão inválida. Entre novamente.');}
+    try{sessionStorage.removeItem(VOLTA_SS);}catch(_){}
+    try{if(metodo)localStorage.setItem(METODO_LS,metodo);localStorage.setItem(ULTIMO_LS,new Date().toISOString());}catch(_){}
+    // Face ID já ligado para esta conta neste aparelho continua ligado: um login novo aqui não o rebaixa.
+    if(!op.restaurado){try{
+      const salvo=await U.estado(),comBiometria=salvo?.userId===s.user.id&&salvo.modo!=='aparelho';
+      if(comBiometria)await U.regravar(s.user.id,s.refresh_token);
+      else if(op.manter)await U.guardar({userId:s.user.id,refreshToken:s.refresh_token,email:s.user.email||'',metodo});
+      else await U.apagar();
+    }catch(_){}}
+    const expira=Number(s.expires_at)>0?Number(s.expires_at)*1000:Date.now()+Math.max(0,Number(s.expires_in)||0)*1000;
+    try{await U.passar({userId:s.user.id,email:s.user.email||'',accessToken:s.access_token,refreshToken:s.refresh_token,expira});}
+    catch(_){loginBusy=false;veu(false);return telaEntrada('Não foi possível abrir o Back-office. Tente de novo.');}
+    location.replace(destino);
+  }
+  const AVISO_BO='Entre com a sua conta DASSH para abrir o Back-office.';
+  // Quem é da equipe ganha o atalho dentro do app e entra no Back-office com a sessão já aberta.
+  // É só o atalho: o acesso continua decidido no Back-office e no banco (talent_admin_membros + autenticador).
+  async function entradaBackoffice(){
+    const s=contaSessao;if(!s)return;
+    if(s.equipe===undefined){
+      s.equipe=false;
+      try{const m=await nuvem('GET','/rest/v1/talent_admin_membros?select=papel&ativo=eq.true&user_id=eq.'+encodeURIComponent(s.user_id)+'&limit=1',undefined,s.access_token);s.equipe=Array.isArray(m)&&m.length>0;}
+      catch(_){s.equipe=undefined;return;}
+    }
+    if(contaSessao!==s||!s.equipe)return;
+    for(const ref of [$('#sair2'),$('#aparelho-ajustes')]){
+      if(!ref||ref.parentElement.querySelector('.abrir-bo'))continue;
+      const b=document.createElement('button');b.type='button';b.className=(ref.id==='sair2'?'linkbtn':'btn peq')+' abrir-bo';b.textContent='Abrir o Back-office';b.onclick=abrirBackoffice;ref.before(b);
+    }
+  }
+  async function abrirBackoffice(){
+    const s=contaSessao;if(!s)return;veu(true);
+    if(!await renovarSessao()||contaSessao!==s){veu(false);return;}
+    try{await window.TalentUnlock.passar({userId:s.user_id,email:s.email,accessToken:s.access_token,refreshToken:s.refresh_token,expira:s.expira});}
+    catch(_){veu(false);return;}
+    location.assign(new URL('../../backoffice/#/talent/visao',location.href).href);
+  }
+  // voltar do Back-office pelo botão do navegador não pode deixar o véu parado
+  addEventListener('pageshow',e=>{if(e.persisted)veu(false);});
   // op: { manter, biometria, restaurado (veio do acesso salvo) }
   async function entrarComConta(s, metodo, op = {}) {
     if(!$('#veu'))veu(true);
+    const destinoBo=voltaPendente();
+    if(destinoBo)return irParaBackoffice(s,metodo,op,destinoBo);
     const U=window.TalentUnlock;
     let acesso;
     // as vagas já começam a descer junto com a verificação; só são usadas se a conta tiver acesso
@@ -485,6 +551,8 @@
     await lerVagas(sessao,false,pre);
     if(contaSessao!==sessao)return;
     entrou(); retomarDestino();
+    // Primeira entrada (ou configuração inicial pela metade): abre o onboarding por cima, sem atrasar a tela.
+    if(window.TalentOnboarding)window.TalentOnboarding.talvez(sessao,nuvem,{aoTerminar:()=>{if(contaSessao===sessao&&perfilVisivel){sairPerfil();entrarPerfil();}}});
     carregarOperacaoDepois(sessao);
     if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
   }
@@ -982,7 +1050,7 @@
       <div class="kpis kpis-esteira">
         <div class="kpi" title="Vagas liberadas pelo Analista; o robô se inscreve nos horários"><b data-total-vagas="esteira_fila">${v('esteira_fila')??'—'}</b><span>na fila do robô</span></div>
         <div class="kpi" title="Vagas esperando você dizer quero ou não quero"><b data-total-vagas="esteira_match">${v('esteira_match')??'—'}</b><span>no Match</span></div>
-        <div class="kpi" title="Perguntas que travam inscrições; responda em Fazer"><b data-total-vagas="perguntas_abertas">${v('perguntas_abertas')??'—'}</b><span>perguntas para você</span></div>
+        <div class="kpi" title="Vagas paradas por uma resposta sua; responda em Fazer"><b data-fazer-vagas>—</b><span>esperando você</span></div>
       </div>
       <p class="faint small portal-only explica-numeros">Uma vaga entra nos números quando o Talent registra uma inscrição, uma tentativa ou um descarte com motivo. Radar, fila do robô e Match ainda não contam.</p>
       </section>
@@ -1040,7 +1108,7 @@
     $('#app-cands-search').oninput=e=>{mobileQuery=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     $('#app-filter').onchange=e=>{mobileFilter=e.target.value;mobilePage=0;pintarCandidaturasApp();};
     pintarCandidaturasApp();if(modoApp())aplicarTelaApp(location.hash,false);
-    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas);
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{
       if(perfilVisivel&&a.dataset.s==='perfil'){e.preventDefault();window.TalentProfile.home();return;}
       if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}
@@ -1050,14 +1118,15 @@
     const sair = sairConta;
     $('#perfil-topo').onclick=entrarPerfil;
     if($('#aparelho-ajustes'))$('#aparelho-ajustes').onclick=abrirAjustesAparelho;if($('#aparelho-app'))$('#aparelho-app').onclick=abrirAjustesAparelho;pintarAparelho();
+    entradaBackoffice();
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
-    raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 40; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
-    let t; $('#busca').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { busca = e.target.value; limite = 40; pintarLista(); }, 180); });
+    raiz.querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 15; raiz.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
+    let t; $('#busca').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { busca = e.target.value; limite = 15; pintarLista(); }, 180); });
     sincronizar();
   }
 
-  async function sairConta(){ sessionStorage.removeItem(MATCH_INTENT); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; document.body.classList.remove('mesa'); telaEntrada(); }
+  async function sairConta(){ sessionStorage.removeItem(MATCH_INTENT); window.TalentOnboarding?.fechar(true); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; window.TalentOps.clear(); dentro = false; document.body.classList.remove('mesa'); telaEntrada(); }
 
   // ---------- mesa de trabalho (computador ≥ 1100 px) ----------
   function telaMesa(hash){return ({'#fazer':'fazer','#cands':'cands','#operacao':'operacao','#ativ-sec':'inicio'})[hash]||'inicio';}
@@ -1088,8 +1157,8 @@
     $('#view-toggle').onclick=mudarModo;
     $('#sair').onclick=sairConta;
     $('#csv').onclick=baixarCSV;
-    $('#aparelho-ajustes').onclick=abrirAjustesAparelho;
-    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false));
+    $('#aparelho-ajustes').onclick=abrirAjustesAparelho;entradaBackoffice();
+    window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas);
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{e.preventDefault();if(perfilVisivel&&a.dataset.s==='perfil'){window.TalentProfile.home();return;}irMesa(a.dataset.s);});
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{e.preventDefault();irMesa('inicio');};
     if(matchVisivel||perfilVisivel)raiz.querySelectorAll('.abas a').forEach(a=>a.dataset.s===(matchVisivel?'match':'perfil')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -1154,7 +1223,7 @@
       </tbody></table>${l.length > limite ? `<button class="btn mais" id="mais">Mostrar mais (${l.length - limite})</button>` : ''}`
       : '<div class="vazio">Nenhuma vaga com esse filtro.</div>';
     raiz.querySelectorAll('[data-ev]').forEach(b => { b.onkeydown = e => e.stopPropagation(); b.onclick = e => { e.stopPropagation(); abrirEvidencia(vis[Number(b.dataset.ev)]); }; });
-    const m = $('#mais'); if (m) m.onclick = () => { limite += 60; pintarLista(); };
+    const m = $('#mais'); if (m) m.onclick = () => { limite += 25; pintarLista(); };
   }
 
   const TIPOS_TITULAR=new Set(['envio','envio_confirmado','etapa_verificada','formulario_pendente','anuncio_encerrado','tentativa_formulario','verificacao','checagem_portal']);
@@ -1194,11 +1263,12 @@
     try{localStorage.removeItem('dassh-talent:k');if(localStorage.getItem(METODO_LS)==='chave')localStorage.removeItem(METODO_LS);}catch(_){}
     try{indexedDB.deleteDatabase('dassh-talent');}catch(_){}
     try{localStorage.removeItem(MODO_LS);}catch(_){}
+    lerPedidoVolta();
     await lerAparelho();
     const volta = await voltaDoProvedor();
     if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, { manter: volta.manter, biometria: volta.biometria }) : telaEntrada(volta.erro);
     if (acessoSalvo?.modo === 'aparelho') { veu(true); return entrarComDesbloqueio(); }
-    telaEntrada();
+    telaEntrada('', voltaPendente() ? AVISO_BO : '');
   }
 
   // Toque numa vaga (Início, Candidaturas, tabela do portal, listas) abre a ficha completa.

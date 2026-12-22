@@ -1,7 +1,7 @@
-// Aba "Mapa e história" do DASSH Talent Admin: infraestrutura, proposta e evolução desde o primeiro dia.
+// Seção Talent do DASSH Back-office, aba "Mapa e história": infraestrutura, proposta e evolução desde o primeiro dia.
 // Conteúdo estático (não lê o banco). Fontes: PortalVagas (Log_Agentes, plano-produto, ARQUITETURA),
 // DASSH-talent (git e docs/historico), dassh (git), Supabase produção (cron, Edge Functions) e Cloudflare.
-// Atualizado em 16/12/2026, 21h30 de Brasília.
+// Atualizado em 22/12/2026.
 (() => {
   'use strict'
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e }
@@ -24,7 +24,7 @@
   const SVG = `
 <svg viewBox="0 0 1240 700" role="img" aria-labelledby="mapa-t mapa-d" class="mapa-svg">
   <title id="mapa-t">Infraestrutura do DASSH Talent em 16/12/2026</title>
-  <desc id="mapa-d">Fontes de vagas alimentam o radar; o banco Supabase de produção guarda tudo e roda a esteira; o executor no GitHub Actions se inscreve na Gupy; app, portal, widget e admin leem o mesmo resumo.</desc>
+  <desc id="mapa-d">Fontes de vagas alimentam o radar; o banco Supabase de produção guarda tudo e roda a esteira; o executor no GitHub Actions se inscreve na Gupy; app, portal, widget e Back-office leem o mesmo resumo.</desc>
   <defs>
     <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#141414"/></marker>
   </defs>
@@ -71,7 +71,7 @@
     <rect x="750" y="370" width="225" height="70" rx="12" class="resumo"/><text x="862" y="398" class="forte">talent_vagas_resumo</text><text x="862" y="418" class="mini">o número único de todas as telas</text>
     <rect x="505" y="470" width="150" height="60" rx="12"/><text x="580" y="496" class="forte">Retomada</text><text x="580" y="515" class="mini">pg_cron 15 min</text>
     <rect x="670" y="470" width="150" height="60" rx="12"/><text x="745" y="496" class="forte">Portão</text><text x="745" y="515" class="mini">pausa · limites</text>
-    <rect x="835" y="470" width="140" height="60" rx="12"/><text x="905" y="496" class="forte">Snapshot</text><text x="905" y="515" class="mini">admin · 5 min</text>
+    <rect x="835" y="470" width="140" height="60" rx="12"/><text x="905" y="496" class="forte">Snapshot</text><text x="905" y="515" class="mini">back-office · 5 min</text>
     <text x="740" y="572" class="mini">Auth (Google, GitHub, e-mail, TOTP) · RLS em tudo · Vault · Edge: talent-envio, talent-widget</text>
   </g>
 
@@ -92,7 +92,7 @@
     <rect x="1040" y="50" width="180" height="96" rx="16"/><text x="1130" y="80" class="forte">App do titular</text><text x="1130" y="102">dassh.com.br/talent/app</text><text x="1130" y="124" class="mini">celular · Face ID</text>
     <rect x="1040" y="166" width="180" height="96" rx="16"/><text x="1130" y="196" class="forte">Portal</text><text x="1130" y="218">mesa de trabalho</text><text x="1130" y="240" class="mini">computador ≥ 1100 px</text>
     <rect x="1040" y="282" width="180" height="80" rx="16"/><text x="1130" y="312" class="forte">Widget iPhone</text><text x="1130" y="334" class="mini">talent-widget · só números</text>
-    <rect x="1040" y="382" width="180" height="96" rx="16"/><text x="1130" y="412" class="forte">Admin</text><text x="1130" y="434">talent/admin</text><text x="1130" y="456" class="mini">login + autenticador (AAL2)</text>
+    <rect x="1040" y="382" width="180" height="96" rx="16"/><text x="1130" y="412" class="forte">Back-office</text><text x="1130" y="434">/backoffice</text><text x="1130" y="456" class="mini">conta do app + autenticador</text>
     <rect x="1040" y="498" width="180" height="112" rx="16" class="plataforma"/><text x="1130" y="528" class="forte">Back-office DASSH</text><text x="1130" y="550">backoffice-h.dassh.com.br</text><text x="1130" y="572" class="mini">Cloudflare Worker</text><text x="1130" y="592" class="mini">Supabase homologação</text>
   </g>
 
@@ -128,7 +128,7 @@
     ['4 · Portão', 'Em cada horário o GitHub pergunta ao banco se pode rodar (pausa, fila, limite do dia, teto do mês).'],
     ['5 · Executor', 'Entra na Gupy, preenche e envia. Teste, vídeo ou entrevista voltam para você. Pergunta sem resposta vira item em talent_perguntas.'],
     ['6 · Diário', 'Toda inscrição, com a evidência do portal, entra em talent_cloud_registros. Só conta como enviada com confirmação do portal.'],
-    ['7 · Número único', 'O gatilho junta tudo em talent_vagas (uma linha por vaga) e o resumo alimenta app, portal, widget e admin.'],
+    ['7 · Número único', 'O gatilho junta tudo em talent_vagas (uma linha por vaga) e o resumo alimenta app, portal, widget e Back-office.'],
   ]
 
   // ---------------------------------------------------------------- 3. linha do tempo
@@ -155,12 +155,14 @@
       ['12/12', 'Regras escritas: respostas autorizadas, repescagem, lotes, Match, perfil versionado. Admin separado (talent/admin) com autenticador obrigatório; custos internos saem do app.'],
       ['14/12', 'Radar só de TI. Uma linha por vaga (talent_vagas) e o resumo único. Data sem hora vale o dia de Brasília.'],
     ] },
-    { nome: 'Fase 5 · Fonte única e esteira', periodo: '15/12 a 16/12', cor: 'f5', itens: [
+    { nome: 'Fase 5 · Fonte única e esteira', periodo: '15/12 a 22/12', cor: 'f5', itens: [
       ['15/12', 'Fonte única: o histórico do notebook (334 linhas) entra no banco. De 185 vagas / 48 enviadas para 466 / 262.'],
       ['15/12', 'Descoberto que o notebook ainda rodava tarefas antigas. Plano ponta a ponta com seis frentes (ficha, esteira, radar, app, Match, executor).'],
       ['16/12', 'Radar disparado pelo próprio banco (pg_cron). Esteira: Analista, Match, perguntas e retomada. Duplicatas juntadas por regra (R1–R4).'],
-      ['16/12', 'App: ficha da vaga, Face ID, "manter conectado", número único em todas as telas, widget do iPhone. O modo Fundador vai para o admin.'],
+      ['16/12', 'App: ficha da vaga, Face ID, "manter conectado", número único em todas as telas, widget do iPhone. O modo Fundador vai para o back-office.'],
       ['16/12', 'Executor da Gupy no GitHub Actions, sem token guardado: entra logado, aperta "Começar" e "Responder agora" e chega às perguntas. Tarefas do notebook desativadas.'],
+      ['17/12', 'Back-office do Talent em dassh.com.br/backoffice, no padrão do console da plataforma: mesma entrada e mesma sessão do app, autenticador obrigatório.'],
+      ['22/12', 'Perfil profissional e primeiros passos guiados; aba Fazer por vaga, sem perguntas repetidas; pretensão calculada por cargo, regime e local; back-office mostra se o robô já enviou de verdade.'],
     ] },
   ]
 
@@ -170,13 +172,13 @@
     ['262', 'inscrições depois da fonte única (15/12)'],
     ['270', 'inscrições confirmadas (16/12)'],
     ['465', 'vagas únicas no banco (16/12)'],
-    ['5', 'rotinas no pg_cron'],
+    ['6', 'rotinas no pg_cron (22/12)'],
     ['4', 'Edge Functions'],
     ['0', 'tarefas rodando no notebook'],
   ]
 
   const PROXIMOS = [
-    ['Agora', 'Responder as 7 perguntas gerais e tirar a pausa do robô; etapa de entrevista volta ao titular; formulário que não avança.'],
+    ['Agora', 'Primeiro envio real do robô próprio: até 22/12 ele chegou aos formulários, mas não concluiu nenhuma inscrição. Ensaio com 1 ou 2 vagas, leitura do registro e só então o ritmo normal.'],
     ['Back-office completo', 'Aplicação, banco, conexões, funções, assinaturas, acessos, domínios, agentes e pools num console só (o Talent entra no back-office da plataforma).'],
     ['Mais portais', 'LinkedIn, InfoJobs, Pandapé e Recrutei no executor, um de cada vez, com teste assistido.'],
     ['Produto', 'Multiusuário com convite, planos e franquias, checkout hospedado, push no iPhone e custos reais por assinante.'],
@@ -208,7 +210,7 @@
     for (const [v, l] of NUMEROS) { const k = el('div', 'kpi'); k.append(el('b', null, v), el('span', null, l)); g.append(k) }
     n.append(g)
 
-    const h = secao('Como começou e como evoluímos', 'De 20/10/2026 a 16/12/2026')
+    const h = secao('Como começou e como evoluímos', 'De 20/10/2026 a 22/12/2026')
     for (const f of FASES) {
       const bloco = el('div', 'mapa-fase ' + f.cor)
       const cab = el('div', 'mapa-fase-cab'); cab.append(el('b', null, f.nome), el('span', 'faint small', f.periodo)); bloco.append(cab)

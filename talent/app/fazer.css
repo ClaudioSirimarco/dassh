@@ -1,0 +1,89 @@
+/* DASSH Talent — aba Fazer: uma vaga por vez. Só tokens de app.css; animação contínua no período --batida (.esq). */
+.fz,.fz *{min-width:0}
+.fz [hidden]{display:none!important}
+.fz h2{margin:0;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.fz p{margin:0}
+.fz button:focus-visible,.fz a:focus-visible,.fz summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.fz-link{border:0;background:none;padding:10px 0;font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.fz-nota{font-size:13px;line-height:1.45;color:var(--t2)}
+.fz-erro{font-size:13px;font-weight:600;color:var(--erro)}.fz-erro:empty{display:none}
+
+/* avisos de gravação */
+.fz-avisos{display:grid;gap:8px}.fz-avisos:not(:empty){margin-bottom:12px}
+.fz-falha{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--erro);background:var(--raised)}
+.fz-falha>div{flex:1;display:grid;gap:1px}.fz-falha b{font-size:13.5px}.fz-falha span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fz-falha small{font-size:12px;color:var(--t2)}
+.fz .btn.ink.peq{background:var(--ink);color:#fff}
+
+/* lista */
+.fz-palco{container-type:inline-size}
+.fz-lista{display:grid;gap:12px}
+.fz-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fz-resumo{font-size:13px;line-height:1.45;color:var(--t2);margin-top:-6px!important}
+.fz-gerais,.fz-vagas,.fz-resto{display:grid;gap:8px}.fz-resto:empty{display:none}
+.fz-entrada{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:16px;padding:12px 14px;background:var(--lime-soft);min-height:60px}
+.fz-resto .fz-entrada{background:var(--card)}
+.fz-entrada>span{flex:1;display:grid;gap:1px}.fz-entrada strong{font-size:14.5px;line-height:1.3}.fz-entrada small{font-size:12.5px;color:var(--t2);line-height:1.35}
+.fz-num{flex:none;display:grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:12px;background:var(--lime);font-size:14px;font-variant-numeric:tabular-nums}
+.fz-resto .fz-num{background:var(--raised)}
+.fz-vaga{border:1px solid var(--line);border-radius:16px;background:var(--raised);transition:border-color .2s var(--ease)}
+@media(hover:hover){.fz-vaga:hover{border-color:#BDBDBD}}
+.fz-vaga-b{display:grid;gap:2px;width:100%;text-align:left;border:0;background:none;padding:13px 14px 4px;border-radius:16px 16px 0 0}
+.fz-vaga-b strong{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;overflow-wrap:anywhere}
+.fz-cargo{font-size:13.5px;line-height:1.35;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.fz-vaga-b small{font-size:12.5px;color:var(--t2)}
+.fz-vaga-pe{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px 4px;min-height:40px}
+.fz-faltam{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--lime-soft);color:var(--lime-d)}
+.fz-mais{justify-content:center;width:100%;min-height:44px;background:var(--card)}
+.fz-paradas{border-radius:16px;background:var(--card);padding:0 14px}.fz-paradas summary{padding:13px 0;font-size:13.5px;font-weight:600;cursor:pointer}.fz-paradas p{padding-bottom:10px}
+.fz-esq-t{height:28px;width:62%}.fz-esq{height:104px;border-radius:16px}
+.fz-vazio{display:grid;justify-items:center;gap:6px;text-align:center;padding:36px 12px}.fz-vazio strong{font-size:17px}.fz-vazio p{font-size:13.5px;color:var(--t2);margin-bottom:8px}
+
+/* fluxo de uma vaga: empresa e cargo sempre no topo */
+body #fazer:has(.fz-fluxo)>h1{display:none!important}
+.fz-fluxo{display:grid;gap:14px}
+.fz-cab{position:sticky;top:0;z-index:2;display:grid;gap:4px;padding-bottom:12px;background:var(--raised);border-bottom:1px solid var(--line)}
+body.portal-product:not(.mesa) .fz-cab{top:58px}
+body.mobile-product .fz-cab{top:-8px;padding-top:8px;margin-top:-8px}
+body.mesa .fz-cab{top:-14px;padding-top:14px;margin-top:-14px}
+.fz-cab-t{display:grid;gap:2px}.fz-cab h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.fz-meta{font-size:12.5px;color:var(--t2)}.fz-meta .fz-link{padding:0;font-size:12.5px}
+.fz-voltar{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 10px 0 0;border:0;background:none;font-size:13.5px;font-weight:600}
+.fz-voltar::before{content:"";width:8px;height:8px;margin-left:3px;border-left:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+.fz-prog{display:flex;align-items:center;gap:12px;font-size:12.5px;font-weight:600;color:var(--t2);white-space:nowrap}
+.fz-prog i{flex:1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}.fz-prog i::after{content:"";display:block;height:100%;width:var(--w,0%);border-radius:inherit;background:var(--lime-d);transition:width .35s var(--ease)}
+.fz-passo{display:grid;gap:12px}
+.fz-entra{animation:fz-entra .24s var(--ease)}
+@keyframes fz-entra{from{opacity:0;transform:translateX(16px)}}
+.fz-titulo{margin:0;font-size:17px;font-weight:600;line-height:1.4;letter-spacing:-.01em;overflow-wrap:anywhere;outline:none}
+.fz .campo{padding:12px 14px;resize:vertical;background:var(--raised)}
+.fz textarea.campo{min-height:112px}
+.fz-ops{display:grid;gap:8px}.fz-ops .tq-option{min-height:48px;font-size:14px;line-height:1.35;padding:11px 14px}
+.fz-ops.fz-curtas{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.fz-curtas .tq-option{text-align:center}
+.fz-quais{display:grid;gap:8px}.fz-quais-l,.fz-previa{display:grid;gap:6px}
+.fz-qual{display:grid;gap:1px;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--raised);padding:9px 12px 9px 40px;position:relative}
+.fz-qual::before{content:"";position:absolute;left:12px;top:11px;width:18px;height:18px;border-radius:6px;border:2px solid var(--t3)}
+.fz-qual[aria-pressed=true]::before{border-color:var(--lime-d);background:var(--lime-d)}
+.fz-qual[aria-pressed=true]::after{content:"";position:absolute;left:16.5px;top:15.5px;width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg)}
+.fz-qual b{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}.fz-qual span{font-size:12.5px;color:var(--t2);line-height:1.35;overflow-wrap:anywhere}.fz-qual em{font-style:normal;font-size:13px;font-weight:600;line-height:1.4;color:var(--lime-d);overflow-wrap:anywhere}
+.fz-qual[aria-pressed=false] em{color:var(--t3);text-decoration:line-through}
+.fz-acoes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:2px}
+.fz-acoes .btn{justify-content:center;min-height:50px;font-size:15px;white-space:normal;text-align:center;line-height:1.25}
+.fz-acoes .btn:not(.lime):not(.ink){background:var(--card)}.fz-acoes .btn:disabled{opacity:.5;cursor:default}
+.fz-acoes:has(>:nth-child(2)):not(.fz-acoes-col){grid-auto-flow:row;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.fz-acoes-col{grid-auto-flow:row}
+.fz-prox{display:grid;gap:1px;padding:9px 16px}.fz-prox small{font-size:12px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fz-desistir{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}.fz-desistir p{flex:1 1 100%;font-size:13px;line-height:1.45;text-align:center}
+.fz-desistir .fz-link{font-weight:400;color:var(--t2)}.fz-desistir .btn{min-height:44px;padding-inline:20px}
+
+/* fichas de ferramentas */
+.fz-fichas{display:grid;gap:12px}
+.fz-ficha{display:grid;gap:6px}.fz-ficha-t{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.fz-ficha-t b{font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}.fz-ficha-t small{flex:none;font-size:12px;color:var(--t2)}
+.fz-niveis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px;border-radius:13px;background:var(--bg)}
+.fz-nivel{border:0;border-radius:10px;background:none;min-height:44px;padding:4px 2px;font-size:13px;font-weight:600;color:var(--t2);transition:background .16s var(--ease)}
+.fz-nivel[aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.fz-previa{padding-top:12px;border-top:1px solid var(--line)}
+
+@media(min-width:760px){.fz-fluxo{max-width:680px;width:100%;margin:0 auto}}
+@container(min-width:600px){.fz-fichas{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}}
+body.mesa .fz-titulo{font-size:16px}
+@media(prefers-reduced-motion:reduce){.fz-entra{animation:none}.fz-prog i::after,.fz-vaga,.fz-nivel{transition:none}}
