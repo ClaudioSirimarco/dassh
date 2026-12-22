@@ -1,5 +1,6 @@
 import {createClient} from "./supabase.js"
-import {iniciar,esc,marca,aviso} from "./painel.js?v=4"
+import {iniciar,esc,marca,aviso} from "./painel.js?v=5"
+import {ler,desenhar,faixa} from "./operacao.js?v=1"
 const base="https://dmtcsbxfamrzszpccolz.supabase.co", publica="sb_publishable_uFkxxNyV6WCKcyAsoZ5E7w_Dj1ive6J"
 // Somente o verificador transitório do login é compartilhado entre abas.
 const memoria=new Map()
@@ -195,8 +196,15 @@ async function chave(gerar){
   dialog.showModal()
  }catch{aviso("Não foi possível mudar a chave. Verifique a sessão.")}
 }
+async function lerOperacao(){
+ try{
+  const linhas=await obter(c.schema("estudio").from("espelho").select("chave,dados,atualizado_em").eq("tabela","avisos").like("chave","vigia:%"))
+  if(!saiu)ui.operacao(ler(linhas))
+ }catch(e){if(!saiu)ui.operacao({erro:"O banco não respondeu"+(e.code?" ("+e.code+")":""),voce:[],robo:[]})}
+}
 async function atualizar(){
  if(saiu||document.hidden)return
+ if(!emCurso)void lerOperacao()
  if(emCurso){outra=true;return}
  emCurso=true
  try{
@@ -209,7 +217,7 @@ async function atualizar(){
  finally{emCurso=false;if(outra){outra=false;void atualizar()}}
 }
 async function abrir(){
- ui=iniciar({sair,atualizar,chave,seguranca,plataforma,salvar:t=>obter(c.from("dassh_muse_tarefas").upsert(t).select("item").single())})
+ ui=iniciar({sair,atualizar,chave,seguranca,plataforma,desenharOperacao:desenhar,faixaOperacao:faixa,salvar:t=>obter(c.from("dassh_muse_tarefas").upsert(t).select("item").single())})
  ui.situacao("Carregando…")
  await atualizar();if(saiu)return
  canal=c.channel("gestao-"+crypto.randomUUID())

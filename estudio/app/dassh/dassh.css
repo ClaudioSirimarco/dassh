@@ -928,3 +928,22 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 #tela:has(.gp-raiz) { padding-bottom: 12px; }
 .gp .gp-palco, .gp-lado { max-height: calc(100dvh - 200px); }
 .gp-lado .gp-canal > span { display: none; }
+
+/* páginas curtas e situação dos envios (22/12/2026) */
+#lista-envios, #leads { scroll-margin-top: 90px; }
+.ed-prontos > .paginas { grid-column: 1 / -1; }
+.fora-pagina { display: none !important; }
+.paginas { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--linha); }
+.kpis dd + span { display: block; margin-top: 2px; }
+.causas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.causa { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: var(--r); background: var(--tinta-1); border: 1px solid var(--linha); }
+.causa.sua { border-color: var(--alerta-borda); }
+.causa header b { font-size: 16px; line-height: 1.35; } .causa header p { margin: 4px 0 0; }
+.causa > p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--marfim-2); }
+.causa dl { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }
+.causa dt { font-size: 12px; color: var(--cinza); font-weight: 600; margin-bottom: 6px; } .causa dd { margin: 0; line-height: 1.4; } .causa dd + dd { margin-top: 5px; }
+.causa .linha-acoes { margin-top: auto; }
+.causa details ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; } .causa details p { margin: 8px 0 0; }
+.causa summary, .causas-opcionais summary { cursor: pointer; }
+.causas-opcionais[open] summary { margin-bottom: 12px; }
+.item-rev .selo { justify-self: start; margin-top: 6px; }

@@ -3,9 +3,9 @@ export const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const normal=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
 const nomes={kids:"DASSH Kids",fisico:"A DOIS · Físicos",pet:"Pet Esperto",salomao:"The King Salomão",estudio:"Estúdio",adois:"A DOIS",forja:"A Forja",prontidao:"Prontidão",bolso:"Bolso Blindado",radar:"Radar IA",altar:"Altar Diário",breathe:"Breathe O Spirit",maratona:"Maratona",refugio:"Refúgio Sereno",stoic:"Stoic Fortress"}
 const etapas={mineracao:"Mineração",modelagem:"Modelagem",producao:"Produção",pagina_checkout:"Página e checkout",anuncios:"Anúncios",rodando:"Rodando"}
-const areas={inicio:"Visão geral",ofertas:"Produtos",canais:"Canais",campanhas:"Campanhas",sites:"Sites e lojas",rotinas:"Rotinas",metricas:"Indicadores",referencias:"Concorrentes",tarefas:"Minha fila",plataforma:"Plataforma",integrar:"Integrações"}
+const areas={inicio:"Visão geral",operacao:"Operação",ofertas:"Produtos",canais:"Canais",campanhas:"Campanhas",sites:"Sites e lojas",rotinas:"Rotinas",metricas:"Indicadores",referencias:"Concorrentes",tarefas:"Minha fila",plataforma:"Plataforma",integrar:"Integrações"}
 const estados={pendente:"Pendente",prioridade:"Prioridade",andamento:"Em andamento",concluido:"Concluído"}
-const paths={plataforma:"M3 3h18v7H3zM3 14h18v7H3zM6 6h2M6 17h2",inicio:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",ofertas:"m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10",canais:"M3 5h18v14H3zM10 9l5 3-5 3Z",campanhas:"M3 9h5l12-5v16L8 15H3ZM8 9v6l2 6h3l-2-5",sites:"M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20",rotinas:"M20 10a8 8 0 1 0 0 5M20 4v6h-6M12 7v5l3 2",metricas:"M3 20V4M3 20h18M8 16v-3M13 16V6M18 16V9",referencias:"M16 16l5 5M3 10a7.5 7.5 0 1 0 15 0 7.5 7.5 0 1 0-15 0",tarefas:"M4 4h16v16H4ZM8 12l3 3 5-6",integrar:"M10 14l4-4M7 12l-2 2a4 4 0 0 0 6 6l3-3M17 12l2-2a4 4 0 0 0-6-6l-3 3",sair:"M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"}
+const paths={operacao:"M2 12h4l3-8 5 16 3-8h5",plataforma:"M3 3h18v7H3zM3 14h18v7H3zM6 6h2M6 17h2",inicio:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",ofertas:"m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10",canais:"M3 5h18v14H3zM10 9l5 3-5 3Z",campanhas:"M3 9h5l12-5v16L8 15H3ZM8 9v6l2 6h3l-2-5",sites:"M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20",rotinas:"M20 10a8 8 0 1 0 0 5M20 4v6h-6M12 7v5l3 2",metricas:"M3 20V4M3 20h18M8 16v-3M13 16V6M18 16V9",referencias:"M16 16l5 5M3 10a7.5 7.5 0 1 0 15 0 7.5 7.5 0 1 0-15 0",tarefas:"M4 4h16v16H4ZM8 12l3 3 5-6",integrar:"M10 14l4-4M7 12l-2 2a4 4 0 0 0 6 6l3-3M17 12l2-2a4 4 0 0 0-6-6l-3 3",sair:"M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"}
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 export const marca=`<div class="marca"><i>Ⅾ</i><b>DASSH<span>GESTÃO</span></b></div>`
 export function aviso(t){$("#aviso").textContent=t;clearTimeout(aviso.timer);aviso.timer=setTimeout(()=>$("#aviso").textContent="",4800)}
@@ -27,7 +27,7 @@ export function mapear(linhas,acoes){
 }
 const op=(k,label,s)=>`<option value="${esc(k)}" ${s===k?"selected":""}>${esc(label)}</option>`
 export function iniciar(api){
- let linhas=[],area="inicio",linha="",etapa="",busca="",pagina=0,fila="",filtro="",recibo=null,atualizando=false
+ let linhas=[],area="inicio",linha="",etapa="",busca="",pagina=0,fila="",filtro="",recibo=null,atualizando=false,operacao=null
  const aba=new URLSearchParams(location.search).get("aba")
  if(Object.hasOwn(areas,aba)&&(aba!=="plataforma"||api.plataforma))area=aba
  const root=$("#portal"),modal=$("#janela")
@@ -55,7 +55,7 @@ export function iniciar(api){
    const gasto=metric("gasto-meta"),teto=metric("teto-teste")
    const valor=s=>parseFloat(String(s).replace(/[^0-9,]/g,"").replace(",","."))
    const pct=valor(teto)>0?100*valor(gasto)/valor(teto):NaN
-   return `<div class="kpis">${kpi("ofertas","Portfólio",of.length,ck+" com link de checkout") }${kpi("canais","Canais",can.length,can.filter(x=>x.ficha[2]==="youtube").length+" registros no YouTube")}${kpi("campanhas","Gasto Meta",gasto,"Ver campanhas e orçamento")}${kpi("metricas","Vendas",metric("vendas"),"Dados informados pelo Muse")}</div>
+   return `${api.faixaOperacao?.(operacao)||""}<div class="kpis">${kpi("ofertas","Portfólio",of.length,ck+" com link de checkout") }${kpi("canais","Canais",can.length,can.filter(x=>x.ficha[2]==="youtube").length+" registros no YouTube")}${kpi("campanhas","Gasto Meta",gasto,"Ver campanhas e orçamento")}${kpi("metricas","Vendas",metric("vendas"),"Dados informados pelo Muse")}</div>
    <div class="dupla"><section class="card"><div class="cab"><h2>Funil de produtos</h2><button data-aba="ofertas">Ver todos ↗</button></div><p>Fichas próprias por etapa</p>
    ${Object.entries(etapas).map(([k,t],i)=>`<button class="barra" data-etapa="${k}"><span>${t}</span><progress value="${counts[i]}" max="${Math.max(1,...counts)}"></progress><b>${counts[i]}</b></button>`).join("")}</section>
    <section class="card principal"><div class="cab"><h2>Investimento</h2><button data-aba="campanhas">Campanhas ↗</button></div><p>Gasto Meta em relação ao teto do teste</p><div class="verba"><b>${esc(gasto)}</b> de ${esc(teto)}</div>
@@ -73,9 +73,10 @@ export function iniciar(api){
   $("#etapa").innerHTML=op("","Todas as etapas",etapa)+Object.entries(etapas).map(([k,v])=>op(k,v,etapa)).join("")
   $("#fila").innerHTML=op("","Todos os estados",fila)+Object.entries(estados).map(([k,v])=>op(k,v,fila)).join("")
   $("#etapa").hidden=area!=="ofertas";$("#fila").hidden=area!=="tarefas"
-  $(".ferramentas").hidden=area==="integrar"||area==="plataforma"
+  $(".ferramentas").hidden=["integrar","plataforma","operacao"].includes(area)
   $("#fonte").textContent=(api.offline?"Prévia local  ·  ": "Muse  ·  ")+(recibo?"Último envio do conector "+data(recibo.recebido_em):"Importação inicial  ·  aguardando sincronização")+"  ·  Horário de Brasília"
   const el=$("#miolo")
+  if(area==="operacao"){$("#fonte").textContent=operacao?.quando?"Leitura do PC em "+data(new Date(operacao.quando).toISOString())+"  ·  A cada 10 minutos  ·  Horário de Brasília":"Leitura enviada pelo PC do Estúdio";api.desenharOperacao(el,operacao);return}
   if(area==="plataforma"){$("#fonte").textContent="Infraestrutura e operação · Somente leitura";api.plataforma(el);return}
   if(area==="integrar"){el.innerHTML=`<section class="card"><h2>Conector do Muse</h2><p>${recibo?`Último recibo em ${data(recibo.recebido_em)}. ${recibo.alterados} de ${recibo.enviados} registros aceitos.`:"Nenhum envio autenticado recebido até agora."}</p><p>Por até 90 dias, o Muse pode consultar e atualizar as seis coleções que envia à Gestão. Também pode consultar o último sinal do agente, as contagens de rotinas e eventos e a atualização do Estúdio.</p><p>As notas da equipe ficam privadas. A chave não executa comandos no computador, não dispara campanhas e não movimenta valores.</p>${api.offline?"<p>Acesse o portal autenticado para gerenciar a conexão.</p>":'<button class="botao ouro" id="gerar">Gerar chave do Muse</button> <button class="botao" id="revogar">Revogar chave</button>'}</section>`;return}
   if(area==="inicio"&&!busca&&!linha){el.innerHTML=geral();return}
@@ -115,5 +116,5 @@ export function iniciar(api){
   if(b.id==="gerar"||b.id==="revogar")await api.chave(b.id==="gerar")
  }
  for(const sel of ["buscar","linha","etapa","fila"])$("#"+sel).oninput=()=>{busca=$("#buscar").value;linha=$("#linha").value;etapa=$("#etapa").value;fila=$("#fila").value;pagina=0;render()}
- return {mostrar(itens,tarefas,r){linhas=mapear(itens,tarefas);recibo=r;render()},situacao(msg){$("#conexao").textContent=msg}}
+ return {operacao(o){operacao=o;if(area==="operacao"||area==="inicio")render()},mostrar(itens,tarefas,r){linhas=mapear(itens,tarefas);recibo=r;render()},situacao(msg){$("#conexao").textContent=msg}}
 }

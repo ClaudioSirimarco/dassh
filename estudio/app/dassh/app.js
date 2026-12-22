@@ -652,11 +652,29 @@ async function verPulso(tela) {
     </div>`;
 }
 
+// ------------------------------------------------------------------ páginas curtas: nenhuma lista rola sem fim
+const _pag = {};   // página atual de cada lista; sobrevive às atualizações silenciosas
+function paginar(caixa, seletor, id, tam = 15) {
+  if (!caixa) return;
+  const itens = [...caixa.children].filter((x) => x.matches(seletor)), total = Math.max(1, Math.ceil(itens.length / tam));
+  const alvo = caixa.tagName === "TBODY" ? caixa.closest("table").parentElement : caixa;
+  [...alvo.children].filter((x) => x.classList.contains("paginas")).forEach((x) => x.remove());
+  const p = _pag[id] = Math.min(Math.max(0, _pag[id] || 0), total - 1);
+  itens.forEach((x, n) => x.classList.toggle("fora-pagina", Math.floor(n / tam) !== p));   // imagem fora da página não carrega
+  if (total === 1) return;
+  const nav = document.createElement("nav");
+  nav.className = "paginas"; nav.setAttribute("aria-label", "Páginas da lista");
+  nav.innerHTML = `<button type="button" class="botao peq" ${p ? "" : "disabled"}>Anterior</button><span class="mudo peq num">${num(p * tam + 1)} a ${num(Math.min(itens.length, (p + 1) * tam))} de ${num(itens.length)}</span><button type="button" class="botao peq" ${p < total - 1 ? "" : "disabled"}>Próxima</button>`;
+  const mudar = (d) => { _pag[id] = p + d; paginar(caixa, seletor, id, tam); caixa.scrollIntoView({ block: "start" }); };
+  nav.firstElementChild.onclick = () => mudar(-1); nav.lastElementChild.onclick = () => mudar(1);
+  alvo.append(nav);
+}
+
 // ------------------------------------------------------------------ REVISÃO: decidir rápido, com teclado
 const rev = { itens: [], atual: null, q: "", detalhe: null, selecao: null };   // selecao: Set de chaves com "Selecionar vários" ligado
 async function verRevisao(tela) {
   tela.innerHTML = `<div class="revisao"><div class="painel lista-rev"><div style="padding:12px;border-bottom:1px solid var(--linha)"><div class="busca">${ic("busca")}<input class="entrada" id="busca-rev" placeholder="Buscar por título, canal ou tipo" value="${esc(rev.q)}"></div></div><div id="lista-rev">${esqueleto(6, 52)}</div></div><div id="palco">${esqueleto(3, 300)}</div></div>`;
-  $("#busca-rev").addEventListener("input", debounce((e) => { rev.q = e.target.value; carregarListaRev(); }, 250));
+  $("#busca-rev").addEventListener("input", debounce((e) => { rev.q = e.target.value; _pag.revisao = 0; carregarListaRev(); }, 250));
   const tecla = (e) => {
     if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
     const i = rev.itens.findIndex((x) => x.chave === rev.atual?.chave);
@@ -685,7 +703,7 @@ async function carregarListaRev() {
   lista.innerHTML = `${barraSelecao()}<div class="mudo peq" style="padding:10px 14px">${d.total} esperando · <button class="botao peq" data-acao="novo-post">Enviar vídeo</button> · <button class="botao peq" data-acao="rev-selecionar" aria-pressed="${!!rev.selecao}">${rev.selecao ? "Cancelar seleção" : "Selecionar vários"}</button><span class="so-teclado"> · <span class="mono">J/K</span> navega · <span class="mono">A</span> aprova · <span class="mono">Shift+A</span> aprova e envia</span></div>` +
     d.itens.map((x) => `<button class="item-rev${rev.selecao ? " com-marca" : ""}" role="option" data-acao="abrir-item" data-chave="${esc(x.chave)}" aria-selected="${rev.atual?.chave === x.chave}">
       ${rev.selecao ? `<span class="marca-sel" aria-hidden="true">${rev.selecao.has(x.chave) ? "✓" : ""}</span>` : ""}<span class="mini">${x.rota === "cortes" ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : `<img loading="lazy" alt="" src="/midia/${esc(x.canal)}/aguardando/${esc(x.chave)}/thumb_1.jpg">`}</span>
-      <span><b>${esc(x.titulo)}</b><span class="meta"><span class="chip-canal"><span class="canal-cor" ${corCanal(estado.canais.find((c) => c.id === x.canal)?.cor)}></span>${esc(x.nome)}</span>· ${esc(x.tipo)}</span></span></button>`).join("");
+      <span><b>${esc(x.titulo)}</b><span class="meta"><span class="chip-canal"><span class="canal-cor" ${corCanal(estado.canais.find((c) => c.id === x.canal)?.cor)}></span>${esc(x.nome)}</span>· ${esc(x.tipo)}</span>${x.sem_ia ? `<span class="selo alerta">texto-modelo, sem IA</span>` : ""}</span></button>`).join("");
   $$("#lista-rev img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
   abrirItem(rev.itens.find((x) => x.chave === rev.atual?.chave) || rev.itens[0]);
 }
@@ -735,6 +753,8 @@ async function abrirItem(x) {
   if (!x) return;
   rev.atual = x;
   $$(".item-rev").forEach((b) => b.setAttribute("aria-selected", b.dataset.chave === x.chave));
+  const pos = rev.itens.findIndex((y) => y.chave === x.chave);
+  if (pos >= 0) { _pag.revisao = Math.floor(pos / 20); paginar($("#lista-rev"), ".item-rev", "revisao", 20); }   // J/K leva à página da peça
   $(`.item-rev[data-chave="${CSS.escape(x.chave)}"]`)?.scrollIntoView({ block: "nearest" });
   const palco = $("#palco");
   palco.innerHTML = esqueleto(3, 260);
@@ -850,16 +870,21 @@ function atualizarBadges() {
 
 // ------------------------------------------------------------------ ENVIOS: o que saiu, o que falhou e o botão que resolve
 const NOME_REDE = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok" };
-const ROTULO_ESTADO = { no_ar: "no ar", falhou: "falhou", bloqueado: "bloqueado", pendente: "pendente", na_fila: "na fila", enviando: "enviando" };
+const ROTULO_ESTADO = { no_ar: "no ar", falhou: "falhou", bloqueado: "não conectado", pendente: "pendente", na_fila: "na fila", enviando: "enviando" };
 const CLASSE_ESTADO = { no_ar: "ok", falhou: "erro", bloqueado: "alerta", pendente: "", na_fila: "", enviando: "" };
 let filtroEnvio = "tudo";
 function botoesAcao(item, d) {
   const g = (d.diagnostico || {}).acao, base = `data-canal="${esc(item.canal)}" data-chave="${esc(item.chave)}" data-rede="${d.rede}"`;
   const b = [];
-  if (g === "reconectar") b.push(`<a class="botao peq primario" href="#/canais">${ic("conexao")}Reconectar ${NOME_REDE[d.rede]}</a>`);
+  if (g === "reconectar" && d.estado !== "bloqueado") b.push(`<a class="botao peq primario" href="#/canais">${ic("conexao")}Reconectar ${NOME_REDE[d.rede]}</a>`);
   if (g === "religar_link") b.push(`<button class="botao peq primario" data-acao="link-ligar-rapido">${ic("conexao")}Ligar acesso externo</button>`);
   if (g === "revisar") b.push(`<a class="botao peq" href="#/revisao">Abrir na revisão</a>`);
-  if (d.estado === "falhou") {
+  const s = d.situacao;
+  if (d.estado === "falhou" && s) {
+    if (s.publicado === "privado" || (d.rede === "youtube" && s.publicado === "duvida")) b.push(`<a class="botao peq primario" href="https://studio.youtube.com" target="_blank" rel="noopener">${ic("externo")}Abrir o YouTube Studio</a>`);
+    if (s.publicado !== "privado") b.push(`<button class="botao peq ${s.reenvio_seguro && !b.length ? "primario" : "fantasma"}" data-acao="reenviar" ${base} data-seguro="${s.reenvio_seguro ? 1 : 0}" data-cat="${esc(s.categoria || "")}">${ic("recarregar")}${s.quem === "robo" ? "Tentar agora" : "Reenviar"}</button>`);
+    if (s.publicado !== "nao") b.push(`<button class="botao peq fantasma" data-acao="ja-no-ar" ${base}>Já está no ar</button>`);
+  } else if (d.estado === "falhou") {
     b.push(`<button class="botao peq ${g === "verificar" || g === "reenviar" ? "primario" : ""}" data-acao="reenviar" ${base} data-cat="${esc(d.diagnostico?.categoria || "")}">${ic("recarregar")}Reenviar</button>`);
     b.push(`<button class="botao peq fantasma" data-acao="ja-no-ar" ${base}>Já está no ar</button>`);
   }
@@ -916,7 +941,8 @@ async function verEnvios(tela, silencioso = false) {
   if (silencioso && assinaturaEnvios(d) === _assinEnvios && tela.isConnected) { atualizarProgresso(d); agendarEnvios(tela, d); return; }
   _assinEnvios = assinaturaEnvios(d);
   const abertos = new Set([...tela.querySelectorAll("[data-dest] details[open]")].map((x) => x.closest("[data-dest]").dataset.dest));
-  const r = d.resumo;
+  const causasAbertas = new Set([...tela.querySelectorAll("details[open]")].map((x) => x.closest("[data-causa]")?.dataset.causa).filter(Boolean));
+  const r = d.resumo, comCausas = Array.isArray(d.causas);
   const filtros = { atencao: (i) => i.destinos.some((x) => x.estado === "falhou"), pendente: (i) => i.destinos.some((x) => x.estado === "pendente"),
     fila: (i) => i.destinos.some((x) => ["na_fila", "enviando"].includes(x.estado)), enviados: (i) => i.destinos.some((x) => x.estado === "no_ar"),
     tudo: () => true };
@@ -932,32 +958,61 @@ async function verEnvios(tela, silencioso = false) {
   const bloqueios = [...grupos.values()].sort((a, b) => b.n - a.n);
   const pendRede = ["youtube", "instagram", "tiktok"].map((rede) => [rede, d.itens.filter((i) => !i.longo && i.destinos.some((x) => x.rede === rede && x.estado === "pendente")).length]).filter(([, n]) => n);
   tela.innerHTML = `${painelProgresso(d)}
-    <dl class="kpis"><div><dt>Falharam</dt><dd class="${r.falhou ? "cor-erro" : ""}">${num(r.falhou)}</dd></div><div><dt>Bloqueados (falta conexão)</dt><dd>${num(r.bloqueado)}</dd></div>
+    <dl class="kpis">${comCausas ? `<div><dt>Precisam de você</dt><dd class="${r.causas_voce ? "cor-erro" : ""}">${num(r.causas_voce)}</dd><span class="mudo peq">${r.causas_voce === 1 ? "problema" : "problemas"}</span></div><div><dt>O robô resolve</dt><dd>${num(r.robo_resolve)}</dd><span class="mudo peq">${r.robo_resolve === 1 ? "peça" : "peças"}</span></div>`
+      : `<div><dt>Falharam</dt><dd class="${r.falhou ? "cor-erro" : ""}">${num(r.falhou)}</dd></div><div><dt>Bloqueados (falta conexão)</dt><dd>${num(r.bloqueado)}</dd></div>`}
       <div><dt>Pendentes</dt><dd>${num(r.pendente)}</dd></div><div><dt>No ar nos últimos 7 dias</dt><dd>${num(r.no_ar_7d)}</dd></div></dl>
     ${!d.link_externo && r.bloqueado ? `<div class="aviso alerta secao"><span>${ic("alerta")}</span><div><b>O acesso externo está desligado.</b> Instagram e TikTok baixam o vídeo por um link público, então tudo que vai para eles fica parado.
       <div class="linha-acoes" style="margin-top:8px"><button class="botao peq primario" data-acao="link-ligar-rapido">${ic("conexao")}Ligar por 8 horas</button></div></div></div>` : ""}
-    ${bloqueios.length ? `<section class="secao"><div class="secao-topo"><h2>O que está travando</h2><p>Destinos aprovados que não saem até a causa ser resolvida. Um botão resolve todos os da linha.</p></div>
+    ${comCausas ? blocoCausas(d.causas) : bloqueios.length ? `<section class="secao"><div class="secao-topo"><h2>O que está travando</h2><p>Destinos aprovados que não saem até a causa ser resolvida. Um botão resolve todos os da linha.</p></div>
       <div class="painel">${bloqueios.map((g) => `<div class="regra"><span class="selo alerta">${num(g.n)}</span>
         <div><b>${esc(NOME_REDE[g.rede])} · <span class="chip-canal"><span class="canal-cor" ${corCanal(g.cor)}></span>${esc(g.nome)}</span></b><p>${esc(g.diag.titulo || "")}. ${esc(g.diag.orientacao || "")}</p></div><span></span>
         ${g.diag.acao === "religar_link" ? `<button class="botao peq primario" data-acao="link-ligar-rapido">Ligar acesso externo</button>` : `<a class="botao peq primario" href="#/canais">Conectar ${esc(NOME_REDE[g.rede])}</a>`}</div>`).join("")}</div></section>` : ""}
-    <div class="secao-topo secao"><div class="seg" role="group">${[["tudo", "Tudo"], ["atencao", "Falharam"], ["fila", "Subindo"], ["pendente", "Pendentes"], ["enviados", "Enviados"]].map(([k, t]) => `<button data-acao="filtro-envio" data-v="${k}" aria-pressed="${filtroEnvio === k}">${t}${conta[k] ? ` <span class="mudo">${conta[k]}</span>` : ""}</button>`).join("")}</div>
+    <div class="secao-topo secao"><div class="seg" role="group">${[["tudo", "Tudo"], ["atencao", "Parados"], ["fila", "Subindo"], ["pendente", "Pendentes"], ["enviados", "Enviados"]].map(([k, t]) => `<button data-acao="filtro-envio" data-v="${k}" aria-pressed="${filtroEnvio === k}">${t}${conta[k] ? ` <span class="mudo">${conta[k]}</span>` : ""}</button>`).join("")}</div>
       <div class="dir">${pendRede.map(([rede, n]) => `<button class="botao peq" data-acao="enviar-pendentes" data-rede="${rede}">${ic("play")}Enviar ${n} pendente(s) no ${NOME_REDE[rede]}</button>`).join("")}</div></div>
-    <div class="painel">${lista.length ? lista.map((i) => `<div class="envio">
+    <div class="painel" id="lista-envios">${lista.length ? lista.map((i) => `<div class="envio">
         <div class="envio-topo"><span class="mini">${i.capa ? `<img loading="lazy" alt="" src="/midia-corte/${esc(i.canal)}/${esc(i.chave)}/capa.jpg">` : ""}</span>
           <div><b>${esc(i.titulo)}</b><div class="mudo peq"><span class="chip-canal"><span class="canal-cor" ${corCanal(i.cor)}></span>${esc(i.canal_nome)}</span> · ${esc(i.longo || i.formato === "horizontal" ? "vídeo longo" : i.formato === "vertical" ? "Short · Reel · TikTok" : i.tipo || "vídeo")} · aprovado ${quando(i.aprovado_em)}</div></div></div>
         <div class="destinos">${i.destinos.map((x) => `<div class="destino estado-${x.estado}" data-dest="${esc(chaveDest(i, x))}">
-          <div class="linha-acoes"><b>${NOME_REDE[x.rede]}</b><span class="selo ${CLASSE_ESTADO[x.estado]}"><span class="ponto"></span>${ROTULO_ESTADO[x.estado] || x.estado}</span>
+          <div class="linha-acoes"><b>${NOME_REDE[x.rede]}</b>${x.estado === "falhou" && x.situacao ? `<span class="selo ${(ROTULO_FOI[x.situacao.publicado] || ROTULO_FOI.duvida)[1]}"><span class="ponto"></span>${(ROTULO_FOI[x.situacao.publicado] || ROTULO_FOI.duvida)[0]}</span>` : `<span class="selo ${CLASSE_ESTADO[x.estado]}"><span class="ponto"></span>${x.diagnostico?.categoria === "sem_link" ? "sem acesso externo" : ROTULO_ESTADO[x.estado] || x.estado}</span>`}
             ${x.estado === "no_ar" && x.link ? `<a class="peq" href="${esc(x.link)}" target="_blank" rel="noopener">ver post</a> <span class="mudo peq">${quando(x.quando)}</span>` : ""}
             ${x.estado === "falhou" ? `<span class="mudo peq">${num(x.tentativas)} tentativa(s) · ${quando(x.quando)}</span>` : ""}
             ${x.agendado ? `<span class="mudo peq">agendado para ${esc(x.agendado.replace("T", " "))}</span>` : ""}
             ${ATIVOS.includes(x.estado) ? `<span class="mudo peq" data-fase>${fase(x)[1]} · ${num(x.progresso)}%</span>` : ""}</div>
           ${ATIVOS.includes(x.estado) ? barra(x.progresso || 0, fase(x)[0]) : ""}
-          ${x.diagnostico && x.estado === "falhou" ? `<div class="diag"><b>${esc(x.diagnostico.titulo)}</b><p>${esc(x.diagnostico.orientacao)}</p>${x.mensagem ? `<details><summary class="mudo peq">Detalhe técnico</summary><pre>${esc(x.mensagem)}</pre></details>` : ""}</div>` : ""}
+          ${x.diagnostico && x.estado === "falhou" ? `<div class="diag"><b>${esc((x.situacao || x.diagnostico).titulo)}</b><p>${esc(x.situacao ? x.situacao.porque : x.diagnostico.orientacao)}</p>${x.situacao?.quem === "robo" ? `<p>O robô tenta de novo${x.situacao.proxima ? ` ${dataEnvio(x.situacao.proxima)}` : " no próximo horário do canal"}.</p>` : ""}${x.mensagem ? `<details><summary class="mudo peq">Detalhe técnico</summary><pre>${esc(x.mensagem)}</pre></details>` : ""}</div>` : ""}
           <div class="linha-acoes">${botoesAcao(i, x)}</div></div>`).join("")}</div></div>`).join("")
-      : vazio("ok", filtroEnvio === "atencao" ? "Nenhum envio falhou" : "Nada aqui", filtroEnvio === "atencao" ? (bloqueios.length ? "Os destinos parados estão no bloco acima: é só resolver a causa." : "Tudo o que foi aprovado saiu, está na fila ou só aguarda o próximo envio.") : "")}</div>`;
+      : vazio("ok", filtroEnvio === "atencao" ? "Nenhum envio parado" : "Nada aqui", filtroEnvio === "atencao" ? (bloqueios.length ? "Os destinos parados estão no bloco acima: é só resolver a causa." : "Tudo o que foi aprovado saiu, está na fila ou só aguarda o próximo envio.") : "")}</div>`;
+  for (const k of causasAbertas) { const el = tela.querySelector(`[data-causa="${CSS.escape(k)}"]`); (el?.matches("details") ? el : el?.querySelector("details"))?.setAttribute("open", ""); }
+  paginar($("#lista-envios"), ".envio", `envios:${estado.escopo}:${filtroEnvio}`, 8);
   $$("#tela .envio img").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
   for (const k of abertos) tela.querySelector(`[data-dest="${CSS.escape(k)}"] details`)?.setAttribute("open", "");
   agendarEnvios(tela, d);
+}
+// ---- situação de cada parada: foi postado? quem resolve? o que fazer?
+const FOI = { nao: ["Não", "ok"], duvida: ["Pode ter sido", "alerta"], privado: ["Já subiu, em privado", "alerta"] };
+const ROTULO_FOI = { nao: ["não foi postado", ""], duvida: ["confira se postou", "alerta"], privado: ["no YouTube, em privado", "alerta"] };
+const dataEnvio = (iso) => { const q = new Date(iso); return Number.isNaN(q.getTime()) ? "" : `${q.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${q.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`; };
+function botaoCausa(g) {
+  if (/^https:\/\//.test(g.link || "")) return `<a class="botao peq primario" href="${esc(g.link)}" target="_blank" rel="noopener">${ic("externo")}${esc(g.botao || "Abrir")}</a>`;
+  if (g.acao === "religar_link") return `<button class="botao peq primario" data-acao="link-ligar-rapido">${ic("conexao")}Ligar acesso externo</button>`;
+  if (g.acao === "reconectar") return `<a class="botao peq ${g.opcional ? "" : "primario"}" href="#/canais">${ic("conexao")}Abrir Conexões</a>`;
+  if (g.rede === "youtube" && g.publicado !== "nao") return `<a class="botao peq primario" href="https://studio.youtube.com" target="_blank" rel="noopener">${ic("externo")}Abrir o YouTube Studio</a>`;
+  return `<button class="botao peq ${g.quem === "voce" ? "primario" : ""}" data-acao="filtro-envio" data-v="atencao">${g.n === 1 ? "Ver a peça" : `Ver as ${num(g.n)} peças`}</button>`;
+}
+function cartaoCausa(g) {
+  const nomes = Object.values(g.canais || {}), foi = FOI[g.publicado] || FOI.duvida;
+  return `<article class="causa ${g.opcional ? "opcional" : g.quem === "voce" ? "sua" : "robo"}" data-causa="${esc(g.id)}">
+    <header><div><b>${esc(g.titulo)}</b><p class="mudo peq">${NOME_REDE[g.rede] || esc(g.rede)} · ${num(g.n)} ${g.n === 1 ? "peça" : "peças"} · ${nomes.length === 1 ? esc(nomes[0]) : `${num(nomes.length)} canais`}${g.desde ? ` · desde ${dataEnvio(g.desde)}` : ""}</p></div></header>
+    <dl><div><dt>Foi postado?</dt><dd><span class="selo ${foi[1]}">${foi[0]}</span></dd><dd class="mudo peq">${esc(g.porque || "")}</dd></div>
+      <div><dt>Quem resolve</dt><dd><b>${g.quem === "voce" ? "Você" : "O robô, sozinho"}</b></dd><dd class="mudo peq">${g.quem === "robo" ? (g.proxima ? `Próxima tentativa ${dataEnvio(g.proxima)}` : "Tenta no próximo horário do canal") : ""}</dd></div></dl>
+    <p>${esc(g.orientacao || "")}</p>
+    <div class="linha-acoes">${botaoCausa(g)}</div>
+    ${(g.exemplos || []).length || nomes.length > 1 ? `<details><summary class="mudo peq">Canais e peças</summary>${nomes.length > 1 ? `<p class="peq">${nomes.map(esc).join(" · ")}</p>` : ""}<ul class="peq">${(g.exemplos || []).map((t) => `<li>${esc(t)}</li>`).join("")}${g.n > (g.exemplos || []).length ? `<li class="mudo">e mais ${num(g.n - g.exemplos.length)}</li>` : ""}</ul></details>` : ""}</article>`;
+}
+function blocoCausas(causas) {
+  const fortes = causas.filter((g) => !g.opcional), opc = causas.filter((g) => g.opcional);
+  return `${fortes.length ? `<section class="secao"><div class="secao-topo"><h2>O que está parado</h2><p>Cada cartão é um problema, com todas as peças que ele segura.</p></div><div class="causas">${fortes.map(cartaoCausa).join("")}</div></section>` : ""}
+    ${opc.length ? `<details class="secao causas-opcionais" data-causa="opcionais"><summary><b>Opcional</b> <span class="mudo peq">${opc.map((g) => `${esc(g.titulo)} (${num(Object.keys(g.canais || {}).length)} canais)`).join(" · ")}</span></summary><div class="causas">${opc.map(cartaoCausa).join("")}</div></details>` : ""}`;
 }
 function agendarEnvios(tela, d) {
   if (!d.itens.some((i) => i.destinos.some((x) => ATIVOS.includes(x.estado)))) return;
@@ -1282,6 +1337,7 @@ async function verLeads(tela) {
         ${filtroLead === "novo" ? `<button class="botao peq primario" data-acao="lead" data-id="${esc(l.comentario)}" data-v="respondido">Respondido</button><button class="botao peq fantasma" data-acao="lead" data-id="${esc(l.comentario)}" data-v="ignorado">Ignorar</button>` : `<button class="botao peq fantasma" data-acao="lead" data-id="${esc(l.comentario)}" data-v="novo">Voltar para novos</button>`}
       </div></div>`).join("")
     : vazio("leads", filtroLead === "novo" ? "Nenhum lead novo" : "Nada aqui", filtroLead === "novo" ? "Quando alguém comentar a palavra do CTA num Reel publicado pelo Estúdio, aparece aqui e no WhatsApp." : "");
+  paginar($("#leads"), ".lead", `leads:${filtroLead}`);
 }
 
 // ------------------------------------------------------------------ RECEITA: produtos, Kiwify e atribuição por post
@@ -1963,6 +2019,7 @@ async function verProntos() {
           <span class="mini">${x.capa ? `<img loading="lazy" alt="" src="/midia-corte/${esc(x.canal)}/${esc(x.chave)}/capa.jpg">` : ""}</span>${ic("play")}</button>
         <div><b>${esc(x.titulo)}</b><div class="mudo peq">${x.formato === "horizontal" ? "Vídeo longo" : "Short · Reel · TikTok"} · ${esc(STATUS_PRONTO[x.status] || x.status || "")}</div></div></article>`).join("")}</div>`
       : vazio("ok", "Nada pronto ainda", "Quando uma edição terminar, ela aparece aqui para assistir.");
+    paginar($(".ed-prontos", box), ".ed-pronto", `prontos:${estado.escopo}`, 12);
   } catch (e) { box.innerHTML = vazio("erro", "Não deu para carregar os vídeos prontos", e.message); }
   box.onclick = (e) => { const b = e.target.closest("[data-assistir]"); if (!b) return;
     const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.autoplay = true; v.className = "ed-video";
@@ -2826,7 +2883,8 @@ document.addEventListener("click", async (e) => {
     "pedir-ideias": () => ocupado(el, async () => { await api(`/api/dassh/ia/${el.dataset.canal}/ideias`, { metodo: "POST" }); toast("A IA está pensando (cerca de 1 minuto)."); verInteligencia(tela); }),
     "aprovar-ideia": () => ocupado(el, async () => { const r = await api(`/api/dassh/ia/${el.dataset.canal}/aprovar`, { metodo: "POST", corpo: { indice: Number(el.dataset.i) } }); toast(`Entra no próximo roteiro (${r.na_fila} na fila).`); verInteligencia(tela); }),
     reenviar: () => ocupado(el, async () => {
-      if (["falha_transitoria", "falha_publicacao"].includes(el.dataset.cat)) {
+      const seguro = el.dataset.seguro;   // "1": certeza de que não duplica; "0": pode já estar no ar; ausente: servidor antigo
+      if (seguro === "0" || (seguro === undefined && ["falha_transitoria", "falha_publicacao"].includes(el.dataset.cat))) {
         // eslint-disable-next-line no-alert
         if (!window.confirm(`A conexão caiu durante o envio: o post pode já estar no ${NOME_REDE[el.dataset.rede]}. Você conferiu no perfil e NÃO está lá? Reenviar?`)) return;
       }
