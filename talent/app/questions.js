@@ -6,7 +6,7 @@ window.TalentQuestions=(()=>{
  const n=(tag,t,cls)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e};
  const bt=(t,cls,fn)=>{const b=n('button',t,cls);b.type='button';if(fn)b.onclick=fn;return b;};
  const plural=(q,um,varios)=>q+' '+(q===1?um:varios);
- const RESPOSTAS='/rest/v1/talent_respostas_candidato',PERGUNTAS='/rest/v1/talent_perguntas',RPC_RESPONDER='/rest/v1/rpc/talent_pergunta_responder',RPC_DECIDIR='/rest/v1/rpc/talent_match_decidir';
+ const RESPOSTAS='/rest/v1/talent_respostas_candidato',PERGUNTAS='/rest/v1/talent_perguntas',RPC_RESPONDER='/rest/v1/rpc/talent_pergunta_responder',RPC_DECIDIR='/rest/v1/rpc/talent_match_decidir',RPC_DESISTIR='/rest/v1/rpc/talent_vaga_desistir';
  const PAGINA=5,PAGINA_FICHAS=6,ESPERA=20000;
  const CURTO={nunca:'Nunca',estudei:'Estudei',pratica:'Pratico',dominio:'Domino'};
  const exclusive=v=>/^(Nenhum(a)? (desses|dessas)|Não tenho certeza)$/i.test(v);
@@ -32,7 +32,7 @@ window.TalentQuestions=(()=>{
  let stop=null,seenAccount=null,seenOpen=null,ultimaConta=null;
  function clear(reset=false){if(stop)stop();stop=null;if(reset){seenAccount=null;seenOpen=null;ultimaConta=null;}}
 
- async function mount(host,session,api,reauth,vagasDoApp){
+ async function mount(host,session,api,reauth,vagasDoApp,esperaDoResumo){
   clear();if(seenAccount!==session?.user_id){seenAccount=session?.user_id;seenOpen=null;ultimaConta=null;}
   let closed=false,timer=null,lendo=null,carregou=false,erroLeitura='',mostrar=PAGINA,mostrarFichas=PAGINA_FICHAS,tela={nome:'lista'};
   const d={perguntas:[],fila:[],radar:new Map(),niveis:{},itens:{},legadas:0};
@@ -88,8 +88,9 @@ window.TalentQuestions=(()=>{
   function voltouRede(){if(valid())carregar();}
 
   // ---------- contagem (VAGAS esperando, não perguntas) ----------
+  // Sem a lista (ainda carregando ou sem resposta do banco), vale a última contagem ou a do resumo da conta.
   function pintarConta(p){
-   const q=p?p.vagas.length:null;if(q!=null)ultimaConta=q;
+   const q=p?p.vagas.length:session?ultimaConta??esperaDoResumo?.()??null:null;if(p)ultimaConta=q;
    const badge=document.querySelector('[data-s="fazer"] .tq-badge');if(badge){badge.textContent=q||'';badge.hidden=!q;if(q)badge.setAttribute('aria-label',plural(q,'vaga esperando você','vagas esperando você'));}
    document.querySelectorAll('[data-fazer-vagas]').forEach(e=>{e.textContent=q==null?'—':q;});
    const casa=document.getElementById('app-pending-count'),txt=document.getElementById('app-pending-text'),linha=document.getElementById('app-open-tasks');
@@ -136,7 +137,7 @@ window.TalentQuestions=(()=>{
   }
   async function desistir(v){
    desistidas.add(v.sk);const k='desistir:'+v.sk;falhas.delete(k);gravando++;voltar();
-   try{await request('POST',RPC_DECIDIR,{p_source_key:v.sk,p_decisao:'esquerda'});}
+   try{await (F.candidatura(v.sk)?request('POST',RPC_DESISTIR,{p_source_key:v.sk}):request('POST',RPC_DECIDIR,{p_source_key:v.sk,p_decisao:'esquerda'}));}
    catch(e){desistidas.delete(v.sk);if(valid())falhas.set(k,{titulo:'Desistir de '+(v.empresa||v.vaga),motivo:motivo(e),sessao:e?.status===401||vencida(),de:()=>desistir(v)});}
    gravando--;if(valid())depoisDeGravar();
   }
@@ -218,7 +219,7 @@ window.TalentQuestions=(()=>{
   const avancar=()=>{tela.pos++;passo();};
   function rodape(principal,extra){
    const r=n('div',null,'fz-acoes'),v=tela.vaga;if(tela.passos.length>1)r.append(bt('Pular','btn',avancar));r.append(principal);const out=[r];if(extra)out.unshift(extra);
-   if(v&&v.podeDesistir){const caixa=n('div',null,'fz-desistir'),abre=bt('Desistir desta vaga','fz-link',()=>{const s=bt('Desistir','btn ink peq',()=>desistir(v));caixa.replaceChildren(n('p','Desistir de '+(v.empresa||'esta vaga')+'? O robô para de tentar e o Match entende que você não quer vagas assim.'),bt('Manter','btn peq',()=>caixa.replaceChildren(abre)),s);s.focus({preventScroll:true});caixa.scrollIntoView({block:'nearest'});});caixa.append(abre);out.push(caixa);}
+   if(v&&v.podeDesistir){const caixa=n('div',null,'fz-desistir'),abre=bt('Desistir desta vaga','fz-link',()=>{const s=bt('Desistir','btn ink peq',()=>desistir(v));caixa.replaceChildren(n('p','Desistir de '+(v.empresa||'esta vaga')+'? O robô para de tentar'+(F.candidatura(v.sk)?' e as perguntas desta vaga saem da lista.':' e o Match entende que você não quer vagas assim.')),bt('Manter','btn peq',()=>caixa.replaceChildren(abre)),s);s.focus({preventScroll:true});caixa.scrollIntoView({block:'nearest'});});caixa.append(abre);out.push(caixa);}
    return out;
   }
   function campoOpcoes(ops,multi,inicial,mudou){
