@@ -31,8 +31,10 @@ for (const t of ['Você já trabalhou com Terraform? Em qual projeto?', 'Há qua
 assert.deepStrictEqual(fs('Tem experiência com Docker?', { tipo: 'escolha', opcoes: ['Básico', 'Avançado'] }), [], 'nível próprio do formulário');
 assert.deepStrictEqual(F.ferramentasDe({ pergunta_id: 'ferramenta_power_bi', texto: 'Power BI', tipo: 'escolha', opcoes: ['nunca', 'estudei', 'pratica', 'dominio'] }).map(f => [f.chave, f.rotulo]), [['power bi', 'Power BI']]);
 assert.strictEqual(F.ferramenta('ferramenta_nova').rotulo, 'Ferramenta Nova', 'fora do catálogo também vira ficha');
-const junto = F.juntarItens({ terraform: 'nunca', power_bi: 'estudei', cobol: 'dominio' }, { Terraform: 'pratica', 'power bi': 'dominio', java: 'estudei', x: 'inventado' });
-assert.deepStrictEqual(junto, { terraform: 'pratica', power_bi: 'dominio', cobol: 'dominio', java: 'estudei' }, 'junta sem apagar e reaproveita a chave');
+assert.deepStrictEqual(F.itensParaGravar({ terraform: 'nunca', power_bi: 'estudei', cobol: 'dominio' }, { Terraform: 'pratica', 'power bi': 'dominio', 'Inteligência Artificial': 'estudei', x: 'inventado' }),
+  { terraform: 'pratica', power_bi: 'dominio', 'inteligencia artificial': 'estudei' }, 'manda só o que mudou, sem acento, reaproveitando a chave que já existe');
+for (const k of ['F5 BIG-IP', 'Azure DevOps', 'CI/CD', '.NET', 'C#', 'C++']) assert.match(Object.keys(F.itensParaGravar({}, { [k]: 'estudei' }))[0], /^[a-z0-9][a-z0-9 +#./_-]{0,59}$/, 'chave que o banco aceita: ' + k);
+assert.deepStrictEqual(F.itensGravados([{ pergunta_id: 'experiencia_ferramentas', resposta: { itens: { a: 'nunca' } }, criado_em: '1' }, { pergunta_id: 'experiencia_ferramentas', resposta: { itens: { b: 'nunca' } }, criado_em: '2' }]), { b: 'nunca' });
 assert.deepStrictEqual(F.lerNiveis([
   { pergunta_id: 'ferramenta_docker', resposta: { valor: 'pratica' }, criado_em: '2026-12-02' },
   { pergunta_id: 'experiencia_ferramentas', resposta: { itens: { docker: 'estudei', 'k8s': 'nunca', git: 'x' } }, criado_em: '2026-12-01' },

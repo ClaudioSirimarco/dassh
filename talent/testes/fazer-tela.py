@@ -57,6 +57,11 @@ class Banco:
         if cam.startswith('/auth/v1/token'): return 200, dict(access_token='t', refresh_token='r', expires_in=3600, expires_at=int(time.time()) + 3600, user=dict(id='u1', email='pessoa@exemplo.test'))
         if cam == '/rest/v1/rpc/talent_pergunta_responder':
             if s.modo == 'erro': return 500, dict(message='falha simulada')
+            if corpo['p_pergunta_id'] == 'experiencia_ferramentas':
+                it = (corpo.get('p_resposta') or {}).get('itens')
+                if s.modo == 'sem_niveis' or corpo.get('p_source_key') or not it or any(not re.match(r'^[a-z0-9][a-z0-9 +#./_-]{0,59}$', k) or v not in NIV for k, v in it.items()): return 400, dict(message='recusado')
+                antes = next((r['resposta']['itens'] for r in s.resp if r['pergunta_id'] == 'experiencia_ferramentas'), {}); s.chamadas.append(('niveis', dict(corpo, soma={**antes, **it})))
+                s.resp.insert(0, dict(source_key=None, pergunta_id='experiencia_ferramentas', resposta=dict(itens={**antes, **it}), criado_em=f'2026-12-22T10:00:{len(s.resp):02d}Z')); return 200, dict(vagas_liberadas=0)
             s.chamadas.append(('responder', corpo)); a = [p for p in s.P if p['pergunta_id'] == corpo['p_pergunta_id'] and (p['escopo'] != 'vaga' or corpo['p_source_key'] is None or p['contexto'].get('source_key') == corpo['p_source_key'])]
             if len(a) != 1: return 400, dict(message='pergunta não encontrada ou repetida')
             s.P.remove(a[0]); lib = 0
@@ -70,9 +75,7 @@ class Banco:
             s.chamadas.append(('decidir', corpo)); next(f for f in s.F if f['source_key'] == corpo['p_source_key'])['estado'] = 'cancelada'; return 200, dict(estado='descartada_triagem')
         if cam == '/rest/v1/talent_respostas_candidato':
             if metodo == 'POST':
-                if s.modo == 'sem_niveis': return 403, dict(code='42501', message='row-level security')
-                if s.modo == 'erro': return 500, {}
-                s.chamadas.append(('niveis', corpo)); s.resp.insert(0, dict(corpo, criado_em=f'2026-12-22T10:00:{len(s.resp):02d}Z')); return 201, None
+                return 403, dict(code='42501', message='row-level security')
             return 200, [r for r in s.resp if 'pergunta_id' not in q or r['pergunta_id'] == q['pergunta_id'][3:]]
         if cam == '/rest/v1/talent_perguntas': return 200, [p for p in s.P if 'pergunta_id' not in q or p['pergunta_id'] == q['pergunta_id'][3:]]
         if cam == '/rest/v1/talent_fila_envio': return 200, [f for f in s.F if f['perguntas']]
@@ -98,7 +101,7 @@ def main():
         nav = pw.chromium.launch()
         try:
             def abrir(larg, alt, banco, vista, preparar=None, esperar=True):
-                ctx = nav.new_context(viewport=dict(width=larg, height=alt), device_scale_factor=1, service_workers='block', reduced_motion='reduce'); pg = ctx.new_page(); erros = []
+                ctx = nav.new_context(viewport=dict(width=larg, height=alt), device_scale_factor=1, service_workers='block', reduced_motion='reduce'); pg = ctx.new_page(); pg.set_default_timeout(6000); erros = []
                 pg.on('pageerror', lambda e: erros.append(str(e))); pg.erros = erros; pg.banco = banco; pg.caiu = False
                 def rota(r):
                     if pg.caiu: return r.abort()
@@ -108,7 +111,7 @@ def main():
                     st, d = banco.tratar(r.request.method, r.request.url, json.loads(r.request.post_data) if r.request.post_data else None)
                     r.fulfill(status=st, headers=cab, content_type='application/json', body='' if d is None else json.dumps(d))
                 pg.route('https://**/*', rota)
-                pg.goto(f'http://127.0.0.1:{porta}/talent/app/?view={vista}#fazer'); pg.click('#abre-email'); pg.fill('#email', 'pessoa@exemplo.test'); pg.fill('#senha', 'senha-ficticia'); pg.press('#senha', 'Enter')
+                pg.goto(f'http://127.0.0.1:{porta}/talent/app/?view={vista}#fazer'); pg.click('#abre-email'); pg.fill('#email', 'pessoa@exemplo.test'); pg.fill('#senha', 'senha-ficticia'); pg.locator('#bio').count() and pg.uncheck('#bio'); pg.press('#senha', 'Enter')
                 if esperar: pg.wait_for_selector('.fz-lista[data-viva]')
                 return pg
             def foto(pg, nome, cheia=False):
@@ -149,7 +152,7 @@ def main():
             nivel('Zabbix', 'Domino'); confere('Docker: uso na prática. Ansible: nunca usei. Zabbix: domino.' in pg.inner_text('.fz-previa'), 'mostra o texto antes de gravar'); pg.locator('.fz-previa').scroll_into_view_if_needed(); foto(pg, '390-ferramentas-previa')
             b.resp.append(dict(source_key=None, pergunta_id='experiencia_ferramentas', resposta=dict(itens=dict(cobol='dominio', terraform='nunca')), criado_em='2026-12-01'))
             pg.click('.fz-acoes .lime'); expect(pg.locator('.fz-ficha')).to_have_count(5); pg.wait_for_timeout(200)
-            nv = [c for t, c in b.chamadas if t == 'niveis'][-1]; confere(nv['source_key'] is None and nv['resposta']['itens'] == dict(cobol='dominio', terraform='estudei', veeam='pratica', docker='pratica', ansible='nunca', zabbix='dominio'), 'junta com o que a outra tela gravou')
+            nv = [c for t, c in b.chamadas if t == 'niveis'][-1]; confere('p_source_key' not in nv and nv['soma'] == dict(cobol='dominio', terraform='estudei', veeam='pratica', docker='pratica', ansible='nunca', zabbix='dominio'), 'junta com o que a outra tela gravou')
             r = {c['p_pergunta_id']: c for t, c in b.chamadas if t == 'responder'}; confere(r['ferramenta_terraform']['p_resposta'] == {'valor': 'estudei'} and r['exp_vee']['p_resposta'] == {'valor': 'Sim'}, 'responde ferramenta_<nome> e o Sim/Não')
             confere(all(f['estado'] == 'liberada' for f in b.F if f['source_key'] in ('gupy:portal:9900', 'gupy:portal:9003')), 'libera as vagas que esperavam a ferramenta')
             pg.click('.fz-voltar'); pg.click('.fz-entrada:has-text("Valem para várias")'); foto(pg, '390-gerais')

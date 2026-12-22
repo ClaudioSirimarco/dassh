@@ -35,7 +35,7 @@ window.TalentQuestions=(()=>{
  async function mount(host,session,api,reauth,vagasDoApp){
   clear();if(seenAccount!==session?.user_id){seenAccount=session?.user_id;seenOpen=null;ultimaConta=null;}
   let closed=false,timer=null,lendo=null,carregou=false,erroLeitura='',mostrar=PAGINA,mostrarFichas=PAGINA_FICHAS,tela={nome:'lista'};
-  const d={perguntas:[],fila:[],radar:new Map(),niveis:{},legadas:0};
+  const d={perguntas:[],fila:[],radar:new Map(),niveis:{},itens:{},legadas:0};
   const enviados=new Map(),desistidas=new Set(),rascunhos=new Map(),falhas=new Map();let niveisRascunho={},gravando=0,liberadas=0;
   stop=()=>{closed=true;clearInterval(timer);removeEventListener('online',voltouRede);};
   const valid=()=>!closed&&host.isConnected;
@@ -69,7 +69,7 @@ window.TalentQuestions=(()=>{
     }
    }else novas.push(...d.perguntas.filter(q=>q.legado));
    if(Array.isArray(fila))d.fila=fila;
-   if(Array.isArray(respostas))d.niveis={...F.lerNiveis(respostas),...niveisGravando};
+   if(Array.isArray(respostas)){d.itens=F.itensGravados(respostas);d.niveis={...F.lerNiveis(respostas),...niveisGravando};}
    const abertas=new Set(novas.map(chaveNova));for(const [k,v] of enviados)if(v==='ok'&&!abertas.has(k))enviados.delete(k);
    d.perguntas=novas;
    // Link do anúncio e nome da vaga: aproveita o radar já carregado e busca só o que falta.
@@ -128,12 +128,10 @@ window.TalentQuestions=(()=>{
   async function guardarNiveis(novos){
    Object.assign(niveisGravando,novos);d.niveis={...d.niveis,...novos};gravando++;falhas.delete('niveis');
    try{
-    const a=await request('GET',RESPOSTAS+'?select=resposta&pergunta_id=eq.experiencia_ferramentas&source_key=is.null&order=criado_em.desc,resposta_id.desc&limit=1');if(!Array.isArray(a))throw Error();
-    const antes=a[0]?.resposta&&typeof a[0].resposta==='object'?a[0].resposta:{},resposta={...antes,itens:F.juntarItens(antes.itens,novos)};
-    if(d.perguntas.some(q=>q.pergunta_id==='experiencia_ferramentas'))await request('POST',RPC_RESPONDER,{p_pergunta_id:'experiencia_ferramentas',p_resposta:resposta,p_source_key:null});
-    else await request('POST',RESPOSTAS,{source_key:null,pergunta_id:'experiencia_ferramentas',resposta,resposta_id:crypto.randomUUID()});
+    // O banco soma ao mapa que já existe; isto não fecha pergunta nem libera vaga (quem faz isso é responder()).
+    const itens=F.itensParaGravar(d.itens,novos);await request('POST',RPC_RESPONDER,{p_pergunta_id:'experiencia_ferramentas',p_resposta:{itens}});d.itens={...d.itens,...itens};
     for(const k in novos)if(niveisGravando[k]===novos[k])delete niveisGravando[k];
-   }catch(e){falhas.set('niveis',{titulo:'Níveis das ferramentas',motivo:e?.status===403?'As respostas das vagas seguem normais, mas o banco ainda não guarda os níveis para as próximas.':motivo(e),sessao:e?.status===401||vencida(),de:()=>guardarNiveis(novos)});}
+   }catch(e){falhas.set('niveis',{titulo:'Níveis das ferramentas',motivo:e?.status===400||e?.status===403?'As respostas das vagas seguem normais, mas o banco ainda não guarda os níveis para as próximas.':motivo(e),sessao:e?.status===401||vencida(),de:()=>guardarNiveis(novos)});}
    gravando--;if(valid())depoisDeGravar();
   }
   async function desistir(v){

@@ -13,7 +13,7 @@
   const nome = t => texto(t).replace(EMOJI, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
 
   // ---------- texto da pergunta ----------
-  // Tira a numeração ("7. ") e o prefixo que repete a empresa ("Asaas SOC Pleno, 3: "): a vaga já está no topo da tela.
+  // Tira a numeração ("7. ") e o prefixo que repete a empresa ("Empresa Analista, 3: "): a vaga já está no topo da tela.
   function limpar(t, empresa, vaga) {
     let s = texto(t).replace(/\s+/g, ' ');
     const numero = x => x.replace(/^\d{1,2}\s*[.)\-–]\s*(?=\D)/, '');
@@ -101,11 +101,15 @@
     return citadas(q.texto);
   }
   const nivelDe = (niveis, chave) => { const v = niveis && niveis[chave]; return NIVEL_OK.has(v) ? v : ''; };
-  // Junta sem apagar: outra tela (Perfil) grava no mesmo registro. Chaves equivalentes ("power_bi") são reaproveitadas.
-  function juntarItens(atuais, novos) {
-    const out = {}; for (const [k, v] of Object.entries(atuais && typeof atuais === 'object' && !Array.isArray(atuais) ? atuais : {})) out[k] = v;
-    const porCanon = new Map(Object.keys(out).map(k => [canon(k), k]));
-    for (const [k, v] of Object.entries(novos || {})) { if (!NIVEL_OK.has(v) || !canon(k)) continue; out[porCanon.get(canon(k)) || canon(k)] = v; }
+  const itensGravados = respostas => {
+    const r = (respostas || []).filter(x => x && !x.source_key && x.pergunta_id === 'experiencia_ferramentas').sort((a, b) => String(b.criado_em || '').localeCompare(String(a.criado_em || '')))[0], it = r && r.resposta && r.resposta.itens;
+    return it && typeof it === 'object' && !Array.isArray(it) ? it : {};
+  };
+  // Só o que mudou: o banco soma aos itens que já existem (o Perfil grava no mesmo mapa). Se a ferramenta já está lá com
+  // outra grafia ("power_bi"), usa a mesma chave para não duplicar.
+  function itensParaGravar(atuais, novos) {
+    const porCanon = new Map(Object.keys(atuais || {}).map(k => [ferramenta(k).chave, k])), out = {};
+    for (const [k, v] of Object.entries(novos || {})) { const c = ferramenta(k).chave; if (NIVEL_OK.has(v) && c) out[porCanon.get(c) || c.slice(0, 60)] = v; }
     return out;
   }
   // Níveis conhecidos: registro único + respostas globais ferramenta_<nome>, da mais antiga para a mais nova.
@@ -188,7 +192,8 @@
       if (!alvo) { alvo = { id: 'g:' + it.id, titulo: it.titulo, tipo: it.q.tipo, ops: it.ops, opsK: opsK(it), escopo: it.q.escopo || 'vaga', itens: [], sks: [] }; l.push(alvo); porNorm.set(g, l); grupos.push(alvo); }
       alvo.itens.push(it); for (const s of it.sks) if (!alvo.sks.includes(s)) alvo.sks.push(s);
     }
-    for (const g of grupos) { g.geral = g.itens.some(i => i.geral); g.documento = documento({ texto: g.titulo }); g.legado = g.itens[0].q.legado || null; }
+    for (const g of grupos) { g.geral = g.itens.some(i => i.geral); g.documento = documento({ texto: g.titulo }); g.legado = g.itens[0].q.legado || null; g.ordem = Math.min(...g.itens.map(i => itens.indexOf(i))); }
+    grupos.sort((a, b) => a.ordem - b.ordem); // a ordem do formulário
     const comFicha = itens.filter(i => i.fs.length), parados = itens.filter(i => !i.fs.length && semTexto(i.titulo));
     // Vagas esperando a pessoa
     const mapa = new Map(), por = sk => { if (!mapa.has(sk)) mapa.set(sk, { ...dados(sk), grupos: [], fichas: [] }); return mapa.get(sk); };
@@ -211,6 +216,6 @@
   const valor = v => (v.aderencia == null ? 60 : v.aderencia) - 10 * (Math.max(1, v.faltam) - 1);
   function ordenarVagas(l) { return l.sort((a, b) => valor(b) - valor(a) || a.faltam - b.faltam || a.empresa.localeCompare(b.empresa) || a.sk.localeCompare(b.sk)); }
 
-  return Object.freeze({ limpar, normalizar, soOpcao, ehPretensao, semTexto, documento, opcoes, NIVEIS, ferramenta, ferramentasDe, daSkill, juntarItens, lerNiveis, respostaPelasFichas,
+  return Object.freeze({ limpar, normalizar, soOpcao, ehPretensao, semTexto, documento, opcoes, NIVEIS, ferramenta, ferramentasDe, daSkill, itensGravados, itensParaGravar, lerNiveis, respostaPelasFichas,
     indiceVagas, montarPlano, ordenarVagas, valor, chaveQ, nome, canon });
 });
