@@ -24,6 +24,7 @@ self.addEventListener("fetch", (e) => {
     })());
     return;
   }
+  if (u.searchParams.has("code") || u.searchParams.has("error") || u.searchParams.has("state")) return;
   if (e.request.method !== "GET" || u.origin !== location.origin) return;   // agente/retransmissor e provedores: nunca em cache
   e.respondWith(fetch(e.request).then((r) => { const copia = r.clone(); caches.open(CASCA).then((c) => c.put(e.request, copia)); return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("./"))));

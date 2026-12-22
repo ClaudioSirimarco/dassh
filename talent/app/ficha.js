@@ -14,8 +14,8 @@
   const SINONIMOS = {
     local: ['local', 'local_modelo'], modalidade: ['modalidade', 'modelo', 'modalidade_fonte'],
     regime: ['regime'], nivel: ['nivel'],
-    salario_anunciado: ['salario_anunciado', 'salario_oferecido', 'remuneracao_anunciada', 'faixa_salarial'],
-    pretensao_enviada: ['pretensao_enviada', 'pretensao', 'pretensao_brl_mes'],
+    salario_anunciado: ['salario_anunciado', 'salario_oferecido', 'remuneracao_oficial', 'remuneracao_anunciada', 'faixa_salarial'],
+    pretensao_enviada: ['pretensao_enviada', 'pretensao', 'pretensao_brl_mes', 'pretensao_brl_hora'],
     funcoes: ['funcoes', 'atividades'], requisitos: ['requisitos'], beneficios: ['beneficios'], jornada: ['jornada', 'horario'],
     etapa: ['etapa', 'etapa_atual'], proximo_passo: ['proximo_passo', 'proxima_acao'],
     recibo_url: ['recibo_url'], descricao_url: ['descricao_url', 'link_anuncio', 'link'],
@@ -28,11 +28,13 @@
 
   // Valor gravado no padrão americano ("R$ 12,500,00" ou "R$ 12,500.00") volta para o brasileiro: "R$ 12.500,00".
   const moeda = t => t.replace(/R\$\s?(\d{1,3}(?:,\d{3})+)(?:[.,](\d{2}))?(?!\d)/g, (_, int, cent) => 'R$ ' + int.replace(/,/g, '.') + (cent ? ',' + cent : ''));
-  function texto(v, chave) {
+  function texto(v, chave, orig) {
     if (v == null) return '';
     if (typeof v === 'number') {
       if (!Number.isFinite(v)) return '';
-      return chave === 'pretensao_enviada' ? brl(v) + ' por mês' : String(v);
+      const cent = n => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      if (chave === 'pretensao_enviada') return orig === 'pretensao_brl_hora' ? cent(v) + ' / hora' : brl(v) + ' por mês';
+      return chave === 'salario_anunciado' ? cent(v) : String(v);
     }
     if (Array.isArray(v)) return v.map(x => texto(x, chave)).filter(Boolean).join('; ');
     if (typeof v === 'object') return '';
@@ -42,7 +44,7 @@
   const corta = (t, n) => (n && t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
   function deDados(d, chave) {
     if (!d || typeof d !== 'object') return '';
-    for (const k of SINONIMOS[chave]) { const t = texto(d[k], chave); if (t) return t; }
+    for (const k of SINONIMOS[chave]) { const t = texto(d[k], chave, k); if (t) return t; }
     return '';
   }
   function pendenciasDe(d) {
@@ -69,6 +71,9 @@
     // Pretensão numérica antiga ganha o regime, como no contrato ("R$ 9.000 CLT").
     if (campos.pretensao_enviada && campos.regime && /por mês$/.test(campos.pretensao_enviada) && !campos.pretensao_enviada.includes(campos.regime))
       campos.pretensao_enviada += ' · ' + campos.regime;
+    // Sempre dizemos o que sabemos sobre salário e pretensão; nunca inventamos.
+    if (/^n[aã]o solicitada$/i.test(campos.pretensao_enviada)) campos.pretensao_enviada = 'Não foi pedida no formulário';
+    if (/^n[aã]o divulgad[oa]$/i.test(campos.salario_anunciado)) campos.salario_anunciado = 'Não divulgado no anúncio';
     const data = /^(\d{4})-(\d{2})-(\d{2})/.exec(campos.publicada_em);
     if (data) campos.publicada_em = data[3] + '/' + data[2] + '/' + data[1];
     campos.descricao_url = https(campos.descricao_url) || https(v.link);
@@ -105,7 +110,7 @@
   const curta = m => { const s = String(m || '').toLowerCase(); return /h[ií]brid/.test(s) ? 'Híbrido' : /remot|home office/.test(s) ? 'Remoto' : /presencial/.test(s) ? 'Presencial' : ''; };
 
   // ---------- interface ----------
-  const ND = { salario_anunciado: 'Não divulgado', beneficios: 'Não divulgados', funcoes: 'Não informadas', requisitos: 'Não informados' };
+  const ND = { salario_anunciado: 'Não registrado', pretensao_enviada: 'Não registrada', beneficios: 'Não divulgados', funcoes: 'Não informadas', requisitos: 'Não informados' };
   const nd = k => ND[k] || 'Não informado';
   function corpo(f, esc) {
     // "R$" fica colado ao número (sem quebra de linha entre os dois).
@@ -144,6 +149,7 @@
       '<div class="ficha-corpo" aria-busy="true">' + ESQUELETO + '</div>' +
       '<footer class="ficha-acoes"><a class="btn ink" data-a="anuncio" target="_blank" rel="noopener noreferrer" hidden>Abrir anúncio</a>' +
       '<a class="btn" data-a="recibo" target="_blank" rel="noopener noreferrer" hidden>Ver comprovante</a>' +
+      '<button type="button" class="btn" data-a="print" hidden>Ver print da confirmação do portal</button>' +
       '<button type="button" class="btn" data-a="evidencia" disabled>Gerar evidência</button></footer>';
   }
   // Carrega a ficha e preenche o corpo; `vivo()` diz se a resposta ainda serve (descarta respostas atrasadas).
@@ -160,6 +166,8 @@
       if (f.campos.descricao_url) { an.href = f.campos.descricao_url; an.hidden = false; }
       if (f.campos.recibo_url) { re.href = f.campos.recibo_url; re.hidden = false; if (an.hidden) re.classList.add('ink'); }
       q('[data-a="evidencia"]').disabled = false;
+      const pr = q('[data-a="print"]');
+      if (pr && opts.print && f.extras && f.extras.captura) { pr.hidden = false; pr.onclick = () => opts.print(f.extras.captura, pr); }
     }).catch(() => {
       if (!vivo()) return;
       corpoEl.removeAttribute('aria-busy');

@@ -8,11 +8,11 @@
 <meta name="theme-color" content="#0A1226">
 <meta property="og:title" content="DASSH Estúdio">
 <meta property="og:description" content="Você aprova. A matriz faz o resto.">
-<meta property="og:image" content="https://claudiosirimarco.github.io/dassh/estudio/marca/og.png">
+<meta property="og:image" content="https://dassh.com.br/estudio/marca/og.png">
 <link rel="icon" href="marca/favicon.ico" sizes="32x32">
 <link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="marca/apple-touch-icon.png">
-<link rel="canonical" href="https://claudiosirimarco.github.io/dassh/estudio/">
+<link rel="canonical" href="https://dassh.com.br/estudio/">
 <style>
   :root { --tinta: #0A1226; --tinta-2: #111C36; --linha: #22304f; --marfim: #F3EEE2; --mudo: #A9B2C6; --ouro: #FFB020; --ouro-2: #FFD780; }
   * { box-sizing: border-box; }
@@ -43,6 +43,15 @@
   .plano.destaque { border-color: var(--ouro); }
   footer { border-top: 1px solid var(--linha); padding: 24px 0 calc(24px + env(safe-area-inset-bottom, 0px)); color: var(--mudo); font-size: 14px; }
   footer a { color: var(--mudo); margin-right: 16px; }
+  body{background:radial-gradient(ellipse 55% 540px at 85% 200px,#12364c,transparent),#0a101d}
+  .heroi{padding:64px 0 90px;gap:6%}h1{font-size:clamp(56px,7vw,92px);letter-spacing:-.065em;line-height:1.02}
+  .central{padding:22px;border-radius:24px;background:linear-gradient(145deg,#1d3248,#101829);border:1px solid #3b5669;box-shadow:0 30px 80px #0005}
+  .central .cap,.central a{display:flex;gap:15px;align-items:center;justify-content:space-between}
+  .cap{padding:3px 8px 16px}.cap span{letter-spacing:.14em;color:#ffcf68;font-weight:650;font-size:10px}
+  .central a{padding:17px 8px;text-decoration:none;border-top:1px solid #33455b;color:var(--marfim)}
+  .central small{font:600 13px ui-monospace,monospace;color:var(--ouro);border-radius:12px;background:#101b2e;padding:13px}
+  .central a div{flex:1}.central a span{display:block;color:#afbdd2;font-size:13px}.central em{font-style:normal}.central a:hover{color:var(--ouro)}
+  @media(max-width:860px){.heroi{gap:34px;padding:25px 0 54px}.central{padding:16px}}
 </style>
 </head>
 <body>
@@ -50,17 +59,19 @@
   <header><a class="marca" href="./"><img src="marca/simbolo.svg" alt=""><span><b>DASSH</b><small>ESTÚDIO</small></span></a>
     <a class="botao" href="app/">Entrar</a></header>
   <div class="heroi">
-    <div><h1>Seu canal produz, publica e <em>vende</em> enquanto você vive.</h1>
-      <p class="sub">O DASSH Estúdio cria os vídeos e carrosséis do seu nicho todo dia, publica no YouTube, Instagram e TikTok no melhor horário e mostra qual post trouxe cada venda. Sem assinar IA, sem editar vídeo, sem ficar refém de agenda.</p>
-      <div class="acoes"><a class="botao ouro" href="app/">Entrar no meu Estúdio</a><a class="botao" href="#como">Como funciona</a></div></div>
-    <div class="matriz" aria-label="O funil do Estúdio">
-      <div class="clip"><b>Radar</b><span>tendências</span></div><div class="clip"><b>Roteiro</b><span>IA inclusa</span></div>
-      <div class="clip"><b>Produção</b><span>vídeo pronto</span></div><div class="clip voce"><b>Revisão</b><span>você, se quiser</span></div>
-      <div class="clip"><b>Publicação</b><span>melhor horário</span></div><div class="clip"><b>Audiência</b><span>métricas</span></div>
-      <div class="clip"><b>Lead</b><span>quem pediu</span></div><div class="clip"><b>Venda</b><span>qual post</span></div></div>
+    <div><h1>Do roteiro à <em>receita.</em></h1>
+      <p class="sub">Planeje sua próxima publicação, revise os conteúdos da equipe e acompanhe o desempenho de cada canal em um só painel.</p>
+      <div class="acoes"><a class="botao ouro" href="app/">Abrir meu Estúdio</a><a class="botao" href="#como">Como funciona</a></div></div>
+    <div class="central">
+      <div class="cap"><b>Estúdio</b><span>ÁREAS DE TRABALHO</span></div>
+      <a href="app/#/revisao"><small>01</small><div><b>Revisão</b><span>Escolha o que vai ao ar</span></div><em>↗</em></a>
+      <a href="app/#/agenda"><small>02</small><div><b>Calendário editorial</b><span>Confira os próximos envios</span></div><em>↗</em></a>
+      <a href="app/#/metricas"><small>03</small><div><b>Audiência</b><span>Compare resultados por canal</span></div><em>↗</em></a>
+      <a href="app/#/receita"><small>04</small><div><b>Receita</b><span>Acompanhe as conversões</span></div><em>↗</em></a>
+    </div>
   </div>
 </div>
-<section id="como"><div class="cont"><h2>Em 10 minutos, seu canal no ar</h2><p class="lead">Você conversa com o Estúdio sobre o seu nicho. Ele monta o motor, mostra exemplos e começa a produzir.</p>
+<section id="como"><div class="cont"><h2>Como organizar seu canal</h2><p class="lead">Você conversa com o Estúdio sobre o seu nicho. Ele monta o motor, mostra exemplos e começa a produzir.</p>
   <div class="grade">
     <div class="cartao"><span class="num">01</span><h3>Conte o seu nicho</h3><p>Sobre o que é, para quem, o tom e o que você vende. O Estúdio monta o motor e mostra 3 posts de exemplo.</p></div>
     <div class="cartao"><span class="num">02</span><h3>Conecte as redes</h3><p>Um botão por rede, com o login oficial de cada uma. Sem senha guardada por nós.</p></div>
