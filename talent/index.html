@@ -2,92 +2,425 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DASSH Talent — sua busca de emprego em piloto automático</title>
-<meta name="description" content="Descubra oportunidades profissionais de acordo com seu perfil, organize seus currículos e acompanhe sua busca. Acesso antecipado por convite.">
-<meta name="theme-color" content="#141414">
-<meta property="og:title" content="DASSH Talent">
-<meta property="og:description" content="Sua busca profissional, organizada em um só lugar.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DASSH Talent — vagas que combinam com você, em um só lugar</title>
+<meta name="description" content="O DASSH Talent procura vagas de acordo com o seu perfil, mostra o quanto cada uma combina com você e organiza a sua busca. Em testes, com acesso por convite.">
+<link rel="canonical" href="https://dassh.com.br/talent/">
+<meta name="theme-color" content="#030509">
 <link rel="icon" href="marca/favicon.ico" sizes="any">
 <link rel="icon" href="marca/simbolo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="marca/apple-touch-icon.png">
-<link rel="canonical" href="https://dassh.com.br/talent/">
+<link rel="preload" as="font" href="/raiz/fontes/inter-latin.woff2" type="font/woff2" crossorigin>
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="DASSH">
+<meta property="og:title" content="DASSH Talent — vagas que combinam com você, em um só lugar">
+<meta property="og:description" content="Procura vagas pelo seu perfil e organiza a sua busca. Em testes, com acesso por convite.">
+<meta property="og:url" content="https://dassh.com.br/talent/">
+<meta property="og:image" content="https://dassh.com.br/raiz/og/dassh-digital.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DASSH Talent","url":"https://dassh.com.br/talent/","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":"pt-BR","description":"Procura vagas de acordo com o perfil da pessoa e organiza a busca de emprego. Em testes, com acesso por convite.","publisher":{"@type":"Organization","name":"DASSH","url":"https://dassh.com.br/"}}</script>
 <style>
-  @font-face{font-family:'Jakarta';font-weight:400;font-display:swap;src:url(app/fontes/PlusJakartaSans-400-latin.woff2) format('woff2')}
-  @font-face{font-family:'Jakarta';font-weight:600;font-display:swap;src:url(app/fontes/PlusJakartaSans-600-latin.woff2) format('woff2')}
-  @font-face{font-family:'Jakarta';font-weight:700;font-display:swap;src:url(app/fontes/PlusJakartaSans-700-latin.woff2) format('woff2')}
-  :root{--ink:#141414;--ink2:#1E1E1E;--linha:#2E2E2E;--branco:#F7F7F7;--mudo:#B5B5B5;--lime:#C2F86C;--batida:1.6s}
-  *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-  body{margin:0;background:var(--ink);color:var(--branco);font:16px/1.6 Jakarta,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-  .cont{width:min(1080px,100% - 40px);margin:0 auto}
-  header{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
-  .marca{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:700}
-  .marca img{width:36px;height:36px}.marca small{display:block;color:var(--lime);font:600 9.5px/1 Jakarta;letter-spacing:.32em}
-  .botao{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;font-weight:700;text-decoration:none;border:1px solid var(--linha);color:var(--branco)}
-  .botao.lime{background:var(--lime);border-color:var(--lime);color:var(--ink)}
-  .heroi{padding:56px 0 40px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
-  @media(max-width:860px){.heroi{grid-template-columns:1fr;padding-top:24px}}
-  h1{font-size:clamp(32px,5.4vw,56px);line-height:1.05;margin:0 0 16px;letter-spacing:-.035em;font-weight:600}h1 em{color:var(--lime);font-style:normal}
-  .sub{color:var(--mudo);font-size:18px;margin:0 0 28px}.acoes{display:flex;gap:12px;flex-wrap:wrap}
-  .funil{display:grid;gap:10px}
-  .etapa{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-radius:16px;background:var(--ink2);border:1px solid var(--linha)}
-  .etapa b{font-size:15px}.etapa span{color:var(--mudo);font-size:13px}
-  .etapa.voce{border-color:var(--lime)}.etapa.voce span{color:var(--lime)}
-  section{padding:56px 0;border-top:1px solid var(--linha)}
-  h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 10px;letter-spacing:-.02em;font-weight:600}.lead{color:var(--mudo);margin:0 0 30px;max-width:680px}
-  .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-  .cartao{padding:22px;border-radius:20px;background:var(--ink2);border:1px solid var(--linha)}
-  .cartao h3{margin:0 0 6px;font-size:17px}.cartao p{margin:0;color:var(--mudo);font-size:15px}
-  .num{color:var(--lime);font:700 13px/1 Jakarta;letter-spacing:.1em;display:block;margin-bottom:10px}
-  .plano{display:flex;flex-direction:column;gap:10px}.plano .preco{font-size:28px;font-weight:700}.plano ul{margin:0;padding-left:18px;color:var(--mudo)}
-  .plano.destaque{border-color:var(--lime)}
-  .pulsa{animation:batida var(--batida) cubic-bezier(.22,1,.36,1) infinite}
-  @keyframes batida{0%,100%{transform:scale(1)}12%{transform:scale(1.07)}24%{transform:scale(1)}36%{transform:scale(1.045)}50%{transform:scale(1)}}
-  @media (prefers-reduced-motion:reduce){.pulsa{animation:none}}
-  footer{border-top:1px solid var(--linha);padding:24px 0 calc(24px + env(safe-area-inset-bottom,0px));color:var(--mudo);font-size:14px}footer a{color:var(--mudo);margin-right:16px}
+@font-face{font-family:Inter;src:url(/raiz/fontes/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Jet;src:url(/raiz/fontes/jetbrains-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Jakarta;src:url(app/fontes/PlusJakartaSans-400-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Jakarta;src:url(app/fontes/PlusJakartaSans-600-latin.woff2) format("woff2");font-weight:600 700;font-display:swap}
+:root{color-scheme:dark;--bg:#030509;--ink:#f7f9ff;--muted:#aab3c3;--line:#ffffff22;--lime:#c2f86c;--batida:1.6s;--max:1360px;--bar:84px;scroll-padding-top:var(--bar);scroll-behavior:smooth}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,ul,ol,dl,dd{margin:0}ul,ol{padding:0;list-style:none}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);font:16px/1.55 Inter,Arial,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}button,select,input{font:inherit;color:inherit}button,summary,select{cursor:pointer}button{padding:0;border:0;background:none}
+:focus-visible{outline:3px solid #72caff;outline-offset:5px}
+[hidden]{display:none!important}
+img,svg{display:block;max-width:100%}
+svg{width:1.25em;height:1.25em;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex:none}
+::selection{background:var(--lime);color:#050712}
+.wrap{width:min(88%,var(--max));margin:auto}
+.skip{position:fixed;top:-150px;background:white;color:black;z-index:12;padding:14px}.skip:focus{top:10px}
+/* topo: igual ao da página inicial */
+.top{position:sticky;top:0;z-index:10;background:#030509db;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-bottom:1px solid #ffffff14}
+.top .wrap,.brand,nav,.btn,.link,.actions,.label,.footlinks,.topacts{display:flex;align-items:center}
+.top .wrap{height:var(--bar);justify-content:space-between;gap:30px}
+.brand{width:fit-content;font-size:24px;letter-spacing:-.04em;font-weight:760;line-height:1;gap:11px}
+.brand img{width:36px;height:36px}.brand span span{font-weight:480;color:#c2c8d4;margin-left:.28em}
+nav{gap:clamp(24px,3vw,48px);font-weight:480;color:#c2c8d4;font-size:14px;letter-spacing:-.015em}
+nav a,.footlinks a{transition:color .18s}
+nav a:hover,.footlinks a:hover,.link:hover{color:var(--lime)}
+.topacts{gap:10px}
+.btn,.link{width:fit-content;gap:14px;justify-content:center;font-size:15px;font-weight:590;line-height:1.25;letter-spacing:-.025em;transition:background .22s,color .22s,transform .22s,border-color .22s}
+.btn{border-radius:50px;padding:0 25px;min-height:55px;border:1px solid transparent;background:#f4f8ff;color:#090e18}
+.btn svg,.link svg{transition:transform .22s}
+.btn:hover{transform:translateY(-2px)}
+.top .btn{min-height:44px;padding:0 19px;gap:10px;font-size:14px}
+.primary{background:var(--lime);color:#11190a}.primary:hover{background:#d8ff9c}
+.ghost{background:#ffffff05;border-color:#ffffff40;color:white}.ghost:hover{background:#ffffff10;border-color:#ffffff88}
+.menu{display:none}
+/* títulos */
+.label{font:500 12px/1.5 Jet,monospace;gap:13px;letter-spacing:.105em;text-transform:uppercase;color:#b9cf9b}
+.label:before{content:"";display:inline-block;width:32px;height:2px;background:var(--lime);flex:none}
+h1,h2,h3{font-weight:570;line-height:1.06;letter-spacing:-.05em;text-wrap:balance}
+h1{font-size:clamp(46px,4.9vw,76px);margin:26px 0 24px;font-weight:590;letter-spacing:-.06em}
+h1 span{color:var(--lime)}
+h2{font-size:clamp(36px,3.7vw,58px);margin:22px 0 0}
+.lead{font-size:clamp(17px,1.36vw,20px);letter-spacing:-.012em;color:#b1bbcb;line-height:1.62;max-width:34em}
+.actions{gap:14px;flex-wrap:wrap;margin-top:34px}
+.nota{margin-top:20px;font-size:14px;color:#9aa6b8}
+.section{padding:clamp(72px,7.4vw,124px) 0}
+.cab{max-width:46em}.cab .lead{margin-top:20px}
+/* abertura */
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);gap:6%;align-items:center;padding:clamp(56px,5vw,84px) 0}
+.palco{position:relative;isolation:isolate;display:grid;place-items:center;padding:44px 24px 24px;border-radius:26px;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 0,#c2f86c30,transparent 64%),linear-gradient(180deg,#141b16,#080c10)}
+.exemplo{position:absolute;top:14px;left:0;right:0;text-align:center;font:500 11px/1.4 Jet,monospace;letter-spacing:.06em;color:#c5d3ae}
+/* aparelho: as medidas internas acompanham a largura, sem esticar */
+.fone{container-type:inline-size;width:100%;max-width:300px;aspect-ratio:300/550;border-radius:38px;border:7px solid #20262b;background:#f0f0f0;overflow:hidden;box-shadow:0 24px 60px #000a}
+.tela{height:100%;display:flex;flex-direction:column;font:400 4.55cqw/1.42 Jakarta,Inter,sans-serif;color:#141414;padding:5.5cqw 5cqw 0;letter-spacing:0}
+.tela b{font-weight:600}.tela p{color:#5c5c5c}
+.t-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4cqw}
+.t-top img{width:9cqw;height:9cqw}.t-top em{font-style:normal;font-size:3.9cqw;color:#5c5c5c;background:#fff;border-radius:9cqw;padding:1.4cqw 3.4cqw;display:flex;align-items:center;gap:1.8cqw}
+.t-top i{width:2.2cqw;height:2.2cqw;border-radius:50%;background:#4c7614}
+.t-h{font-weight:600;font-size:7.6cqw;line-height:1.12;letter-spacing:-.03em;margin-bottom:3.6cqw}
+.t-card{background:#fff;border-radius:6cqw;padding:4.4cqw}
+.t-card+.t-card{margin-top:2.8cqw}
+.t-linha{display:flex;justify-content:space-between;align-items:flex-start;gap:3cqw}
+.t-s{font-size:3.9cqw;color:#5c5c5c;line-height:1.4}
+.t-pct{flex:none;display:grid;place-items:center;width:13cqw;height:13cqw;border-radius:50%;background:radial-gradient(closest-side,#fff 78%,transparent 80%),conic-gradient(#8fd43c var(--v),#e6e6e6 0);font-weight:600;font-size:4.6cqw}
+.t-tags{display:flex;flex-wrap:wrap;gap:1.6cqw;margin-top:3cqw}
+.t-tags span{background:#ebfbd0;color:#3c5f0e;border-radius:9cqw;padding:.9cqw 2.8cqw;font-size:3.7cqw;font-weight:600}
+.t-tags .neutra{background:#f0f0f0;color:#4c4c4c}
+.t-dl{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;margin-top:4cqw}
+.t-dl div{background:#f5f5f5;border-radius:3.6cqw;padding:2.4cqw 3cqw}
+.t-dl dt{font-size:3.6cqw;color:#5c5c5c}.t-dl dd{font-weight:600;font-size:4.2cqw}
+.t-bot{display:grid;grid-template-columns:1fr 1fr;gap:2.8cqw;margin-top:4cqw}
+.t-bot span{display:grid;place-items:center;min-height:12.5cqw;border-radius:9cqw;font-weight:600;background:#fff}
+.t-bot .sim{background:#c2f86c}
+.t-op{display:grid;gap:2.2cqw;margin-top:3.6cqw}
+.t-op span{border:1px solid #dcdcdc;border-radius:4cqw;padding:2.8cqw 3.6cqw;font-weight:600;font-size:4.3cqw}
+.t-op .on{background:#ebfbd0;border-color:#8fd43c}
+.t-aba{margin:auto -5cqw 0;padding:3cqw 4cqw 5cqw;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid #e4e4e4;text-align:center;font-size:3.3cqw;color:#5c5c5c}
+.t-aba span{display:grid;justify-items:center;gap:.8cqw}.t-aba svg{width:5.8cqw;height:5.8cqw}
+.t-aba .on{color:#141414;font-weight:600}
+/* passos */
+.passos{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:52px}
+.cartao{border:1px solid var(--line);border-radius:22px;padding:28px 26px 30px;background:linear-gradient(160deg,#121922,#090d14)}
+.cartao .num{display:flex;justify-content:space-between;align-items:center;min-height:28px;font:500 13px Jet,monospace;color:var(--lime)}
+.num i{font-style:normal;font-size:11.5px;color:#fbdc9d;border:1px solid #fbdc9d55;border-radius:50px;padding:3px 11px}
+.cartao h3{font-size:22px;letter-spacing:-.035em;line-height:1.2;margin:20px 0 10px}
+.cartao p{color:var(--muted);font-size:15.5px;line-height:1.6}
+/* telas */
+#telas{border-block:1px solid var(--line);background:linear-gradient(115deg,#080c13,#070810)}
+.telas{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:52px}
+.telas figcaption{margin-top:20px}
+.telas h3{font-size:22px;letter-spacing:-.035em;margin-bottom:8px;line-height:1.2}
+.telas figcaption p{color:var(--muted);font-size:15.5px;line-height:1.6}
+/* situação */
+.claro{background:#e9eef3;color:#0d1220}
+.claro .label{color:#3d4d29}.claro .label:before{background:#4c7614}.claro .lead{color:#364354}
+.sit{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+.sit>div{background:#fff;border-radius:22px;padding:28px 26px;border:1px solid #16243b1f}
+.selo{display:inline-flex;align-items:center;gap:8px;border-radius:50px;padding:6px 14px;font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+.selo:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.s1{background:#dff5b8;color:#345208}.s2{background:#fdebc5;color:#6b4700}.s3{background:#e3e8ef;color:#3a475a}
+.sit h3{font-size:22px;letter-spacing:-.035em;line-height:1.2;margin:20px 0 14px}
+.sit li{padding:12px 0;border-top:1px solid #16243b1c;font-size:15.5px;color:#364354;line-height:1.5}.sit li b{color:#0d1220;font-weight:600}
+.claro .nota{color:#465366;font-size:15px;max-width:52em;margin-top:26px}
+/* dados e dúvidas */
+.duas{display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1fr);gap:8%;align-items:start}
+.lista li{display:flex;gap:16px;padding:22px 0;border-top:1px solid var(--line);color:var(--muted);line-height:1.6}
+.lista li:last-child{border-bottom:1px solid var(--line)}
+.lista svg{width:24px;height:24px;color:var(--lime);margin-top:1px}.lista b{display:block;color:var(--ink);font-weight:570;font-size:18px;letter-spacing:-.02em;margin-bottom:4px}
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:18px;font-weight:520;letter-spacing:-.03em;line-height:1.35;font-size:clamp(18px,1.5vw,23px);list-style:none;padding:22px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";margin-left:auto;font-size:25px;font-weight:360;color:#99aec6}[open] summary:after{content:"−";color:var(--lime)}
+summary:hover{color:var(--lime)}
+details p{color:var(--muted);line-height:1.65;max-width:40em;padding-bottom:26px}
+#duvidas{border-top:1px solid var(--line)}
+/* quero testar */
+.talk{border-top:1px solid var(--line);background:radial-gradient(ellipse at 0 108%,#2b4a12,transparent 60%),#0a0e14}
+.talk .lead{margin-top:22px}.talk .link{margin-top:24px;color:var(--lime);padding-bottom:5px;border-bottom:1px solid #c2f86c66}
+form{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+label{display:grid;gap:8px;font-weight:540;font-size:15px;align-content:start}
+input,select{font-weight:420;border-radius:12px;background:#0d1421;border:1px solid #ffffff35;padding:0 17px;height:54px;display:block;width:100%;min-width:0;font-size:16px}
+input::placeholder{color:#939fb0}
+.junto{white-space:nowrap}
+select{appearance:none;-webkit-appearance:none;padding-right:46px;text-overflow:ellipsis;background:#0d1421 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2f86c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 15px center/20px}
+.largo{grid-column:1/-1}.envio{display:flex;flex-wrap:wrap;gap:12px}
+form small{color:var(--muted);line-height:1.5;font-size:14px}
+#aviso{color:var(--lime);min-height:1.5em}
+footer{padding:54px 0 calc(54px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px}
+.footlinks{gap:16px 24px;flex-wrap:wrap;font-size:14px;color:#b7c1cf}footer small{color:#99a5b7}
+/* batida da marca: 1,6 s, todas na mesma fase */
+.pulsa{animation:batida var(--batida) cubic-bezier(.22,1,.36,1) infinite}
+@keyframes batida{0%,50%,100%{transform:scale(1)}12%{transform:scale(1.07)}24%{transform:scale(1)}36%{transform:scale(1.045)}}
+@media(max-width:1080px){
+ .wrap{width:90%}.passos{grid-template-columns:1fr 1fr}
+ .telas{gap:16px}.palco{padding:42px 16px 18px}
+ .top .topacts .ghost{display:none}
+}
+@media(max-width:850px){
+ :root{--bar:70px}.brand{font-size:20px}.brand img{width:32px;height:32px}.topacts{margin-left:auto}
+ .top .wrap{gap:12px}
+ .menu{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px}.menu svg{width:24px;height:24px}
+ nav{position:absolute;display:none;background:#080d16;top:100%;left:0;right:0;padding:12px 5% 28px;border-bottom:1px solid var(--line);box-shadow:0 24px 34px #0005}
+ nav.active{display:grid;gap:0}nav a{padding:16px 0;font-size:18px;border-top:1px solid var(--line)}
+ .hero .wrap,.duas{grid-template-columns:1fr;gap:44px}
+ .hero .palco{max-width:460px;width:100%;margin:auto}
+ .telas,.sit{grid-template-columns:1fr;max-width:460px;margin-left:auto;margin-right:auto}.telas{gap:48px}.sit{max-width:none}
+}
+@media(min-width:851px){nav .so-cel{display:none}}
+@media(max-width:560px){
+ .wrap{width:89.5%}.passos{grid-template-columns:1fr;margin-top:36px;gap:14px}.telas{margin-top:36px}.sit{margin-top:34px}
+ .top .btn{padding:0 16px;font-size:13.5px}
+ h1{font-size:clamp(36px,10.6vw,58px);margin:20px 0 18px}h2{font-size:clamp(32px,8.6vw,44px)}
+ .label{font-size:10.5px;letter-spacing:.075em;gap:10px}.label:before{width:24px}
+ .hero .wrap{padding:44px 0 56px}.actions .btn{flex:1 1 auto;padding:0 18px}
+ .section{padding:64px 0}form{grid-template-columns:1fr}.envio .btn{width:100%}
+ .cartao,.sit>div{padding:24px 22px}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*:after,*:before{transition:none!important;animation:none!important}}
+@media(forced-colors:active){.btn{border:1px solid}}
 </style>
+<noscript><style>.menu,form{display:none}</style></noscript>
 </head>
-<body>
-<div class="cont">
-  <header><a class="marca" href="../"><img class="pulsa" src="marca/simbolo.svg" alt=""><span>DASSH<small>TALENT</small></span></a>
-    <a class="botao" href="app/">Entrar</a></header>
-  <div class="heroi">
-    <div><h1>Sua busca de emprego <em>trabalha enquanto você vive.</em></h1>
-      <p class="sub">Encontre oportunidades de acordo com suas preferências, organize seus currículos e concentre sua busca profissional em um só lugar. Conheça o acesso antecipado por convite.</p>
-      <div class="acoes"><a class="botao lime" href="app/">Entrar no meu Talent</a><a class="botao" href="#como">Como funciona</a></div></div>
-    <div class="funil" aria-label="O funil do Talent">
-      <div class="etapa"><b>Perfil</b><span>suas áreas e preferências</span></div>
-      <div class="etapa"><b>Radar</b><span>coleta periódica de anúncios</span></div>
-      <div class="etapa voce"><b>Seleção</b><span>oportunidades para avaliar</span></div>
-      <div class="etapa"><b>Currículos</b><span>arquivos privados</span></div>
-      <div class="etapa"><b>Agentes</b><span>automação em expansão</span></div>
+<body id="inicio">
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="ne" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></symbol>
+ <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
+ <symbol id="i-fazer" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+ <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></symbol>
+ <symbol id="i-match" viewBox="0 0 24 24"><path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/></symbol>
+ <symbol id="i-vagas" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+</svg>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+ <div class="wrap">
+  <a class="brand" href="#inicio" aria-label="DASSH Talent, início"><img class="pulsa" src="marca/simbolo.svg" width="36" height="36" alt=""><span>DASSH<span>Talent</span></span></a>
+  <nav id="nav" aria-label="Principal">
+   <a href="#como">Como funciona</a><a href="#telas">Telas</a><a href="#situacao">O que já funciona</a><a href="#duvidas">Dúvidas</a><a class="so-cel" href="app/">Entrar</a><a class="so-cel" href="/">Conhecer a DASSH</a>
+  </nav>
+  <div class="topacts"><a class="btn ghost" href="app/">Entrar</a><a class="btn primary" href="#testar">Quero testar</a></div>
+  <button type="button" class="menu" aria-expanded="false" aria-label="Menu" aria-controls="nav"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8h20M2 16h20"/></svg></button>
+ </div>
+</header>
+<main id="conteudo">
+<section class="hero" aria-labelledby="titulo">
+ <div class="wrap">
+  <div>
+   <p class="label">Em testes · Acesso por convite</p>
+   <h1 id="titulo">Procurar emprego não precisa ser <span>outro emprego.</span></h1>
+   <p class="lead">O DASSH Talent procura vagas de acordo com o seu perfil, mostra o quanto cada uma combina com você e guarda tudo em um só lugar. Você decide para onde vai o seu currículo.</p>
+   <div class="actions">
+    <a class="btn primary" href="#testar">Quero testar <svg aria-hidden="true"><use href="#down"/></svg></a>
+    <a class="btn ghost" href="app/">Já tenho acesso <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </div>
+   <p class="nota">Estamos abrindo aos poucos. Hoje não há cobrança.</p>
+  </div>
+  <figure class="palco">
+   <figcaption class="exemplo">Exemplo com dados fictícios</figcaption>
+   <div class="fone" role="img" aria-label="Exemplo da tela Match: uma vaga fictícia com 86 de aderência, os motivos e os botões Não quero e Quero">
+    <div class="tela" aria-hidden="true">
+     <div class="t-top"><img src="marca/simbolo.svg" alt=""><em>3 para escolher</em></div>
+     <div class="t-h">Esta vaga combina com você?</div>
+     <div class="t-card">
+      <div class="t-linha"><div><p class="t-s">Empresa Exemplo</p><b style="font-size:5.6cqw;line-height:1.25;display:block;margin-top:1cqw">Analista de Suporte Pleno</b></div><span class="t-pct" style="--v:86%">86</span></div>
+      <div class="t-tags"><span>Remoto</span><span>Na sua faixa</span><span>Suporte</span></div>
+      <dl class="t-dl"><div><dt>Contrato</dt><dd>CLT</dd></div><div><dt>Local</dt><dd>Remoto</dd></div><div><dt>Salário</dt><dd>R$ 5.200</dd></div><div><dt>Publicada</dt><dd>hoje</dd></div></dl>
+      <p class="t-s" style="margin-top:4cqw">Atender chamados, cuidar dos acessos e documentar soluções.</p>
+     </div>
+     <div class="t-bot"><span>Não quero</span><span class="sim">Quero</span></div>
+     <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Vagas</span><span><svg><use href="#i-radar"/></svg>Radar</span><span class="on"><svg><use href="#i-match"/></svg>Match</span></div>
     </div>
+   </div>
+  </figure>
+ </div>
+</section>
+
+<section class="section" id="como" aria-labelledby="t-como" style="border-top:1px solid var(--line)">
+ <div class="wrap">
+  <div class="cab"><p class="label">Como funciona</p><h2 id="t-como">Menos tempo procurando.<br>Mais tempo escolhendo.</h2></div>
+  <ol class="passos">
+   <li class="cartao"><span class="num">01</span><h3>Você conta o que procura</h3><p>Áreas, experiência, cidade, modalidade e faixa de salário. Dá para mudar quando quiser.</p></li>
+   <li class="cartao"><span class="num">02</span><h3>O radar procura</h3><p>A cada 30 minutos, ele busca anúncios novos em Gupy, Greenhouse e Lever.</p></li>
+   <li class="cartao"><span class="num">03 <i>em testes</i></span><h3>Você escolhe</h3><p>Cada vaga chega com uma nota de aderência e os motivos. Você diz se quer ou não quer.</p></li>
+   <li class="cartao"><span class="num">04 <i>em testes</i></span><h3>Tudo fica registrado</h3><p>Vagas, inscrições e pendências na mesma lista, para você não perder o que já enviou.</p></li>
+  </ol>
+ </div>
+</section>
+
+<section class="section" id="telas" aria-labelledby="t-telas">
+ <div class="wrap">
+  <div class="cab"><p class="label">Telas</p><h2 id="t-telas">Feito para resolver no celular.</h2><p class="lead">Estas telas são ilustrações do aplicativo. Empresas, vagas e números são inventados. A nota, o Match e as perguntas ainda estão em testes.</p></div>
+  <div class="telas">
+   <figure>
+    <div class="palco"><span class="exemplo">Exemplo com dados fictícios</span>
+     <div class="fone" role="img" aria-label="Exemplo da tela Radar: lista de três vagas fictícias com a nota de aderência de cada uma">
+      <div class="tela" aria-hidden="true">
+       <div class="t-top"><img src="marca/simbolo.svg" alt=""><em><i class="pulsa"></i>há 12 min</em></div>
+       <div class="t-h">Seu radar</div>
+       <div class="t-card"><div class="t-linha"><div><b>Assistente Financeiro</b><p class="t-s">Loja Modelo · Híbrido</p></div><span class="t-pct" style="--v:91%">91</span></div><div class="t-tags"><span>Perto de você</span><span class="neutra">CLT</span></div></div>
+       <div class="t-card"><div class="t-linha"><div><b>Analista de Contas</b><p class="t-s">Grupo Fictício · Remoto</p></div><span class="t-pct" style="--v:78%">78</span></div><div class="t-tags"><span>Remoto</span><span class="neutra">CLT</span></div></div>
+       <div class="t-card"><div class="t-linha"><div><b>Auxiliar Contábil</b><p class="t-s">Clínica Exemplo · Presencial</p></div><span class="t-pct" style="--v:64%">64</span></div><div class="t-tags"><span class="neutra">Salário não divulgado</span></div></div>
+       <p class="t-s" style="text-align:center;margin-top:4.4cqw">Mais 9 vagas no seu perfil</p>
+       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Vagas</span><span class="on"><svg><use href="#i-radar"/></svg>Radar</span><span><svg><use href="#i-match"/></svg>Match</span></div>
+      </div>
+     </div>
+    </div>
+    <figcaption><h3>O que apareceu de novo</h3><p>As vagas do seu perfil em uma lista só, com o que combina e o que falta conferir.</p></figcaption>
+   </figure>
+   <figure>
+    <div class="palco"><span class="exemplo">Exemplo com dados fictícios</span>
+     <div class="fone" role="img" aria-label="Exemplo da tela Fazer: uma pergunta sobre viagens a trabalho, com três respostas possíveis">
+      <div class="tela" aria-hidden="true">
+       <div class="t-top"><img src="marca/simbolo.svg" alt=""><em>1 pergunta</em></div>
+       <div class="t-h">Só você sabe responder</div>
+       <div class="t-card">
+        <p class="t-s">Para a vaga</p><b>Assistente Financeiro</b><p class="t-s">Loja Modelo</p>
+       </div>
+       <div class="t-card">
+        <b style="font-size:5.3cqw;line-height:1.3;display:block">Você pode viajar a trabalho?</b>
+        <div class="t-op"><span class="on">Sim, algumas vezes por mês</span><span>Só de vez em quando</span><span>Não posso viajar</span></div>
+        <p class="t-s" style="margin-top:3.6cqw">A resposta fica guardada para as próximas vagas.</p>
+       </div>
+       <div class="t-bot" style="grid-template-columns:1fr"><span class="sim">Salvar resposta</span></div>
+       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span class="on"><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Vagas</span><span><svg><use href="#i-radar"/></svg>Radar</span><span><svg><use href="#i-match"/></svg>Match</span></div>
+      </div>
+     </div>
+    </div>
+    <figcaption><h3>Uma pergunta por vez</h3><p>Quando falta algo que só você sabe, o aplicativo pergunta. Ele não inventa resposta por você.</p></figcaption>
+   </figure>
+   <figure>
+    <div class="palco"><span class="exemplo">Exemplo com dados fictícios</span>
+     <div class="fone" role="img" aria-label="Exemplo da tela Vagas: lista de inscrições fictícias com a situação de cada uma">
+      <div class="tela" aria-hidden="true">
+       <div class="t-top"><img src="marca/simbolo.svg" alt=""><em>esta semana</em></div>
+       <div class="t-h">Suas vagas</div>
+       <dl class="t-dl" style="margin:0 0 3cqw"><div style="background:#c2f86c"><dt style="color:#33470f">Inscrições</dt><dd style="font-size:7cqw;line-height:1.2">4</dd></div><div style="background:#fff"><dt>Para decidir</dt><dd style="font-size:7cqw;line-height:1.2">3</dd></div></dl>
+       <div class="t-card"><b>Analista de Contas</b><p class="t-s">Grupo Fictício</p><div class="t-tags"><span>Inscrição feita</span><span class="neutra">12/01</span></div></div>
+       <div class="t-card"><b>Assistente Financeiro</b><p class="t-s">Loja Modelo</p><div class="t-tags"><span>Entrevista marcada</span></div></div>
+       <div class="t-card"><b>Auxiliar Contábil</b><p class="t-s">Clínica Exemplo</p><div class="t-tags"><span class="neutra">Encerrada pela empresa</span></div></div>
+       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span class="on"><svg><use href="#i-vagas"/></svg>Vagas</span><span><svg><use href="#i-radar"/></svg>Radar</span><span><svg><use href="#i-match"/></svg>Match</span></div>
+      </div>
+     </div>
+    </div>
+    <figcaption><h3>Onde você já se inscreveu</h3><p>A situação de cada vaga e o que falta fazer, sem planilha e sem procurar no e-mail.</p></figcaption>
+   </figure>
   </div>
-</div>
-<section id="como"><div class="cont">
-  <h2>Sua busca, sem planilha</h2>
-  <p class="lead">Você define o que procura. O Talent organiza anúncios por perfil, preservando o controle sobre suas informações.</p>
-  <div class="grade">
-    <div class="cartao"><span class="num">01</span><h3>Seu perfil, confirmado</h3><p>Áreas, experiência, localização, regime e preferências salariais. Você informa os dados e pode atualizá-los.</p></div>
-    <div class="cartao"><span class="num">02</span><h3>Vagas que fazem sentido</h3><p>Radar periódico com seleção inicial por área, senioridade e localização. Confira os requisitos e a disponibilidade no anúncio.</p></div>
-    <div class="cartao"><span class="num">03</span><h3>Currículos em um só lugar</h3><p>Organize seus PDFs em uma área privada da conta.</p></div>
-    <div class="cartao"><span class="num">04</span><h3>Próximas etapas</h3><p>Candidaturas assistidas, acompanhamento e alertas remotos serão disponibilizados após validação operacional.</p></div>
+ </div>
+</section>
+
+<section class="section claro" id="situacao" aria-labelledby="t-sit">
+ <div class="wrap">
+  <div class="cab"><p class="label">O que já funciona</p><h2 id="t-sit">O Talent ainda está em construção. Veja em que ponto.</h2></div>
+  <div class="sit">
+   <div><span class="selo s1">No acesso por convite</span><h3>Perfil, radar e currículos</h3><ul>
+    <li><b>Perfil</b> com suas áreas e preferências.</li>
+    <li><b>Radar</b> com as vagas do seu perfil e o link do anúncio.</li>
+    <li><b>Currículos</b> em PDF guardados na sua conta.</li>
+    <li>A inscrição é feita por você, no site da vaga.</li></ul></div>
+   <div><span class="selo s2">Em testes</span><h3>Aderência, Match e controle</h3><ul>
+    <li><b>Nota de aderência</b> com os motivos.</li>
+    <li><b>Match</b> para dizer quero ou não quero.</li>
+    <li><b>Lista de inscrições</b> com situação e pendências.</li>
+    <li>Usamos aqui dentro. Falta abrir para novas contas.</li></ul></div>
+   <div><span class="selo s3">Em testes, ainda não liberado</span><h3>Inscrição automática</h3><ul>
+    <li><b>Um robô</b> que preenche a inscrição e guarda o comprovante.</li>
+    <li>Começamos pela Gupy.</li>
+    <li>Ele ainda não concluiu nenhuma inscrição sozinho.</li>
+    <li>Só vamos oferecer quando estiver funcionando e for seguro para a sua conta.</li></ul></div>
   </div>
-</div></section>
-<section><div class="cont">
-  <h2>Seus dados são seus</h2>
-  <p class="lead">O acesso antecipado utiliza uma conta individual e permissões por proprietário. Currículos anexados ficam em armazenamento privado; o radar compartilha anúncios públicos.</p>
-  <div class="grade">
-    <div class="cartao"><h3>Acesso individual</h3><p>Seu perfil e seus documentos são protegidos pelas permissões da sua conta.</p></div>
-    <div class="cartao"><h3>No celular e no computador</h3><p>Aplicativo web que pode ser adicionado à tela inicial do celular.</p></div>
-    <div class="cartao"><h3>Histórico de preferências</h3><p>Alterações no perfil são registradas por revisão.</p></div>
+ </div>
+</section>
+
+<section class="section" aria-labelledby="t-dados">
+ <div class="wrap duas">
+  <div><p class="label">Seus dados</p><h2 id="t-dados">Seu currículo não é vitrine.</h2></div>
+  <ul class="lista">
+   <li><svg aria-hidden="true"><use href="#check"/></svg><div><b>Não pedimos a senha dos sites de vagas</b>No acesso por convite, você se inscreve no site da vaga, com a sua própria conta.</div></li>
+   <li><svg aria-hidden="true"><use href="#check"/></svg><div><b>Cada conta vê só o que é dela</b>Perfil, currículos e respostas ficam separados por conta. O que todos compartilham são os anúncios públicos.</div></li>
+   <li><svg aria-hidden="true"><use href="#check"/></svg><div><b>Funciona no navegador</b>No celular ou no computador. Se quiser, adicione à tela inicial como um aplicativo.</div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="section" id="duvidas" aria-labelledby="t-duvidas">
+ <div class="wrap duas">
+  <div><p class="label">Dúvidas</p><h2 id="t-duvidas">Antes de pedir o convite.</h2></div>
+  <div>
+   <details open><summary>O Talent garante emprego ou entrevista?</summary><p>Não. Ele ajuda a encontrar vagas e a organizar a busca. Quem escolhe os candidatos são as empresas.</p></details>
+   <details><summary>Quanto custa?</summary><p>O preço ainda não foi definido e hoje não há cobrança. Quando houver um plano pago, o valor será informado antes e você decide se quer continuar.</p></details>
+   <details><summary>Em quais sites ele procura?</summary><p>Hoje, em páginas públicas de vagas da Gupy, da Greenhouse e da Lever. Outros sites podem entrar depois. O Talent não é parceiro nem representante dessas empresas.</p></details>
+   <details><summary>Serve para a minha profissão?</summary><p>A maior parte do uso até agora foi em tecnologia. Conte a sua área no pedido de convite: isso nos ajuda a escolher o que abrir primeiro.</p></details>
+   <details><summary>Ele se inscreve por mim?</summary><p>Ainda não. A inscrição automática está em testes e não faz parte do acesso por convite.</p></details>
   </div>
-</div></section>
-<section><div class="cont">
-  <h2>Acesso antecipado</h2>
-  <p class="lead">Estamos validando a experiência com contas convidadas. Nesta etapa, o acesso inclui perfil, radar e documentos privados. Candidaturas automáticas, planos pagos e cotas comerciais ainda não estão disponíveis para novos assinantes.</p>
-  <div class="acoes"><a class="botao lime" href="app/">Já tenho acesso</a></div>
-</div></section>
-<footer><div class="cont"><a href="../">DASSH</a><a href="../privacidade/">Privacidade</a><a href="../termos/">Termos</a><span>DASSH IT Services</span></div></footer>
+ </div>
+</section>
+
+<section id="testar" class="section talk" aria-labelledby="t-testar">
+ <div class="wrap duas">
+  <div>
+   <p class="label">Quero testar</p><h2 id="t-testar">Peça o seu convite.</h2>
+   <p class="lead">Conte o que você procura. Responderemos por <span class="junto">e-mail</span> quando houver vaga no grupo de testes.</p>
+   <a class="link" href="mailto:suporte@dassh.com.br?subject=Quero%20testar%20o%20DASSH%20Talent">suporte@dassh.com.br <svg aria-hidden="true"><use href="#ne"/></svg></a>
+  </div>
+  <form action="mailto:suporte@dassh.com.br" method="post" enctype="text/plain">
+   <label>Seu nome<input name="nome" required maxlength="80" autocomplete="name"></label>
+   <label>Cidade e estado<input name="cidade" maxlength="80" autocomplete="off" placeholder="Ex.: Recife, PE"></label>
+   <label class="largo">Cargo ou área que você procura<input name="area" required maxlength="120" autocomplete="off" placeholder="Ex.: analista financeiro"></label>
+   <label class="largo">O que mais atrapalha a sua busca hoje?
+    <select name="motivo"><option>Achar vagas que combinem</option><option>Repetir a mesma inscrição</option><option>Lembrar onde já me inscrevi</option><option>Outro motivo</option></select>
+   </label>
+   <div class="envio largo"><button class="btn primary" type="submit">Preparar e-mail <svg aria-hidden="true"><use href="#ne"/></svg></button><button class="btn ghost" type="button" id="copiar">Copiar mensagem</button></div>
+   <small class="largo">O botão abre o seu aplicativo de e-mail com a mensagem pronta. Você revisa e envia por lá. Este site não grava o que você escreveu. <a href="/privacidade/" style="text-decoration:underline">Privacidade</a></small>
+   <p class="largo" id="aviso" role="status"></p>
+  </form>
+ </div>
+</section>
+</main>
+<footer>
+ <div class="wrap">
+  <a class="brand" href="#inicio" aria-label="DASSH Talent, voltar ao início"><img src="marca/simbolo.svg" width="36" height="36" alt=""><span>DASSH<span>Talent</span></span></a>
+  <div class="footlinks">
+   <a href="/">DASSH</a><a href="app/">Entrar no Talent</a><a href="/estudio/">Estúdio</a><a href="/code/">Code</a><a href="/loja/">Loja</a>
+   <a href="/privacidade/">Privacidade</a><a href="/termos/">Termos</a><a href="/cookies/">Cookies</a><a href="/ia/">Uso de IA</a><a href="/fornecedor/">Fornecedor</a>
+  </div>
+  <small>© 2026 DASSH IT Services</small>
+ </div>
+</footer>
+<script>
+(()=>{
+ 'use strict';
+ const one=s=>document.querySelector(s);
+ const menu=one('.menu'),nav=one('#nav');
+ function showMenu(open){
+  menu.setAttribute('aria-expanded',String(open));nav.classList.toggle('active',open);
+  menu.querySelector('path').setAttribute('d',open?'M4 4l16 16M4 20 20 4':'M2 8h20M2 16h20');
+ }
+ menu.onclick=()=>showMenu(!nav.classList.contains('active'));
+ nav.addEventListener('click',e=>{if(e.target.closest('a'))showMenu(false)});
+ document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!nav.contains(e.target))showMenu(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('active')){showMenu(false);menu.focus()}});
+ document.addEventListener('focusin',e=>{if(!e.target.closest('.top'))showMenu(false)});
+ // Pedido de convite: monta a mensagem no aparelho da pessoa; nada é enviado por este site.
+ const form=one('form'),aviso=one('#aviso'),para='suporte@dassh.com.br',assunto='Quero testar o DASSH Talent';
+ const texto=()=>{const f=form.elements;return['Quero testar o DASSH Talent.','','Nome: '+f.nome.value.trim(),'Cidade: '+(f.cidade.value.trim()||'não informada'),'Procuro: '+f.area.value.trim(),'O que mais atrapalha: '+f.motivo.value].join('\n')};
+ function valido(){for(const c of [form.elements.nome,form.elements.area]){if(!c.value.trim())c.value=''}return form.reportValidity()}
+ form.addEventListener('submit',e=>{
+  e.preventDefault();if(!valido())return;
+  location.href='mailto:'+para+'?subject='+encodeURIComponent(assunto)+'&body='+encodeURIComponent(texto());
+  aviso.textContent='Se o e-mail não abrir, copie a mensagem e envie para '+para+'.';
+ });
+ one('#copiar').onclick=async()=>{
+  if(!valido())return;
+  try{await navigator.clipboard.writeText('Para: '+para+'\nAssunto: '+assunto+'\n\n'+texto());aviso.textContent='Mensagem copiada. Cole no seu e-mail e envie para '+para+'.'}
+  catch{aviso.textContent='Não foi possível copiar. Escreva para '+para+'.'}
+ };
+ // Todas as batidas começam na mesma fase.
+ if(document.getAnimations)requestAnimationFrame(()=>document.getAnimations().forEach(a=>{if(a.animationName==='batida')a.startTime=0}));
+})();
+</script>
 </body>
 </html>
