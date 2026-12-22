@@ -1,15 +1,16 @@
-/* Segundo fator nativo Supabase Auth. Nenhum segredo é persistido pelo app. */
+/* Segundo fator nativo Supabase Auth. Nenhum segredo é persistido pelo app.
+   Usado também pelo Back-office (/backoffice/), que passa os próprios textos em `t` (opcional). */
 window.TalentMfa=(()=>{
  const n=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=v;if(c)e.className=c;return e};
  const b=(t,cb)=>{const e=n('button',t,'btn peq');e.type='button';e.onclick=cb;return e};
  const factorId=v=>typeof v==='string'&&/^[0-9a-f-]{36}$/i.test(v);
- function mount(host,session,api,initial,onState){
+ function mount(host,session,api,initial,onState,t={}){
   host.replaceChildren();
-  const title=n('strong','Confirme sua identidade'),status=n('p','','faint small'),body=n('div',null,'ta-mfa-body'),msg=n('p','','faint small');msg.setAttribute('role','status');host.append(title,status,body,msg);
+  const title=n('strong',t.titulo||'Confirme sua identidade'),status=n('p','','faint small'),body=n('div',null,'ta-mfa-body'),msg=n('p','','faint small');msg.setAttribute('role','status');host.append(title,status,body,msg);
   const request=(m,u,v)=>api(m,u,v,session.access_token);
   let busy=false,verified=initial===true;
   const live=()=>host.isConnected;
-  function showStatus(){status.textContent=verified?'Segundo fator confirmado nesta sessão.':'Para abrir o cofre, use seu aplicativo autenticador.';}
+  function showStatus(){status.textContent=verified?'Segundo fator confirmado nesta sessão.':(t.status||'Para abrir o cofre, use seu aplicativo autenticador.');}
   function clear(){body.replaceChildren();msg.textContent='';}
   function begin(){if(busy||!live())return;busy=true;for(const e of body.querySelectorAll('button,input,select'))e.disabled=true;}
   function end(){busy=false;for(const e of body.querySelectorAll('button,input,select'))e.disabled=false;}
@@ -55,7 +56,7 @@ window.TalentMfa=(()=>{
   }
   function codeForm(getFactor){
    const label=n('label','Código de 6 dígitos'),code=n('input',null,'campo');code.type='text';code.inputMode='numeric';code.maxLength=6;code.autocomplete='one-time-code';code.spellcheck=false;label.append(code);
-   code.classList.add('tp-otp');const verify=b('Abrir cofre',async()=>{
+   code.classList.add('tp-otp');const verify=b(t.botao||'Abrir cofre',async()=>{
     if(busy||!live())return;
     const val=code.value.trim(),id=getFactor();if(!/^\d{6}$/.test(val)||!factorId(id)){msg.textContent='Informe o código de seis dígitos.';return;}
     begin();msg.textContent='Verificando no servidor…';code.value='';
