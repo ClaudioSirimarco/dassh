@@ -46,13 +46,13 @@ const E = app('elastico.js'), F = app('ficha.js'), U = app('unlock.js');
   assert.strictEqual(antigo.campos.descricao_url, '', 'link que não é https é descartado');
   assert.strictEqual(F.montar({}, []).campos.salario_anunciado, '', 'nada inventado');
   assert.strictEqual(F.montar({}, [{ dados: { agente: 'executor' } }]).campos.agente, '', 'rótulo cru do diário não vira autoria');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   assert.ok(F.corpo(F.montar({ ficha: { agente: 'Duet' } }, []), esc).includes('Quem inscreveu'), 'mostra quem inscreveu');
   assert.ok(!F.corpo(F.montar({}, []), esc).includes('Quem inscreveu'), 'sem prova, não mostra a linha');
   assert.strictEqual(F.compararSalario('R$ 4.000 a R$ 5.000', 'R$ 4.500 CLT').situacao, 'dentro');
   assert.strictEqual(F.compararSalario('R$ 4.000', 'R$ 6 mil').situacao, 'acima');
   assert.strictEqual(F.compararSalario('Não divulgado', 'R$ 4.500'), null);
   assert.strictEqual(F.compararSalario('R$ 50 por hora', 'R$ 9.000'), null);
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const html = F.corpo(F.montar({ ficha: { local: '<script>x</script>' } }, []), esc);
   assert.ok(!html.includes('<script>') && html.includes('&lt;script&gt;') && html.includes('Não divulgado'), 'escapa e marca ausentes');
 
