@@ -265,23 +265,11 @@ body.mobile-product #conteudo>:not([data-app-screen]){display:none!important}
 body.mobile-product[data-app-page="inicio"] #conteudo>[data-app-screen="inicio"],body.mobile-product[data-app-page="cands"] #conteudo>[data-app-screen="cands"],body.mobile-product[data-app-page="fazer"] #conteudo>[data-app-screen="fazer"]{display:block!important}
 body.mobile-product #conteudo .grade[data-app-screen="fazer"]>section:not(#fazer),body.mobile-product .legacy-actions{display:none!important}
 body.mobile-product .abas{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;position:relative!important;left:auto;right:auto;bottom:auto;flex:0 0 auto;gap:0;z-index:30;background:var(--raised);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-body.mobile-product .abas [data-s="operacao"]{display:none!important}
-body.mobile-product .abas a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;font-size:10px;position:relative;color:var(--t3);text-decoration:none;white-space:nowrap}
-body.mobile-product .abas a[aria-current]{color:var(--ink);font-weight:700}
-body.mobile-product .abas svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-body.mobile-product .abas a[aria-current] svg{stroke:var(--lime-d);background:var(--lime-soft);border-radius:10px;box-sizing:content-box;padding:4px}
-body.mobile-product .abas em{position:absolute;top:1px;left:calc(50% + 7px);background:var(--ink);color:var(--lime);font-style:normal;font-size:10px;min-width:17px;height:17px;border-radius:10px;display:grid;place-items:center;padding:0 4px}
-body.mobile-product h1{font-size:26px;line-height:1.15;margin:10px 0 15px}
-body.mobile-product h2{font-size:17px}
+body.mobile-product #conteudo h1{font-size:28px;line-height:1.15;margin:12px 0 12px}
+body.mobile-product #conteudo h2{font-size:17px}
 body.mobile-product .card{padding:16px;margin:0 0 12px}
-.mobile-job{background:var(--raised);border-radius:16px;padding:13px;margin-bottom:8px;overflow-wrap:anywhere}
-.mobile-job-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.mobile-job-top .tag{font-size:10px;white-space:normal;text-align:right}
-.mobile-job h3{font-size:14px;margin:8px 0 4px;font-weight:600}
-.mobile-job p{margin:4px 0 10px}
-.app-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;padding:8px 0}
 body.mobile-product #fazer .tq-card{padding:12px}
-body.mobile-product #app-cands .busca{width:100%}
+body.mobile-product #conteudo #fazer{background:none;border-radius:0;padding:0}
 @media(min-width:901px){body.portal-product .abas{display:flex!important;flex-direction:column;position:fixed;left:0;top:65px;bottom:0;width:192px;padding:20px 10px;gap:8px;background:var(--raised);border-right:1px solid var(--line);z-index:6}
 body.portal-product .abas a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;text-decoration:none;color:var(--t2);font-size:14px;font-weight:600}
 body.portal-product .abas a[aria-current]{background:var(--lime-soft);color:var(--ink)}
@@ -293,9 +281,6 @@ body.portal-product #nuvem-atual .kpis{grid-template-columns:repeat(2,minmax(0,1
 }
 
 body.mobile-product .portal-only{display:none!important}
-body.mobile-product #app-filter{margin-bottom:8px;color:var(--ink)}
-body.mobile-product #app-cands .busca{font-size:16px;min-height:44px}
-body.mobile-product .mobile-job-top>*{min-width:0;max-width:60%}
 #resumo-vivo .kpi:not(.top){background:var(--card)}
 #resumo-vivo .kpi b{line-height:1.15;font-size:36px}
 #resumo-vivo .kpi span,#resumo-vivo .kpi small{display:block;line-height:1.35;margin-top:5px}
@@ -308,35 +293,10 @@ body.mobile-product .mobile-job-top>*{min-width:0;max-width:60%}
 
 body.mobile-product .topo{background:var(--bg)}
 body.mobile-product .topo .selo{display:none}
-body.mobile-product .view-toggle{background:white;min-height:38px;border:1px solid var(--line)}
-body.mobile-product .topo .cont{width:min(520px,100% - 36px);padding-bottom:6px}
-body.mobile-product #conteudo{width:min(520px,100% - 36px)}
-.mobile-product #inicio button{border:none;background:none;padding:0;text-align:left;touch-action:manipulation}
-.mobile-product #inicio button:focus-visible,.recent-job:focus-visible{outline:3px solid #528dce;outline-offset:2px}
-.home-title,.recent-title,.home-caption{display:flex;justify-content:space-between;align-items:center;gap:6px}
-.mobile-product .home-title h1{font-size:clamp(21px,6.2vw,28px);letter-spacing:-.045em;margin:0;font-weight:700}
-.home-title{margin:3px 0 12px}
+body.mobile-product .topo .cont{width:min(520px,100% - 28px);padding-bottom:6px}
+body.mobile-product .topo .marca{margin-right:auto}
+.recent-job:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #atualizar-vivo{min-width:42px;min-height:42px;display:grid;place-items:center}
-.mobile-product #inicio .home-stats{position:relative;background:var(--ink);color:#fff;border-radius:24px;padding:18px 18px 0;margin:0 0 16px;overflow:hidden;box-shadow:0 4px 12px rgba(20,20,20,.04)}
-.home-caption{font-size:14px;font-weight:600}
-.home-caption span{color:#B5B5B5;font-size:12px;font-weight:400}
-.home-values{display:grid;grid-template-columns:1.1fr 1fr;margin:12px 0 18px}
-.mobile-product #inicio .home-values button{font-size:13px;color:var(--card);line-height:1.35;letter-spacing:-.01em}
-.mobile-product #inicio .home-values button+button{padding-left:20px;border-left:1px solid #ffffff30}
-.home-values strong{display:block;color:white;font-size:clamp(34px,10vw,46px);line-height:1.14;font-weight:600;letter-spacing:-.045em;margin-bottom:3px}
-.home-values svg{width:14px;height:14px;vertical-align:-2px;opacity:.75}
-.mobile-product #inicio .today-row{display:flex;gap:10px;align-items:center;width:calc(100% + 36px);margin:0 -18px;padding:12px 18px;font-weight:600;font-size:14px;background:var(--lime);color:var(--ink);min-height:54px}
-.today-row span,.tasks-row span:nth-child(2){flex:1}
-.today-row b{font-size:18px;vertical-align:-1px;margin-right:2px}
-.sync-time{background:var(--lime);color:var(--ink);padding:0 18px 12px 50px;margin:-10px -18px 0;font-size:11px}
-.mobile-product #inicio .tasks-row{display:flex;align-items:center;gap:10px;width:100%;font-size:14px;font-weight:600;background:#fff;padding:12px 14px;border-radius:17px}
-#app-pending-count{display:grid;place-items:center;border-radius:11px;background:var(--amber-s);color:var(--amber);min-width:32px;height:32px}
-.recent-title{margin-bottom:5px}
-.mobile-product .recent-title h2{font-size:18px;letter-spacing:-.035em;font-weight:700;margin:0}
-.recent-title #ver-envios{min-height:44px;color:var(--lime-d);display:flex;align-items:center;gap:3px;font-size:13px;font-weight:700}
-.recent-title svg{width:15px}
-.mobile-product #lista-viva{background:white;border-radius:21px;padding:0 15px}
-.mobile-product #lista-viva>p{padding:16px 0;margin:0}
 .recent-job{display:flex;align-items:center;gap:12px;padding:16px 0;text-decoration:none}
 .recent-job+.recent-job{border-top:1px solid var(--line)}
 .recent-job>svg{flex:none;color:var(--t3)}
@@ -346,16 +306,10 @@ body.mobile-product #conteudo{width:min(520px,100% - 36px)}
 .job-copy small{font-size:12px;margin-top:3px}
 .job-copy .sent{font-weight:600;color:var(--green)}
 .job-copy .closed{color:var(--t2)}
-.mobile-product .abas a[aria-current]{color:var(--ink)}
-.mobile-product .abas a[aria-current] svg{background:var(--lime);stroke:var(--ink);border-radius:12px}
 @media(max-width:360px){
- .mobile-product #inicio .home-values button{font-size:12px}
- .mobile-product #inicio .home-values button+button{padding-left:14px}
  .recent-job{gap:8px}
  .company-mark{width:32px;height:32px}
- .mobile-product .abas a{font-size:9px}
 }
-.mobile-job details{margin:8px 0 12px}.mobile-job summary{cursor:pointer}
 
 /* Perfil */
 .tp-shell{max-width:760px;min-width:0;margin:auto;padding-bottom:24px;color:var(--ink)}
@@ -427,8 +381,6 @@ body.mobile-product #conteudo{width:min(520px,100% - 36px)}
 .ta-portal[open] .ta-other:not([open])>summary::after{content:'+'}
 .tp-shell .ta-test-actions .btn:not(:first-child):not(.ta-start){background:var(--bg)}
 
-/* Linha de números do Início: vem do resumo do banco (talent_vagas_resumo). */
-.home-sub{margin:-6px 0 14px;font-size:14px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums}
 /* Ficha completa da vaga: folha que sobe no celular, diálogo no computador. */
 dialog.ficha{padding:0;border:0;background:var(--raised);color:var(--ink);overflow:hidden;flex-direction:column;box-shadow:0 -10px 40px rgba(20,20,20,.18)}
 dialog.ficha[open]{display:flex}
@@ -471,8 +423,7 @@ dialog.ficha::backdrop,dialog.curta::backdrop{background:rgba(20,20,20,.45);back
 .ficha-acoes{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--raised);flex:none}
 .ficha-acoes .btn{flex:1 1 auto;justify-content:center;min-height:46px}.ficha-acoes .btn:not(.ink){background:var(--card)}.ficha-acoes [hidden]{display:none}
 .ficha-esq{display:grid;gap:12px}.ficha-erro{text-align:center;padding:24px 0}
-.mobile-job[data-ficha],.pr[data-ficha],tr[data-ficha]{cursor:pointer}
-.mobile-job-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.pr[data-ficha],tr[data-ficha]{cursor:pointer}
 button.recent-job{width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
 
 /* Puxar para atualizar (elástico). Só transform; a mola é a transição de volta. */
@@ -493,7 +444,6 @@ dialog.curta h2{font-size:20px;margin:0 0 6px}
 .linha-btn{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.linha-btn .btn{flex:1;justify-content:center;min-height:46px}
 dialog.curta .btn:not(.ink){background:var(--card)}
 @media(max-width:760px){dialog.curta{margin:auto 0 0;width:100%;max-width:100%;border-radius:24px 24px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
-.mobile-product #inicio button.recent-job{display:flex;padding:16px 0;width:100%;min-height:0;text-align:left}
 .ficha-sec .nd,.ficha-dl .nd{font-size:14px}
 .aviso-login{margin:0;padding:10px 14px;border-radius:14px;background:var(--card);color:var(--t2);font-size:13.5px}
 .erro:empty{display:none}

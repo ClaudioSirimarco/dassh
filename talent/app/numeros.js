@@ -12,7 +12,7 @@
   const classe = v => (['enviada', 'descartada', 'em_aberto'].includes(v && v.classe) ? v.classe : 'em_aberto');
   // Em aberto, por dono. A mesma regra está no banco (public.talent_situacao); aqui só nomes e explicação.
   const SITUACOES = Object.freeze([
-    { id: 'robo', titulo: 'Robô termina', conta: 'aberto_robo', dica: 'Formulário começado na Gupy. O robô termina; se faltar uma resposta sua, ela aparece em Fazer.' },
+    { id: 'robo', titulo: 'Com o robô', conta: 'aberto_robo', dica: 'Formulário começado na Gupy, para o robô terminar. Se faltar uma resposta sua, ela aparece em Fazer.' },
     { id: 'voce', titulo: 'Depende de você', conta: 'aberto_voce', dica: 'Falta um dado ou uma confirmação sua: requisito, experiência, salário ou login.' },
     { id: 'conferir', titulo: 'Conferir no portal', conta: 'aberto_conferir', dica: 'Pode ter sido enviada sem recibo. Conferir no portal antes de refazer.' },
     { id: 'decidir', titulo: 'Decidir', conta: 'aberto_decidir', dica: 'Achada e parada. Vai para a fila do robô ou é descartada com motivo.' }

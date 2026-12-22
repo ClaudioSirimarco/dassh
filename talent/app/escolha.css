@@ -116,6 +116,39 @@ body.pilot .te-empty-acoes .btn:not(.ink){background:var(--card)}
 .pv-lado{flex:0 0 104px;display:grid;gap:6px;justify-items:stretch}.pv-lado .btn{justify-content:center;min-height:40px}.pv-lado .btn.lime{background:var(--lime)}.pv-lado .tag{justify-content:center;text-align:center;line-height:1.25;padding:6px 8px}
 @media(min-width:761px){.pv-numeros,.pv-etapas{grid-template-columns:repeat(4,minmax(0,1fr))}main>.pv-lista:has(>.pv-carta){grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.pv-inicio .btn.grande{width:auto;min-width:300px}}
 
+/* ---------- Conta do titular no celular (titular.js): mesmo desenho da conta de convidado ---------- */
+body.mobile-product .tt-abas a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;min-width:0;min-height:48px;padding:6px 0;font-size:10.5px;font-weight:600;color:var(--t3);white-space:nowrap}
+body.mobile-product .tt-abas svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.mobile-product .tt-abas a[aria-current]{color:var(--ink);font-weight:700}
+body.mobile-product .tt-abas a[aria-current] svg{stroke:var(--ink);background:var(--lime);border-radius:12px;box-sizing:content-box;padding:3px 10px;margin:-3px 0}
+body.mobile-product .tt-abas a:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:14px}
+body.mobile-product .tt-abas em{top:0;left:calc(50% + 9px)}
+@media(max-width:350px){body.mobile-product .tt-abas a{font-size:9.5px}}
+/* A coluna do app tem no máximo 520 px, também no computador. */
+body.mobile-product .pv-numeros,body.mobile-product .pv-etapas{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.mobile-product .pv-inicio .btn.grande{width:100%;min-width:0}
+.tt-robo{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--t2)}
+.tt-robo span:first-child{display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
+.tt-robo span:first-child::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--t3)}
+.tt-robo[data-estado=ligado] span:first-child::before{background:var(--lime-d)}
+.tt-robo[data-estado=pausado] span:first-child::before{background:var(--amber)}
+.tt-robo span[hidden]{display:none}
+.tt-ultimas{padding-bottom:6px!important}.tt-ultimas .tit-linha{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tt-ultimas h2{margin:0}.tt-ultimas .te-link{min-height:44px;font-size:13px}
+.tt-ultimas .recent-job{min-height:64px;padding:12px 0}
+.tt-pe{display:grid;gap:10px;justify-items:center;padding:2px 0 8px}
+.tt-pe-l{display:flex;align-items:center;justify-content:center;gap:12px}.tt-pe-l p{margin:0}.tt-pe-l .te-link{min-height:44px;font-size:13px}
+.tt-pe-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.tt-pe-b .btn{min-height:44px;margin:0;background:var(--raised)}
+.tt-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 12px;border-radius:999px;background:var(--raised);border:1px solid var(--line)}
+.tt-seg .te-tab{justify-content:center;min-height:44px;font-size:13.5px}
+.tt-cortes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 6px}.tt-cortes[hidden]{display:none}
+.tt-cortes .chip{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;min-width:0;text-align:left;line-height:1.2}
+.tt-cortes .chip:not([aria-pressed=true]){background:var(--raised)}
+.tt-cortes .chip b{font-variant-numeric:tabular-nums}
+.tt-cortes:not(.tt-dois) .chip:first-child{grid-column:1/-1}
+.tt-sit{display:grid;gap:6px;justify-items:start}.tt-sit .tag{white-space:normal}
+#app-cands .pv-carta[data-ficha]{cursor:pointer}#app-cands .pv-msg:empty{min-height:0;margin:0}
+
 /* ---------- Perfil: Busca e inscrição ---------- */
 .tp-modes{display:grid;gap:8px}
 .tp-mode{display:grid;gap:3px;text-align:left;border:1.5px solid var(--line);background:var(--raised);border-radius:16px;padding:13px 14px 13px 44px;position:relative;font:inherit;color:var(--ink)}

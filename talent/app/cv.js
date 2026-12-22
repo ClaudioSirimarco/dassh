@@ -15,7 +15,8 @@ function mount(parent,session){
  const prefix=session.user_id;
  async function req(method,path,body,headers={}){
   if(Date.now()>=session.expira)throw Error('Sessão expirada. Entre novamente.');
-  const r=await fetch(base+path,{method,body,headers:{apikey:key,Authorization:'Bearer '+session.access_token,...headers},cache:'no-store',credentials:'omit'});
+  window.TalentAtualiza?.gravando(1); // enquanto envia ou apaga, o app não troca de versão
+  const r=await fetch(base+path,{method,body,headers:{apikey:key,Authorization:'Bearer '+session.access_token,...headers},cache:'no-store',credentials:'omit'}).finally(()=>window.TalentAtualiza?.gravando(-1));
   if(!r.ok)throw Error('Não foi possível concluir a operação ('+r.status+').');
   return r;
  }

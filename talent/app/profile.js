@@ -434,5 +434,5 @@ async function mount(host,session,api,login,agents,pilot=false){
   finally{busy=false;form.inert=false;save.disabled=false;back.disabled=false;}
  }
 }
-return {mount,clear,canLeave,home:()=>home?.(),normalizarTermos,portaisPayload,portaisIniciais,proDeLinha};
+return {mount,clear,canLeave,sujo:()=>!!changed?.(),home:()=>home?.(),normalizarTermos,portaisPayload,portaisIniciais,proDeLinha};
 })();

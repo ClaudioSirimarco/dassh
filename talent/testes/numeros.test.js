@@ -53,7 +53,7 @@ for (const f of N.FILTROS) {
   const lista = vagas.filter(v => f.teste(v, hoje, dia)).length;
   assert.strictEqual(resumo[f.conta], lista, 'filtro ' + f.id);
 }
-assert.deepStrictEqual(N.FILTROS.map(f => f.titulo), ['Todas', 'Enviadas', 'Hoje', 'Em aberto', 'Robô termina', 'Depende de você', 'Conferir no portal', 'Decidir', 'Descartadas']);
+assert.deepStrictEqual(N.FILTROS.map(f => f.titulo), ['Todas', 'Enviadas', 'Hoje', 'Em aberto', 'Com o robô', 'Depende de você', 'Conferir no portal', 'Decidir', 'Descartadas']);
 assert.strictEqual(N.linha(resumo), '466 vagas · 262 inscrições · 1 hoje');
 assert.strictEqual(N.linha({ total: 1, enviada: 1, hoje: 0 }), '1 vaga · 1 inscrição · 0 hoje');
 

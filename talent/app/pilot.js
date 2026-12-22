@@ -43,6 +43,7 @@ window.TalentPilot=(()=>{
 
  /* ---------- tela ---------- */
  const ICONES={
+  fazer:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.3l2.8 2.8L16 9.6',
   inicio:'M3 11l9-8 9 8M5 9.5V20h14V9.5M10 20v-6h4v6',match:'M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.2 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z',
   vagas:'M4 8h16v11H4zM9 8V5h6v3M4 13h16',radar:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',perfil:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7'};
  function icone(k){const NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',ICONES[k]);s.append(p);return s;}
@@ -54,6 +55,12 @@ window.TalentPilot=(()=>{
   c.append(n('strong','Não foi possível carregar'),n('p',(e&&e.message)||'Falha de conexão.','faint'),btn('Tentar de novo','btn ink',acao));return c;
  }
  function vazia(titulo,frase,...acoes){const c=n('section',null,'card pv-aviso');c.append(n('strong',titulo),n('p',frase,'faint'),...acoes);return c;}
+
+ function paginar(el,p,total,ir){
+  el.replaceChildren();if(total<2)return;
+  const a=btn('Anterior','btn',()=>ir(p-1)),b=btn('Próxima','btn',()=>ir(p+1));a.disabled=p===0;b.disabled=p>=total-1;
+  el.append(a,n('span',(p+1)+' de '+total,'small faint'),b);
+ }
 
  let generation=0;
  function stop(){generation++;window.TalentOnboarding?.fechar(true);window.TalentProfile.clear();window.TalentMatch.stop();document.body.classList.remove('tm-mode','pilot');}
@@ -265,11 +272,6 @@ window.TalentPilot=(()=>{
    }
    dados.reler=carregar;carregar();
   }
-  function paginar(el,p,total,ir){
-   el.replaceChildren();if(total<2)return;
-   const a=btn('Anterior','btn',()=>ir(p-1)),b=btn('Próxima','btn',()=>ir(p+1));a.disabled=p===0;b.disabled=p>=total-1;
-   el.append(a,n('span',(p+1)+' de '+total,'small faint'),b);
-  }
 
   /* ----- Radar ----- */
   async function radar(visible){
@@ -309,5 +311,6 @@ window.TalentPilot=(()=>{
   // Primeira entrada: configuração inicial por cima. No fim, a pessoa já cai no Match do perfil que acabou de salvar.
   window.TalentOnboarding?.talvez(session,api,{piloto:true,aoTerminar:()=>{if(active())show('match');}});
  }
- return {start,stop,puras:{aplicar,volta,contar,paginas,dataBr,semRpc,portal}};
+ // ui: as mesmas peças na conta do titular (titular.js), para as duas contas terem um desenho só.
+ return {start,stop,ui:{icone,alinhar,esqueleto,falha,vazia,paginar,portal,link},puras:{aplicar,volta,contar,paginas,dataBr,semRpc,portal}};
 })();
