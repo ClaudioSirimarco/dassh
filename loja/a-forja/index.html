@@ -86,12 +86,13 @@ html{scroll-padding-top:64px}
 .urg-offer-count b{font-variant-numeric:tabular-nums;color:#b03a1e}
 @media(max-width:560px){.urg-txt{font-size:.86rem}.urg-coupon code{font-size:1.1rem}}
 </style>
-<div class="urg-bar" id="urgBar">
+<div class="urg-bar" id="urgBar" hidden>
   <div class="urg-bar-in">
     <span class="urg-txt" id="urgTxt">🔥 <strong>ESTREIA DASSH</strong> &mdash; <strong>10% OFF</strong> com o cupom <strong>ESTREIA10</strong> nos checkouts participantes. S&oacute; at&eacute; <strong>23/12 &agrave;s 23:59</strong>!</span>
     <span class="urg-count" id="urgCount">Termina em <b class="urg-timer">--:--:--</b></span>
   </div>
 </div>
+<script>if(Date.now()<Date.parse('2026-12-24T00:00:00-03:00'))document.getElementById('urgBar').hidden=false;</script>
 
 <nav class="loja-bar"><div class="wrap"><a href="https://dassh.com.br/loja/">← Loja DASSH</a></div></nav>
 
@@ -147,7 +148,7 @@ html{scroll-padding-top:64px}
 </div></section>
 
 <!-- ===== ESTREIA DASSH - BLOCO DE OFERTA ===== -->
-<section class="urg-offer" data-urg-offer>
+<section class="urg-offer" data-urg-offer hidden>
 <div class="urg-offer-in">
 <p class="urg-offer-title">🎉 Oferta de estreia: 10% OFF nesta linha</p>
 <p class="urg-offer-txt">Garanta o seu com <strong>10% de desconto</strong> usando o cupom abaixo no checkout. &Eacute; a semana de estreia da DASSH: a oferta vale <strong>s&oacute; at&eacute; 23/12 &agrave;s 23:59</strong> &mdash; depois, os produtos voltam ao pre&ccedil;o normal da p&aacute;gina.</p>
@@ -155,6 +156,7 @@ html{scroll-padding-top:64px}
 <p class="urg-offer-count">⏳ Termina em <b class="urg-timer">--:--:--</b> &mdash; garanta at&eacute; 23/12.</p>
 </div>
 </section>
+<script>if(Date.now()<Date.parse('2026-12-24T00:00:00-03:00'))document.querySelector('[data-urg-offer]').hidden=false;</script>
 
 <section class="cta-final"><div class="wrap">
 <h2>Comece hoje</h2>
@@ -183,9 +185,7 @@ html{scroll-padding-top:64px}
     var diff = END - Date.now();
     var timers = document.querySelectorAll('.urg-timer');
     if(diff<=0){
-      var txt=document.getElementById('urgTxt');
-      if(txt){txt.innerHTML='<strong>ESTREIA DASSH encerrada.</strong> A oferta de 10% OFF com o cupom ESTREIA10 terminou em 23/12. Confira os produtos pelos pre&ccedil;os normais.';}
-      var c=document.getElementById('urgCount'); if(c){c.style.display='none';}
+      var bar=document.getElementById('urgBar'); if(bar){bar.hidden=true;}
       var offers=document.querySelectorAll('[data-urg-offer]');
       for(var i=0;i<offers.length;i++){offers[i].style.display='none';}
       for(var j=0;j<timers.length;j++){timers[j].textContent='00:00:00';}
@@ -204,5 +204,6 @@ html{scroll-padding-top:64px}
   });}
 })();
 </script>
+<script src="/loja/rastreio.js" data-canal="a-forja" defer></script>
 </body>
 </html>
