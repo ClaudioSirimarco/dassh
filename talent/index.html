@@ -73,7 +73,7 @@ h2{font-size:clamp(36px,3.7vw,58px);margin:22px 0 0}
 .palco{position:relative;isolation:isolate;display:grid;place-items:center;padding:44px 24px 24px;border-radius:26px;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 0,#c2f86c30,transparent 64%),linear-gradient(180deg,#141b16,#080c10)}
 .exemplo{position:absolute;top:14px;left:0;right:0;text-align:center;font:500 11px/1.4 Jet,monospace;letter-spacing:.06em;color:#c5d3ae}
 /* aparelho: as medidas internas acompanham a largura, sem esticar */
-.fone{container-type:inline-size;width:100%;max-width:300px;aspect-ratio:300/610;border-radius:38px;border:7px solid #20262b;background:#f0f0f0;overflow:hidden;box-shadow:0 24px 60px #000a}
+.fone{container-type:inline-size;width:100%;max-width:300px;aspect-ratio:300/550;border-radius:38px;border:7px solid #20262b;background:#f0f0f0;overflow:hidden;box-shadow:0 24px 60px #000a}
 .tela{height:100%;display:flex;flex-direction:column;font:400 4.55cqw/1.42 Jakarta,Inter,sans-serif;color:#141414;padding:5.5cqw 5cqw 0;letter-spacing:0}
 .tela b{font-weight:600}.tela p{color:#5c5c5c}
 .t-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4cqw}
@@ -110,7 +110,7 @@ h2{font-size:clamp(36px,3.7vw,58px);margin:22px 0 0}
 /* telas */
 #telas{border-block:1px solid var(--line);background:linear-gradient(115deg,#080c13,#070810)}
 .telas{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:52px}
-.telas figcaption{margin-top:20px;padding:0 4px}
+.telas figcaption{margin-top:20px}
 .telas h3{font-size:22px;letter-spacing:-.035em;margin-bottom:8px;line-height:1.2}
 .telas figcaption p{color:var(--muted);font-size:15.5px;line-height:1.6}
 /* situação */
@@ -143,6 +143,8 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 label{display:grid;gap:8px;font-weight:540;font-size:15px;align-content:start}
 input,select{font-weight:420;border-radius:12px;background:#0d1421;border:1px solid #ffffff35;padding:0 17px;height:54px;display:block;width:100%;min-width:0;font-size:16px}
 input::placeholder{color:#939fb0}
+.junto{white-space:nowrap}
+select{appearance:none;-webkit-appearance:none;padding-right:46px;text-overflow:ellipsis;background:#0d1421 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2f86c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 15px center/20px}
 .largo{grid-column:1/-1}.envio{display:flex;flex-wrap:wrap;gap:12px}
 form small{color:var(--muted);line-height:1.5;font-size:14px}
 #aviso{color:var(--lime);min-height:1.5em}
@@ -239,7 +241,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
 
 <section class="section" id="como" aria-labelledby="t-como" style="border-top:1px solid var(--line)">
  <div class="wrap">
-  <div class="cab"><p class="label">Como funciona</p><h2 id="t-como">Menos tempo procurando. Mais tempo escolhendo.</h2></div>
+  <div class="cab"><p class="label">Como funciona</p><h2 id="t-como">Menos tempo procurando.<br>Mais tempo escolhendo.</h2></div>
   <ol class="passos">
    <li class="cartao"><span class="num">01</span><h3>Você conta o que procura</h3><p>Áreas, experiência, cidade, modalidade e faixa de salário. Dá para mudar quando quiser.</p></li>
    <li class="cartao"><span class="num">02</span><h3>O radar procura</h3><p>A cada 30 minutos, ele busca anúncios novos em Gupy, Greenhouse e Lever.</p></li>
@@ -262,6 +264,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
        <div class="t-card"><div class="t-linha"><div><b>Assistente Financeiro</b><p class="t-s">Loja Modelo · Híbrido</p></div><span class="t-pct" style="--v:91%">91</span></div><div class="t-tags"><span>Perto de você</span><span class="neutra">CLT</span></div></div>
        <div class="t-card"><div class="t-linha"><div><b>Analista de Contas</b><p class="t-s">Grupo Fictício · Remoto</p></div><span class="t-pct" style="--v:78%">78</span></div><div class="t-tags"><span>Remoto</span><span class="neutra">CLT</span></div></div>
        <div class="t-card"><div class="t-linha"><div><b>Auxiliar Contábil</b><p class="t-s">Clínica Exemplo · Presencial</p></div><span class="t-pct" style="--v:64%">64</span></div><div class="t-tags"><span class="neutra">Salário não divulgado</span></div></div>
+       <p class="t-s" style="text-align:center;margin-top:4.4cqw">Mais 9 vagas no seu perfil</p>
        <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Vagas</span><span class="on"><svg><use href="#i-radar"/></svg>Radar</span><span><svg><use href="#i-match"/></svg>Match</span></div>
       </div>
      </div>
@@ -360,7 +363,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
  <div class="wrap duas">
   <div>
    <p class="label">Quero testar</p><h2 id="t-testar">Peça o seu convite.</h2>
-   <p class="lead">Conte o que você procura. Responderemos por e-mail quando houver vaga no grupo de testes.</p>
+   <p class="lead">Conte o que você procura. Responderemos por <span class="junto">e-mail</span> quando houver vaga no grupo de testes.</p>
    <a class="link" href="mailto:suporte@dassh.com.br?subject=Quero%20testar%20o%20DASSH%20Talent">suporte@dassh.com.br <svg aria-hidden="true"><use href="#ne"/></svg></a>
   </div>
   <form action="mailto:suporte@dassh.com.br" method="post" enctype="text/plain">
@@ -368,7 +371,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
    <label>Cidade e estado<input name="cidade" maxlength="80" autocomplete="off" placeholder="Ex.: Recife, PE"></label>
    <label class="largo">Cargo ou área que você procura<input name="area" required maxlength="120" autocomplete="off" placeholder="Ex.: analista financeiro"></label>
    <label class="largo">O que mais atrapalha a sua busca hoje?
-    <select name="motivo"><option>Encontrar vagas que combinem comigo</option><option>Preencher a mesma inscrição várias vezes</option><option>Lembrar onde já me inscrevi</option><option>Outro motivo</option></select>
+    <select name="motivo"><option>Achar vagas que combinem</option><option>Repetir a mesma inscrição</option><option>Lembrar onde já me inscrevi</option><option>Outro motivo</option></select>
    </label>
    <div class="envio largo"><button class="btn primary" type="submit">Preparar e-mail <svg aria-hidden="true"><use href="#ne"/></svg></button><button class="btn ghost" type="button" id="copiar">Copiar mensagem</button></div>
    <small class="largo">O botão abre o seu aplicativo de e-mail com a mensagem pronta. Você revisa e envia por lá. Este site não grava o que você escreveu. <a href="/privacidade/" style="text-decoration:underline">Privacidade</a></small>
