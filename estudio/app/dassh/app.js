@@ -1293,6 +1293,10 @@ async function verAgenda(tela) {
         <p class="mudo peq" style="margin:8px 0 0">${cfg.modo === "automatico"
           ? `Tudo o que a fábrica cria entra aprovado pela sua política (ligada por ${esc(cfg.politica_por || "—")} ${quando(cfg.politica_em)}). Tema parecido com outro do canal fica para você revisar.`
           : `Você aprova na Revisão (${num(a.aguardando_revisao)} esperando agora). Depois de aprovado, o portal escolhe a hora certa de publicar.`}</p>
+        ${a.redes.youtube?.conectado ? `<div class="linha-acoes" style="margin:12px 0"><label class="campo" style="margin:0"><span>Deixar programado no YouTube</span>
+          <select class="entrada" data-adiantar="${esc(a.canal)}" ${dono ? "" : "disabled"}>${[[0, "Não adiantar (sobe 2 h antes)"], [1, "1 dia à frente"], [2, "2 dias (notícias)"], [7, "7 dias"], [14, "14 dias"], [30, "30 dias"]]
+            .map(([d, t]) => `<option value="${d}" ${Number(cfg.adiantar_dias || 0) === d ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+          <span class="mudo peq">${a.redes.youtube.programados ? `${num(a.redes.youtube.programados)} já no YouTube, até ${quando(a.redes.youtube.programado_ate)}. Entram no ar mesmo com o PC desligado.` : "As peças aprovadas sobem com data marcada e entram no ar mesmo com o PC desligado."}</span></div>` : ""}
         <div class="redes-agenda">${["youtube", "instagram", "tiktok"].map((rede) => { const r = a.redes[rede];
           if (!r.conectado) return `<div class="rede-agenda off"><b>${NOME_REDE[rede]}</b><span class="mudo peq">não conectado</span><a class="botao peq" href="#/canais" aria-label="Conectar ${NOME_REDE[rede]}">Conectar</a></div>`;
           return `<div class="rede-agenda"><div class="linha-acoes" style="justify-content:space-between"><b>${NOME_REDE[rede]}</b>
@@ -1307,6 +1311,10 @@ async function verAgenda(tela) {
           ${linhaDoTempo(a)}</details>
       </article>`; }).join("") || vazio("canais", "Nenhum canal conectado", "Conecte uma rede em Conexões para o portal começar a publicar.")}
     ${inativos.length ? `<p class="mudo peq secao">Sem nenhuma rede conectada: ${inativos.map((a) => esc((estado.canais.find((x) => x.id === a.canal) || {}).nome || a.canal)).join(" · ")}.</p>` : ""}`;
+  for (const s of tela.querySelectorAll("[data-adiantar]")) s.onchange = () => ocupado(s, async () => {
+    await api(`/api/dassh/distribuicao/${s.dataset.adiantar}`, { metodo: "PUT", corpo: { adiantar_dias: Number(s.value) } });
+    toast("Salvo."); verAgenda(tela);
+  });
 }
 function linhaDoTempo(a) {
   const eventos = [];
@@ -1317,7 +1325,7 @@ function linhaDoTempo(a) {
   for (const e of eventos) (porDia[e.quando.slice(0, 10)] ||= []).push(e);
   return `<div class="dias-agenda">${Object.entries(porDia).map(([dia, evs]) => { const d = new Date(dia + "T12:00");
     return `<div class="dia-agenda"><b>${DIAS_SEMANA[d.getDay()]} ${dia.slice(8, 10)}/${dia.slice(5, 7)}</b>${evs.map((e) => `<div class="evento ${e.chave ? "" : "vago"}">
-      <span class="mono peq">${esc(e.quando.slice(11, 16))}</span><span class="selo">${esc(NOME_REDE[e.rede])}</span><span class="peq">${e.chave ? esc(e.titulo || e.chave) : "vaga sem peça — falta produção"}</span></div>`).join("")}</div>`; }).join("")}</div>`;
+      <span class="mono peq">${esc(e.quando.slice(11, 16))}</span><span class="selo">${esc(NOME_REDE[e.rede])}</span><span class="peq">${e.chave ? esc(e.titulo || e.chave) : "vaga sem peça — falta produção"}</span>${e.programado ? '<span class="selo ok">no YouTube</span>' : ""}</div>`).join("")}</div>`; }).join("")}</div>`;
 }
 
 // ------------------------------------------------------------------ LEADS
