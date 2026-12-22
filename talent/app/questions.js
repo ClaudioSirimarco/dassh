@@ -29,6 +29,10 @@ window.TalentQuestions=(()=>{
    vivos.delete(it.k);const lugar=antes?antes.nextSibling:pai.firstChild;if(e!==lugar)pai.insertBefore(e,lugar);antes=e;}
   for(const e of vivos.values())e.remove();
  }
+ /* talent_vaga_desistir (migration 20261222210100) pode ainda não estar no banco: sem ela, a candidatura começada na Gupy não mostra o
+    botão. A consulta é um GET: roda só para leitura e com chave inválida, então nunca muda nada. 404 = não existe. */
+ const existeRpc=e=>e?.status===404?false:[400,405].includes(e?.status)?true:null;
+ let temDesistir=null,desistirEm=0;
  let stop=null,seenAccount=null,seenOpen=null,ultimaConta=null;
  let mudancas=()=>false;
  /** Há resposta escrita e ainda não gravada? */
@@ -83,10 +87,14 @@ window.TalentQuestions=(()=>{
    for(let i=0;i<faltam.length;i+=50)lotes.push(faltam.slice(i,i+50));
    for(const a of await Promise.all(lotes.map(l=>request('GET','/rest/v1/talent_cloud_radar?select=source_key,portal,empresa,vaga,link&source_key=in.('+encodeURIComponent(l.map(s=>'"'+s+'"').join(','))+')').catch(()=>[]))))for(const r of Array.isArray(a)?a:[])d.radar.set(r.source_key,r);
   }
+  async function verDesistir(){
+   if(temDesistir===true||Date.now()-desistirEm<600000||!plano().vagas.some(v=>F.candidatura(v.sk)))return;
+   desistirEm=Date.now();const r=await request('GET',RPC_DESISTIR+'?p_source_key=consulta').then(()=>true,existeRpc);temDesistir=r;if(r===null)desistirEm=0;
+  }
   function carregar(){
    if(!valid())return Promise.resolve();if(lendo)return lendo;
    if(vencida()){erroLeitura='sessao';pintar();return Promise.resolve();}
-   lendo=ler().then(()=>{carregou=true;erroLeitura='';},e=>{erroLeitura=motivo(e);}).then(()=>{lendo=null;if(!valid())return;pintar();avisarNovas();});
+   lendo=ler().then(()=>{carregou=true;erroLeitura='';},e=>{erroLeitura=motivo(e);}).then(()=>{lendo=null;if(!valid())return;pintar();avisarNovas();if(carregou)verDesistir().catch(()=>{});});
    return lendo;
   }
   function voltouRede(){if(valid())carregar();}
@@ -97,7 +105,7 @@ window.TalentQuestions=(()=>{
    const q=p?p.vagas.length:session?ultimaConta??esperaDoResumo?.()??null:null;if(p)ultimaConta=q;
    const badge=document.querySelector('[data-s="fazer"] .tq-badge');if(badge){badge.textContent=q||'';badge.hidden=!q;if(q)badge.setAttribute('aria-label',plural(q,'vaga esperando você','vagas esperando você'));}
    document.querySelectorAll('[data-fazer-vagas]').forEach(e=>{e.textContent=q==null?'—':q;});
-   document.dispatchEvent(new CustomEvent('talent:esperando',{detail:q}));
+   document.dispatchEvent(new CustomEvent('talent:esperando',{detail:{q,lendo:!!session&&!carregou&&!erroLeitura}}));
    if(q==null||typeof Notification==='undefined'||Notification.permission!=='granted')return;
    try{if(typeof navigator.setAppBadge==='function')Promise.resolve(navigator.setAppBadge(q)).catch(()=>{});}catch(_){}
   }
@@ -140,7 +148,10 @@ window.TalentQuestions=(()=>{
   }
   async function desistir(v){
    desistidas.add(v.sk);const k='desistir:'+v.sk;falhas.delete(k);gravando++;voltar();
-   try{await (F.candidatura(v.sk)?request('POST',RPC_DESISTIR,{p_source_key:v.sk}):request('POST',RPC_DECIDIR,{p_source_key:v.sk,p_decisao:'esquerda'}));}
+   const decidir=x=>request('POST',RPC_DECIDIR,{p_source_key:v.sk,p_decisao:x});
+   try{if(F.candidatura(v.sk))await request('POST',RPC_DESISTIR,{p_source_key:v.sk});
+    // Decisão repetida: antes da migration 20261222210100 o banco não mexia na fila. Voltar e decidir de novo tira a vaga nos dois casos.
+    else if((await decidir('esquerda'))?.repetida){await decidir('desfazer');await decidir('esquerda');}}
    catch(e){desistidas.delete(v.sk);if(valid())falhas.set(k,{titulo:'Desistir de '+(v.empresa||v.vaga),motivo:motivo(e),sessao:e?.status===401||vencida(),de:()=>desistir(v)});}
    gravando--;if(valid())depoisDeGravar();
   }
@@ -223,7 +234,7 @@ window.TalentQuestions=(()=>{
   const avancar=()=>{tela.pos++;passo();};
   function rodape(principal,extra){
    const r=n('div',null,'fz-acoes'),v=tela.vaga;if(tela.passos.length>1)r.append(bt('Pular','btn',avancar));r.append(principal);const out=[r];if(extra)out.unshift(extra);
-   if(v&&v.podeDesistir){const caixa=n('div',null,'fz-desistir'),abre=bt('Desistir desta vaga','fz-link',()=>{const s=bt('Desistir','btn ink peq',()=>desistir(v));caixa.replaceChildren(n('p','Desistir de '+(v.empresa||'esta vaga')+'? O robô para de tentar'+(F.candidatura(v.sk)?' e as perguntas desta vaga saem da lista.':' e o Match entende que você não quer vagas assim.')),bt('Manter','btn peq',()=>caixa.replaceChildren(abre)),s);s.focus({preventScroll:true});caixa.scrollIntoView({block:'nearest'});});caixa.append(abre);out.push(caixa);}
+   if(v&&v.podeDesistir&&(!F.candidatura(v.sk)||temDesistir===true)){const caixa=n('div',null,'fz-desistir'),abre=bt('Desistir desta vaga','fz-link',()=>{const s=bt('Desistir','btn ink peq',()=>desistir(v));caixa.replaceChildren(n('p','Desistir de '+(v.empresa||'esta vaga')+'? O robô para de tentar'+(F.candidatura(v.sk)?' e as perguntas desta vaga saem da lista.':' e o Match entende que você não quer vagas assim.')),bt('Manter','btn peq',()=>caixa.replaceChildren(abre)),s);s.focus({preventScroll:true});caixa.scrollIntoView({block:'nearest'});});caixa.append(abre);out.push(caixa);}
    return out;
   }
   function campoOpcoes(ops,multi,inicial,mudou){
@@ -316,5 +327,5 @@ window.TalentQuestions=(()=>{
   esqueleto();if(ultimaConta==null)pintarConta(null);addEventListener('online',voltouRede);
   await carregar();if(valid())timer=setInterval(()=>{if(!valid()){closed=true;clearInterval(timer);removeEventListener('online',voltouRede);return;}if(!document.hidden)carregar();},90000);
  }
- return {mount,clear,sujo,sincronizarFilhos,pending,choose,normalizarOpcoes,normalizarResposta,numeroBR,chaveNova};
+ return {mount,clear,sujo,existeRpc,sincronizarFilhos,pending,choose,normalizarOpcoes,normalizarResposta,numeroBR,chaveNova};
 })();

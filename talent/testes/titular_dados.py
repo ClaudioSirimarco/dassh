@@ -18,7 +18,8 @@ def radar(i, **k):
 
 
 class Banco:
-    def __init__(s, pausado=False, enviadas=24, hoje=3, abertas=11, descartadas=9, fila=14, match=12, perguntas=True, radar_n=60, config=True, vazio=False):
+    def __init__(s, pausado=False, enviadas=24, hoje=3, abertas=11, descartadas=9, fila=14, match=12, perguntas=True, radar_n=60, config=True, vazio=False, novo=True, candidatura=False):
+        s.novo = novo  # False = banco de produção sem as migrations 20261222210000 e 20261222210100
         agora = datetime.now(SP); s.pausado, s.config, s.fora, s.recusar, s.chamadas, s.lento, s.presas = pausado, config, False, False, [], False, []
         s.vagas, s.fila, s.radar, s.perg = [], [], [], []
         if vazio: enviadas = hoje = abertas = descartadas = fila = match = radar_n = 0; perguntas = False
@@ -46,15 +47,20 @@ class Banco:
                 s.perg.append(dict(pergunta_id=f'p{j}', texto=tx, tipo=tipo, opcoes=ops, escopo='vaga', estado='aberta', criado_em='2026-12-20T10:00:00Z', contexto=dict(source_key=r['source_key'], empresa=r['empresa'], vaga=r['vaga'], portal='gupy', texto_original=tx)))
             s.fila.append(dict(source_key=s.perg[0]['contexto']['source_key'] + '9', portal='gupy', estado='pergunta_pendente', aderencia=81, perguntas=['geral'], motivo=None, atualizado_em='2026-12-22T09:00:00Z')); s.radar.append(radar(n, source_key=s.fila[-1]['source_key'])); n += 1
             s.perg.append(dict(pergunta_id='geral', texto='Aceita contratação como PJ?', tipo='escolha', opcoes=['Sim', 'Não'], escopo='global', estado='aberta', criado_em='2026-12-20T10:00:00Z', contexto={}))
+        if candidatura:  # começada na Gupy: fora do radar, com pergunta própria
+            s.fila.append(dict(source_key='Gupy:candidatura:777', portal='gupy', estado='pergunta_pendente', aderencia=None, perguntas=['c777'], motivo=None, atualizado_em='2026-12-22T09:00:00Z'))
+            s.perg.append(dict(pergunta_id='c777', texto='Qual sua experiência com redes sem fio?', tipo='texto', opcoes=[], escopo='vaga', estado='aberta', criado_em='2026-12-20T10:00:00Z', contexto=dict(source_key='Gupy:candidatura:777', empresa='Indústria Candeia', vaga='Supervisor de Redes', portal='gupy', texto_original='Qual sua experiência com redes sem fio?')))
         s.novas = [radar(500 + i, **(dict(portal='linkedin', source_key=f'linkedin:portal:{i}') if i % 5 == 4 else {})) for i in range(radar_n)]; s.radar += s.novas
 
     def conta(s, c): return sum(v['classe'] == c for v in s.vagas)
 
     def resumo(s):
         hoje = datetime.now(SP).date().isoformat(); sit = lambda k: sum(v['situacao'] == k for v in s.vagas)
-        return dict(total=len(s.vagas), enviadas=s.conta('enviada'), descartadas=s.conta('descartada'), em_aberto=s.conta('em_aberto'), enviadas_hoje=sum(v['classe'] == 'enviada' and v['data_inscricao'][:10] == hoje for v in s.vagas),
+        r = dict(total=len(s.vagas), enviadas=s.conta('enviada'), descartadas=s.conta('descartada'), em_aberto=s.conta('em_aberto'), enviadas_hoje=sum(v['classe'] == 'enviada' and v['data_inscricao'][:10] == hoje for v in s.vagas),
                     aberto_robo=sit('robo'), aberto_voce=sit('voce'), aberto_conferir=sit('conferir'), aberto_decidir=sit('decidir'), esteira_fila=sum(f['estado'] == 'liberada' for f in s.fila), esteira_match=len(s.deck),
                     vagas_esperando=len({f['source_key'] for f in s.fila if f['estado'] == 'pergunta_pendente'}))
+        if not s.novo: del r['vagas_esperando']
+        return r
 
     def j(s, route, dado, status=200): route.fulfill(status=status, headers=CORS, content_type='application/json', body=json.dumps(dado))
 
@@ -91,6 +97,11 @@ class Banco:
                 return s.j(route, dict(decisao=d, fila='liberada'))
             if f: f['estado'] = 'cancelada'
             return s.j(route, dict(decisao=d))
+        if fim('talent_vaga_desistir'):
+            if not s.novo: return s.j(route, dict(code='PGRST202', message='Could not find the function public.talent_vaga_desistir in the schema cache'), 404)
+            if m == 'GET': return s.j(route, dict(code='P0001', message='só para candidatura começada na Gupy'), 400)
+            k = c['p_source_key']; next(x for x in s.fila if x['source_key'] == k).update(estado='cancelada', perguntas=[]); s.perg = [x for x in s.perg if x['contexto'].get('source_key') != k]
+            return s.j(route, dict(decisao='desistir', estado='cancelada'))
         if fim('talent_pergunta_responder'):
             s.perg = [x for x in s.perg if x['pergunta_id'] != c['p_pergunta_id']]
             for f in s.fila:

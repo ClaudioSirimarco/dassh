@@ -83,6 +83,8 @@ window.TalentTitular=(()=>{
    por(robo.lastChild,fila==null?'':fila?plural(fila,'vaga na fila','vagas na fila'):'Fila vazia');robo.hidden=!t.selo&&fila==null;
    por(frase,t.inicio);
    const [txt,ir]=proximoPasso(esp||0,match||0);por(acao,txt);acao.onclick=()=>ctx.ir('#'+ir);
+   // Sem a contagem no resumo (banco sem vagas_esperando), espera a da aba Fazer antes de sugerir o próximo passo.
+   const conta=esp==null&&ctx.lendoFazer();acao.disabled=conta;acao.classList.toggle('tt-esq',conta);casas.fazer.classList.toggle('esq',conta);
    for(const [k,v] of [['enviada',num?.enviada],['hoje',num?.hoje],['match',match],['fazer',esp]])por(casas[k],v==null?'–':v);
    const ultimas=ctx.linhas().filter(v=>v.classe==='enviada').sort(ctx.porInscricao).slice(0,4);
    ctx.sincronizar(lista,ultimas.length?ultimas.map(v=>({k:v.chave,sig:JSON.stringify([v.empresa,v.vaga,v.status,v.data_inscricao]),fazer:()=>recente(v)})):[{k:'vazio',sig:String(!!num),fazer:()=>n('p',num?'As inscrições aparecem aqui assim que forem enviadas.':'Não foi possível carregar as inscrições.','faint small')}]);
@@ -133,13 +135,15 @@ window.TalentTitular=(()=>{
   if(st.parte==='radar'&&(forcar||!st.radar||Date.now()-st.radarEm>5*VELHO))lerRadar();
  }
  const filas=new Map();
+ // Decisão repetida não mexia na fila (antes da migration 20261222210100): volta e decide de novo.
+ async function gravarDecisao(sk,d){const f=x=>ctx.api('POST',RPC+'talent_match_decidir',{p_source_key:sk,p_decisao:x}),r=await f(d);if(!r?.repetida||d==='desfazer')return r;await f('desfazer');return f(d);}
  /** Grava a escolha: a tela muda na hora e volta se o banco recusar. */
  function decidir(sk,decisao,estado,aoFalhar,aoGravar){
   const antes=(st.fila||[]).find(f=>f.source_key===sk)||null,g=geracao;versaoFila++;if(!st.fila){st.fila=[];st.parcial=true;} // sem a leitura, a contagem continua sendo a do resumo
   const novo={source_key:sk,portal:antes?.portal||st.nomes.get(sk)?.portal||'',aderencia:antes?.aderencia??null,atualizado_em:new Date().toISOString(),estado};
   const trocar=(de,para)=>{const i=de?st.fila.indexOf(de):-1;if(i>=0){if(para)st.fila[i]=para;else st.fila.splice(i,1);}else if(para)st.fila.push(para);};
   trocar(antes,novo);pintar();
-  const p=(filas.get(sk)||Promise.resolve()).then(()=>ctx.api('POST',RPC+'talent_match_decidir',{p_source_key:sk,p_decisao:decisao}));
+  const p=(filas.get(sk)||Promise.resolve()).then(()=>gravarDecisao(sk,decisao));
   filas.set(sk,p.catch(()=>{}));
   p.then(r=>{if(g!==geracao)return;versaoFila++;
    if(/^recusada_/.test(r?.fila||'')){st.recusas.set(sk,r.fila==='recusada_outro_site'?'Inscrito em outro site':'Já inscrito');trocar(novo,antes);pintar();}

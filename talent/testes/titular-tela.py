@@ -53,7 +53,7 @@ def percurso(T, b, w, h, nome):
     t.ir('fazer'); p.wait_for_selector('.fz-lista, #fazer .tq-card, #fazer article'); t.cap('fazer', 4.5)
     t.ir('cands'); p.wait_for_selector('.pv-carta'); assert p.locator('.pv-carta').count() == 8
     assert [t.casa(x) for x in ('Inscrições enviadas', 'Na fila do robô', 'Em aberto', 'Descartadas')] == ['24', '15', '11', '9']; t.cap('minhas', 4.2)
-    p.locator('.tt-cortes .chip', has_text='Hoje').click(); p.wait_for_timeout(150); assert p.locator('.pv-carta').count() == 3
+    p.locator('.tt-cortes .chip', has_text='Hoje').click(); p.wait_for_timeout(150); assert p.locator('.pv-carta').count() == 3, p.locator('.pv-carta').all_inner_texts()
     p.locator('.pv-etapa', has_text='Na fila').click(); p.wait_for_timeout(200); assert p.locator('.pv-carta .te-score').count() >= 7; t.cap('fila', 4.2)
     p.locator('.pv-etapa', has_text='Em aberto').click(); p.wait_for_timeout(200); assert p.locator('.tt-cortes .chip').count() == 5; t.cap('em-aberto', 4.6)
     p.locator('.pv-etapa', has_text='Descartadas').click(); p.wait_for_timeout(200); p.get_by_role('button', name='Próxima').click(); p.wait_for_timeout(200); assert p.locator('.pv-carta').count() == 1
@@ -112,6 +112,35 @@ def esqueleto(T):
     p.wait_for_selector('.pv-radar'); t.fim()
 
 
+def banco_atual(T):
+    """Produção hoje: sem a coluna vagas_esperando e sem talent_vaga_desistir. Nada pode dar erro nem mostrar botão que não funciona."""
+    for novo in (False, True):
+        b = Banco(pausado=True, novo=novo, candidatura=True); t = T(b, nome='banco-' + ('novo' if novo else 'atual')); t.abrir(); p = t.p
+        assert t.num() == ['24', '3', '12', '5'], t.num(); assert p.locator('.tq-badge').inner_text() == '5' and p.locator('#inicio .pv-inicio .btn').inner_text() == 'Responder 5 vagas'; t.cap('inicio')
+        t.ir('fazer'); p.locator('.fz-vaga', has_text='Indústria Candeia').locator('.fz-vaga-b').click(); p.wait_for_timeout(400)
+        tem = p.get_by_role('button', name='Desistir desta vaga').count(); assert tem == int(novo), (novo, tem); t.cap('fazer-vaga')
+        assert 'Indústria Candeia' in t.texto() and 'Supervisor de Redes' in t.texto()
+        assert not re.search('não (existe|encontr)|erro|falh', t.texto(), re.I)
+        if novo:
+            p.get_by_role('button', name='Desistir desta vaga').click(); p.get_by_role('button', name='Desistir', exact=True).click(); p.wait_for_timeout(400); assert p.locator('.tq-badge').inner_text() == '4' and ('talent_vaga_desistir', dict(p_source_key='Gupy:candidatura:777')) in b.chamadas
+        else: assert not any(c[0] == 'talent_vaga_desistir' and c[1] for c in b.chamadas)
+        t.fim()
+
+
+def onboarding(T):
+    """O titular já configurado nunca é jogado no onboarding, mas pode abrir e rever pelo Perfil, com as respostas dele, e sair sem mudar nada."""
+    b = Banco(pausado=True); t = T(b, nome='onboarding'); t.abrir(); p = t.p; p.wait_for_timeout(500); assert p.locator('.ob').count() == 0, 'não força quem já configurou'
+    t.ir('perfil'); p.get_by_text('Minha busca').click(); p.wait_for_timeout(400); t.cap('perfil-busca', 2)
+    p.get_by_text('Rever configuração inicial').first.click(); p.wait_for_selector('.ob'); p.wait_for_timeout(700)
+    antes = len([c for c in b.chamadas if c[1]])
+    for i in range(3):
+        t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'onboarding-{t.i:02d}-passo.png')); assert p.evaluate("document.querySelector('.ob').scrollWidth") <= t.w
+        if i < 2: p.locator('.ob-principal').click(); p.wait_for_timeout(600)
+    p.locator('.ob [aria-label="Fechar sem salvar"]').click(); p.wait_for_timeout(700); assert p.locator('.ob').count() == 0
+    assert not any(c[0] == 'talent_perfil_revisoes' and c[1] for c in b.chamadas), 'rever não grava perfil novo'
+    assert p.locator('.abas').is_visible(); t.ir('inicio'); assert t.num()[0] == '24'; t.fim()
+
+
 def computador(T):
     t = T(Banco(), 1366, 768, 'pc'); t.abrir('portal', '#cands, .mesa-topo'); t.p.wait_for_timeout(500); t.i += 1; CAPS and t.p.screenshot(path=str(CAPS / 'pc-01-portal.png'))
     assert t.p.locator('#app-cands').count() == 0; t.fim()
@@ -163,8 +192,9 @@ def servir(raiz):
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=str(raiz))); threading.Thread(target=srv.serve_forever, daemon=True).start(); return srv, srv.server_address[1]
 
 
-CENARIOS = [pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
+CENARIOS = [banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
 if __name__ == '__main__':
+    pontos = [c for c in SO if c not in {f.__name__ for f in CENARIOS}]; assert not pontos, pontos
     if CAPS: CAPS.mkdir(parents=True, exist_ok=True)
     srv, porta0 = servir(RAIZ); ruins = 0
     with sync_playwright() as pw:

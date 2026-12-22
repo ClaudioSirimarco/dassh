@@ -64,7 +64,9 @@
    // Só troca na chegada se a pessoa ainda não começou a mexer.
    trocar(ultimoToque<desde);};
   document.addEventListener('visibilitychange',voltar);addEventListener('pageshow',e=>{if(e.persisted)voltar();});
-  navigator.serviceWorker?.addEventListener('controllerchange',()=>{consultada=0;consultar();});
+  // Na primeira instalação o service worker também assume a página, mas aí não há versão nova.
+  let tinha=!!navigator.serviceWorker?.controller;
+  navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(!tinha){tinha=true;return;}consultada=0;consultar();});
   setInterval(()=>{if(!document.hidden)consultar();},CONSULTA);
   setInterval(()=>{if(nova)trocar(false);},CICLO);
  }

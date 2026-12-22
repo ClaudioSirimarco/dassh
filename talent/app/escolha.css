@@ -133,6 +133,7 @@ body.mobile-product .pv-inicio .btn.grande{width:100%;min-width:0}
 .tt-robo[data-estado=ligado] span:first-child::before{background:var(--lime-d)}
 .tt-robo[data-estado=pausado] span:first-child::before{background:var(--amber)}
 .tt-robo span[hidden]{display:none}
+.btn.tt-esq{color:transparent;background:var(--line);opacity:1}
 .tt-ultimas{padding-bottom:6px!important}.tt-ultimas .tit-linha{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .tt-ultimas h2{margin:0}.tt-ultimas .te-link{min-height:44px;font-size:13px}
 .tt-ultimas .recent-job{min-height:64px;padding:12px 0}
