@@ -1,5 +1,5 @@
 /* Talent Match — escolha e repescagem num só lugar.
-   Direita = quero (libera para o robô se inscrever) · esquerda = não · para cima = detalhes.
+   Direita = quero (libera para o robô se inscrever; com op.pessoa, só guarda em Minhas vagas) · esquerda = não · para cima = detalhes.
    Gravação otimista: a carta sai na hora; se o banco recusar, ela volta para a frente com o motivo.
    Contrato com o banco: PLANO-PONTA-A-PONTA.md §2.6 (talent_match_deck / talent_match_decidir).
    Sem as RPCs, a Repescagem usa o caminho antigo (diário + talent_match_decisoes) e Escolher avisa. */
@@ -9,11 +9,16 @@ window.TalentMatch = (function makeMatch(){
   const RPC_DECK = '/rest/v1/rpc/talent_match_deck', RPC_DECIDIR = '/rest/v1/rpc/talent_match_decidir';
   const ABA_KEY = 'talent-match-aba';
   const POS = new Set(['direita', 'repescar', 'quero']), NEG = new Set(['esquerda', 'descartar']);
-  const MODOS = {
+  const MODOS_ROBO = {
     escolha: { rotulo: 'Escolher', sim: 'QUERO', nao: 'NÃO', btnSim: 'Quero', btnNao: 'Não quero', eyebrow: 'VAGA PARA VOCÊ ESCOLHER',
       ok: 'Liberada: o robô vai se inscrever nesta vaga.', nok: 'Pronto, esta vaga não volta para você.' },
     repescagem: { rotulo: 'Repescagem', sim: 'REPESCAR', nao: 'DESCARTAR', btnSim: 'Repescar', btnNao: 'Descartar', eyebrow: 'VAGA DESCARTADA PARA REVER',
       ok: 'Repescada: volta para a fila do robô se ainda estiver aberta.', nok: 'Descarte mantido.' }
+  };
+  // Conta em que a própria pessoa se inscreve: nada aqui promete envio pelo robô.
+  const MODOS_PESSOA = {
+    escolha: { ...MODOS_ROBO.escolha, ok: 'Guardada em Minhas vagas. Abra o anúncio e faça a sua inscrição.' },
+    repescagem: { ...MODOS_ROBO.repescagem, ok: 'Repescada: está em Minhas vagas para você se inscrever.' }
   };
   const ADJ = { remoto: 'remotas', 'híbrido': 'híbridas', hibrido: 'híbridas', presencial: 'presenciais' };
 
@@ -23,7 +28,7 @@ window.TalentMatch = (function makeMatch(){
   const calmo = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function garantirCss(){
     if (typeof document === 'undefined' || document.querySelector('link[href*="escolha.css"]')) return;
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'escolha.css?v=1'; document.head.append(l);
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'escolha.css?v=3'; document.head.append(l);
   }
 
   /* ---------- funções puras (testadas em Node) ---------- */
@@ -88,7 +93,8 @@ window.TalentMatch = (function makeMatch(){
   function isMounted(host){ return mounted === host; }
   function stop(){ if (stopActive) stopActive(); }
 
-  async function start(session, nuvem, host, reauth){
+  async function start(session, nuvem, host, reauth, op = {}){
+    const MODOS = op.pessoa ? MODOS_PESSOA : MODOS_ROBO;
     stop(); mounted = host; garantirCss();
     const token = () => session.access_token;
     let modo = 'escolha'; try { modo = sessionStorage.getItem(ABA_KEY) === 'repescagem' ? 'repescagem' : 'escolha'; } catch (_) {}
@@ -201,14 +207,15 @@ window.TalentMatch = (function makeMatch(){
       let titulo, frase;
       if (erro[modo]) { titulo = 'Não foi possível carregar'; frase = erro[modo]; }
       else if (modo === 'escolha' && indisponivel.escolha) { titulo = 'O Match de escolha liga em breve'; frase = 'Assim que a esteira nova estiver no ar, as vagas aprovadas pelo analista aparecem aqui para você decidir. Enquanto isso, a Repescagem já funciona.'; }
-      else if (modo === 'escolha' && modoAuto === true) { titulo = 'Nada para escolher'; frase = 'Você está no modo Inscrição automática: o robô se inscreve sozinho nas vagas aderentes. Aqui só aparecem as que pedem a sua decisão.'; }
-      else if (modo === 'escolha') { titulo = 'Tudo escolhido por agora'; frase = 'O radar procura vagas a cada 30 minutos e o analista separa as que combinam com você. Volte mais tarde ou reveja a Repescagem.'; }
+      else if (modo === 'escolha' && modoAuto === true && !op.pessoa) { titulo = 'Nada para escolher'; frase = 'Você está no modo Inscrição automática: o robô se inscreve sozinho nas vagas aderentes. Aqui só aparecem as que pedem a sua decisão.'; }
+      else if (modo === 'escolha') { titulo = 'Tudo escolhido por agora'; frase = op.pessoa ? 'O radar procura vagas novas ao longo do dia e separa as que combinam com o seu perfil. Volte mais tarde ou veja o que você já guardou.' : 'O radar procura vagas a cada 30 minutos e o analista separa as que combinam com você. Volte mais tarde ou reveja a Repescagem.'; }
       else { titulo = 'Nenhuma vaga para repescar'; frase = 'As vagas descartadas pelo analista aparecem aqui para você dar uma segunda chance.'; }
       box.append(n('strong', titulo), n('p', frase));
       const acoes = n('div', null, 'te-empty-acoes');
       acoes.append(btn(erro[modo] ? 'Tentar de novo' : 'Atualizar', 'btn ink', () => carregar(modo, true)));
       if (qtd) acoes.append(btn('Ver ' + MODOS[outro].rotulo + ' (' + qtd + ')', 'btn', () => trocar(outro)));
-      if (modo === 'escolha') { const a = n('a', 'Configurar busca', 'btn'); a.href = '#perfil'; acoes.append(a); }
+      if (modo === 'escolha') { const a = n('a', 'Configurar busca', 'btn'); a.href = '#perfil'; if (op.verPerfil) a.onclick = e => { e.preventDefault(); op.verPerfil(); }; acoes.append(a); }
+      if (op.verVagas) acoes.append(btn('Minhas vagas', 'btn', op.verVagas));
       box.append(acoes); return box;
     }
     function render(entrada){
@@ -316,7 +323,7 @@ window.TalentMatch = (function makeMatch(){
       if (expirada()) { pedirLogin(); return; }
       const c = deck.shift(), M = MODOS[c.modo], item = { c, decisao };
       historico.push(item); if (decisao === 'direita') aceitas.push(c); contar(decisao, 1);
-      aviso(decisao === 'direita' ? M.ok : M.nok);
+      aviso(decisao === 'direita' ? M.ok : M.nok, decisao === 'direita' && op.verVagas ? btn('Ver Minhas vagas', 'te-link', op.verVagas) : null);
       const card = el || stage.querySelector('.tm-card.te-card:not(.tm-next)'), next = nextEl || stage.querySelector('.tm-next');
       if (card && !calmo()) {
         const sinal = decisao === 'direita' ? 1 : -1;
@@ -324,7 +331,7 @@ window.TalentMatch = (function makeMatch(){
         requestAnimationFrame(() => { card.style.transform = 'translate3d(' + sinal * (window.innerWidth + card.offsetWidth) + 'px,24px,0) rotate(' + sinal * 24 + 'deg)'; card.style.opacity = '0'; if (next) { next.style.transform = 'translateY(0) scale(1)'; next.style.opacity = '1'; } });
         setTimeout(() => { if (!closed && modo === c.modo) render(); }, 260);
       } else render();
-      enfileirar(() => gravar(c, decisao)).catch(e => {
+      enfileirar(() => gravar(c, decisao)).then(() => op.aoGravar?.(c, decisao)).catch(e => {
         if (closed) return;
         const i = historico.indexOf(item); if (i >= 0) historico.splice(i, 1);
         const j = aceitas.indexOf(c); if (j >= 0) aceitas.splice(j, 1);
@@ -341,7 +348,7 @@ window.TalentMatch = (function makeMatch(){
       contar(item.decisao, -1); decks[c.modo].unshift(c);
       if (modo !== c.modo) { modo = c.modo; lembrar(); }
       render(item.decisao); aviso('Escolha desfeita. A vaga voltou para você decidir.');
-      enfileirar(() => gravar(c, 'desfazer')).catch(e => {
+      enfileirar(() => gravar(c, 'desfazer')).then(() => op.aoGravar?.(c, 'desfazer')).catch(e => {
         if (closed) return;
         const k = decks[c.modo].indexOf(c); if (k >= 0) decks[c.modo].splice(k, 1);
         historico.push(item); if (item.decisao === 'direita') aceitas.push(c); contar(item.decisao, 1);

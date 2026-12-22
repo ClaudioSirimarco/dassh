@@ -15,7 +15,7 @@ window.TalentOnboarding = (() => {
   const reais = v => Number(v) > 0 ? Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) : '';
   const numero = t => { const d = String(t || '').replace(/\D/g, ''); return d ? Number(d) : 0; };
   const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function garantirCss() { for (const href of ['escolha.css?v=1', 'perfil.css?v=1']) { if (document.querySelector('link[href^="' + href.split('?')[0] + '"]')) continue; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.append(l); } }
+  function garantirCss() { for (const href of ['escolha.css?v=3', 'perfil.css?v=1']) { if (document.querySelector('link[href^="' + href.split('?')[0] + '"]')) continue; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.append(l); } }
   // Mesmo relógio das outras animações do app (batida de 1,6 s).
   function sincronizar() { if (!document.getAnimations) return; const p = 1600, base = Math.floor((document.timeline.currentTime || 0) / p) * p; document.getAnimations().forEach(a => { try { if (a.effect.getComputedTiming().iterations === Infinity) a.startTime = base; } catch (_) {} }); }
   let atual = null;

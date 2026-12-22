@@ -231,7 +231,7 @@ async function mount(host,session,api,login,agents,pilot=false){
     validar:x=>!x.idioma.trim()?'Informe o idioma.':'',campos:[{k:'idioma',rotulo:'Idioma',max:40},{k:'nivel',rotulo:'Nível',opcoes:[['','Escolha'],...D().NIVEIS_IDIOMA.map(x=>[x,x])]}]});
   },'idiomas');
   if(ferrOk)service(proList,'tool','Ferramentas e experiências','',box=>{
-   const c=n('section',null,'card');c.append(n('p','Toque e diga o seu nível. O robô usa em todas as inscrições e não pergunta de novo.','faint small'));box.append(c);
+   const c=n('section',null,'card');c.append(n('p',pilot?'Toque e diga o seu nível. Fica guardado no seu perfil para você consultar na hora da inscrição.':'Toque e diga o seu nível. O robô usa em todas as inscrições e não pergunta de novo.','faint small'));box.append(c);
    const areas=[draft.area_principal,...groups.areas].filter(Boolean).slice(0,2);
    UI().ferramentas(c,{itens:ferr,fichas:D().sugerirFerramentas(draft,areas,ferr),aoMudar:(k,v)=>{ferrMud[k]=v;marcarPro(true);}});
   },'ferramentas');
@@ -258,19 +258,18 @@ async function mount(host,session,api,login,agents,pilot=false){
  s=section('Pretensão salarial','O cálculo inteligente considera o cargo e o mercado. Para definir valores, selecione CLT ou PJ em Vagas de interesse.',preferences,'cash','salario');select(s,'salario_modo','Política salarial',[['inteligente','Cálculo inteligente'],['fixa','Pretensão fixa'],['faixa','Faixa por regime']],'inteligente');for(const [k,l] of [['clt_min','CLT — valor mínimo/fixo (R$ mês)'],['clt_max','CLT — máximo (R$ mês)'],['pj_min','PJ — valor mínimo/fixo (R$ mês)'],['pj_max','PJ — máximo (R$ mês)']]){const v=input(s,k,l,'number');v.min='0.01';v.step='0.01';v.inputMode='decimal';}
  s=section('Regras de candidatura',null,preferences,'settings','regras');input(s,'prioridades','Prioridades','textarea',2000);input(s,'exclusoes','Restrições','textarea',2000);
  // [frente D] Busca e inscrição: modo, portais e termos próprios.
- s=section('Busca e inscrição','Escolha como o robô trabalha, onde ele procura e o que mais ele deve buscar.',preferences,'radar','busca');
+ s=pilot?section('Onde procurar','Escolha em quais portais procurar e quais cargos incluir. A inscrição você faz no site da vaga.',preferences,'radar','busca'):section('Busca e inscrição','Escolha como o robô trabalha, onde ele procura e o que mais ele deve buscar.',preferences,'radar','busca');
  const auto={checked:!pilot&&p?.candidaturas_automaticas===true};
- s.append(n('h3','Como se inscrever'));
+ if(!pilot)s.append(n('h3','Como se inscrever'));
  const modes=n('div',null,'tp-modes');modes.setAttribute('role','radiogroup');modes.setAttribute('aria-label','Modo de inscrição');
  const modeBtns=[];
  for(const [val,label,desc] of [[true,'Inscrição automática','O robô se inscreve sozinho nas vagas que combinam com você e registra tudo no portal. Você só responde perguntas novas.'],[false,'Eu escolho no Match','O analista separa as vagas boas e você decide no Match: direita libera a inscrição, esquerda descarta.']]){
   const b=n('button',null,'tp-mode');b.type='button';b.setAttribute('role','radio');b.append(n('strong',label),n('span',desc));
-  if(val&&pilot){b.disabled=true;b.lastChild.textContent='Indisponível no acesso antecipado: você consulta as vagas e se candidata direto no portal.';}
   b.onclick=()=>{if(b.disabled||auto.checked===val)return;auto.checked=val;paintModes();b.dispatchEvent(new Event('change',{bubbles:true}));};
   modeBtns.push([b,val]);modes.append(b);
  }
  function paintModes(){for(const [b,val] of modeBtns){b.setAttribute('aria-checked',String(auto.checked===val));b.tabIndex=auto.checked===val?0:-1;}}
- paintModes();s.append(modes,n('p','Trocar de modo vale para as próximas vagas. Inscrições já enviadas continuam valendo.','faint small'));
+ paintModes();if(!pilot)s.append(modes,n('p','Trocar de modo vale para as próximas vagas. Inscrições já enviadas continuam valendo.','faint small'));
  s.append(n('h3','Portais'));
  const portais=portaisIniciais(p?.portais,catalogo);
  const plist=n('div',null,'tp-portais');
@@ -279,7 +278,7 @@ async function mount(host,session,api,login,agents,pilot=false){
  for(const c of catalogo){
   const b=n('button',null,'tp-portal');b.type='button';b.disabled=!buscaOk;
   const nome=n('span',null,'tp-portal-nome');nome.append(n('strong',c.nome||c.codigo));
-  const tag=c.inscricao===true?n('small','Automática','tp-pill ok'):c.busca===true?n('small','Só busca','tp-pill'):(c.inscricao===false||c.busca===false)?n('small','Em breve','tp-pill'):null;
+  const tag=pilot&&funciona(c)?null:c.inscricao===true?n('small','Automática','tp-pill ok'):c.busca===true?n('small','Só busca','tp-pill'):(c.inscricao===false||c.busca===false)?n('small','Em breve','tp-pill'):null;
   if(tag)nome.append(tag);b.append(n('span','','tp-check'),nome);
   const paint=()=>b.setAttribute('aria-pressed',String(portais.has(c.codigo)));
   b.onclick=()=>{if(portais.has(c.codigo)){if(funciona(c)&&ligados()===1){plistMsg.textContent='Deixe pelo menos um portal marcado.';return;}portais.delete(c.codigo);}else portais.add(c.codigo);plistMsg.textContent='';paint();b.dispatchEvent(new Event('change',{bubbles:true}));};
@@ -287,13 +286,13 @@ async function mount(host,session,api,login,agents,pilot=false){
  }
  const plistMsg=n('p','','small erro');plistMsg.setAttribute('role','status');
  if(breve.children.length){const d=n('details',null,'pf-breve');d.append(n('summary','Em breve ('+breve.children.length+')'),breve);plist._breve=d;}
- s.append(plist,...(plist._breve?[plist._breve]:[]),plistMsg,n('p',buscaOk?'Em “Só busca”, o robô encontra a vaga e a inscrição fica com você.':'A escolha de portais fica disponível assim que a atualização do sistema terminar. Hoje a busca usa todos os portais ativos.','faint small'));
+ s.append(plist,...(plist._breve?[plist._breve]:[]),plistMsg,n('p',buscaOk?(pilot?'O radar procura só nos portais marcados.':'Em “Só busca”, o robô encontra a vaga e a inscrição fica com você.'):'A escolha de portais fica disponível assim que a atualização do sistema terminar. Hoje a busca usa todos os portais ativos.','faint small'));
  s.append(n('h3','Cargos e palavras-chave próprios'));
  const termos=normalizarTermos(p?.termos_personalizados||[]);
  const tbox=n('div',null,'tp-terms'),tlist=n('div',null,'tp-chips'),tin=n('input',null,'campo');
  tin.type='text';tin.maxLength=60;tin.placeholder=buscaOk?'Ex.: Auxiliar administrativo':'Disponível após a atualização do sistema';tin.disabled=!buscaOk;tin.setAttribute('aria-label','Adicionar cargo ou palavra-chave');tin.enterKeyHint='done';
  const tadd=n('button','Adicionar','btn');tadd.type='button';tadd.disabled=!buscaOk;
- function paintTerms(){tlist.replaceChildren();for(const t of termos){const c=n('button',null,'chip tp-term');c.type='button';c.setAttribute('aria-label','Remover '+t);c.append(n('span',t),n('b','×'));c.onclick=()=>{termos.splice(termos.indexOf(t),1);paintTerms();tlist.dispatchEvent(new Event('change',{bubbles:true}));};tlist.append(c);}if(!termos.length)tlist.append(n('span','Nenhum termo próprio. O robô usa as áreas e os níveis da sua busca.','faint small'));}
+ function paintTerms(){tlist.replaceChildren();for(const t of termos){const c=n('button',null,'chip tp-term');c.type='button';c.setAttribute('aria-label','Remover '+t);c.append(n('span',t),n('b','×'));c.onclick=()=>{termos.splice(termos.indexOf(t),1);paintTerms();tlist.dispatchEvent(new Event('change',{bubbles:true}));};tlist.append(c);}if(!termos.length)tlist.append(n('span','Nenhum termo próprio. A busca usa as áreas e os níveis da sua busca.','faint small'));}
  function addTerms(){const novos=normalizarTermos([...termos,...normalizarTermos(tin.value)]);if(novos.length===termos.length){tin.value='';return;}termos.splice(0,termos.length,...novos);tin.value='';paintTerms();tlist.dispatchEvent(new Event('change',{bubbles:true}));}
  tin.onkeydown=e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();addTerms();}};tadd.onclick=addTerms;tin.onblur=()=>{if(tin.value.trim())addTerms();};
  const trow=n('div',null,'tp-terms-row');trow.append(tin,tadd);tbox.append(trow,tlist);paintTerms();
@@ -351,7 +350,7 @@ async function mount(host,session,api,login,agents,pilot=false){
   set('cvs',val('cv_principal')||'Gerenciar arquivos PDF');
   set('respostas','Indicações, experiência e formação');
   set('regras','Preferências e restrições');
-  set('busca',(auto.checked?'Automática':'Escolho no Match')+(catalogo.length?' · '+ligados()+(ligados()===1?' portal':' portais'):''));
+  set('busca',(pilot?'Match':auto.checked?'Automática':'Escolho no Match')+(catalogo.length?' · '+ligados()+(ligados()===1?' portal':' portais'):''));
  }
  updateMenu();
  const mark=e=>{
