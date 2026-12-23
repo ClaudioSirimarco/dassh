@@ -160,13 +160,13 @@
   // Uma linha só. select=* de propósito: pedir pelo nome uma coluna que o banco ainda não tem derrubaria todos os números.
   function lerResumo(s){return nuvem('GET','/rest/v1/talent_vagas_resumo?select=*',undefined,s.access_token);}
   // Robô ligado ou pausado (só a conta do titular lê). null = não deu para saber, e aí nenhum texto diz que ele está enviando.
-  let roboPausado=null,roboEm=0,esperandoVoce=null,lendoFazer=true;
+  let roboPausado=null,roboEm=0,esperandoVoce=null,cartoesDoRobo=0,lendoFazer=true;
   async function lerRobo(s){
     if(roboEm&&Date.now()-roboEm<120000)return;
     let v=null;try{const r=await nuvem('GET','/rest/v1/talent_executor_config?select=pausado&limit=1',undefined,s.access_token);if(typeof r?.[0]?.pausado==='boolean')v=r[0].pausado;}catch(_){}
     if(contaSessao===s){roboPausado=v;roboEm=Date.now();}
   }
-  function limparConta(){window.TalentAoVivo.fechar();roboPausado=null;roboEm=0;esperandoVoce=null;lendoFazer=true;window.TalentTitular.limpar();}
+  function limparConta(){window.TalentAoVivo.fechar();roboPausado=null;roboEm=0;esperandoVoce=null;cartoesDoRobo=0;lendoFazer=true;window.TalentTitular.limpar();}
   // O que não é urgente chega depois que o app já abriu, sem travar a entrada.
   async function carregarOperacaoDepois(s){
     await Promise.allSettled([lerExtras(s)]);
@@ -945,14 +945,14 @@
   function ctxTitular(){
     return {numeros,resumo:()=>cloudResumo,linhas:()=>visaoVagas().rows,brutas:()=>cloudVagas||[],versao:()=>dadosVersao,filtrar:filtrarVagas,porInscricao,fichaDe,tagClasse,
       situacoes:()=>Numeros.SITUACOES,dica:id=>Numeros.SITUACOES.find(s=>s.id===id)?.dica||'Ainda sem inscrição.',erro:()=>cloudError,quando:()=>cloudAt?formatTime(cloudAt):'',
-      esperando:()=>esperandoVoce??cloudResumo?.vagas_esperando??null,lendoFazer:()=>lendoFazer,pausado:()=>roboPausado,usuario:()=>contaSessao?.user_id,sincronizar:window.TalentQuestions.sincronizarFilhos,
+      esperando:()=>esperandoVoce??cloudResumo?.vagas_esperando??null,cartoes:()=>cartoesDoRobo,textoEspera(){const q=this.esperando();return q?window.TalentQuestions.esperando(q,cartoesDoRobo):'';},lendoFazer:()=>lendoFazer,pausado:()=>roboPausado,usuario:()=>contaSessao?.user_id,sincronizar:window.TalentQuestions.sincronizarFilhos,
       aberta:()=>dentro&&!!contaSessao&&document.body.dataset.appPage==='cands',
       api:async(m,u,b)=>{const s=contaSessao;await renovarSessao();if(!s||contaSessao!==s)throw Error('Sua sessão terminou.');return nuvem(m,u,b,s.access_token);},
       ir:irApp,atualizar:()=>atualizarNuvem(false),versaoCompleta:mudarModo};
   }
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-ao-vivo]')&&dentro)window.TalentAoVivo.abrir(ctxTitular());});  // versão completa
   // A aba Fazer conta as vagas esperando a pessoa; o Início mostra o mesmo número.
-  document.addEventListener('talent:esperando',e=>{const {q,lendo}=e.detail;if(esperandoVoce===q&&lendoFazer===lendo)return;esperandoVoce=q;lendoFazer=lendo;if(dentro&&modoApp())window.TalentTitular.pintar();});
+  document.addEventListener('talent:esperando',e=>{const {q,cartoes=0,lendo}=e.detail;if(esperandoVoce===q&&cartoesDoRobo===cartoes&&lendoFazer===lendo)return;esperandoVoce=q;cartoesDoRobo=cartoes;lendoFazer=lendo;if(dentro&&modoApp())window.TalentTitular.pintar();});
   function montar() {
     const matchPane=$('#match-view'),perfilPane=$('#perfil-view');
     const mesa=modoMesa();
@@ -988,7 +988,7 @@
       <div class="kpis kpis-esteira">
         <div class="kpi" title="Vagas liberadas pelo Analista; o robô se inscreve nos horários"><b data-total-vagas="esteira_fila">${v('esteira_fila')??'—'}</b><span>na fila do robô</span></div>
         <div class="kpi" title="Vagas esperando você dizer quero ou não quero"><b data-total-vagas="esteira_match">${v('esteira_match')??'—'}</b><span>no Match</span></div>
-        <div class="kpi" title="Vagas paradas por uma resposta sua; responda em Fazer"><b data-fazer-vagas>${cloudResumo?.vagas_esperando??'—'}</b><span>esperando você</span></div>
+        <div class="kpi" title="O que está parado por uma resposta sua; responda em Fazer"><b data-fazer-vagas>${cloudResumo?.vagas_esperando??'—'}</b><span>esperando você</span></div>
       </div>
       <p class="faint small portal-only explica-numeros">Uma vaga entra nos números quando o Talent registra uma inscrição, uma tentativa ou um descarte com motivo. Fila do robô e Match ainda não contam.</p>
       </section>

@@ -27,8 +27,8 @@ window.TalentTitular=(()=>{
    fila:'Aprovada e na fila do robô.',quero:'está na fila do robô.',match:'Guardada na fila do robô.',repescada:'Repescada: volta para a fila do robô se ainda estiver aberta.'};
  }
  /** O próximo passo mais útil no Início: [texto do botão, destino]. */
- function proximoPasso(esperando,match){
-  if(esperando>0)return ['Responder '+plural(esperando,'vaga','vagas'),'fazer'];
+ function proximoPasso(esperando,match,cartoes=0){
+  if(esperando>0)return [cartoes?'Resolver '+plural(esperando,'pendência','pendências'):'Responder '+plural(esperando,'vaga','vagas'),'fazer'];
   return match>0?['Escolher vagas no Match','match']:['Ver minhas vagas','cands'];
  }
  function dataHora(v){
@@ -71,7 +71,7 @@ window.TalentTitular=(()=>{
    por(robo.firstChild,t.selo);robo.firstChild.hidden=!t.selo;robo.dataset.estado=ctx.pausado()===true?'pausado':ctx.pausado()===false?'ligado':'';
    por(robo.lastChild,fila==null?'':fila?plural(fila,'vaga na fila','vagas na fila'):'Fila vazia');robo.hidden=!t.selo&&fila==null;
    por(frase,t.inicio);vivo.pintar();
-   const [txt,ir]=proximoPasso(esp||0,match||0);por(acao,txt);acao.onclick=()=>ctx.ir('#'+ir);
+   const [txt,ir]=proximoPasso(esp||0,match||0,ctx.cartoes());por(acao,txt);acao.onclick=()=>ctx.ir('#'+ir);
    // Sem a contagem no resumo (banco sem vagas_esperando), espera a da aba Fazer antes de sugerir o próximo passo.
    const conta=esp==null&&ctx.lendoFazer();const nova=conta&&!casas.fazer.classList.contains('esq');acao.disabled=conta;acao.classList.toggle('tt-esq',conta);casas.fazer.classList.toggle('esq',conta);if(nova)UI.alinhar(kpis);
    for(const [k,v] of [['enviada',num?.enviada],['hoje',num?.hoje],['match',match],['fazer',esp]])por(casas[k],v==null?'–':v);

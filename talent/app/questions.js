@@ -5,7 +5,7 @@ window.TalentQuestions=(()=>{
  const F=window.TalentFazer;
  const n=(tag,t,cls)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e};
  const bt=(t,cls,fn)=>{const b=n('button',t,cls);b.type='button';if(fn)b.onclick=fn;return b;};
- const plural=(q,um,varios)=>q+' '+(q===1?um:varios);
+ const plural=(q,um,varios)=>q+' '+(q===1?um:varios),esperando=(q,cartoes)=>cartoes?plural(q,'pendência esperando você','pendências esperando você'):plural(q,'vaga esperando você','vagas esperando você');
  const RESPOSTAS='/rest/v1/talent_respostas_candidato',PERGUNTAS='/rest/v1/talent_perguntas',RPC_RESPONDER='/rest/v1/rpc/talent_pergunta_responder',RPC_DECIDIR='/rest/v1/rpc/talent_match_decidir',RPC_DESISTIR='/rest/v1/rpc/talent_vaga_desistir';
  const PAGINA=5,PAGINA_FICHAS=6,ESPERA=20000;
  const CURTO={nunca:'Nunca',estudei:'Estudei',pratica:'Pratico',dominio:'Domino'};
@@ -44,7 +44,7 @@ window.TalentQuestions=(()=>{
   let closed=false,timer=null,lendo=null,carregou=false,erroLeitura='',mostrar=PAGINA,mostrarFichas=PAGINA_FICHAS,tela={nome:'lista'};
   const d={perguntas:[],fila:[],radar:new Map(),niveis:{},itens:{},legadas:0,saber:0};
   const enviados=new Map(),desistidas=new Set(),rascunhos=new Map(),falhas=new Map();let niveisRascunho={},gravando=0,liberadas=0;
-  mudancas=()=>gravando>0||falhas.size>0||tela.nome!=='lista'||Object.keys(niveisRascunho).length>0||[...rascunhos.values()].some(v=>v&&(typeof v!=='object'||Object.values(v).some(x=>x&&String(x).trim())));
+  mudancas=()=>gravando>0||falhas.size>0||cartoes.ocupado()||tela.nome!=='lista'||Object.keys(niveisRascunho).length>0||[...rascunhos.values()].some(v=>v&&(typeof v!=='object'||Object.values(v).some(x=>x&&String(x).trim())));
   stop=()=>{closed=true;clearInterval(timer);removeEventListener('online',voltouRede);document.removeEventListener('talent:fatos',voltouRede);};
   const valid=()=>!closed&&host.isConnected;
   const avisos=n('div',null,'fz-avisos'),palco=n('div',null,'fz-palco');avisos.setAttribute('role','status');
@@ -53,6 +53,8 @@ window.TalentQuestions=(()=>{
   const request=(metodo,url,corpo,extra)=>{let t;const limite=new Promise((_,no)=>{t=setTimeout(()=>no(new Error('O servidor demorou a responder.')),ESPERA);});return Promise.race([api(metodo,url,corpo,session.access_token,extra),limite]).finally(()=>clearTimeout(t));};
   const vencida=()=>Date.now()>=session.expira;
   const motivo=e=>e?.status===401||vencida()?'Sua sessão expirou. Entre de novo.':navigator.onLine===false?'Você está sem internet.':e?.status===403?'O banco não autorizou esta gravação.':'O servidor não confirmou.';
+  // O que travou o robô e só a pessoa resolve (cartoes.js): fica no topo da lista e entra na contagem.
+  const caixaCartoes=n('div'),cartoes=window.DasshCartoes.montar({host:caixaCartoes,chamar:(f,corpo)=>request('POST','/rest/v1/rpc/'+f,corpo),motivo,vencida:e=>e?.status===401||vencida(),entrar:reauth,mudou(){if(valid()&&carregou){const p=plano();pintarConta(p);if(tela.nome==='lista')pintarLista(p);}}});
   function plano(){
    const fila=d.fila.map(f=>desistidas.has(f.source_key)?{...f,estado:'cancelada'}:f);
    for(const s of desistidas)if(!fila.some(f=>f.source_key===s))fila.push({source_key:s,estado:'cancelada',perguntas:[]});
@@ -66,7 +68,7 @@ window.TalentQuestions=(()=>{
     request('GET',PERGUNTAS+'?select=pergunta_id,texto,tipo,opcoes,escopo,contexto,estado,criado_em&estado=eq.aberta&order=criado_em.asc&limit=500'),
     request('GET','/rest/v1/talent_fila_envio?select=source_key,portal,estado,aderencia,perguntas&perguntas=neq.%7B%7D&limit=1000').catch(()=>null),
     request('GET',RESPOSTAS+'?select=source_key,pergunta_id,resposta,criado_em&order=criado_em.desc,resposta_id.desc&limit=1000').catch(()=>null),
-    request('GET','/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,dados&dados->pendencias_candidato=not.is.null&limit=500').catch(()=>null),fato('listar'),fato('faltando')]);
+    request('GET','/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,dados&dados->pendencias_candidato=not.is.null&limit=500').catch(()=>null),fato('listar'),fato('faltando'),cartoes.ler()]);
    if(!Array.isArray(perguntas))throw new Error('Resposta inválida do banco.');
    d.saber=Array.isArray(fatos)?S.quantos(fatos,faltando,perguntas):0; // sem as funções no banco, o atalho não aparece
    const novas=perguntas.filter(q=>q&&typeof q.pergunta_id==='string');
@@ -103,17 +105,17 @@ window.TalentQuestions=(()=>{
   // ---------- contagem (VAGAS esperando, não perguntas) ----------
   // Sem a lista (ainda carregando ou sem resposta do banco), vale a última contagem ou a do resumo da conta.
   function pintarConta(p){
-   const q=p?p.vagas.length:session?ultimaConta??esperaDoResumo?.()??null:null;if(p)ultimaConta=q;
-   const badge=document.querySelector('[data-s="fazer"] .tq-badge');if(badge){badge.textContent=q||'';badge.hidden=!q;if(q)badge.setAttribute('aria-label',plural(q,'vaga esperando você','vagas esperando você'));}
+   const dosCartoes=session?cartoes.total():0,q=p?p.vagas.length+dosCartoes:session?ultimaConta??esperaDoResumo?.()??null:null;if(p)ultimaConta=q;
+   const badge=document.querySelector('[data-s="fazer"] .tq-badge');if(badge){badge.textContent=q||'';badge.hidden=!q;if(q)badge.setAttribute('aria-label',esperando(q,dosCartoes));}
    document.querySelectorAll('[data-fazer-vagas]').forEach(e=>{e.textContent=q==null?'—':q;});
-   document.dispatchEvent(new CustomEvent('talent:esperando',{detail:{q,lendo:!!session&&!carregou&&!erroLeitura}}));
+   document.dispatchEvent(new CustomEvent('talent:esperando',{detail:{q,cartoes:dosCartoes,lendo:!!session&&!carregou&&!erroLeitura}}));
    if(q==null||typeof Notification==='undefined'||Notification.permission!=='granted')return;
    try{if(typeof navigator.setAppBadge==='function')Promise.resolve(navigator.setAppBadge(q)).catch(()=>{});}catch(_){}
   }
   async function avisarNovas(){
-   if(!carregou)return;const agora=new Set(plano().vagas.map(v=>v.sk)),novas=seenOpen===null?0:[...agora].filter(k=>!seenOpen.has(k)).length;seenOpen=agora;
+   if(!carregou)return;const agora=new Set([...plano().vagas.map(v=>v.sk),...cartoes.ids()]),novas=seenOpen===null?0:[...agora].filter(k=>!seenOpen.has(k)).length;seenOpen=agora;
    if(!novas||typeof Notification==='undefined'||Notification.permission!=='granted'||!navigator.serviceWorker)return;
-   try{const reg=await navigator.serviceWorker.getRegistration();if(reg&&valid())await reg.showNotification('DASSH Talent',{body:novas===1?'Uma vaga precisa de uma resposta sua. Abra a aba Fazer.':novas+' vagas precisam de respostas suas. Abra a aba Fazer.',tag:'talent-perguntas',data:{talent:'fazer'}});}catch(_){}
+   try{const reg=await navigator.serviceWorker.getRegistration();if(reg&&valid())await reg.showNotification('DASSH Talent',{body:novas===1?'O robô precisa de uma resposta sua. Abra a aba Fazer.':'O robô precisa de '+novas+' respostas suas. Abra a aba Fazer.',tag:'talent-perguntas',data:{talent:'fazer'}});}catch(_){}
   }
 
   // ---------- gravação otimista ----------
@@ -185,11 +187,11 @@ window.TalentQuestions=(()=>{
    let raiz=palco.querySelector(':scope>.fz-lista[data-viva]');
    if(!raiz){raiz=n('div',null,'fz-lista');raiz.dataset.viva='1';
     const topo=n('div',null,'fz-topo'),h=n('h2','');topo.append(h,bt('Atualizar','btn peq',()=>{const b=topo.lastChild;b.disabled=true;b.textContent='Atualizando…';carregar().finally(()=>{b.disabled=false;b.textContent='Atualizar';});}));
-    raiz.append(topo,n('p','','fz-resumo'),n('div',null,'fz-gerais'),n('div',null,'fz-vagas'),bt('','btn fz-mais'),n('div',null,'fz-resto'));palco.replaceChildren(raiz);}
-   const [topo,resumo,gerais,vagas,mais,resto]=raiz.children,q=p.vagas.length,ft=p.ferramentas;
+    raiz.append(topo,n('p','','fz-resumo'),caixaCartoes,n('div',null,'fz-gerais'),n('div',null,'fz-vagas'),bt('','btn fz-mais'),n('div',null,'fz-resto'));palco.replaceChildren(raiz);}
+   const [topo,resumo,,gerais,vagas,mais,resto]=raiz.children,q=p.vagas.length,c=cartoes.total(),ft=p.ferramentas;
    const por=(e,t)=>{if(e.textContent!==t)e.textContent=t;};
-   por(topo.firstChild,q?plural(q,'vaga esperando você','vagas esperando você'):'Nada esperando você');
-   por(resumo,erroLeitura?(erroLeitura==='sessao'?'Sua sessão expirou. Entre de novo para atualizar.':erroLeitura+' Mostrando a última consulta.'):q?'Responda uma vaga e ela volta para a fila do robô. As que rendem mais vêm primeiro.':'Quando um formulário pedir algo que só você sabe, a vaga aparece aqui.');
+   por(topo.firstChild,q+c?esperando(q+c,c):'Nada esperando você');
+   por(resumo,erroLeitura?(erroLeitura==='sessao'?'Sua sessão expirou. Entre de novo para atualizar.':erroLeitura+' Mostrando a última consulta.'):c?(q?'Primeiro o que travou o robô. Depois, as vagas que esperam uma resposta.':'O robô travou aqui e precisa de você.'):q?'Responda uma vaga e ela volta para a fila do robô. As que rendem mais vêm primeiro.':'Quando um formulário pedir algo que só você sabe, a vaga aparece aqui.');
    const g=[];
    if(d.saber)g.push({k:'saber',sig:String(d.saber),fazer:()=>entrada('O que o robô sabe de você','Responda uma vez e ele para de perguntar',d.saber,()=>window.TalentProfile.irPara('saber'))});
    if(p.gerais.length){const nv=new Set(p.gerais.flatMap(x=>x.sks)).size;g.push({k:'gerais',sig:p.gerais.length+'|'+nv,fazer:()=>entrada('Valem para várias vagas','Responda uma vez'+(nv?' e ajude '+plural(nv,'vaga','vagas'):''),p.gerais.length,()=>abrir({origem:'gerais'}))});}
@@ -329,5 +331,5 @@ window.TalentQuestions=(()=>{
   esqueleto();if(ultimaConta==null)pintarConta(null);addEventListener('online',voltouRede);document.addEventListener('talent:fatos',voltouRede); // um fato novo fecha perguntas no banco: a lista acompanha
   await carregar();if(valid())timer=setInterval(()=>{if(!valid()){closed=true;clearInterval(timer);removeEventListener('online',voltouRede);return;}if(!document.hidden)carregar();},90000);
  }
- return {mount,clear,sujo,existeRpc,sincronizarFilhos,pending,choose,normalizarOpcoes,normalizarResposta,numeroBR,chaveNova};
+ return {mount,clear,sujo,esperando,existeRpc,sincronizarFilhos,pending,choose,normalizarOpcoes,normalizarResposta,numeroBR,chaveNova};
 })();

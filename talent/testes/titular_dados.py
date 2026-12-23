@@ -17,8 +17,21 @@ def radar(i, **k):
                      triagem='RJ' if i % 2 == 0 else 'remoto_BR_a_validar', primeira_observacao='2026-12-20T10:00:00Z', ultima_observacao='2026-12-22T10:00:00Z', criterio='Área compatível com o perfil'), **k)
 
 
+def cartoes():
+    """Os quatro tipos de cartão, como public.dassh_cartoes() devolve. Os textos são os da migration 20261223095100, no repositório do Talent."""
+    fiz, volta = 'Anotado. A vaga fica em Minhas vagas até você conferir no portal.', 'A vaga voltou para a fila do robô.'
+    desistir = ['desistir', 'Desistir', 'Vaga encerrada. O robô não tenta mais.', 'O robô não tenta mais esta vaga. Quer mesmo desistir?']
+    c = lambda i, titulo, detalhe, falta, acoes, **k: dict(dict(id=f'00000000-0000-4000-8000-0000000000{i}', projeto='talent', skill='inscricao', site='gupy', tarefa=f'gupy:portal:{i}', escopo='tarefa', codigo='etapa', titulo=titulo, detalhe=detalhe,
+                                                                falta=falta, link=f'https://exemplo.invalid/vaga/{i}', acoes=acoes, criado_em='2026-12-23T10:00:00Z', parado=False), **k)
+    return [c(71, 'Gupy', None, 'O site não aceitou o login do robô. Veja se a senha mudou.', [['tentar_de_novo', 'Tentar de novo', 'O robô volta a este site na próxima rodada.']], escopo='site', codigo='entrar', parado=True),
+            c(72, EMP[6] + ' e Serviços Integrados', CARGO[1], 'Falta você concluir no site: o site pede um arquivo além do currículo.', [['fiz_no_portal', 'Concluí no site', fiz], desistir]),
+            c(73, EMP[1], CARGO[0], 'O robô tentou três vezes e não conseguiu terminar.', [['fiz_no_portal', 'Concluí no site', fiz], ['tentar_de_novo', 'Tentar de novo', volta], desistir], codigo='outro'),
+            c(74, EMP[2], CARGO[3], 'O site não confirmou o envio. Veja lá, ou no seu e-mail, se a inscrição entrou.', [['fiz_no_portal', 'Entrou', fiz], ['tentar_de_novo', 'Não entrou', volta], desistir], codigo='conferir_envio')]
+
+
 class Banco:
-    def __init__(s, pausado=False, enviadas=24, hoje=3, abertas=11, descartadas=9, fila=14, match=12, perguntas=True, radar_n=60, config=True, vazio=False, novo=True, candidatura=False):
+    def __init__(s, pausado=False, enviadas=24, hoje=3, abertas=11, descartadas=9, fila=14, match=12, perguntas=True, radar_n=60, config=True, vazio=False, novo=True, candidatura=False, cartoes=None):
+        s.cartoes = cartoes  # None = servidor ainda sem os cartões
         s.vivo = None  # resposta de talent_ao_vivo; None = servidor ainda sem a telinha
         s.novo = novo  # False = banco de produção sem as migrations 20261222210000 e 20261222210100
         agora = datetime.now(SP); s.pausado, s.config, s.fora, s.recusar, s.chamadas, s.lento, s.presas = pausado, config, False, False, [], False, []
@@ -74,6 +87,10 @@ class Banco:
         if fim('token'): return s.j(route, dict(access_token='t', refresh_token='r', expires_in=3600, user=dict(id=UID, email='pessoa@exemplo.com', user_metadata={})))
         if fim('talent_acesso'): return s.j(route, [dict(user_id=UID)])
         if fim('talent_ao_vivo'): return s.j(route, s.vivo, 200) if s.vivo else s.j(route, dict(code='PGRST202', message='Could not find the function public.talent_ao_vivo in the schema cache'), 404)
+        if fim('dassh_cartoes'): return s.j(route, dict(code='PGRST202', message='Could not find the function public.dassh_cartoes in the schema cache'), 404) if s.cartoes is None else s.j(route, dict(total=len(s.cartoes), itens=s.cartoes))
+        if fim('dassh_responder'):
+            if s.recusar: return s.j(route, dict(message='falha simulada'), 500)
+            s.cartoes = [x for x in s.cartoes if x['id'] != c['p_id']]; return s.j(route, dict(repetida=False, resolucao=c['p_acao']))
         if fim('talent_meu_plano'):
             if s.recusar: return s.j(route, dict(message='falha simulada'), 500)
             nv = [('essencial', 'Essencial', 5, 1), ('plus', 'Plus', 15, 1), ('pro', 'Pro', 40, 1), ('ilimitado', 'Ilimitado', None, 4)]; pl = getattr(s, 'plano', 'ilimitado')
