@@ -683,3 +683,25 @@ body.mesa .faixa-esteira b{font-size:17px;color:var(--ink, #141414);font-variant
 .tq-card,.tq-label,.tq-card p,.tq-card b,.tq-option,.card p,.card h2,.card h3{overflow-wrap:anywhere}
 .tq-choices{flex-wrap:wrap;min-width:0}.tq-option{max-width:100%;white-space:normal;text-align:left}
 .tq-card .campo,.tq-card textarea,.tq-card input{max-width:100%;box-sizing:border-box}
+
+/* Evidência: centralizada e inteira na tela, em qualquer aparelho. Só rola quando a pessoa amplia a imagem. */
+dialog.evid{--ev-fora:272px;margin:auto;padding:16px;border:0;border-radius:24px;width:min(480px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:hidden;background:var(--raised);color:var(--ink)}
+dialog.evid[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+dialog.evid::backdrop{background:rgba(20,20,20,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.ev-topo{display:flex;align-items:center;justify-content:space-between}.ev-topo h2{margin:0;font-size:20px}
+.ev-x{width:44px;height:44px;border:0;border-radius:50%;background:var(--card);color:var(--ink);font:inherit;font-size:24px;line-height:1;cursor:pointer}
+.evid #ev-status{margin:0;font-size:13px;min-height:20px}
+.ev-quadro{display:grid;justify-items:center;border-radius:14px;overflow:hidden}
+#ev-zoom{border:0;padding:0;background:none;cursor:zoom-in;display:block;max-width:100%}#ev-zoom[hidden]{display:none}
+#ev-previa{display:block;margin:0 auto;max-width:100%;max-height:calc(100dvh - var(--ev-fora));border-radius:14px;border:1px solid var(--line)}
+#ev-esq{height:min(560px,calc(100dvh - var(--ev-fora)));aspect-ratio:4/5;max-width:100%;border-radius:14px;background:var(--line);animation:ev-bat var(--batida,1.6s) ease-in-out infinite}#ev-esq[hidden]{display:none}
+.evid.zoom .ev-quadro{max-height:calc(100dvh - var(--ev-fora));overflow:auto;overscroll-behavior:contain;justify-items:start}
+.evid.zoom #ev-zoom{cursor:zoom-out;max-width:none}.evid.zoom #ev-previa{max-width:none;max-height:none;width:760px}
+#ev-acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}#ev-acoes .btn:not(.ink){background:var(--card)}#ev-acoes .btn{margin:0;min-height:44px;padding-inline:8px;width:100%;justify-content:center;text-align:center}#ev-acoes #ev-share{grid-column:1/-1}
+@media(max-height:560px) and (orientation:landscape){
+  dialog.evid{--ev-fora:56px;width:min(720px,calc(100vw - 24px))}
+  dialog.evid[open]{grid-template-columns:minmax(0,1fr) 240px;grid-template-rows:auto auto 1fr;column-gap:16px}
+  .ev-quadro{grid-column:1;grid-row:1/-1}.ev-topo,.evid #ev-status,#ev-acoes{grid-column:2}#ev-acoes{grid-template-columns:1fr;align-self:end}
+}
+@keyframes ev-bat{50%{opacity:.5}}
+@media(prefers-reduced-motion:reduce){#ev-esq{animation:none}}
