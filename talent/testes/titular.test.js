@@ -4,7 +4,7 @@ global.window={TalentPilot:{ui:{}}};global.document={};require('../app/titular.j
 const {textosRobo,proximoPasso,dataHora}=window.TalentTitular.puras;
 const junta=p=>Object.values(textosRobo(p)).join(' | ');
 assert(!/se inscreve|vai se inscrever|envia /.test(junta(true)),'pausado não promete envio');
-for(const k of ['inicio','vagas','quero','match'])assert(/pausad/.test(textosRobo(true)[k]),k);
+for(const k of ['vagas','quero','match'])assert(/pausad/.test(textosRobo(true)[k]),k);
 assert(!/pausad|ligado|se inscreve/.test(junta(null)),'sem saber, não afirma nada');
 for(const p of [true,false,null])assert(!/você se inscreve|sua inscrição/i.test(junta(p)),'quem se inscreve é o robô');
 assert.deepStrictEqual(proximoPasso(1,5),['Responder 1 vaga','fazer']);assert.deepStrictEqual(proximoPasso(4,0),['Responder 4 vagas','fazer']);

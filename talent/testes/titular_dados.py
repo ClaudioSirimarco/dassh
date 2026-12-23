@@ -99,13 +99,14 @@ class Banco:
         if fim('talent_vagas_resumo'): return s.j(route, [s.resumo()])
         if fim('talent_vagas'): return s.j(route, s.vagas[int(qs.get('offset', 0)):][:1000])
         if fim('talent_executor_config'): return s.j(route, [dict(pausado=s.pausado)]) if s.config else s.j(route, dict(message='x'), 403)
-        if fim('talent_portais_catalogo'): return s.j(route, [dict(codigo='gupy', nome='Gupy', ativo=True, busca=True, inscricao=True), dict(codigo='linkedin', nome='LinkedIn', ativo=True, busca=True, inscricao=False)])
+        if fim('talent_portais_catalogo'): return s.j(route, [dict(codigo='gupy', nome='Gupy', ativo=True, busca=True, inscricao=True), dict(codigo='linkedin', nome='LinkedIn', ativo=True, busca=True, inscricao=False)][:1 if 'inscricao' in qs else 2])
         if fim('talent_perfil_revisoes'): return s.j(route, [REVISAO])
         if fim('talent_perfil_profissional_iniciar') or fim('talent_perfil_profissional'):
             linha = dict(user_id=UID, nome_exibicao='Marcos Modelo', experiencias=[], formacao=[], certificacoes=[], idiomas=[], competencias=['Azure', 'Redes'], origem={}, onboarding_concluido_em='2026-12-01T10:00:00Z', onboarding_passo='pronto', onboarding_respostas={})
             return s.j(route, linha if m == 'POST' else [linha])
         if fim('talent_fila_envio'):
             l = [f for f in s.fila if f['perguntas']] if 'perguntas' in qs else s.fila
+            if 'disponivel_em' in qs: return s.j(route, [dict(portal=f['portal']) for f in s.fila if f['estado'] == 'liberada' and not f.get('espera')])  # o que o robô pode tentar agora
             if s.lento and 'perguntas' not in qs: s.presas.append(lambda: s.j(route, l[int(qs.get('offset', 0)):][:1000])); return  # o teste solta quando quiser
             return s.j(route, l[int(qs.get('offset', 0)):][:1000])
         if fim('talent_perguntas'): return s.j(route, s.perg)

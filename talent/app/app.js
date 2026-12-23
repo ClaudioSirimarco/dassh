@@ -948,7 +948,8 @@
       esperando:()=>esperandoVoce??cloudResumo?.vagas_esperando??null,cartoes:()=>cartoesDoRobo,textoEspera(){const q=this.esperando();return q?window.TalentQuestions.esperando(q,cartoesDoRobo):'';},lendoFazer:()=>lendoFazer,pausado:()=>roboPausado,usuario:()=>contaSessao?.user_id,sincronizar:window.TalentQuestions.sincronizarFilhos,
       aberta:()=>dentro&&!!contaSessao&&document.body.dataset.appPage==='cands',
       api:async(m,u,b)=>{const s=contaSessao;await renovarSessao();if(!s||contaSessao!==s)throw Error('Sua sessão terminou.');return nuvem(m,u,b,s.access_token);},
-      ir:irApp,atualizar:()=>atualizarNuvem(false),versaoCompleta:mudarModo};
+      ir:irApp,avisar:toast,versaoCompleta:mudarModo,
+      atualizar:async()=>{for(let i=0;cloudLoading&&i<50;i++)await new Promise(r=>setTimeout(r,200));return atualizarNuvem(false);}};
   }
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-ao-vivo]')&&dentro)window.TalentAoVivo.abrir(ctxTitular());});  // versão completa
   // A aba Fazer conta as vagas esperando a pessoa; o Início mostra o mesmo número.

@@ -19,11 +19,11 @@ window.TalentTitular=(()=>{
  const FILTRO={enviadas:'enviadas',abertas:'em_aberto',descartadas:'descartadas'};
  /** pausado: true | false | null (não deu para saber). Só diz que o robô envia quando ele está ligado. */
  function textosRobo(pausado){
-  if(pausado===true)return {selo:'Robô pausado',inicio:'Nada é enviado enquanto o robô estiver pausado. As vagas aprovadas esperam na fila.',vagas:'O robô está pausado: a fila espera e nada é enviado até ele voltar.',
+  if(pausado===true)return {vagas:'O robô está pausado: a fila espera e nada é enviado até ele voltar.',
    fila:'Aprovada. Espera o robô voltar da pausa.',quero:'está na fila. O robô está pausado e nada é enviado até ele voltar.',match:'Guardada na fila. O robô está pausado e nada é enviado até ele voltar.',repescada:'Repescada: volta para a fila se ainda estiver aberta. O robô está pausado.'};
-  if(pausado===false)return {selo:'Robô ligado',inicio:'O robô se inscreve nas vagas aprovadas. Quando falta uma resposta sua, a vaga aparece em Fazer.',vagas:'Quem se inscreve é o robô. Aqui você acompanha cada vaga.',
+  if(pausado===false)return {vagas:'Quem se inscreve é o robô. Aqui você acompanha cada vaga.',
    fila:'Aprovada e na fila do robô.',quero:'foi para a fila do robô.',match:'Foi para a fila do robô.',repescada:'Repescada: volta para a fila do robô se ainda estiver aberta.'};
-  return {selo:'',inicio:'As vagas aprovadas ficam na fila do robô. O que depende de você aparece em Fazer.',vagas:'Acompanhe aqui cada vaga que o Talent registrou.',
+  return {vagas:'Acompanhe aqui cada vaga que o Talent registrou.',
    fila:'Aprovada e na fila do robô.',quero:'está na fila do robô.',match:'Guardada na fila do robô.',repescada:'Repescada: volta para a fila do robô se ainda estiver aberta.'};
  }
  /** O próximo passo mais útil no Início: [texto do botão, destino]. */
@@ -55,22 +55,22 @@ window.TalentTitular=(()=>{
  /* ---------- Início ---------- */
  function inicio(){
   const casa=n('div');casa.id='inicio';casa.dataset.appScreen='inicio';
-  const card=n('section',null,'card pv-inicio'),robo=n('p',null,'tt-robo'),frase=n('p',null,'faint'),acao=btn('','btn lime grande',()=>{});
-  const vivo=window.TalentAoVivo.linha(ctx);robo.append(n('span',''),n('span',''));card.append(n('h1','Sua busca de emprego'),robo,frase,acao,vivo.el);
+  const card=n('section',null,'card pv-inicio'),acao=btn('','btn lime grande',()=>{});
+  const vivo=window.TalentAoVivo.linha(ctx);card.append(n('h1','Sua busca de emprego'),vivo.el,acao);
   const kpis=n('div',null,'pv-numeros'),casas={};
   for(const [k,r,fn] of [['enviada','inscrições enviadas',()=>abrir('enviadas')],['hoje','enviadas hoje',()=>abrir('enviadas','hoje')],['match','para escolher',()=>ctx.ir('#match')],['fazer','esperando você',()=>ctx.ir('#fazer')]]){
    const b=btn(null,'kpi',fn),v=n('b','–','pv-num');b.append(v,n('span',r));casas[k]=v;kpis.append(b);}
   const ult=n('section',null,'card tt-ultimas'),tit=n('div',null,'tit-linha'),lista=n('div');tit.append(n('h2','Últimas inscrições'),btn('Ver todas','te-link',()=>abrir('enviadas')));ult.append(tit,lista);
-  const pe=n('div',null,'tt-pe'),hora=n('p',null,'faint small'),atualizar=btn('Atualizar','te-link',()=>ctx.atualizar());hora.setAttribute('role','status');atualizar.id='atualizar-vivo';
+  const pe=n('div',null,'tt-pe'),hora=n('p',null,'faint small'),atualizar=btn('Atualizar','te-link',async()=>{
+   if(atualizar.getAttribute('aria-busy'))return;atualizar.setAttribute('aria-busy','true');por(atualizar,'Atualizando…');
+   try{await ctx.atualizar();vivo.pintar(true);}finally{const ok=!ctx.erro();atualizar.removeAttribute('aria-busy');por(atualizar,ok?'Atualizado':'Tentar de novo');if(ok)setTimeout(()=>{if(!atualizar.getAttribute('aria-busy'))por(atualizar,'Atualizar');},1600);}});hora.setAttribute('role','status');atualizar.id='atualizar-vivo';
   const linha=n('div',null,'tt-pe-l');linha.append(hora,atualizar);
   const completa=btn('Abrir a versão completa','btn peq',()=>ctx.versaoCompleta());completa.id='view-toggle';
   const mais=n('div',null,'tt-pe-b');mais.append(completa);pe.append(linha,mais);
   casa.append(card,kpis,ult,pe);
   return {casa,pintar(){
-   const num=ctx.numeros(),r=ctx.resumo(),t=textosRobo(ctx.pausado()),fila=naFila(),esp=ctx.esperando(),match=r?.esteira_match;
-   por(robo.firstChild,t.selo);robo.firstChild.hidden=!t.selo;robo.dataset.estado=ctx.pausado()===true?'pausado':ctx.pausado()===false?'ligado':'';
-   por(robo.lastChild,fila==null?'':fila?plural(fila,'vaga na fila','vagas na fila'):'Fila vazia');robo.hidden=!t.selo&&fila==null;
-   por(frase,t.inicio);vivo.pintar();
+   const num=ctx.numeros(),r=ctx.resumo(),esp=ctx.esperando(),match=r?.esteira_match;
+   vivo.pintar();
    const [txt,ir]=proximoPasso(esp||0,match||0,ctx.cartoes());por(acao,txt);acao.onclick=()=>ctx.ir('#'+ir);
    // Sem a contagem no resumo (banco sem vagas_esperando), espera a da aba Fazer antes de sugerir o próximo passo.
    const conta=esp==null&&ctx.lendoFazer();const nova=conta&&!casas.fazer.classList.contains('esq');acao.disabled=conta;acao.classList.toggle('tt-esq',conta);casas.fazer.classList.toggle('esq',conta);if(nova)UI.alinhar(kpis);

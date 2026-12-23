@@ -207,38 +207,39 @@ def evidencia(T):
 
 
 def telinha(T):
-    """Robô ao vivo: cabe inteira do celular pequeno ao computador, com nome comprido, várias vagas ao mesmo tempo e sem rede; tudo na mesma batida. A imagem de verdade é provada em robo/tests/test_ao_vivo.py, no repositório do Talent."""
+    """Robô ao vivo: cabe inteira do celular pequeno ao computador, com nome comprido, várias vagas ao mesmo tempo e sem rede; tudo na mesma batida. A janela flutuante e a imagem são provadas em aovivo-tela.py; o robô de verdade, em robo/tests/test_ao_vivo.py, no repositório do Talent."""
     LONGO = dict(empresa='Companhia Brasileira de Serviços Compartilhados e Tecnologia do Grupo Mirante', vaga='Especialista em Infraestrutura, Redes, Nuvem e Segurança da Informação Sênior')
     sessao = lambda i, **k: dict(dict(id=f'00000000-0000-4000-8000-00000000000{i}', empresa=EMP[i], vaga=CARGO[i % 5], portal='gupy', ensaio=False, etapa='perguntas', coberta=False, etapa_ha=3, comecou_ha=30, sinal_ha=1), **k)
-    base = dict(robo=True, pausado=False, proxima='2099-01-01T12:25:00Z', cheio=False, sessoes=[], ultima=dict(id=None, em='2026-12-22T21:40:00Z', etapa=None, resultado='enviada', ensaio=False, portal='gupy', **LONGO), imagem=None)
+    base = dict(robo=True, pausado=False, proxima='2099-01-01T12:25:00Z', cheio=False, sessoes=[], ultima=dict(id='00000000-0000-4000-8000-0000000000ff', em='2026-12-22T21:40:00Z', etapa=None, resultado='enviada', ensaio=False, portal='gupy', **LONGO), imagem=None)
     casos = [('parado', base), ('pausado', dict(base, pausado=True, proxima=None, ultima=None)), ('esperando-imagem', dict(base, sessoes=[sessao(1, ensaio=True, **LONGO)])), ('coberta', dict(base, sessoes=[sessao(1, etapa='login')])),
              ('tres', dict(base, sessoes=[sessao(1), sessao(2, etapa='confirmacao'), sessao(3, **LONGO)])), ('cheio', dict(base, cheio=True, sessoes=[sessao(4)])),
              ('quatro', dict(base, sessoes=[sessao(1), sessao(2, etapa='confirmacao'), sessao(3, **LONGO), sessao(4)])), ('cinco', dict(base, sessoes=[sessao(i) for i in range(1, 6)]))]
     for w, h, nome in [(320, 568, 'av320'), (390, 844, 'av390'), (844, 390, 'avdeitado'), (768, 1024, 'avtablet'), (1366, 768, 'avpc')]:
         b = Banco(pausado=True); b.vivo = casos[0][1]; t = T(b, w, h, nome, movimento='no-preference'); t.abrir('app' if w < 1300 else 'portal', '.abas' if w < 1300 else '.mesa-topo'); p = t.p
-        if w < 1300: p.wait_for_selector('.av-linha:visible'); assert p.locator('.av-linha .btn').bounding_box()['height'] >= 44; p.locator('.av-linha .btn').click()
+        if w < 1300: p.wait_for_selector('.av-robo .btn:visible'); assert p.locator('.av-robo .btn').bounding_box()['height'] >= 44; p.locator('.av-robo .btn').click()
         else: p.locator('[data-ao-vivo]').click()
+        p.locator('.fl-win [data-a=expandir]').click(); p.wait_for_selector('dialog.av[open]')
         for caso, r in casos:
             b.vivo = r; p.wait_for_timeout(3300 if caso != 'parado' else 900); t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'{nome}-{t.i:02d}-{caso}.png'))
             m = p.evaluate("""(()=>{const d=document.querySelector('dialog.av'),r=d.getBoundingClientRect(),W=document.documentElement.clientWidth,c=d.querySelector('.av-corpo');
               return {fora:r.top<0||r.left<0||r.bottom>innerHeight+1||r.right>W+1,vaza:c.scrollWidth>c.clientWidth+1||d.scrollWidth>d.clientWidth+1,fecha:d.querySelector('.ficha-fechar').getBoundingClientRect().top>=0,
-              sobrepostos:[...c.children].filter(e=>e.offsetParent).map(e=>[e.className,e.getBoundingClientRect()]).flatMap(([a,x],i,l)=>l.slice(i+1).filter(([,y])=>x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1).map(([b])=>a+' x '+b)),
-              cortados:[...d.querySelectorAll('.av-fases li,.btn,.av-aviso b,.av-aviso span,.av-vaga b,.av-parado dd')].filter(e=>e.offsetParent&&e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),estado:d.dataset.estado,texto:d.innerText}})()""")
+              sobrepostos:[...c.querySelectorAll('.av-destaque>*,.av-outros')].filter(e=>e.offsetParent).map(e=>[e.className,e.getBoundingClientRect()]).flatMap(([a,x],i,l)=>l.slice(i+1).filter(([,y])=>x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1).map(([b])=>a+' x '+b)),
+              cortados:[...d.querySelectorAll('.av-fases li,.btn,.av-aviso b,.av-aviso span,.av-vaga b,.av-parado dd,.av-topo p')].filter(e=>e.offsetParent&&e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),estado:d.dataset.estado,texto:d.innerText}})()""")
             assert not m['fora'] and not m['vaza'] and m['fecha'] and not m['cortados'] and not m['sobrepostos'], (nome, caso, m)
-            assert {'parado': '18h40', 'pausado': 'Nenhuma: o robô está pausado.', 'esperando-imagem': 'nada é enviado', 'coberta': 'Tela coberta', 'tres': 'Respondendo às perguntas', 'cheio': '4 aparelhos', 'quatro': 'Respondendo às perguntas', 'cinco': 'Respondendo às perguntas'}[caso] in m['texto'], (nome, caso, m['texto'])
-            if caso in ('tres', 'quatro', 'cinco'):  # robôs em paralelo: os botões alinham nas duas bordas e têm área de toque
-                cx = p.evaluate("(()=>{const o=document.querySelector('.av-outras'),r=o.getBoundingClientRect();return {l:Math.round(r.left),d:Math.round(r.right),c:[...o.children].map(b=>{const x=b.getBoundingClientRect();return [Math.round(x.left),Math.round(x.right),Math.round(x.top),x.width,x.height]})}})()")
+            assert {'parado': '18h40', 'pausado': 'Nada é enviado durante a pausa', 'esperando-imagem': 'nada é enviado', 'coberta': 'Tela coberta', 'tres': 'Respondendo às perguntas', 'cheio': '4 aparelhos', 'quatro': 'Respondendo às perguntas', 'cinco': 'Respondendo às perguntas'}[caso] in m['texto'], (nome, caso, m['texto'])
+            if caso in ('tres', 'quatro', 'cinco'):  # robôs em paralelo: os cartões alinham nas duas bordas e têm área de toque
+                cx = p.evaluate("(()=>{const o=document.querySelector('.av-outros'),r=o.getBoundingClientRect();return {l:Math.round(r.left),d:Math.round(r.right),c:[...o.children].map(b=>{const x=b.getBoundingClientRect();return [Math.round(x.left),Math.round(x.right),Math.round(x.top),x.width,x.height]})}})()")
                 for topo in {c[2] for c in cx['c']}: linha = [c for c in cx['c'] if c[2] == topo]; assert abs(min(c[0] for c in linha) - cx['l']) <= 1 and abs(max(c[1] for c in linha) - cx['d']) <= 1 and max(c[3] for c in linha) - min(c[3] for c in linha) <= 1, (nome, caso, cx)
                 assert all(c[4] >= 44 and c[3] >= 80 for c in cx['c']), (nome, caso, cx)
-            an = p.evaluate("document.getAnimations().filter(a=>a.effect.getTiming().iterations===Infinity&&a.effect.target.closest('dialog.av')&&a.effect.target.offsetParent).map(a=>[a.effect.getTiming().duration,a.startTime])"); assert an and all(d % 1600 == 0 for d, _ in an) and len({s for _, s in an}) == 1, (nome, caso, an)
+            an = p.evaluate("document.getAnimations().filter(a=>a.effect.getTiming().iterations===Infinity&&a.effect.target.closest('dialog.av')&&a.effect.target.checkVisibility()).map(a=>[a.effect.getTiming().duration,a.startTime])"); assert an and all(d % 1600 == 0 for d, _ in an) and len({s for _, s in an}) == 1, (nome, caso, an)
         if caso and w == 390:
-            b.vivo = casos[4][1]; p.wait_for_timeout(1200); assert p.locator('.av-outras .chip').count() == 3; p.locator('.av-outras .chip').nth(1).click(); p.wait_for_timeout(1300); assert 'Enviando e esperando' in p.locator('dialog.av').inner_text()
+            b.vivo = casos[4][1]; p.wait_for_timeout(1200); assert p.locator('.av-robozinho').count() == 2; p.locator('.av-robozinho', has_text='Enviando').click(); p.wait_for_timeout(1300); assert 'Enviando e esperando' in p.locator('dialog.av .av-vaga').inner_text()
             b.fora = True; p.wait_for_timeout(5200); t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'{nome}-{t.i:02d}-semrede.png')); assert 'segue trabalhando' in p.locator('dialog.av').inner_text()
-            b.fora = False; p.locator('dialog.av').get_by_role('button', name='Tentar de novo').click(); p.wait_for_timeout(900); assert p.locator('.av-erro').is_hidden()
-        antes = len(b.chamadas); p.keyboard.press('Escape'); p.wait_for_timeout(900); assert p.locator('dialog.av').count() == 0; assert any(c[0] == 'talent_ao_vivo' and c[1] and c[1].get('p_chave') == '' for c in b.chamadas[antes:]), 'avisa que fechou'
-        depois = len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']); p.wait_for_timeout(2500); assert len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']) == depois, 'fechada, não consulta mais'
+            b.fora = False; p.locator('dialog.av').get_by_role('button', name='Tentar de novo').click(); p.wait_for_timeout(900); assert p.locator('dialog.av .av-erro').is_hidden()
+        antes = len(b.chamadas); p.keyboard.press('Escape'); p.wait_for_timeout(600); assert p.locator('dialog.av').count() == 0 and p.locator('.fl-win').is_visible(); p.keyboard.press('Escape'); p.wait_for_timeout(600); assert p.locator('.fl-aba').is_visible() and not p.locator('.fl-win').is_visible(); assert any(c[0] == 'talent_ao_vivo' and c[1] and c[1].get('p_chave') == '' for c in b.chamadas[antes:]), 'avisa que fechou'
+        olha = lambda: len([c for c in b.chamadas if c[0] == 'talent_ao_vivo' and c[1].get('p_olho')]); depois = olha(); p.wait_for_timeout(2500); assert olha() == depois, 'recolhida, não pede mais imagem'
         t.fim()
-    b = Banco(pausado=True); t = T(b, nome='avsem'); t.abrir(); assert t.p.locator('.av-linha').is_hidden(); n = len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']); t.ir('match'); t.ir('inicio'); assert len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']) == n == 1, 'servidor sem a telinha: pergunta uma vez só'; t.fim()
+    b = Banco(pausado=True); t = T(b, nome='avsem'); t.abrir(); assert t.p.locator('.av-robo').inner_text().startswith('Pausado') and t.p.locator('.av-robo .btn').is_hidden(); n = len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']); t.ir('match'); t.ir('inicio'); assert len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']) == n == 1, 'servidor sem a telinha: pergunta uma vez só'; t.fim()
 
 
 def pendencias(T):
@@ -250,11 +251,11 @@ def pendencias(T):
         if modo == 'app':
             assert t.num()[3] == '8'; assert p.locator('#inicio .pv-inicio .btn.grande').inner_text() == 'Resolver 8 pendências'
             if h > 500: t.cap('inicio')
-            p.locator('.av-linha .btn').click()
+            p.locator('.av-robo .btn').click()
         else: p.locator('[data-ao-vivo]').click()
-        p.wait_for_selector('.av-espera:visible'); assert '8 pendências esperando você' in p.locator('.av-espera').inner_text(); t.i += 1; p.wait_for_timeout(300); CAPS and p.screenshot(path=str(CAPS / f'pend{w}-{t.i:02d}-telinha.png'))
+        p.locator('.fl-win [data-a=expandir]').click(); p.wait_for_selector('dialog.av .av-espera:visible'); assert '8 pendências esperando você' in p.locator('dialog.av .av-espera').inner_text() and 'Última atividade' not in p.locator('dialog.av').inner_text(), 'inscrição de outro caminho não é atividade do robô'; t.i += 1; p.wait_for_timeout(300); CAPS and p.screenshot(path=str(CAPS / f'pend{w}-{t.i:02d}-telinha.png'))
         m = p.evaluate("(()=>{const d=document.querySelector('dialog.av'),r=d.getBoundingClientRect(),c=d.querySelector('.av-corpo');return [r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1,c.scrollWidth<=c.clientWidth+1]})()"); assert all(m), (w, m)
-        p.locator('.av-espera .btn').click(); p.wait_for_selector('dialog.av', state='detached'); p.wait_for_selector('.dc-cartao:visible'); assert p.evaluate('location.hash') == '#fazer'
+        p.locator('dialog.av .av-espera .btn').click(); p.wait_for_selector('dialog.av', state='detached'); p.wait_for_selector('.dc-cartao:visible'); assert p.evaluate('location.hash') == '#fazer'
         if modo == 'app' and h > 500: t.cap('fazer', 6)
         t.fim()
 
