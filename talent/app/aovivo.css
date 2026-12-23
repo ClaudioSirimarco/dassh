@@ -1,0 +1,42 @@
+/* Telinha ao vivo do robô. A folha é a mesma da ficha (dialog.ficha). */
+.av-topo{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:12px;align-items:center;padding:12px 20px 14px;flex:none}
+.av-topo h2{font-size:18px;line-height:1.2;margin:0}.av-topo p{margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av-topo img{width:36px;height:36px}
+.av-corpo{display:grid;grid-auto-rows:max-content;gap:14px;padding:0 20px 14px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.av-corpo>*{min-width:0}.av-corpo [hidden]{display:none!important}
+.av-tela{position:relative;overflow:hidden;border-radius:16px;background:var(--bg);border:1px solid var(--line);aspect-ratio:var(--av-prop,1366/900);width:100%}
+.av-tela>.esq{position:absolute;inset:0;border-radius:0}
+.av-rola{position:absolute;inset:0;overflow:hidden;overscroll-behavior:contain}.av-rola img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
+.av-tela[data-zoom="1"]{aspect-ratio:auto;height:min(58dvh,560px)}.av-tela[data-zoom="1"] .av-rola{overflow:auto}
+.av-tela[data-zoom="1"] img{width:calc(var(--av-larg,1366)*.75px);height:auto;max-width:none;cursor:zoom-out}
+.av-lupa{position:absolute;right:8px;bottom:8px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(20,20,20,.72);color:#fff;display:grid;place-items:center}
+.av-lupa svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.av-lupa[aria-pressed=true]{background:var(--ink)}.av-lupa[aria-pressed=true] .mais{display:none}
+.av-faixa:not([hidden])+.av-lupa{bottom:52px}
+.av-aviso{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:4px;padding:16px;text-align:center;background:var(--bg)}
+.av-aviso b{font-size:15px}.av-aviso span{font-size:13px;color:var(--t2);max-width:34ch}
+.av-faixa{position:absolute;inset:auto 0 0 0;margin:0;padding:10px 14px;background:var(--ink);color:#fff;font-weight:600;font-size:13.5px;text-align:center}.av-faixa[data-bom="1"]{background:var(--lime);color:var(--ink)}
+.av-fases{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0;padding:0;font-size:11.5px;font-weight:600;color:var(--t3);text-align:center}
+.av-fases i{display:block;height:6px;border-radius:3px;background:var(--line);margin-bottom:6px}
+.av-fases [data-f=feita]{color:var(--ink)}.av-fases [data-f=feita] i{background:var(--lime-d)}
+.av-fases [data-f=agora]{color:var(--ink)}.av-fases [data-f=agora] i{background:var(--lime);animation:av-bate var(--batida) var(--ease) infinite}
+@keyframes av-bate{0%,100%{opacity:1}50%{opacity:.45}}
+.av-vaga{display:grid;gap:2px;justify-items:start}.av-vaga b{font-size:15px}.av-vaga span{font-size:13.5px;color:var(--t2);overflow-wrap:anywhere}.av-vaga .tag{margin-top:6px;color:var(--ink)}
+.av-parado{display:grid;gap:10px;margin:0}.av-parado>div{background:var(--card);border-radius:16px;padding:14px 16px}
+.av-parado dt{font-size:12.5px;font-weight:600;color:var(--t2)}.av-parado dd{display:grid;gap:2px;margin:4px 0 0;font-size:14.5px;overflow-wrap:anywhere}
+.av-erro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px}
+.av-outras{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+/* mais de três robôs em paralelo: em pares, e o ímpar que sobra ocupa a linha */
+.av-outras.muitas{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.av-outras.muitas .chip:last-child:nth-child(odd){grid-column:1/-1}
+.av-outras .chip{min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av-pe{padding:10px 20px calc(14px + env(safe-area-inset-bottom));text-align:center;border-top:1px solid var(--line);flex:none}
+.av-linha{display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--t2)}
+.av-linha[hidden]{display:none}.av-linha i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.av-linha[data-vivo="1"]{color:var(--ink)}.av-linha[data-vivo="1"] i{background:var(--lime-d);animation:batida var(--batida) var(--ease) infinite}
+.av-linha .btn{min-height:44px;margin:0}
+@media(max-width:350px){.av-fases{gap:4px;font-size:10px}}
+/* Celular deitado: a tela do robô à esquerda e o resto ao lado, sem rolar. */
+@media(max-height:500px) and (min-width:560px){dialog.av[open]{width:min(860px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 16px)}.av-topo{padding:10px 20px}.av-pe{padding:8px 20px}
+ dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-corpo{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:repeat(4,max-content) 1fr}
+ dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-corpo>*{grid-column:2}dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-tela{grid-column:1;grid-row:1/span 5;max-height:calc(100dvh - 150px)}
+ .av-tela[data-zoom="1"]{height:calc(100dvh - 150px)}.av-fases{font-size:10px;gap:4px}}
+@media(prefers-reduced-motion:reduce){.av-fases i,.av-linha i{animation:none!important}}

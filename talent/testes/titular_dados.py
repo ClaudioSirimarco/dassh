@@ -19,6 +19,7 @@ def radar(i, **k):
 
 class Banco:
     def __init__(s, pausado=False, enviadas=24, hoje=3, abertas=11, descartadas=9, fila=14, match=12, perguntas=True, radar_n=60, config=True, vazio=False, novo=True, candidatura=False):
+        s.vivo = None  # resposta de talent_ao_vivo; None = servidor ainda sem a telinha
         s.novo = novo  # False = banco de produção sem as migrations 20261222210000 e 20261222210100
         agora = datetime.now(SP); s.pausado, s.config, s.fora, s.recusar, s.chamadas, s.lento, s.presas = pausado, config, False, False, [], False, []
         s.vagas, s.fila, s.radar, s.perg = [], [], [], []
@@ -72,6 +73,7 @@ class Banco:
         s.chamadas.append((p.split('/')[-1], c)); fim = lambda x: p.endswith('/' + x)
         if fim('token'): return s.j(route, dict(access_token='t', refresh_token='r', expires_in=3600, user=dict(id=UID, email='pessoa@exemplo.com', user_metadata={})))
         if fim('talent_acesso'): return s.j(route, [dict(user_id=UID)])
+        if fim('talent_ao_vivo'): return s.j(route, s.vivo, 200) if s.vivo else s.j(route, dict(code='PGRST202', message='Could not find the function public.talent_ao_vivo in the schema cache'), 404)
         if fim('talent_vagas_resumo'): return s.j(route, [s.resumo()])
         if fim('talent_vagas'): return s.j(route, s.vagas[int(qs.get('offset', 0)):][:1000])
         if fim('talent_executor_config'): return s.j(route, [dict(pausado=s.pausado)]) if s.config else s.j(route, dict(message='x'), 403)
