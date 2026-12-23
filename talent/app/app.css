@@ -167,7 +167,7 @@ a.kpi{text-decoration:none;color:inherit}
 .tm-next{position:absolute;inset:0 0 15px;z-index:0;transform:translateY(13px) scale(.95);opacity:.76;pointer-events:none;transition:transform .16s var(--ease),opacity .16s var(--ease);overflow:hidden}
 .tm-next .tm-company{margin-top:14px}
 .tm-card:not(.tm-next){z-index:2;will-change:transform,opacity}
-@media(max-width:760px){body.dentro .abas{grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:2px}.abas a{font-size:10px;min-width:0}.match-view{width:100%;padding-inline:14px}.tm-page{min-height:0}}
+@media(max-width:760px){body.dentro .abas{grid-template-columns:repeat(5,minmax(0,1fr));padding-inline:2px}.abas a{font-size:10px;min-width:0}.match-view{width:100%;padding-inline:14px}.tm-page{min-height:0}}
 @media(prefers-reduced-motion:reduce){.tm-card.tm-exit,.tm-next{transition:none!important}}
 .tm-company{font-weight:600;color:var(--t2);font-size:15px;margin-top:14px}
 .tm-card h2{font-size:25px;line-height:1.18;margin:6px 0 10px;letter-spacing:-.03em}
@@ -503,7 +503,7 @@ body.mesa .painel{background:var(--raised);border:1px solid var(--line);border-r
 body.mesa .painel>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
 body.mesa .painel .linkbtn{padding:0;font-size:12.5px;font-weight:600;color:var(--ink)}
 body.mesa .vazio-mini{margin:0;padding:16px 14px;color:var(--t2);font-size:13.5px}
-/* lista (Vagas e Radar): filtros + tabela */
+/* lista (Vagas): filtros + tabela */
 body.mesa .mesa-lista{height:100%;display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;min-height:0}
 body.mesa .mesa-filtros{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px 6px 10px;min-height:0}
 body.mesa .fgrupo{padding:6px 0 8px;border-bottom:1px solid var(--line)}

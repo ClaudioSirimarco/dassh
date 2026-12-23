@@ -1,6 +1,6 @@
 /* DASSH Talent — mesa de trabalho do computador (largura ≥ 1100 px, modo portal).
    Faixa de números no topo, filtros à esquerda, tabela densa no centro e a ficha da vaga num painel à direita.
-   O celular não usa este arquivo. Dados: os mesmos de app.js (talent_vagas, resumo, eventos e radar já lidos);
+   O celular não usa este arquivo. Dados: os mesmos de app.js (talent_vagas, resumo e eventos já lidos);
    aqui nada é gravado nem lido do banco. Tudo que vem dos dados entra por esc(); links só http(s).
    Funções puras exportadas para teste em Node. */
 (function (raiz, fabrica) {
@@ -110,25 +110,20 @@
     for (let k = n - 1; k >= 0; k--) { const d = new Date(base - k * 864e5).toISOString().slice(0, 10); out.push({ d, n: m.get(d) || 0 }); }
     return out;
   }
-  const GEO = { RJ: 'Rio de Janeiro', remoto_BR_a_validar: 'Remoto a validar' };
-  const geoDe = j => GEO[j.triagem] || 'Outras regiões';
-  const SITUACAO_RADAR = { '': 'Sem inscrição', avancou: 'Inscrição enviada', encerrada: 'Descartada', acao: 'Pede conferência', analise: 'Em análise' };
 
   // ---------- tela ----------
   let ctx = null, el = {}, secao = 'inicio', f = novoFiltro(), ord = { col: 'data', dir: -1 };
-  let rf = { geo: '', sit: '', portais: new Set(), q: '' }, rord = { col: 'visto', dir: -1 };
-  let base = [], baseVersao = -1, lista = [], radar = [], radarChave = null, radarLista = [];
-  let aberto = null; // { tipo: 'vaga' | 'radar', k }
-  let tabVagas = null, tabRadar = null, cache = {};
+  let base = [], baseVersao = -1, lista = [];
+  let aberto = null; // { tipo: 'vaga', k }
+  let tabVagas = null, cache = {};
   const ICONES = {
     inicio: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
     fazer: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     cands: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
-    operacao: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/>',
     match: '<path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/>',
     perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
   };
-  const SECOES = [['inicio', 'Início'], ['fazer', 'Fazer'], ['cands', 'Vagas'], ['operacao', 'Radar'], ['match', 'Match'], ['perfil', 'Perfil']];
+  const SECOES = [['inicio', 'Início'], ['fazer', 'Fazer'], ['cands', 'Vagas'], ['match', 'Match'], ['perfil', 'Perfil']];
   const FAIXA = [['todas', 'total', 'vagas'], ['enviadas', 'enviada', 'inscrições'], ['hoje', 'hoje', 'hoje'], ['em_aberto', 'em_aberto', 'em aberto'], ['descartadas', 'descartada', 'descartadas']];
   // Data curta: "16/12 18:04" no ano corrente; "16/12/25" nos outros (horário de Brasília).
   const fmt = typeof Intl === 'object' ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : null;
@@ -191,14 +186,6 @@
           '<div class="mesa-tabela" id="mesa-tabela" tabindex="0" aria-label="Vagas. Use as setas para escolher e Enter para abrir a ficha.">' +
           '<table><thead><tr id="mesa-thead"></tr></thead><tbody id="mesa-tbody"></tbody></table></div></div>' +
       '</div></section>' +
-      '<section class="mesa-sec" data-mesa="operacao" id="mesa-radar" aria-label="Radar" hidden><div class="mesa-lista">' +
-        '<aside class="mesa-filtros mesa-rola" id="radar-filtros" aria-label="Filtros do radar"></aside>' +
-        '<div class="mesa-tabela-box"><div class="mesa-ferramentas">' +
-          '<input class="busca" id="radar-busca" type="search" placeholder="Buscar empresa, vaga, local ou ID" aria-label="Buscar no radar" autocomplete="off">' +
-          '<span class="faint small mesa-conta" id="radar-conta" role="status"></span></div>' +
-          '<div class="mesa-tabela" id="radar-tabela" tabindex="0" aria-label="Anúncios do radar. Use as setas para escolher e Enter para abrir.">' +
-          '<table><thead><tr id="radar-thead"></tr></thead><tbody id="radar-tbody"></tbody></table></div></div>' +
-      '</div></section>' +
       '</div>' +
       '<aside class="mesa-detalhe" id="mesa-detalhe" aria-label="Ficha"></aside>' +
       '</main>' +
@@ -206,7 +193,7 @@
       '<main class="cont mesa-pane" id="perfil-view" hidden></main>';
   }
 
-  // ---------- tabela virtual (Vagas e Radar) ----------
+  // ---------- tabela virtual (Vagas) ----------
   function tabela(cfg) {
     const box = $(cfg.box), corpo = $(cfg.tbody), cabeca = $(cfg.thead);
     let cursor = -1, cursorK = null, ultimo = '', cabecaHtml = '', raf = 0;
@@ -311,60 +298,6 @@
   function aplicarFiltro() { recalcular(); tabVagas.limparCursor(); tabVagas.topo(); pintarFiltros(); pintarFaixa(); tabVagas.pintar(); }
   function ordenarVagas(col) { ord = ord.col === col ? { col, dir: -ord.dir } : { col, dir: col === 'data' || col === 'ader' ? -1 : 1 }; recalcular(); tabVagas.pintar(); }
 
-  // ---------- Radar ----------
-  function recalcularRadar() {
-    const ops = ctx.ops(), st = ops.snapshot ? ops.snapshot() : null, chave = st && st.radar ? [st.radar, ctx.versao()] : null;
-    if (!chave) { radar = []; radarChave = null; }
-    else if (!radarChave || radarChave[0] !== chave[0] || radarChave[1] !== chave[1]) {
-      const idx = ops.indexRows(ctx.vagasBrutas());
-      radar = st.radar.map(j => {
-        const s = ops.radarState(j, idx);
-        return { j, s, sit: SITUACAO_RADAR[s.kind] || s.label, geo: geoDe(j), portal: j.portal || ROTULO_VAZIO, empresa: j.empresa, vaga: j.vaga, local: j.local,
-          ord: Date.parse(j.ultima_observacao) || 0, k: String(j.source_key), busca: norm([j.empresa, j.vaga, j.id_vaga, j.portal, j.local].join(' ')) };
-      });
-      radarChave = chave;
-    }
-    const passaR = (x, exceto) => (exceto === 'geo' || !rf.geo || x.geo === rf.geo) && (exceto === 'sit' || !rf.sit || x.sit === rf.sit) &&
-      (exceto === 'portais' || !rf.portais.size || rf.portais.has(x.portal)) && (!rf.q || x.busca.includes(norm(rf.q)));
-    const l = radar.filter(x => passaR(x, ''));
-    const d = rord.dir < 0 ? -1 : 1, por = { empresa: x => x.empresa, vaga: x => x.vaga, portal: x => x.portal, local: x => x.local, situacao: x => x.sit }[rord.col];
-    radarLista = l.sort((a, b) => (por ? texto(por(a), por(b)) * d : (a.ord - b.ord) * d) || b.ord - a.ord);
-    return passaR;
-  }
-  function pintarRadar() {
-    const st = ctx.ops().snapshot ? ctx.ops().snapshot() : null;
-    const passaR = recalcularRadar();
-    if (!st || !st.at) {
-      escrever(el.rfiltros, '<div class="fgrupo">' + esqueleto(6, 22) + '</div>', 'rfiltros');
-      el.rconta.textContent = ctx.conta() ? 'Consultando o radar…' : 'Entre para consultar o radar.';
-      escrever($('radar-tbody'), '<tr class="vt-vazio"><td colspan="6"><div class="tabela-esq">' + esqueleto(10, 24) + '</div></td></tr>', 'rtbody');
-      ctx.sincronizar(); return;
-    }
-    if (cache.rtbody) { delete cache.rtbody; $('radar-tbody').innerHTML = ''; }
-    const conta = (k, v) => radar.filter(x => passaR(x, k) && (k === 'geo' ? x.geo === v : k === 'sit' ? x.sit === v : x.portal === v)).length;
-    const valores = k => [...new Set(radar.map(x => x[k === 'portais' ? 'portal' : k]))];
-    const h = grupo('Localização', [['', 'Todas', radar.filter(x => passaR(x, 'geo')).length, !rf.geo], ...['Rio de Janeiro', 'Remoto a validar', 'Outras regiões'].map(v => [v, v, conta('geo', v), rf.geo === v])], 'um', 'geo') +
-      grupo('Situação', [['', 'Todas', radar.filter(x => passaR(x, 'sit')).length, !rf.sit], ...Object.values(SITUACAO_RADAR).filter(v => valores('sit').includes(v)).map(v => [v, v, conta('sit', v), rf.sit === v])], 'um', 'sit') +
-      grupo('Portal', valores('portais').map(v => [v, v, conta('portais', v)]).sort((a, b) => b[2] - a[2]).map(([v, r, n]) => [v, r, n, rf.portais.has(v)]), 'multi', 'portais');
-    escrever(el.rfiltros, h + (st.errors || []).map(e => '<p class="erro small">' + esc(e) + '</p>').join('') +
-      (st.partial ? '<p class="faint small">Limite de leitura atingido: a consulta pode estar parcial.</p>' : ''), 'rfiltros');
-    const c = radarLista.length + (radarLista.length === 1 ? ' anúncio' : ' anúncios') + (radarLista.length !== radar.length ? ' de ' + radar.length : '') + ' · anúncios do radar não são candidaturas';
-    if (el.rconta.textContent !== c) el.rconta.textContent = c;
-    tabRadar.pintar();
-  }
-  function detalheRadar(x) {
-    const j = x.j, r = x.s.r, url = ctx.linkSeguro(j.link), emp = j.empresa || 'Empresa não informada';
-    const dl = [['Local', j.local], ['Geografia', x.geo], ['Portal', j.portal], ['ID da vaga', j.id_vaga], ['Primeira vez visto', data(j.primeira_observacao)], ['Última vez visto', data(j.ultima_observacao)]]
-      .map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + (v ? esc(v) : '<span class="nd">Não informado</span>') + '</dd></div>').join('');
-    return '<div class="ficha ficha-painel" role="region" aria-labelledby="ficha-tit"><header class="ficha-topo"><span class="company-mark" aria-hidden="true">' + esc(Array.from(emp.trim())[0]?.toUpperCase() || '•') + '</span>' +
-      '<div class="ficha-tit"><b>' + esc(emp) + '</b><h2 id="ficha-tit">' + esc(j.vaga || 'Vaga sem título') + '</h2><p class="faint small">Anúncio no radar · ' + esc(j.portal || 'portal não informado') + '</p>' +
-      '<span class="tag ' + esc(x.s.kind || '') + '">' + esc(x.s.label) + '</span></div><button type="button" class="ficha-fechar" aria-label="Fechar">✕</button></header>' +
-      '<div class="ficha-corpo"><section class="ficha-sec primeira"><h3>Onde e quando</h3><dl class="ficha-dl">' + dl + '</dl></section>' +
-      '<section class="ficha-sec"><h3>Situação</h3><p>' + (r ? 'Esta vaga já está na sua lista: ' + esc(ctx.ops().statusLabel(r)) + '.' : 'Ainda sem inscrição. O radar só observa o anúncio; nada aqui é somado às suas candidaturas.') + '</p></section></div>' +
-      '<footer class="ficha-acoes">' + (url ? '<a class="btn ink" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Abrir anúncio</a>' : '') +
-      (r ? '<button type="button" class="btn" data-chave="' + esc(r.chave) + '">Ver ficha da vaga</button>' : '') + '</footer></div>';
-  }
-
   // ---------- painel da ficha ----------
   function vazio() {
     return '<div class="detalhe-vazio"><img src="../marca/simbolo.svg" alt="" width="44" height="44"><h2>Nenhuma vaga aberta</h2>' +
@@ -379,13 +312,7 @@
     if (!ctx.painelFicha(el.detalhe, chave, fecharDetalhe)) return;
     aberto = { tipo: 'vaga', k: chave }; el.detalhe.scrollTop = 0; repintarLinhas();
   }
-  function abrirRadar(x) {
-    aberto = { tipo: 'radar', k: x.k };
-    el.detalhe.innerHTML = detalheRadar(x);
-    el.detalhe.querySelector('.ficha-fechar').onclick = fecharDetalhe;
-    repintarLinhas();
-  }
-  function repintarLinhas() { tabVagas && tabVagas.pintar(); tabRadar && tabRadar.pintar(); }
+  function repintarLinhas() { tabVagas && tabVagas.pintar(); }
 
   // ---------- Início e Fazer ----------
   const linhaMini = (r, extra) => '<tr data-chave="' + esc(r.chave) + '" tabindex="0"><td class="m-emp"><b>' + esc(r.empresa || 'Empresa não informada') + '</b></td><td class="m-vaga">' + esc(r.vaga || '') + '</td>' + extra + '</tr>';
@@ -437,44 +364,27 @@
 
   // ---------- montagem ----------
   function montar(root, c) {
-    ctx = c; cache = {}; aberto = null; baseVersao = -1; radarChave = null;
+    ctx = c; cache = {}; aberto = null; baseVersao = -1;
     root.innerHTML = html();
     el = { filtros: $('mesa-filtros'), conta: $('mesa-conta'), limpar: $('mesa-limpar'), busca: $('mesa-busca'), detalhe: $('mesa-detalhe'),
-      rfiltros: $('radar-filtros'), rconta: $('radar-conta'), rbusca: $('radar-busca'), faixa: [...root.querySelectorAll('.faixa-n')], conteudo: $('conteudo') };
-    el.busca.value = f.q; el.rbusca.value = rf.q;
+      faixa: [...root.querySelectorAll('.faixa-n')], conteudo: $('conteudo') };
+    el.busca.value = f.q;
     el.detalhe.innerHTML = vazio();
     recalcular();
     tabVagas = tabela({ box: 'mesa-tabela', tbody: 'mesa-tbody', thead: 'mesa-thead', linhas: () => lista, colunas: colunasVagas, chave: r => r.chave,
       aberta: () => (aberto && aberto.tipo === 'vaga' ? aberto.k : null), abrir: r => abrirVaga(r.chave), ord: () => ord, ordenar: ordenarVagas,
       vazio: () => ctx.conta() ? 'Nenhuma vaga com esses filtros.' + (el.limpar.hidden ? '' : ' <button type="button" class="linkbtn" data-limpar>Limpar filtros</button>') : 'Entre com sua conta para ver as vagas.' });
-    tabRadar = tabela({ box: 'radar-tabela', tbody: 'radar-tbody', thead: 'radar-thead', linhas: () => radarLista,
-      colunas: largura => visiveis([
-        { id: 'empresa', rot: 'Empresa', cel: x => '<td class="c-empresa"><b>' + esc(x.empresa || 'Empresa não informada') + '</b></td>' },
-        { id: 'vaga', rot: 'Vaga', cel: x => '<td class="c-vaga" title="' + esc(x.vaga) + '">' + esc(x.vaga || '') + '</td>' },
-        { id: 'portal', rot: 'Portal', min: 700, cel: x => '<td class="c-portal">' + (x.j.portal ? esc(x.j.portal) : nd) + '</td>' },
-        { id: 'local', rot: 'Local', min: 860, cel: x => '<td class="c-local">' + (x.local ? esc(x.local) : nd) + '</td>' },
-        { id: 'situacao', rot: 'Situação', cel: x => '<td class="c-situacao"><span class="tag ' + esc(x.s.kind || '') + '">' + esc(x.s.label) + '</span></td>' },
-        { id: 'visto', rot: 'Visto em', min: 540, cel: x => '<td class="c-data mono">' + esc(data(x.j.ultima_observacao) || '—') + '</td>' }], largura),
-      chave: x => x.k, aberta: () => (aberto && aberto.tipo === 'radar' ? aberto.k : null), abrir: abrirRadar, ord: () => rord,
-      ordenar: col => { rord = rord.col === col ? { col, dir: -rord.dir } : { col, dir: col === 'visto' ? -1 : 1 }; pintarRadar(); },
-      vazio: () => 'Nenhum anúncio com esses filtros.' });
     // Filtros (um clique) e faixa de números (filtro rápido que leva para Vagas).
     el.filtros.addEventListener('click', e => { const b = e.target.closest('.fitem'); if (b) mudarFiltro(b.dataset.dim, b.dataset.v); });
-    el.rfiltros.addEventListener('click', e => {
-      const b = e.target.closest('.fitem'); if (!b) return; const d = b.dataset.dim, v = b.dataset.v;
-      if (d === 'portais') rf.portais.has(v) ? rf.portais.delete(v) : rf.portais.add(v); else rf[d] = rf[d] === v ? '' : v;
-      tabRadar.limparCursor(); tabRadar.topo(); pintarRadar();
-    });
     root.querySelectorAll('[data-faixa]').forEach(b => b.addEventListener('click', () => {
       f = novoFiltro(); f.situacao = b.dataset.faixa; el.busca.value = ''; aplicarFiltro(); ctx.ir('cands');
     }));
     const limpar = () => { f = novoFiltro(); el.busca.value = ''; aplicarFiltro(); };
     el.limpar.onclick = limpar;
     $('mesa-tbody').addEventListener('click', e => { if (e.target.closest('[data-limpar]')) limpar(); });
-    let t1, t2;
+    let t1;
     el.busca.addEventListener('input', () => { clearTimeout(t1); t1 = setTimeout(() => { f.q = el.busca.value; aplicarFiltro(); }, 180); });
-    el.rbusca.addEventListener('input', () => { clearTimeout(t2); t2 = setTimeout(() => { rf.q = el.rbusca.value; tabRadar.limparCursor(); tabRadar.topo(); pintarRadar(); }, 180); });
-    // Linhas das listas curtas (Início, Fazer, atividade e "Ver ficha da vaga" do radar) abrem a ficha no painel.
+    // Linhas das listas curtas (Início, Fazer, atividade) abrem a ficha no painel.
     el.conteudo.addEventListener('click', e => {
       if (e.target.closest('[data-passos-mais]')) { passosVis += 20; pintarFazer(); return; }
       const t = e.target.closest('[data-chave]'); if (t && !e.target.closest('a')) abrirVaga(t.dataset.chave); });
@@ -482,18 +392,18 @@
     document.removeEventListener('keydown', teclas); document.addEventListener('keydown', teclas);
     pintar();
   }
-  function tabelaAtiva() { return secao === 'cands' ? tabVagas : secao === 'operacao' ? tabRadar : null; }
+  function tabelaAtiva() { return secao === 'cands' ? tabVagas : null; }
   function teclas(e) {
     if (!el.conteudo || !el.conteudo.isConnected || el.conteudo.hidden || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target, emCampo = t.closest && t.closest('input,textarea,select,[contenteditable]'), tab = tabelaAtiva();
-    if (e.key === '/' && !emCampo && tab) { e.preventDefault(); (secao === 'cands' ? el.busca : el.rbusca).focus(); return; }
+    if (e.key === '/' && !emCampo && tab) { e.preventDefault(); el.busca.focus(); return; }
     if (e.key === 'Escape') {
       if (emCampo && t.value) return;
       if (aberto) { e.preventDefault(); fecharDetalhe(); if (tab) tab.box.focus({ preventScroll: true }); }
       return;
     }
     if (!tab) return;
-    const daBusca = t === el.busca || t === el.rbusca;
+    const daBusca = t === el.busca;
     if (emCampo && !daBusca) return;
     if (!emCampo && t.closest && t.closest('button,a,summary') && !tab.box.contains(t)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (daBusca) tab.box.focus({ preventScroll: true }); tab.mover(e.key === 'ArrowDown' ? 1 : -1); }
@@ -501,7 +411,7 @@
     else if (e.key === 'Enter' && daBusca) { e.preventDefault(); tab.box.focus({ preventScroll: true }); tab.mover(1); tab.abrirCursor(); }
   }
   function secaoAtual(s) {
-    secao = ['inicio', 'fazer', 'cands', 'operacao'].includes(s) ? s : 'inicio';
+    secao = ['inicio', 'fazer', 'cands'].includes(s) ? s : 'inicio';
     if (!el.conteudo) return;
     el.conteudo.querySelectorAll('[data-mesa]').forEach(x => { x.hidden = x.dataset.mesa !== secao; });
     document.querySelectorAll('.mesa-nav a').forEach(a => a.dataset.s === secao ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -512,7 +422,6 @@
     if (!el.conteudo || !el.conteudo.isConnected) return;
     recalcular(); pintarFaixa();
     if (secao === 'cands') { pintarFiltros(); tabVagas.pintar(); }
-    if (secao === 'operacao') pintarRadar();
     if (secao === 'inicio') pintarInicio();
     if (secao === 'fazer') pintarFazer();
   }

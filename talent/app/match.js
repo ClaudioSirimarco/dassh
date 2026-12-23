@@ -210,7 +210,7 @@ window.TalentMatch = (function makeMatch(){
       if (erro[modo]) { titulo = 'Não foi possível carregar'; frase = erro[modo]; }
       else if (modo === 'escolha' && indisponivel.escolha) { titulo = 'O Match de escolha liga em breve'; frase = 'Assim que a esteira nova estiver no ar, as vagas aprovadas pelo analista aparecem aqui para você decidir. Enquanto isso, a Repescagem já funciona.'; }
       else if (modo === 'escolha' && modoAuto === true && !op.pessoa) { titulo = 'Nada para escolher'; frase = 'No modo Inscrição automática, as vagas aderentes vão direto para a fila do robô. Aqui só aparecem as que pedem a sua decisão.' + (op.pausado?.() === true ? ' O robô está pausado e nada é enviado até ele voltar.' : ''); }
-      else if (modo === 'escolha') { titulo = 'Tudo escolhido por agora'; frase = op.pessoa ? 'O radar procura vagas novas ao longo do dia e separa as que combinam com o seu perfil. Volte mais tarde ou veja o que você já guardou.' : 'O radar procura vagas a cada 30 minutos e o analista separa as que combinam com você. Volte mais tarde ou reveja a Repescagem.'; }
+      else if (modo === 'escolha') { titulo = 'Tudo escolhido por agora'; frase = op.pessoa ? 'O Talent procura vagas novas ao longo do dia e separa as que combinam com o seu perfil. Volte mais tarde ou veja o que você já guardou.' : 'O robô procura vagas a cada 30 minutos e o analista separa as que combinam com você. Volte mais tarde ou reveja a Repescagem.'; }
       else { titulo = 'Nenhuma vaga para repescar'; frase = 'As vagas descartadas pelo analista aparecem aqui para você dar uma segunda chance.'; }
       box.append(n('strong', titulo), n('p', frase));
       const acoes = n('div', null, 'te-empty-acoes');

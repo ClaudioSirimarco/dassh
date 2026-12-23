@@ -10,7 +10,7 @@ window.TalentAccount=(()=>{
    const sub=await api('GET','/rest/v1/talent_assinaturas?select=plano_codigo,status,periodo_fim&limit=1',undefined,session.access_token);
    if(!card.isConnected||!Array.isArray(sub))throw Error();
    const s=sub[0];
-   status.textContent=s?'Assinatura '+(plans[s.status]||'a confirmar').toLowerCase()+(s.periodo_fim?' · até '+new Date(s.periodo_fim).toLocaleDateString('pt-BR'):''):pilot?'Acesso antecipado por convite.':'Nenhuma assinatura paga cadastrada.';
+   status.textContent=s?'Plano '+(s.plano_codigo||'').replace(/[-_]/g,' ').replace(/^./,c=>c.toUpperCase())+' · assinatura '+(plans[s.status]||'a confirmar').toLowerCase()+(s.periodo_fim?' · até '+new Date(s.periodo_fim).toLocaleDateString('pt-BR'):''):pilot?'Acesso antecipado por convite.':'Nenhuma assinatura paga cadastrada.';
   }catch{status.textContent='Não foi possível consultar sua assinatura.';}
  }
  // Apenas o estado do teste fica no app. O login continua no ambiente do operador.

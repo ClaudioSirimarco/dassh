@@ -113,6 +113,7 @@
     const l = (respostas || []).filter(r => r && !r.source_key && r.resposta && typeof r.resposta === 'object').slice().sort((a, b) => String(a.criado_em || '').localeCompare(String(b.criado_em || '')));
     for (const r of l) {
       if (r.pergunta_id === 'experiencia_ferramentas') { const it = r.resposta.itens; if (it && typeof it === 'object') for (const [k, v] of Object.entries(it)) if (NIVEL_OK.has(v)) out[ferramenta(k).chave] = v; }
+      else if (/^fato:ferramenta:/.test(r.pergunta_id)) { const v = r.resposta.fato && r.resposta.fato.valor, k = ferramenta(r.pergunta_id.slice(16)).chave; if (NIVEL_OK.has(v)) out[k] = v; else delete out[k]; }
       else { const f = daSkill(r), v = chapado(r.resposta.valor); if (f && NIVEL_OK.has(v)) out[f.chave] = v; }
     }
     return out;

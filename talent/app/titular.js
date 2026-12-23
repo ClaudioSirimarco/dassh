@@ -1,10 +1,10 @@
-/* Talent para o titular (conta com robô) no celular: rodapé, Início, Minhas vagas e Radar.
+/* Talent para o titular (conta com robô) no celular: rodapé, Início e Minhas vagas.
    Mesmo desenho da conta de convidado (peças de pilot.js e classes pv-*), com o que só o titular tem:
    Fazer, fila do robô, envios de hoje e números. Quem se inscreve é o robô, então nada aqui diz que a pessoa se inscreve,
    e com o robô pausado nada promete envio. As telas nascem uma vez; depois só muda o que mudou. */
 window.TalentTitular=(()=>{
  'use strict';
- const UI=window.TalentPilot.ui,RPC='/rest/v1/rpc/',POR_PAGINA=8,POR_RADAR=12,VELHO=60000;
+ const UI=window.TalentPilot.ui,RPC='/rest/v1/rpc/',POR_PAGINA=8,VELHO=60000;
  const n=(tag,t,cls)=>{const x=document.createElement(tag);if(t!=null)x.textContent=t;if(cls)x.className=cls;return x;};
  const btn=(t,cls,fn)=>{const b=n('button',t,cls);b.type='button';b.onclick=fn;return b;};
  const por=(el,t)=>{t=String(t);if(el.textContent!==t)el.textContent=t;};
@@ -31,17 +31,6 @@ window.TalentTitular=(()=>{
   if(esperando>0)return ['Responder '+plural(esperando,'vaga','vagas'),'fazer'];
   return match>0?['Escolher vagas no Match','match']:['Ver minhas vagas','cands'];
  }
- /** Situação de um anúncio do radar para o titular: [texto, classe] ou null se ainda dá para escolher. */
- function situacaoRadar(fila,registro){
-  const e=fila&&fila.estado;
-  if(registro)return registro;
-  if(e==='enviada')return ['Inscrição enviada','avancou'];
-  if(e==='pergunta_pendente')return ['Esperando você','acao'];
-  if(e==='liberada'||e==='em_execucao')return ['Na fila do robô',''];
-  return null;
- }
- /** Em qual portal o robô se inscreve. Sem o catálogo, só a Gupy. */
- const automatico=(catalogo,portal)=>{const p=String(portal||'').toLowerCase();return catalogo?catalogo.some(c=>c&&String(c.codigo).toLowerCase()===p&&c.inscricao===true):p==='gupy';};
  function dataHora(v){
   const s=String(v||'');if(!s)return '';const so=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);if(so)return so[3]+'/'+so[2]+'/'+so[1];
   const d=new Date(s);if(!Number.isFinite(d.getTime()))return '';const f=o=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',...o}).format(d);
@@ -49,13 +38,13 @@ window.TalentTitular=(()=>{
  }
 
  /* ---------- estado da visita: fica entre as telas para abrir na hora ---------- */
- const NOVO=()=>({parte:'vagas',quadro:'enviadas',corte:'',busca:'',pagina:0,radarBusca:'',radarPagina:0,fila:null,filaEm:0,filaErro:null,radar:null,radarEm:0,radarErro:null,catalogo:null,nomes:new Map(),indice:null,recusas:new Map()});
+ const NOVO=()=>({quadro:'enviadas',corte:'',busca:'',pagina:0,fila:null,filaEm:0,filaErro:null,nomes:new Map()});
  let st=NOVO(),ctx=null,tela=null,geracao=0;
  const lendo={};
  function limpar(){geracao++;st=NOVO();for(const k in lendo)delete lendo[k];tela=null;}
 
  /* ---------- rodapé ---------- */
- // Radar entra em Minhas vagas (as duas são listas de vagas); Fazer fica no meio, sempre a um toque.
+ // Fazer fica no meio, sempre a um toque. A busca de vagas roda por trás e não tem tela (decisão do titular, 23/12).
  const ABAS=[['inicio','Início'],['match','Match'],['fazer','Fazer'],['cands','Minhas vagas'],['perfil','Perfil']],ICONE={cands:'vagas'};
  function rodape(nav){
   nav.classList.add('tt-abas');
@@ -98,10 +87,9 @@ window.TalentTitular=(()=>{
   tx.append(n('b',v.empresa||'Empresa não informada'),n('span',v.vaga||'Vaga não informada'),sm);b.append(marca,tx);return b;
  }
 
- /* ---------- dados da fila e do radar ---------- */
+ /* ---------- dados da fila ---------- */
  const emFila=f=>f.estado==='liberada'||f.estado==='em_execucao';
  const naFila=()=>st.fila&&!st.parcial?st.fila.filter(emFila).length:ctx.resumo()?.esteira_fila??null;
- const aoVivo=()=>new Map((window.TalentOps.snapshot().radar||[]).map(r=>[r.source_key,r]));
  function ler(nome,fn){
   if(lendo[nome])return lendo[nome];const g=geracao;
   const p=fn(g).catch(e=>{if(g===geracao)st[nome+'Erro']=e;}).then(()=>{if(lendo[nome]===p)delete lendo[nome];if(g===geracao)pintar();});
@@ -113,26 +101,18 @@ window.TalentTitular=(()=>{
   for(;;){const a=await ctx.api('GET','/rest/v1/talent_fila_envio?select=source_key,portal,estado,aderencia,atualizado_em&order=source_key.asc&limit=1000&offset='+rows.length);
    if(!Array.isArray(a))throw Error('Resposta inválida do servidor.');rows.push(...a);if(a.length<1000)break;}
   if(g!==geracao||v!==versaoFila)return; // uma escolha feita durante a leitura vale mais que a leitura
-  // Empresa e vaga vêm do radar já carregado; o que faltar é buscado aqui.
-  const ops=aoVivo(),faltam=[];
-  for(const f of rows)if(emFila(f)&&!st.nomes.has(f.source_key)){const r=ops.get(f.source_key);if(r)st.nomes.set(f.source_key,r);else if(/^[\w:.-]+$/.test(f.source_key))faltam.push(f.source_key);}
+  const faltam=[];
+  for(const f of rows)if(emFila(f)&&!st.nomes.has(f.source_key)){if(/^[\w:.-]+$/.test(f.source_key))faltam.push(f.source_key);}
   const lotes=[];for(let i=0;i<faltam.length;i+=50)lotes.push(faltam.slice(i,i+50));
   const achados=await Promise.all(lotes.map(l=>ctx.api('GET','/rest/v1/talent_cloud_radar?select=source_key,portal,empresa,vaga,local,link&source_key=in.('+encodeURIComponent(l.map(s=>'"'+s+'"').join(','))+')').catch(()=>[])));
   if(g!==geracao||v!==versaoFila)return;
   for(const r of achados.flat())if(r?.source_key)st.nomes.set(r.source_key,r);
   st.fila=rows;st.parcial=false;st.filaEm=Date.now();st.filaErro=null;
  });
- const lerRadar=()=>ler('radar',async g=>{
-  const [rows,cat]=await Promise.all([ctx.api('POST',RPC+'talent_radar_por_perfil?limit=500',{p_user_id:ctx.usuario()}),
-   st.catalogo||ctx.api('GET','/rest/v1/talent_portais_catalogo?select=*').catch(()=>null)]);
-  if(!Array.isArray(rows))throw Error('Resposta inválida do servidor.');
-  if(g!==geracao)return;st.radar=rows;st.catalogo=Array.isArray(cat)?cat:null;st.radarEm=Date.now();st.radarErro=null;
- });
  /** Lê o que a tela aberta precisa. forcar: a pessoa pediu para atualizar. */
  function recarregar(forcar){
   if(!tela||!ctx.aberta())return;
   if(forcar||!st.fila||Date.now()-st.filaEm>VELHO)lerFila();
-  if(st.parte==='radar'&&(forcar||!st.radar||Date.now()-st.radarEm>5*VELHO))lerRadar();
  }
  const filas=new Map();
  // Decisão repetida não mexia na fila (antes da migration 20261222210100): volta e decide de novo.
@@ -146,24 +126,16 @@ window.TalentTitular=(()=>{
   const p=(filas.get(sk)||Promise.resolve()).then(()=>gravarDecisao(sk,decisao));
   filas.set(sk,p.catch(()=>{}));
   p.then(r=>{if(g!==geracao)return;versaoFila++;
-   if(/^recusada_/.test(r?.fila||'')){st.recusas.set(sk,r.fila==='recusada_outro_site'?'Inscrito em outro site':'Já inscrito');trocar(novo,antes);pintar();}
+   if(/^recusada_/.test(r?.fila||'')){trocar(novo,antes);pintar();}
    aoGravar?.(r);
   },e=>{if(g!==geracao)return;versaoFila++;if(st.fila.includes(novo)){trocar(novo,antes);pintar();aoFalhar(e);}});
  }
 
- /* ---------- Minhas vagas + Radar ---------- */
+ /* ---------- Minhas vagas ---------- */
  function vagas(){
   const casa=n('section',null,'app-only');casa.id='app-cands';casa.dataset.appScreen='cands';
-  const h1=n('h1','Minhas vagas'),seg=n('div',null,'tt-seg'),segs={};seg.setAttribute('role','tablist');seg.setAttribute('aria-label','Listas de vagas');
-  for(const [k,t,hash] of [['vagas','Minhas vagas','#cands'],['radar','Radar','#operacao']]){const b=btn(null,'te-tab',()=>{if(st.parte!==k)ctx.ir(hash);});b.setAttribute('role','tab');b.append(n('span',t),n('b','–','te-tab-n'));segs[k]=b;seg.append(b);}
-  const pv=painelVagas(),pr=painelRadar();casa.append(h1,seg,pv.el,pr.el);
-  return {casa,pintar(){
-   const radar=st.parte==='radar';por(h1,radar?'Seu radar':'Minhas vagas');
-   for(const k in segs)segs[k].setAttribute('aria-selected',String(k===st.parte));
-   const num=ctx.numeros();por(segs.vagas.lastChild,num?num.total:'–');por(segs.radar.lastChild,st.radar?st.radar.length+(st.radar.length===500?'+':''):'–');
-   for(const k in segs)segs[k].lastChild.hidden=segs[k].lastChild.textContent==='–';
-   pv.el.hidden=radar;pr.el.hidden=!radar;(radar?pr:pv).pintar();
-  }};
+  const pv=painelVagas();casa.append(n('h1','Minhas vagas'),pv.el);
+  return {casa,pintar(){pv.pintar();}};
  }
  const caixaBusca=(rotulo,aoMudar)=>{const i=n('input',null,'campo pv-busca');i.type='search';i.placeholder=rotulo;i.setAttribute('aria-label',rotulo);i.enterKeyHint='search';let t=0;i.oninput=()=>{clearTimeout(t);t=setTimeout(()=>aoMudar(i.value),200);};return i;};
  const mensagem=()=>{const p=n('p','','pv-msg');p.setAttribute('role','status');p.setAttribute('aria-live','polite');return p;};
@@ -201,7 +173,7 @@ window.TalentTitular=(()=>{
   }
   function tirar(f,r){
    const nome=r.vaga||'vaga',sk=f.source_key;
-   avisar(msg,'“'+nome+'” saiu da fila.',btn('Desfazer','te-link',()=>{avisar(msg,'“'+nome+'” voltou para a fila.');decidir(sk,'direita','liberada',()=>avisar(msg,'Não deu para devolver “'+nome+'” à fila. Tente pelo Radar.'));}));
+   avisar(msg,'“'+nome+'” saiu da fila.',btn('Desfazer','te-link',()=>{avisar(msg,'“'+nome+'” voltou para a fila.');decidir(sk,'direita','liberada',()=>avisar(msg,'Não deu para devolver “'+nome+'” à fila. Tente de novo em instantes.'));}));
    decidir(sk,'esquerda','cancelada',e=>avisar(msg,'Não deu para tirar “'+nome+'” da fila.'+(e.status?'':' '+(e.message||'')),btn('Tentar de novo','te-link',()=>tirar(f,r))));
   }
   const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -235,51 +207,11 @@ window.TalentTitular=(()=>{
   return {el,pintar(){if(document.activeElement!==busca&&busca.value!==st.busca)busca.value=st.busca;pintarEl();}};
  }
 
- function painelRadar(){
-  const el=n('div'),status=n('p','','faint small'),msg=mensagem(),lista=n('div',null,'pv-lista'),pag=n('div',null,'pv-paginas');
-  const busca=caixaBusca('Buscar cargo ou empresa',v=>{st.radarBusca=v;st.radarPagina=0;pintarEl();});busca.value=st.radarBusca;
-  el.append(n('p','Seleção inicial pelo seu perfil. “Quero” coloca a vaga na fila do robô. Nos portais “Só busca”, a inscrição é no site do anúncio.','faint'),status,busca,msg,lista,pag);
-  // Vaga já registrada (inscrita, descartada, em aberto): a mesma regra da operação do portal.
-  function registro(r){
-   if(!st.indice||st.indice.v!==ctx.versao())st.indice={v:ctx.versao(),idx:window.TalentOps.indexRows(ctx.brutas())};
-   const s=window.TalentOps.radarState({source_key:r.source_key,portal:r.portal,id_vaga:r.id_vaga??String(r.source_key).split(':').pop()},st.indice.idx);
-   return s.r||s.label==='Conferir vaga'?[s.label,s.kind]:null;
-  }
-  function linha(r,sit,auto){
-   const c=n('article',null,'pr pv-radar'),b=n('div'),lado=n('div',null,'pv-lado');
-   b.append(n('b',r.empresa||'Empresa não informada'),n('div',r.vaga||'Vaga não informada'),n('div',[r.local,UI.portal(r.portal)].filter(Boolean).join(' · '),'faint'),n('div',r.criterio||'','faint small'));
-   const a=anuncio(r.link,'Ver anúncio','peq');if(a)lado.append(a);
-   if(sit)lado.append(n('span',sit[0],'tag '+(sit[1]||'')));else if(auto)lado.append(btn('Quero','btn peq lime',()=>quero(r)));else lado.append(n('span','Só busca','tag'));
-   c.append(b,lado);return c;
-  }
-  function quero(r){
-   const sk=r.source_key;st.nomes.set(sk,r);
-   avisar(msg,'“'+(r.vaga||'Vaga')+'” '+textosRobo(ctx.pausado()).quero,btn('Desfazer','te-link',()=>{avisar(msg,'Escolha desfeita.');decidir(sk,'desfazer','cancelada',()=>avisar(msg,'Não deu para desfazer. A vaga continua na fila.'));}));
-   decidir(sk,'direita','liberada',e=>avisar(msg,'Não deu para guardar “'+(r.vaga||'a vaga')+'”.'+(e.status?'':' '+(e.message||'')),btn('Tentar de novo','te-link',()=>quero(r))),
-    x=>{if(/^recusada_/.test(x?.fila||''))avisar(msg,'“'+(r.vaga||'Vaga')+'” não entrou na fila: '+(x.fila==='recusada_outro_site'?'já existe inscrição em outro site.':'já existe inscrição.'));});
-  }
-  function pintarEl(){
-   if(!st.radar||!st.fila&&!st.filaErro){
-    pag.replaceChildren();if(st.radarErro&&!st.radar){por(status,'');return pintarLista(lista,[erroOuVazio('radar',st.radarErro,()=>{st.radarErro=null;lerRadar();if(!st.fila)lerFila();pintarEl();})]);}
-    por(status,'Consultando seu perfil…');return carregando(lista,5,84);
-   }
-   por(status,st.radar.length+(st.radar.length===500?'+':'')+' oportunidades para análise · não são inscrições');
-   const q=st.radarBusca.toLowerCase().trim(),rows=st.radar.filter(r=>[r.vaga,r.empresa,r.local].join(' ').toLowerCase().includes(q)),total=Math.max(1,Math.ceil(rows.length/POR_RADAR));st.radarPagina=Math.min(st.radarPagina,total-1);
-   const fila=new Map((st.fila||[]).map(f=>[f.source_key,f]));
-   const itens=rows.slice(st.radarPagina*POR_RADAR,(st.radarPagina+1)*POR_RADAR).map(r=>{const recusa=st.recusas.get(r.source_key),sit=recusa?[recusa,'']:situacaoRadar(fila.get(r.source_key),registro(r)),auto=automatico(st.catalogo,r.portal);
-    return {k:r.source_key,sig:JSON.stringify([r.empresa,r.vaga,r.local,r.link,r.criterio,sit,auto]),fazer:()=>linha(r,sit,auto)};});
-   pintarLista(lista,itens.length?itens:[{k:'vazio',sig:q,fazer:()=>UI.vazia('Nada nesta seleção',q?'Tente outro cargo ou empresa.':'O radar procura vagas novas ao longo do dia.')}]);
-   UI.paginar(pag,st.radarPagina,total,p=>{st.radarPagina=p;pintarEl();subir();});
-  }
-  return {el,pintar:pintarEl};
- }
-
  /* ---------- ligação com o app ---------- */
  /** Abre Minhas vagas já no quadro certo (e, se vier, no recorte). */
  function abrir(quadro,corte=''){st.quadro=quadro;st.corte=corte;st.busca='';st.pagina=0;ctx.ir('#cands');}
- /** A rota manda: #operacao abre o Radar, #cands abre as vagas. */
- function rota(hash){st.parte=hash==='#operacao'?'radar':'vagas';recarregar(false);pintar();}
+ function rota(){recarregar(false);pintar();}
  function montar(host,nav,c){ctx=c;const a=inicio(),b=vagas();tela={a,b};host.prepend(a.casa,b.casa);rodape(nav);pintar();}
  function pintar(){if(!tela||!tela.a.casa.isConnected)return;tela.a.pintar();tela.b.pintar();}
- return {montar,pintar,abrir,rota,recarregar,limpar,textosRobo,puras:{textosRobo,proximoPasso,situacaoRadar,automatico,dataHora}};
+ return {montar,pintar,abrir,rota,recarregar,limpar,textosRobo,puras:{textosRobo,proximoPasso,dataHora}};
 })();

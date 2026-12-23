@@ -105,7 +105,7 @@ class Tela:
 
 def caminho(T, w, h, nome):
     b = Banco(prontas=12, minhas=0); t = T(b, w, h, nome); t.abrir()
-    assert t.p.locator('.pilot-tab').count() == 5; t.cap('inicio'); assert t.p.locator('.pv-num').first.inner_text() == '12'
+    assert t.p.locator('.pilot-tab').count() == 4; t.cap('inicio'); assert t.p.locator('.pv-num').first.inner_text() == '12'
     t.botao('Escolher vagas no Match').click(); t.p.wait_for_selector('.te-card:not(.tm-next) .te-score'); t.p.wait_for_timeout(200); t.cap('match', 1.02)
     for _ in range(3): t.quero(); t.p.wait_for_timeout(350)
     assert 'Minhas vagas' in t.p.locator('.tm-message').inner_text(); t.cap('match-quero', 1.02)
@@ -121,10 +121,7 @@ def caminho(T, w, h, nome):
     assert sorted((v['etapa'], v['resposta']) for v in b.minhas.values()) == [('quero', None), ('quero', None), ('respondida', 'entrevista')], b.minhas
     t.p.locator('.pv-etapa', has_text='Desisti').click(); t.cap('vazia')
     t.ir('Início'); assert [x.inner_text() for x in t.p.locator('.pv-num').all()] == ['9', '2', '0', '1']; t.cap('inicio-depois')
-    t.ir('Radar'); t.p.wait_for_selector('.pv-radar'); assert t.p.locator('.pv-radar').count() == 12; t.cap('radar', 3.6)
-    t.p.locator('.pv-radar').first.get_by_role('button', name='Quero').click(); t.p.wait_for_timeout(200); assert 'Quero me inscrever' in t.p.locator('.pv-radar').first.inner_text()
-    t.p.get_by_role('button', name='Próxima').click(); t.cap('radar-2', 3.6); t.p.locator('.pv-busca').fill('CRM'); t.p.wait_for_timeout(350); assert all('CRM' in x for x in t.p.locator('.pv-radar').all_inner_texts())
-    t.ir('Perfil'); t.p.wait_for_timeout(400); t.foto('perfil'); t.ir('Início'); t.p.locator('.pv-numeros .kpi').nth(1).click(); t.p.wait_for_selector('.pv-carta'); assert t.casa('Quero') == '3'; t.fim()
+    t.ir('Perfil'); t.p.wait_for_timeout(400); t.foto('perfil'); t.ir('Início'); t.p.locator('.pv-numeros .kpi').nth(1).click(); t.p.wait_for_selector('.pv-carta'); assert t.casa('Quero') == '2'; t.fim()
 
 
 def celular(T): caminho(T, 390, 844, 'cel')
@@ -136,17 +133,17 @@ def falhas(T):
     b.recusar = True; t.botao('Já me inscrevi').click(); t.p.wait_for_selector('.pv-msg >> text=Não deu para gravar'); assert (t.casa('Quero'), t.casa('Já me')) == ('20', '0'); t.cap('recusou', 3.4)
     b.recusar = False; t.botao('Tentar de novo').click(); t.p.wait_for_timeout(200); assert (t.casa('Quero'), t.casa('Já me')) == ('19', '1')
     t.p.get_by_role('button', name='Próxima').click(); t.p.wait_for_timeout(100); assert t.p.evaluate('scrollY') == 0
-    b.fora = True; t.ir('Radar'); t.p.wait_for_selector('text=Não foi possível carregar'); t.cap('sem-rede'); b.fora = False; t.botao('Tentar de novo').click(); t.p.wait_for_selector('.pv-radar'); t.fim()
+    b.fora = True; t.ir('Match'); t.p.wait_for_selector('text=Não foi possível carregar'); t.cap('sem-rede'); b.fora = False; t.botao('Tentar de novo').click(); t.p.wait_for_selector('.te-card, .tm-empty'); t.fim()
 
 
 def sem_banco(T):
     b = Banco(novo=False); t = T(b, 390, 844, 'antigo'); t.abrir(); t.cap('inicio'); t.ir('Match'); t.p.wait_for_selector('text=O Match liga em breve'); t.cap('match', 1.02)
-    t.ir('Minhas'); t.p.wait_for_selector('text=Minhas vagas liga em breve'); t.cap('minhas'); t.botao('Abrir o Radar').click(); t.p.wait_for_selector('.pv-radar'); assert not t.p.locator('.pv-radar .lime').count(); t.cap('radar', 3.6); t.fim()
+    t.ir('Minhas'); t.p.wait_for_selector('text=Minhas vagas liga em breve'); t.cap('minhas'); assert not re.search('radar', t.texto(), re.I); t.fim()
 
 
 def sem_perfil(T):
     b = Banco(perfil=False, prontas=0); t = T(b, 360, 640, 'novo'); t.abrir(); assert t.botao('Configurar meu perfil').count(); t.cap('inicio')
-    for aba in ('Match', 'Radar'): t.ir(aba); t.p.wait_for_selector('text=Salve seu perfil primeiro'); t.cap(aba.lower())
+    for aba in ('Match',): t.ir(aba); t.p.wait_for_selector('text=Salve seu perfil primeiro'); t.cap(aba.lower())
     t.fim()
 
 

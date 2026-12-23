@@ -42,10 +42,10 @@ window.TalentQuestions=(()=>{
  async function mount(host,session,api,reauth,vagasDoApp,esperaDoResumo){
   clear();if(seenAccount!==session?.user_id){seenAccount=session?.user_id;seenOpen=null;ultimaConta=null;}
   let closed=false,timer=null,lendo=null,carregou=false,erroLeitura='',mostrar=PAGINA,mostrarFichas=PAGINA_FICHAS,tela={nome:'lista'};
-  const d={perguntas:[],fila:[],radar:new Map(),niveis:{},itens:{},legadas:0};
+  const d={perguntas:[],fila:[],radar:new Map(),niveis:{},itens:{},legadas:0,saber:0};
   const enviados=new Map(),desistidas=new Set(),rascunhos=new Map(),falhas=new Map();let niveisRascunho={},gravando=0,liberadas=0;
   mudancas=()=>gravando>0||falhas.size>0||tela.nome!=='lista'||Object.keys(niveisRascunho).length>0||[...rascunhos.values()].some(v=>v&&(typeof v!=='object'||Object.values(v).some(x=>x&&String(x).trim())));
-  stop=()=>{closed=true;clearInterval(timer);removeEventListener('online',voltouRede);};
+  stop=()=>{closed=true;clearInterval(timer);removeEventListener('online',voltouRede);document.removeEventListener('talent:fatos',voltouRede);};
   const valid=()=>!closed&&host.isConnected;
   const avisos=n('div',null,'fz-avisos'),palco=n('div',null,'fz-palco');avisos.setAttribute('role','status');
   host.classList.add('fz');host.replaceChildren(avisos,palco);
@@ -61,12 +61,14 @@ window.TalentQuestions=(()=>{
 
   // ---------- leitura ----------
   async function ler(){
-   const [perguntas,fila,respostas,registros]=await Promise.all([
+   const S=window.TalentSaber,fato=k=>S?request('POST','/rest/v1/rpc/talent_fatos_'+k,{}).catch(()=>null):null;
+   const [perguntas,fila,respostas,registros,fatos,faltando]=await Promise.all([
     request('GET',PERGUNTAS+'?select=pergunta_id,texto,tipo,opcoes,escopo,contexto,estado,criado_em&estado=eq.aberta&order=criado_em.asc&limit=500'),
     request('GET','/rest/v1/talent_fila_envio?select=source_key,portal,estado,aderencia,perguntas&perguntas=neq.%7B%7D&limit=1000').catch(()=>null),
     request('GET',RESPOSTAS+'?select=source_key,pergunta_id,resposta,criado_em&order=criado_em.desc,resposta_id.desc&limit=1000').catch(()=>null),
-    request('GET','/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,dados&dados->pendencias_candidato=not.is.null&limit=500').catch(()=>null)]);
+    request('GET','/rest/v1/talent_cloud_registros?select=source_key,empresa,vaga,plataforma,dados&dados->pendencias_candidato=not.is.null&limit=500').catch(()=>null),fato('listar'),fato('faltando')]);
    if(!Array.isArray(perguntas))throw new Error('Resposta inválida do banco.');
+   d.saber=Array.isArray(fatos)?S.quantos(fatos,faltando,perguntas):0; // sem as funções no banco, o atalho não aparece
    const novas=perguntas.filter(q=>q&&typeof q.pergunta_id==='string');
    if(Array.isArray(respostas)&&Array.isArray(registros)){
     const feitas=new Set(respostas.map(a=>JSON.stringify([a.source_key,a.pergunta_id])));d.legadas=0;
@@ -80,9 +82,8 @@ window.TalentQuestions=(()=>{
    if(Array.isArray(respostas)){d.itens=F.itensGravados(respostas);d.niveis={...F.lerNiveis(respostas),...niveisGravando};}
    const abertas=new Set(novas.map(chaveNova));for(const [k,v] of enviados)if(v==='ok'&&!abertas.has(k))enviados.delete(k);
    d.perguntas=novas;
-   // Link do anúncio e nome da vaga: aproveita o radar já carregado e busca só o que falta.
+   // Link do anúncio e nome da vaga: busca só o que falta.
    const quero=new Set(novas.map(q=>q.contexto?.source_key).filter(Boolean));for(const f of d.fila)if(f.estado==='pergunta_pendente')quero.add(f.source_key);
-   for(const r of window.TalentOps?.snapshot?.().radar||[])if(quero.has(r.source_key))d.radar.set(r.source_key,r);
    const faltam=[...quero].filter(s=>/:portal:/.test(s)&&!d.radar.has(s)&&!/["\\]/.test(s)),lotes=[];
    for(let i=0;i<faltam.length;i+=50)lotes.push(faltam.slice(i,i+50));
    for(const a of await Promise.all(lotes.map(l=>request('GET','/rest/v1/talent_cloud_radar?select=source_key,portal,empresa,vaga,link&source_key=in.('+encodeURIComponent(l.map(s=>'"'+s+'"').join(','))+')').catch(()=>[]))))for(const r of Array.isArray(a)?a:[])d.radar.set(r.source_key,r);
@@ -190,6 +191,7 @@ window.TalentQuestions=(()=>{
    por(topo.firstChild,q?plural(q,'vaga esperando você','vagas esperando você'):'Nada esperando você');
    por(resumo,erroLeitura?(erroLeitura==='sessao'?'Sua sessão expirou. Entre de novo para atualizar.':erroLeitura+' Mostrando a última consulta.'):q?'Responda uma vaga e ela volta para a fila do robô. As que rendem mais vêm primeiro.':'Quando um formulário pedir algo que só você sabe, a vaga aparece aqui.');
    const g=[];
+   if(d.saber)g.push({k:'saber',sig:String(d.saber),fazer:()=>entrada('O que o robô sabe de você','Responda uma vez e ele para de perguntar',d.saber,()=>window.TalentProfile.irPara('saber'))});
    if(p.gerais.length){const nv=new Set(p.gerais.flatMap(x=>x.sks)).size;g.push({k:'gerais',sig:p.gerais.length+'|'+nv,fazer:()=>entrada('Valem para várias vagas','Responda uma vez'+(nv?' e ajude '+plural(nv,'vaga','vagas'):''),p.gerais.length,()=>abrir({origem:'gerais'}))});}
    if(ft.itens.length){const nada=!ft.faltam;g.push({k:'ferr',sig:ft.fichas.length+'|'+ft.faltam+'|'+ft.vagas,fazer:()=>entrada('Ferramentas e experiências',(nada?'Tudo marcado. Confirme as respostas':'Marque seu nível')+(ft.vagas?' · '+plural(ft.vagas,'vaga','vagas'):''),ft.faltam||ft.fichas.length,()=>abrir({origem:'ferramentas'}))});}
    sincronizarFilhos(gerais,g);gerais.hidden=!g.length;
@@ -324,7 +326,7 @@ window.TalentQuestions=(()=>{
    if(ficou)r.append(ficou);r.append(bt('Voltar para a lista','btn',voltar));c.append(r);const foco=f.lastChild.contains(document.activeElement);f.lastChild.replaceWith(c);if(foco||document.activeElement===document.body)c.querySelector('h3').focus({preventScroll:true});
   }
 
-  esqueleto();if(ultimaConta==null)pintarConta(null);addEventListener('online',voltouRede);
+  esqueleto();if(ultimaConta==null)pintarConta(null);addEventListener('online',voltouRede);document.addEventListener('talent:fatos',voltouRede); // um fato novo fecha perguntas no banco: a lista acompanha
   await carregar();if(valid())timer=setInterval(()=>{if(!valid()){closed=true;clearInterval(timer);removeEventListener('online',voltouRede);return;}if(!document.hidden)carregar();},90000);
  }
  return {mount,clear,sujo,existeRpc,sincronizarFilhos,pending,choose,normalizarOpcoes,normalizarResposta,numeroBR,chaveNova};

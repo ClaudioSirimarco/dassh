@@ -59,8 +59,9 @@ def percurso(T, b, w, h, nome):
     p.locator('.pv-etapa', has_text='Descartadas').click(); p.wait_for_timeout(200); p.get_by_role('button', name='Próxima').click(); p.wait_for_timeout(200); assert p.locator('.pv-carta').count() == 1
     p.locator('#app-cands .pv-busca').first.fill('hospital'); p.wait_for_timeout(400); assert all('Hospital' in x for x in p.locator('.pv-carta').all_inner_texts()); t.cap('busca', 4.2)
     p.locator('.pv-carta [data-ficha]').first.click(); p.wait_for_selector('dialog.ficha[open]'); p.wait_for_timeout(300); t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'{nome}-{t.i:02d}-ficha.png')); p.locator('.ficha-fechar').click(); p.wait_for_timeout(500)
-    p.locator('.tt-seg button', has_text='Radar').click(); p.wait_for_selector('.pv-radar'); assert p.locator('.pv-radar').count() == 12 and p.locator('.abas [data-s=cands]').get_attribute('aria-current') == 'page'; t.cap('radar', 3.6)
-    assert p.locator('.pv-radar', has_text='Só busca').get_by_role('button', name='Quero').count() == 0
+    assert not re.search('radar', t.texto(), re.I) and not p.locator('#app-cands .tt-seg').count(), 'o Radar trabalha por trás, sem tela'
+    p.evaluate("location.hash='#operacao'"); p.wait_for_timeout(300); assert p.locator('#app-cands').is_visible() and p.locator('.abas [data-s=cands]').get_attribute('aria-current') == 'page', 'link antigo cai em Minhas vagas'
+    assert not [c for c in b.chamadas if 'talent_radar_por_perfil' in str(c) or 'talent_cloud_radar?select=source_key,portal,empresa,id_vaga' in str(c)], 'baixou o radar inteiro'
     t.ir('perfil'); p.wait_for_timeout(500); t.cap('perfil', 2.4)
     t.ir('inicio'); p.locator('#inicio .kpi').nth(1).click(); p.wait_for_selector('.pv-carta'); assert p.locator('.pv-carta').count() == 3, 'enviadas hoje abre o recorte de hoje'
     t.ir('inicio'); p.locator('#inicio .pv-inicio .btn').click(); p.wait_for_timeout(300); assert p.evaluate("location.hash") == '#fazer'
@@ -82,34 +83,26 @@ def vazio(T):
 
 def acoes(T):
     b = Banco(pausado=True); t = T(b, nome='acoes'); t.abrir(); p = t.p; msg = lambda: p.locator('#app-cands .pv-msg:visible').inner_text()
-    t.ir('cands'); p.locator('.tt-seg button', has_text='Radar').click(); p.wait_for_selector('.pv-radar'); um = p.locator('.pv-radar').first
-    no = um.element_handle(); outro = p.locator('.pv-radar').nth(3).element_handle()
-    um.get_by_role('button', name='Quero').click(); p.wait_for_timeout(250); assert 'Na fila do robô' in um.inner_text() and 'pausado' in msg(), msg(); t.cap('quero', 3.7)
-    assert outro.evaluate('e=>e.isConnected'), 'só a linha mexida é redesenhada'
-    p.locator('.pv-msg:visible .te-link').click(); p.wait_for_timeout(300); assert um.get_by_role('button', name='Quero').count() == 1
-    b.recusar = True; um.get_by_role('button', name='Quero').click(); p.wait_for_timeout(300); assert 'Não deu' in msg() and um.get_by_role('button', name='Quero').count() == 1; t.cap('recusa', 3.7)
-    b.recusar = False; p.locator('.pv-msg:visible .te-link').click(); p.wait_for_timeout(300); assert 'Na fila do robô' in um.inner_text()
-    p.locator('.tt-seg button', has_text='Minhas vagas').click(); p.locator('.pv-etapa', has_text='Na fila').click(); p.wait_for_timeout(250); assert t.casa('Na fila') == '15'
-    p.get_by_role('button', name='Tirar da fila').first.click(); p.wait_for_timeout(250); assert t.casa('Na fila') == '14' and 'saiu da fila' in msg(); t.cap('tirou', 4.2)
-    p.locator('.pv-msg:visible .te-link').click(); p.wait_for_timeout(300); assert t.casa('Na fila') == '15'
+    t.ir('cands'); p.locator('.pv-etapa', has_text='Na fila').click(); p.wait_for_timeout(250); assert t.casa('Na fila') == '14'
+    b.recusar = True; p.get_by_role('button', name='Tirar da fila').first.click(); p.wait_for_timeout(300); assert 'Não deu' in msg() and t.casa('Na fila') == '14', msg(); t.cap('recusa', 4.2); b.recusar = False
+    p.get_by_role('button', name='Tirar da fila').first.click(); p.wait_for_timeout(250); assert t.casa('Na fila') == '13' and 'saiu da fila' in msg(); t.cap('tirou', 4.2)
+    p.locator('.pv-msg:visible .te-link').click(); p.wait_for_timeout(300); assert t.casa('Na fila') == '14'
     p.click('#sair'); p.wait_for_selector('dialog[open]'); t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'acoes-{t.i:02d}-sair.png')); p.locator('dialog[open] [data-n]').click(); assert p.locator('.abas').is_visible()
     t.fim()
 
 
 def sem_rede(T):
     b = Banco(); t = T(b, nome='semrede'); t.abrir(); p = t.p; b.fora = True
-    t.ir('cands'); p.locator('.tt-seg button', has_text='Radar').click(); p.wait_for_selector('.pv-aviso'); t.cap('radar-erro'); assert 'Tentar de novo' in t.texto()
-    b.fora = False; p.locator('#app-cands').get_by_role('button', name='Tentar de novo').click(); p.wait_for_selector('.pv-radar')
     b.fora = True; t.ir('inicio'); p.click('#atualizar-vivo'); p.wait_for_timeout(700); assert 'Falha ao atualizar' in p.locator('.tt-pe').inner_text() and t.num()[0] == '24'; t.cap('inicio-falha')
     b.fora = False; p.click('#atualizar-vivo'); p.wait_for_timeout(700); assert 'Atualizado às' in p.locator('.tt-pe').inner_text(); t.fim()
 
 
 def esqueleto(T):
     b = Banco(); b.lento = True; t = T(b, nome='esqueleto', movimento='no-preference'); t.abrir(); p = t.p
-    t.ir('cands'); p.locator('.tt-seg button', has_text='Radar').click(); p.wait_for_timeout(300); t.cap('radar')
+    t.ir('cands'); p.locator('.pv-etapa', has_text='Na fila').click(); p.wait_for_timeout(300); t.cap('fila')
     an = p.evaluate("document.getAnimations().filter(a=>a.effect.getTiming().iterations===Infinity&&a.effect.target.closest('#app-cands')&&a.effect.target.offsetParent).map(a=>[a.effect.getTiming().duration,a.startTime])"); assert an and all(d % 1600 == 0 for d, _ in an) and len({s for _, s in an}) == 1, an
     for f in b.presas: f()
-    p.wait_for_selector('.pv-radar'); t.fim()
+    p.wait_for_selector('.pv-carta'); t.fim()
 
 
 def banco_atual(T):
@@ -157,9 +150,9 @@ def troca(T, convidado=False):
             conv = {'__file__': str(pathlib.Path(__file__).with_name('convidado-tela.py'))}; exec(pathlib.Path(conv['__file__']).read_text(encoding='utf-8').split('\nclass Tela')[0], conv); b = conv['Banco']()
         else: b = Banco()
         t = T(b, nome='troca', sw='allow', porta=porta); t.abrir(espera='.pilot-nav' if convidado else '.abas'); p = t.p; p.evaluate('navigator.serviceWorker.ready'); p.wait_for_timeout(500)
-        if convidado: p.locator('.pilot-tab', has_text='Radar').click()
-        else: p.evaluate("location.hash='#operacao'")
-        p.wait_for_selector('.pv-radar'); campo = p.locator('.pv-busca:visible'); campo.fill('nuvem')
+        if convidado: p.evaluate("(()=>{const i=document.createElement('input');i.type='search';i.className='pv-busca';i.style.cssText='width:200px;height:40px';(document.querySelector('main')||document.body).prepend(i)})()")  # o convidado não tem busca própria fora do Perfil
+        else: p.evaluate("location.hash='#cands'")
+        p.wait_for_selector('.pv-busca:visible'); campo = p.locator('.pv-busca:visible'); campo.fill('nuvem')
         app = pasta / 'talent/app'
         for f in ('index.html', 'sw.js'):
             x = (app / f).read_text(encoding='utf-8'); x = re.sub(r'app\.js\?v=\d+', 'app.js?v=999', x); x = re.sub(r'talent-casco-v\d+', 'talent-casco-v999', x); (app / f).write_text(x, encoding='utf-8', newline='')
@@ -174,7 +167,7 @@ def troca(T, convidado=False):
             p.wait_for_timeout(300)
         assert p.evaluate(novo), 'não passou para a versão nova'; p.wait_for_selector('.pilot-nav' if convidado else '.abas', timeout=15000); p.wait_for_timeout(800)
         assert sum(c[0] == 'token' for c in b.chamadas) == entradas, 'pediu login de novo'
-        if not convidado: assert p.evaluate('location.hash') == '#operacao' and p.locator('.pv-radar').count(), 'volta para a mesma tela'
+        if not convidado: assert p.evaluate('location.hash') == '#cands' and p.locator('.pv-carta').count(), 'volta para a mesma tela'
         p.evaluate(volta); p.wait_for_timeout(6500); assert p.evaluate("performance.getEntriesByType('navigation').length") == 1 and p.evaluate(novo)
         if not convidado: t.cap('depois', 4)
         # sem rede o app instalado ainda abre (casco guardado)
