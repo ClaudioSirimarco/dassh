@@ -92,7 +92,7 @@
       const e = new Error((TRADUZ.find(([k]) => m.includes(k)) || [, 'O servidor de contas recusou (' + r.status + ').'])[1]); e.status = r.status; throw e;
     }
     if(onHeaders)onHeaders(r.headers);
-    return d;
+    return metodo==='GET'||caminho.startsWith('/rest/v1/rpc/')?window.TalentTitulos.linhas(d):d; // cargo e empresa num padrão só em todas as telas
   }
   const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   let loginBusy=false;
@@ -659,7 +659,7 @@
   let visaoCache;
   function vagaDaFonte(v){
     const classe=Numeros.classe(v);
-    return {id:v.chave,chave:v.chave,empresa:v.empresa||'',vaga:v.vaga||'',portal:v.plataforma||'',plataforma:v.plataforma||'',
+    return {id:v.chave,chave:v.chave,empresa:v.empresa||'',vaga:v.vaga||'',vaga_original:v.vaga_original||'',portal:v.plataforma||'',plataforma:v.plataforma||'',
       id_vaga:v.id_vaga||'',id_candidatura:v.id_candidatura||'',status:v.status,classe,enviada:classe==='enviada',
       situacao:Numeros.situacao(v),rotulo:classe==='em_aberto'?Numeros.tituloSituacao(v):window.TalentOps.statusLabel({status:v.status,classe}),data_inscricao:v.data_inscricao||'',data_hora_inscricao:v.data_inscricao||'',
       atualizada_em:v.atualizada_em||'',link:linkSeguro(v.link)||'',origens:Array.isArray(v.origens)?v.origens:[]};
@@ -800,8 +800,8 @@
     return {
       titulo: enviada ? 'Candidatura enviada' : 'Resumo da vaga',
       status: enviada ? 'ENVIO REGISTRADO NO TALENT' : 'ENVIO NÃO COMPROVADO',
-      empresa: v(c.empresa) || 'Empresa não informada',
-      vaga: v(c.vaga) || 'Vaga não informada',
+      empresa: window.TalentTitulos.empresa(v(c.empresa)) || 'Empresa não informada',
+      vaga: window.TalentTitulos.titulo(v(c.vaga)) || 'Vaga não informada',
       campos: lista,
       rodape: 'Resumo gerado pelo DASSH Talent a partir dos dados guardados da inscrição. Não substitui o recibo oficial do portal.'
     };
@@ -833,16 +833,21 @@
     const cv=document.createElement('canvas');cv.width=1080;
     const ctx=cv.getContext('2d');if(!ctx)throw Error('Canvas indisponível.');
     const font=brand.font,inner=872,blocks=[];
-    function measure(text,weight,size,lineHeight,color){
+    const vao=40,meia=(inner-vao)/2;
+    function measure(text,weight,size,lineHeight,color,largura=inner){
       ctx.font=font(weight,size);
-      return {lines:linhasCanvas(ctx,text,inner),font:ctx.font,lineHeight,color};
+      return {lines:linhasCanvas(ctx,text,largura),font:ctx.font,lineHeight,color};
     }
     function height(block){return block.lines.length*block.lineHeight;}
     const title=measure(d.vaga,600,49,64,p.ink);
     const company=measure(d.empresa,600,34,46,p.secondary);
-    for(const [label,value] of d.campos){
-      const l=measure(label,600,23,32,p.muted),v=measure(value,400,32,44,p.ink);
-      blocks.push({l,v,h:height(l)+height(v)+42});
+    // Campo curto divide a linha com o vizinho também curto: o cartão fica mais baixo e cabe na tela sem rolar.
+    const campo=(label,value,largura)=>{const l=measure(label,600,23,32,p.muted,largura),v=measure(value,400,32,44,p.ink,largura);return {l,v,h:height(l)+height(v)+42};};
+    const curto=x=>x&&!/^https?:/.test(x[1])&&(b=>b.l.lines.length===1&&b.v.lines.length===1)(campo(x[0],x[1],meia));
+    for(let i=0;i<d.campos.length;i++){
+      const a=d.campos[i],b=d.campos[i+1];
+      if(curto(a)&&curto(b)){const e=campo(...a,meia),f=campo(...b,meia);blocks.push({cols:[e,f],h:Math.max(e.h,f.h)});i++;}
+      else{const e=campo(...a,inner);blocks.push({cols:[e],h:e.h});}
     }
     const disclaimer=measure(d.rodape,400,25,36,p.secondary);
     const cardTop=280, cardHeight=40+height(title)+height(company)+34+blocks.reduce((n,x)=>n+x.h,0)+28;
@@ -859,9 +864,10 @@
     ctx.font=font(600,25);ctx.fillStyle=p.ink;ctx.fillText(d.status,88,233);
     rounded(64,cardTop,952,cardHeight,p.radius*2,p.raised);
     let y=cardTop+40;y=draw(title,104,y);y=draw(company,104,y)+34;
-    for(const {l,v} of blocks){
-      ctx.fillStyle=p.line;ctx.fillRect(104,y,inner,2);y+=18;
-      y=draw(l,104,y);y=draw(v,104,y)+24;
+    for(const {cols,h} of blocks){
+      ctx.fillStyle=p.line;ctx.fillRect(104,y,inner,2);
+      cols.forEach(({l,v},i)=>{const x=104+i*(meia+vao);draw(v,x,draw(l,x,y+18));});
+      y+=h;
     }
     draw(disclaimer,104,footTop);
     return new Promise((resolve,reject)=>cv.toBlob(blob=>blob?resolve(blob):reject(new Error('Imagem indisponível')),'image/png'));
@@ -871,21 +877,23 @@
     const antigo=document.getElementById('dialog-evidencia'); if(antigo) antigo.remove();
     const dialog=document.createElement('dialog');
     dialog.id='dialog-evidencia';
-    dialog.className='card';
-    dialog.style.cssText='max-width:min(94vw,480px);width:100%;border:0;max-height:90vh;overflow:auto';
-    dialog.innerHTML='<h2>Evidência</h2><p id="ev-status" aria-live="polite" class="faint">Preparando a evidência com os dados da inscrição…</p><div id="ev-esq" style="height:min(60vh,420px);border-radius:12px;background:var(--line,#e8e8e8);animation:ev-bat var(--batida,1.6s) ease-in-out infinite"></div><img id="ev-previa" alt="Prévia do cartão de evidência" hidden style="width:100%;border-radius:12px"><p id="ev-acoes" hidden><button class="btn ink" id="ev-share">Compartilhar</button> <button class="btn" id="ev-save">Salvar PNG</button> <button class="btn" id="ev-copy">Copiar imagem</button></p><p><button class="btn" id="ev-fechar">Fechar</button></p><style>@keyframes ev-bat{50%{opacity:.5}}@media (prefers-reduced-motion:reduce){#ev-esq{animation:none!important}}</style>';
+    dialog.className='evid';dialog.setAttribute('aria-labelledby','ev-tit');
+    dialog.innerHTML='<div class="ev-topo"><h2 id="ev-tit">Evidência</h2><button class="ev-x" id="ev-fechar" aria-label="Fechar">×</button></div><p id="ev-status" aria-live="polite" class="faint">Preparando a evidência…</p>'
+      +'<div class="ev-quadro"><div id="ev-esq"></div><button id="ev-zoom" type="button" aria-pressed="false" aria-label="Ampliar a imagem" hidden><img id="ev-previa" alt="Prévia do cartão de evidência"></button></div>'
+      +'<div id="ev-acoes"><button class="btn ink" id="ev-share" disabled>Compartilhar</button><button class="btn" id="ev-save" disabled>Salvar PNG</button><button class="btn" id="ev-copy" disabled>Copiar imagem</button></div>';
     document.body.append(dialog);
     const el=id=>dialog.querySelector('#'+id);
     let blob=null,url=null,vivo=true;
     dialog.addEventListener('close',()=>{vivo=false;if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
-    el('ev-fechar').onclick=()=>dialog.close();
+    el('ev-fechar').onclick=()=>dialog.close();dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
+    el('ev-zoom').onclick=()=>{const z=dialog.classList.toggle('zoom');el('ev-zoom').setAttribute('aria-pressed',String(z));el('ev-zoom').setAttribute('aria-label',z?'Ver a imagem inteira':'Ampliar a imagem');};
     (async()=>{
       try{
         const nome=await nomeDoTitular(c);
         blob=await gerarImagemEvidencia(c,nome);
         if(!vivo)return;
-        url=URL.createObjectURL(blob);el('ev-previa').src=url;el('ev-previa').hidden=false;el('ev-esq').hidden=true;el('ev-acoes').hidden=false;
-        el('ev-status').textContent='Evidência pronta. Escolha como compartilhar.';
+        url=URL.createObjectURL(blob);el('ev-previa').src=url;el('ev-zoom').hidden=false;el('ev-esq').hidden=true;for(const b of ['share','save','copy'])el('ev-'+b).disabled=false;
+        el('ev-status').textContent='Toque na imagem para ampliar.';
       }catch(e){if(vivo){el('ev-esq').hidden=true;el('ev-status').textContent='Não foi possível gerar a imagem com a identidade oficial. Confira a conexão e feche e abra de novo.';}}
     })();
     el('ev-save').onclick=()=>{if(!url)return;const a=document.createElement('a');a.href=url;a.download='dassh-talent-evidencia.png';a.click();};

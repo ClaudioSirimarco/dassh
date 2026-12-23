@@ -193,7 +193,26 @@ def servir(raiz):
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=str(raiz))); threading.Thread(target=srv.serve_forever, daemon=True).start(); return srv, srv.server_address[1]
 
 
-CENARIOS = [banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
+def evidencia(T):
+    """Cartão de evidência centralizado e inteiro na tela, sem rolagem, do celular pequeno ao computador; cargo e empresa padronizados."""
+    for w, h, nome in [(320, 568, 'ev320'), (360, 640, 'ev360'), (390, 844, 'ev390'), (844, 390, 'evdeitado'), (768, 1024, 'evtablet')]:
+        b = Banco(pausado=True); v = b.vagas[0]
+        v.update(vaga='12977564 - ANALISTA DE SUPORTE TÉCNICO SR 🚀', empresa='Conecte seu talento a projetos que impulsionam a pesquisa, a educação e a inovação no Brasil e no mundo. Vem para a RNP!')
+        v['ficha'].update(jornada='Segunda a sexta', salario_anunciado='Não divulgado', pretensao_enviada='R$ 12.500 CLT', recibo_url='https://exemplo.invalid/candidatura/1', funcoes='Atender chamados de infraestrutura, acompanhar servidores e redes, documentar soluções e apoiar os times de projeto na implantação de novos ambientes.')
+        t = T(b, w, h, nome); t.abrir(espera='#inicio'); p = t.p
+        assert 'Analista de Suporte Técnico Sênior' in p.locator('#inicio').inner_text() and 'RNP' in p.locator('#inicio').inner_text() and 'ANALISTA' not in p.locator('#inicio').inner_text(), 'cargo padronizado no Início'
+        p.get_by_text('Analista de Suporte Técnico Sênior').first.click(); p.locator('dialog.ficha[open]').get_by_role('button', name='evid').first.click()
+        p.wait_for_selector('#ev-zoom:visible'); p.wait_for_function("document.querySelector('#ev-previa').naturalWidth>0"); p.wait_for_timeout(250)
+        CAPS and p.screenshot(path=str(CAPS / f'{nome}-evidencia.png'))
+        m = p.evaluate("""(()=>{const d=document.querySelector('#dialog-evidencia'),r=d.getBoundingClientRect(),i=document.querySelector('#ev-previa').getBoundingClientRect(),q=document.querySelector('.ev-quadro').getBoundingClientRect(),W=document.documentElement.clientWidth;
+          return {torto:Math.abs(r.left-(W-r.right)),alto:Math.abs(r.top-(innerHeight-r.bottom)),fora:r.top<0||r.left<0||r.bottom>innerHeight||r.right>W,rola:d.scrollHeight>d.clientHeight+1||d.scrollWidth>d.clientWidth+1,img:Math.abs((i.left+i.right)-(q.left+q.right))/2,cortada:i.bottom>q.bottom+1||i.right>q.right+1,
+          botoes:[...d.querySelectorAll('button')].every(b=>{const x=b.getBoundingClientRect();return x.bottom<=innerHeight&&x.right<=W&&x.height>=40})}})()""")
+        assert m['torto'] <= 1 and m['alto'] <= 1 and m['img'] <= 1 and not m['fora'] and not m['rola'] and not m['cortada'] and m['botoes'], (nome, m)
+        p.locator('#ev-zoom').click(); p.wait_for_timeout(150); assert p.evaluate("(()=>{const q=document.querySelector('.ev-quadro'),d=document.querySelector('#dialog-evidencia').getBoundingClientRect();return q.scrollWidth>q.clientWidth&&d.bottom<=innerHeight})()"), 'ampliada rola só dentro do quadro'
+        p.locator('#ev-zoom').click(); p.locator('#ev-fechar').click(); p.wait_for_selector('#dialog-evidencia', state='detached'); t.fim()
+
+
+CENARIOS = [evidencia, banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
 if __name__ == '__main__':
     pontos = [c for c in SO if c not in {f.__name__ for f in CENARIOS}]; assert not pontos, pontos
     if CAPS: CAPS.mkdir(parents=True, exist_ok=True)
