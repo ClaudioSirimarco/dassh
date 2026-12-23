@@ -176,31 +176,125 @@ def sem_rede(T):
 def quem_ja_usa(T):
     b = Banco(revisao=dict(REVISAO)); t = T(b, 390, 844, 'jausa'); t.abrir(); t.p.wait_for_timeout(1200); assert not t.p.locator('.ob').count(), 'perfil preenchido não cai no onboarding'; t.fim()
     b = Banco(revisao=dict(REVISAO), tabela=False); t = T(b, 390, 844, 'semtabela'); t.abrir(); t.p.wait_for_timeout(1000); assert not t.p.locator('.ob').count()
-    t.p.evaluate("location.hash='#perfil'"); t.p.wait_for_selector('.tp-gaveta'); t.cap('perfil-sem-tabela'); t.p.locator('.tp-gaveta').first.click(); t.p.get_by_text('Dados profissionais').last.click(); t.cap('dados-sem-tabela'); t.fim()
+    t.p.evaluate("location.hash='#perfil'"); t.p.wait_for_selector('.vt'); t.cap('perfil-sem-tabela'); assert t.p.locator('.vt [data-editar]').count() == 1; t.p.locator('.vt [data-editar=topo]').click(); t.cap('dados-sem-tabela'); t.fim()
     b = Banco(revisao=None, tabela=False); t = T(b, 390, 844, 'novosemtabela'); t.abrir(); t.p.wait_for_timeout(1000); assert not t.p.locator('.ob').count(); t.fim()
     b = Banco(revisao=dict(REVISAO)); b.linha = b.vazia(); t = T(b, 390, 844, 'buscapronta'); t.abrir(); t.p.wait_for_timeout(1200); assert not t.p.locator('.ob').count() and b.linha['onboarding_concluido_em']; t.fim()
 
 
+def ajustes(t): t.p.locator('#tp-aba-ajustes').click(); t.p.wait_for_selector('.tp-gaveta')
+
+
+def com_perfil(w, h, nome, T, perfil=PERFIL, mov='reduce', **k):
+    b = Banco(nome='Ciclana', revisao=dict(REVISAO), **k); b.linha = dict(b.vazia(), **perfil, onboarding_concluido_em='2026-12-01T10:00:00Z')
+    t = T(b, w, h, nome, mov); t.abrir(); t.p.wait_for_timeout(400); t.p.locator('.pilot-tab', has_text='Perfil').click() if k.get('acesso') == 'piloto' else t.p.evaluate("location.hash='#perfil'"); t.p.wait_for_selector('.vt'); t.p.wait_for_timeout(300); return b, t
+
+
 def perfil(T):
+    """Menu Busca e conta: tudo que saiu da vitrine continua acessível."""
     for w, h, nome in ((390, 844, 'perfil390'), (360, 740, 'perfil360'), (1366, 768, 'perfil1366')):
-        b = Banco(nome='Ciclana', revisao=dict(REVISAO)); b.linha = dict(b.vazia(), **PERFIL, onboarding_concluido_em='2026-12-01T10:00:00Z'); t = T(b, w, h, nome); t.abrir(); t.p.wait_for_timeout(500); t.p.evaluate("location.hash='#perfil'"); t.p.wait_for_selector('.tp-gaveta'); t.p.wait_for_timeout(300); t.cap('menu')
-        ident = t.p.locator('.tp-identity').inner_text(); assert 'Júnior' not in ident and 'Pleno' not in ident, ident
+        b, t = com_perfil(w, h, nome, T); assert not re.search('Júnior|Pleno', t.p.locator('.vt').inner_text()), 'busca não aparece no perfil'
+        ajustes(t); assert t.p.locator('.vt').is_hidden(); t.cap('ajustes'); tx = t.p.locator('.tp-ajustes').evaluate('e => e.textContent')
+        for x in ('Minha busca', 'Vagas de interesse', 'Pretensão salarial', 'Currículos', 'Respostas frequentes', 'Conta e segurança', 'Cofre de acessos', 'Minha assinatura', 'Rever configuração inicial'): assert x in tx, x
         def linha(txt, gav=None):
             if w < 700 and not t.p.locator('.tp-row:visible', has_text=txt).count(): t.p.locator('.tp-gaveta', has_text=gav).click()
             t.p.locator('.tp-row:visible', has_text=txt).first.click(); t.p.wait_for_timeout(150)
-        if w < 700: t.p.locator('.tp-gaveta').first.click(); t.cap('gaveta-perfil')
-        for txt, gav, c in [('Sobre você', 'Perfil profissional', 'sobre'), ('Experiência', 'Perfil profissional', 'experiencia'), ('Idiomas e', 'Perfil profissional', 'idiomas'), ('Ferramentas e', 'Perfil profissional', 'ferramentas'), ('Importar', 'Perfil profissional', 'importar'), ('Ver como', 'Perfil profissional', 'vitrine'), ('Vagas de interesse', 'Minha busca', 'vagas'), ('Busca e inscrição', 'Minha busca', 'busca'), ('Pretensão', 'Minha busca', 'salario'), ('Respostas frequentes', 'Documentos', 'respostas')]:
-            if w == 360 and c not in ('ferramentas', 'vitrine', 'experiencia'): continue
-            linha(txt, gav); t.cap(c)
-            if c == 'experiencia': t.p.get_by_role('button', name='Editar').first.click(); t.cap('experiencia-editar'); assert not t.p.locator('.pf-form label:visible', has_text='Fim').count(), 'emprego atual não pede fim'; t.p.get_by_role('button', name='Cancelar', exact=True).click(); t.p.wait_for_timeout(100)
-            if c == 'vitrine': assert not re.search('Júnior|Pleno', t.p.locator('.vt').inner_text()), 'busca não aparece no cartão do perfil'
-            if c == 'ferramentas' and w != 1366:
-                t.p.locator('.fe-ficha').get_by_text('Azure', exact=True).click(); t.p.get_by_role('button', name='Domino').click(); t.p.wait_for_timeout(100); t.cap('ferramentas-marcada'); t.p.get_by_text('Salvar alterações').click(); t.p.wait_for_timeout(400); assert b.resp[-1]['resposta']['itens'] == {'azure': 'dominio'} and len(b.revs) == 1, (b.resp, len(b.revs))
-            t.p.locator('.tp-back').click(); t.p.wait_for_timeout(100)
+        for txt, gav, c in [('Vagas de interesse', 'Minha busca', 'vagas'), ('Busca e inscrição', 'Minha busca', 'busca'), ('Pretensão', 'Minha busca', 'salario'), ('Respostas frequentes', 'Documentos', 'respostas'), ('Cofre', 'Conta', 'cofre')]:
+            if w == 360 and c != 'vagas': continue
+            linha(txt, gav); t.cap(c); t.p.locator('.tp-back').click(); t.p.wait_for_timeout(100); assert t.p.locator('.tp-gaveta').first.is_visible(), 'volta para Busca e conta'
         if w == 1366:
             linha('Rever configuração'); t.ob(); t.espera('Oi, Ciclana'); t.cap('refazer'); antes = len(b.chamadas); t.op('Só rever'); t.espera('Quem é você'); t.cap('refazer-quem'); t.seguir(); t.espera('Em que área'); t.cap('refazer-area')
             assert not [c for c in b.chamadas[antes:] if c[0] == 'POST'], 'refazer só grava no fim'; t.p.get_by_label('Fechar sem salvar').click(); t.p.wait_for_selector('.ob', state='detached')
         t.fim()
+
+
+LONGO = dict(PERFIL, nome_exibicao='Maria Aparecida Fictícia de Albuquerque Vasconcelos Montenegro', titulo='Coordenadora de Operações Logísticas e Transformação de Processos | Gestão de equipes, indicadores e contratos de longo prazo com fornecedores',
+    resumo='Coordeno operações. ' * 60 + '\nFale comigo: (81) 90000-0000 ou pessoa@exemplo.com', site_url='https://exemplo.invalid/' + 'a' * 120,
+    experiencias=[dict(PERFIL['experiencias'][0], empresa='Companhia Nacional Fictícia de Armazenagem, Distribuição e Transporte Intermodal S.A.', cargo='Coordenadora de Operações Logísticas e Transformação de Processos', descricao='Conduzi a equipe e os indicadores da operação. ' * 25)] + PERFIL['experiencias'][1:],
+    certificacoes=[dict(nome='Certificação com um nome bastante comprido para testar a quebra de linha no celular', emissor='Emissor Exemplo', obtida_em='2024-05', valida_ate='2027-05', codigo='COD-SECRETO-9')], competencias=PERFIL['competencias'] + ['Palavramuitocompridasemespaçosparatestaraquebra' + 'x' * 12])
+
+
+def folha(t, nome):
+    """Captura o perfil inteiro, não só o que cabe na tela."""
+    t.cap(nome)
+    if CAPS:
+        h = t.p.viewport_size['height']; t.p.set_viewport_size(dict(width=t.w, height=int(t.p.locator('.tp-shell').bounding_box()['height']) + 260)); t.p.wait_for_timeout(150)
+        t.p.screenshot(path=str(CAPS / f'{t.nome}-{t.i:02d}-{nome}-inteiro.png')); t.p.set_viewport_size(dict(width=t.w, height=h)); t.p.wait_for_timeout(100)
+
+
+def vitrine(T):
+    for w, h, nome in ((390, 844, 'vt390'), (360, 740, 'vt360'), (1366, 768, 'vt1366')):
+        b, t = com_perfil(w, h, nome, T); p = t.p; vt = p.locator('.vt'); folha(t, 'leitura')
+        assert p.locator('.tp-perfil input, .tp-perfil textarea, .tp-perfil select').count() == 0, 'abre em leitura, sem campo'
+        tx = vt.inner_text()
+        for x in ('Ciclana Exemplo Prado', 'Recife, PE', 'Remoto e híbrido', 'Só você vê', 'pessoa@exemplo.com', 'Cálculo inteligente', '2 anos', 'Formação', 'Idiomas'): assert x in tx, x
+        assert [x.inner_text() for x in p.locator('.vt h3').all()] == ['Sobre', 'Experiência', 'Formação', 'Licenças e certificados', 'Competências e ferramentas', 'Idiomas', 'Só você vê']
+        ruins = p.evaluate("[...document.querySelectorAll('.tp-perfil button,.tp-perfil a')].filter(e=>e.offsetParent&&(e.getBoundingClientRect().height<43||e.scrollWidth>e.clientWidth+1)).map(e=>e.textContent+'|'+e.getBoundingClientRect().height)"); assert not ruins, ruins
+        if w == 1366:
+            a, c = p.locator('.vt-col').nth(0).bounding_box(), p.locator('.vt-col').nth(1).bounding_box(); assert abs(a['width'] - c['width']) < 1 and abs(a['y'] - c['y']) < 1
+        # editar uma seção: só os campos dela, e só ela é redesenhada
+        antes = {k: p.locator(f'.vt section:has(#vt-{k})').element_handle() for k in ('experiencias', 'idiomas', 'sobre')}
+        p.get_by_role('button', name='Editar sobre').click(); assert p.locator('.tp-editor .campo:visible').count() == 1; t.cap('editar-sobre'); p.locator('.tp-editor textarea:visible').fill('Novo resumo fictício.'); p.get_by_text('Salvar alterações').click()
+        p.wait_for_selector('.vt:visible'); p.wait_for_timeout(250); assert 'Novo resumo fictício.' in vt.inner_text() and b.linha['resumo'] == 'Novo resumo fictício.'; assert p.evaluate("document.activeElement.dataset.editar") == 'sobre', 'foco volta para o lápis'
+        assert antes['experiencias'].evaluate('e=>e.isConnected') and antes['idiomas'].evaluate('e=>e.isConnected') and not antes['sobre'].evaluate('e=>e.isConnected'), 'só a seção mexida é trocada'
+        assert len(b.revs) == 2 and 'Novo resumo' in b.revs[-1]['resumo'] and b.revs[-1]['niveis'] == REVISAO['niveis'], 'os agentes recebem o perfil novo e a busca não muda'
+        p.get_by_role('button', name='Editar experiência').click(); t.cap('editar-experiencia'); p.locator('.pf-item').first.get_by_role('button', name=re.compile('Editar')).click(); assert not p.locator('.pf-form label:visible', has_text='Fim').count(), 'emprego atual não pede fim'
+        p.locator('.pf-form input').first.fill('Gerente Fictícia'); t.cap('editar-item'); p.get_by_role('button', name='Salvar', exact=True).click(); p.wait_for_selector('.vt:visible'); assert 'Gerente Fictícia' in vt.inner_text() and b.linha['experiencias'][0]['cargo'] == 'Gerente Fictícia'
+        # ferramentas: gravam na resposta do robô; no perfil só as usadas
+        p.get_by_role('button', name='Editar competências e ferramentas').click(); p.locator('.fe-ficha').get_by_text('Azure', exact=True).click(); p.get_by_role('button', name='Domino').click(); p.locator('.fe-ficha').get_by_text('Terraform', exact=True).click(); p.get_by_role('button', name='Estudei').click(); t.cap('editar-competencias')
+        p.get_by_text('Salvar alterações').click(); p.wait_for_selector('.vt:visible'); f = p.locator('.vt section:has(#vt-competencias) .vt-chips').last.inner_text(); assert 'Azure' in f and 'domina' in f and 'Terraform' not in f, f; assert b.resp[-1]['resposta']['itens'] == dict(azure='dominio', terraform='estudei')
+        # descartar
+        p.get_by_role('button', name='Editar sobre').click(); p.locator('.tp-editor textarea:visible').fill('Não quero isto'); p.locator('.tp-back').click(); t.cap('nao-salvo'); p.get_by_role('button', name='Descartar').click(); assert 'Não quero isto' not in vt.inner_text() and p.locator('.tp-footer').is_hidden()
+        # recrutador
+        p.get_by_role('switch').click(); p.wait_for_timeout(250); folha(t, 'recrutador'); tx = vt.inner_text(); assert not re.search('pessoa@exemplo|Só você vê|Pretensão\\b.*inteligente|Adicionar', tx), tx; assert p.locator('.tp-perfil [data-editar]:visible, .vt-acoes').count() == 0 and p.get_by_role('switch').get_attribute('aria-checked') == 'true'
+        p.keyboard.press('Space'); p.wait_for_timeout(100); assert p.get_by_role('switch').get_attribute('aria-checked') == 'false' and p.locator('.vt-acoes').count() == 1
+        with p.expect_download() as d: p.get_by_role('button', name='Baixar currículo em PDF').click()
+        assert d.value.suggested_filename == 'Curriculo-Ciclana-Exemplo-Prado.pdf'; dados = pathlib.Path(d.value.path()).read_bytes(); assert dados[:5] == b'%PDF-' and b'pessoa@exemplo.com' in dados and b'inteligente' not in dados
+        if CAPS and w == 390: (CAPS / 'curriculo-ficticio.pdf').write_bytes(dados)
+        assert 'PDF' in p.locator('.tp-recado').inner_text(); p.locator('#tp-aba-perfil').focus(); p.keyboard.press('ArrowRight'); assert p.evaluate('document.activeElement.id') == 'tp-aba-ajustes' and p.locator('.tp-gaveta').first.is_visible(); t.fim()
+
+
+def vitrine_vazia(T):
+    for w, h, nome in ((390, 844, 'vazio390'), (360, 740, 'vazio360'), (1366, 768, 'vazio1366')):
+        b, t = com_perfil(w, h, nome, T, dict(nome_exibicao='Ciclana')); p = t.p; folha(t, 'convites'); assert p.locator('.vt-convite').count() == 6 and p.get_by_role('button', name='Importar currículo ou LinkedIn').first.is_visible()
+        p.get_by_role('switch').click(); p.wait_for_timeout(150); assert p.locator('.vt-sec').count() == 0, 'seção vazia não aparece para fora'; t.cap('recrutador'); p.get_by_role('switch').click()
+        p.get_by_role('button', name='Adicionar idioma').click(); assert p.locator('.pf-form').is_visible(), 'abre direto no item novo'; p.get_by_role('button', name='Salvar', exact=True).click(); assert 'Informe o idioma' in p.locator('.pf-form .erro').inner_text(); p.locator('.pf-form input').fill('Francês'); p.get_by_role('button', name='Salvar', exact=True).click(); p.wait_for_selector('.vt:visible'); assert b.linha['idiomas'] == [dict(idioma='Francês', nivel='')] and p.locator('.vt-convite').count() == 5
+        if w == 390:
+            p.get_by_role('button', name='Importar currículo ou LinkedIn').first.click(); p.set_input_files('.pi input[type=file]', PDF); p.wait_for_selector('.pi-rev'); t.cap('importar'); p.get_by_text('Usar e salvar').click(); p.wait_for_selector('.vt:visible'); p.wait_for_timeout(200); assert len(b.linha['experiencias']) >= 2 and p.locator('.vt-comeco').count() == 0; folha(t, 'importado')
+        t.fim()
+
+
+def vitrine_longa(T):
+    for w, h, nome in ((390, 844, 'longo390'), (360, 740, 'longo360'), (1366, 768, 'longo1366')):
+        b, t = com_perfil(w, h, nome, T, LONGO); p = t.p; folha(t, 'leitura'); r = p.locator('.vt-resumo'); antes = r.bounding_box()['height']; m = p.locator('.vt section:has(#vt-sobre) .vt-mais'); m.click(); assert r.bounding_box()['height'] > antes * 1.5 and m.inner_text() == 'Ver menos' and m.get_attribute('aria-expanded') == 'true'; m.click(); assert abs(r.bounding_box()['height'] - antes) < 1
+        assert p.evaluate("[...document.querySelectorAll('.vt *')].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1).length") == 0
+        p.get_by_role('switch').click(); tudo = p.locator('.vt').evaluate('e=>e.textContent'); assert not re.search('90000|pessoa@|COD-SECRETO', tudo) and '[contato oculto]' in tudo; t.fim()
+
+
+def vitrine_falha(T):
+    b, t = com_perfil(390, 844, 'falha', T); p = t.p; p.get_by_role('button', name='Editar sobre').click(); p.locator('.tp-editor textarea:visible').fill('Texto que não pode sumir'); b.fora = True; p.get_by_text('Salvar alterações').click(); p.wait_for_timeout(500); t.cap('ao-salvar')
+    assert 'Não foi possível salvar' in p.locator('.tp-footer').inner_text() and p.locator('.tp-editor textarea:visible').input_value() == 'Texto que não pode sumir' and b.linha['resumo'] == PERFIL['resumo']
+    b.fora = False; p.get_by_text('Salvar alterações').click(); p.wait_for_selector('.vt:visible'); assert b.linha['resumo'] == 'Texto que não pode sumir'
+    p.get_by_role('button', name='Editar idiomas').click(); p.get_by_role('button', name='Adicionar idioma').click(); p.locator('.pf-form input').fill('Italiano'); b.fora = True; p.get_by_role('button', name='Salvar', exact=True).click(); p.wait_for_timeout(500); assert 'Italiano' in p.locator('.tp-editor').inner_text() and 'Não foi possível' in p.locator('.tp-footer').inner_text(); t.cap('item-ao-salvar')
+    b.fora = False; p.get_by_text('Salvar alterações').click(); p.wait_for_selector('.vt:visible'); assert 'Italiano' in p.locator('.vt').inner_text()
+    b.fora = True; p.evaluate("location.hash='#inicio'"); p.wait_for_timeout(300); p.evaluate("location.hash='#perfil'"); p.wait_for_selector('text=Não foi possível carregar'); b.fora = False; p.get_by_role('button', name='Tentar de novo').click(); p.wait_for_selector('.vt'); t.fim()
+
+
+def vitrine_convidado(T):
+    duas = [dict(PERFIL['experiencias'][0], empresa='Empresa Fictícia Um', cargo='Coordenadora de Operações', inicio='2023-03'), dict(PERFIL['experiencias'][0], empresa='Empresa Fictícia Dois', cargo='Consultora (PJ)', inicio='2024-10')]
+    for w, h, nome in ((390, 844, 'convidado390'), (1366, 768, 'convidado1366')): um_convidado(*com_perfil(w, h, nome, T, dict(PERFIL, experiencias=duas), acesso='piloto'))
+
+
+def um_convidado(b, t):
+    p = t.p; folha(t, 'leitura'); assert p.locator('.vt-junto').all_inner_texts() == ['Em paralelo com Empresa Fictícia Um'] and p.locator('.vt-total').count() == 1; ajustes(t); t.cap('ajustes'); tx = p.locator('.tp-ajustes').evaluate('e=>e.textContent'); assert 'Refazer configuração inicial' in tx and 'Cofre' in tx and 'Conta e segurança' in tx; t.fim()
+
+
+def vitrine_esqueleto(T):
+    b = Banco(nome='Ciclana', revisao=dict(REVISAO)); b.linha = dict(b.vazia(), **PERFIL, onboarding_concluido_em='2026-12-01T10:00:00Z'); t = T(b, 390, 844, 'esqueleto', 'no-preference'); p = t.p; t.abrir(); p.wait_for_timeout(500); presas = []
+    t.cx.route('**/talent_perfil_revisoes*', lambda r: presas.append(r)); p.evaluate("location.hash='#perfil'"); p.wait_for_selector('.tp-esq'); t.cap('perfil')
+    an = p.evaluate("document.getAnimations().filter(a=>a.effect.getTiming().iterations===Infinity&&a.effect.target.closest('.tp-esq')).map(a=>a.effect.getTiming().duration)"); assert an and all(d % 1600 == 0 for d in an), an
+    t.cx.unroute('**/talent_perfil_revisoes*')
+    for r in presas: b.tratar(r)
+    p.wait_for_selector('.vt'); t.fim()
 
 
 def computador(T):
@@ -217,7 +311,7 @@ def arquivo_que_falta(T):
     ruim[0] = False; t.p.locator('.falha button').click(); t.p.wait_for_selector('#raiz .abas', timeout=15000); t.fim()
 
 
-CENARIOS = [ti_curriculo, fora_de_ti, pular_tudo, voltar_fechar_retomar, sem_rede, quem_ja_usa, perfil, computador, arquivo_que_falta]
+CENARIOS = [ti_curriculo, fora_de_ti, pular_tudo, voltar_fechar_retomar, sem_rede, quem_ja_usa, perfil, vitrine, vitrine_vazia, vitrine_longa, vitrine_falha, vitrine_convidado, vitrine_esqueleto, computador, arquivo_que_falta]
 
 
 class Mudo(http.server.SimpleHTTPRequestHandler):

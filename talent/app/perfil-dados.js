@@ -282,9 +282,29 @@
   function duracao(e, hoje) {
     const ini = /^(\d{4})(?:-(\d{2}))?/.exec(e.inicio || ''); if (!ini) return '';
     const fimS = e.atual ? String(hoje || new Date().toISOString()).slice(0, 7) : e.fim; const fim = /^(\d{4})(?:-(\d{2}))?/.exec(fimS || ''); if (!fim) return '';
-    const meses = (+fim[1] - +ini[1]) * 12 + ((+fim[2] || 12) - (+ini[2] || 1)) + 1; if (meses <= 0) return '';
+    // Só o ano, sem o mês: não dá para contar meses, então a conta é aproximada.
+    if (!ini[2] || !fim[2]) { const n = +fim[1] - +ini[1]; return n > 0 ? 'cerca de ' + n + (n === 1 ? ' ano' : ' anos') : ''; }
+    const meses = (+fim[1] - +ini[1]) * 12 + (+fim[2] - +ini[2]) + 1; if (meses <= 0) return '';
     const a = Math.floor(meses / 12), m = meses % 12;
     return [a ? a + (a === 1 ? ' ano' : ' anos') : '', m ? m + (m === 1 ? ' mês' : ' meses') : ''].filter(Boolean).join(' e ');
+  }
+  // Experiências ao mesmo tempo são normais (emprego + consultoria): dizemos com quem foi, e o tempo total conta cada mês uma vez só.
+  // Meses contados como [início, fim). Só o ano: usa janeiro, e o resultado passa a ser aproximado.
+  function faixaMeses(e, hoje) {
+    const d = s => /^(\d{4})(?:-(\d{2}))?/.exec(String(s || '')), a = d(e.inicio), b = d(e.atual ? String(hoje || new Date().toISOString()).slice(0, 7) : e.fim); if (!a || !b) return null;
+    const ini = +a[1] * 12 + (a[2] ? +a[2] - 1 : 0), fim = +b[1] * 12 + (b[2] ? +b[2] : 0); return fim > ini ? { ini, fim, exato: !!(a[2] && b[2]) } : null;
+  }
+  // Empresas da outra ponta, na experiência que começou depois. Um mês em comum é só a troca de emprego.
+  function emParalelo(exps, i, hoje) {
+    const eu = faixaMeses(exps[i], hoje); if (!eu) return [];
+    return unicos(exps.filter((o, j) => { const f = j !== i && sem(o.empresa) !== sem(exps[i].empresa) && faixaMeses(o, hoje); return f && Math.min(f.fim, eu.fim) - Math.max(f.ini, eu.ini) >= 2 && (f.ini < eu.ini || (f.ini === eu.ini && j < i)); }).map(o => o.empresa).filter(Boolean));
+  }
+  function tempoTotal(exps, hoje) {
+    const fs = (exps || []).map(e => faixaMeses(e, hoje)).filter(Boolean).sort((a, b) => a.ini - b.ini); let n = 0, ate = -1;
+    for (const f of fs) { if (f.fim > ate) { n += f.fim - Math.max(f.ini, ate); ate = f.fim; } }
+    if (!n) return ''; const a = Math.floor(n / 12), m = n % 12, anos = x => x + (x === 1 ? ' ano' : ' anos');
+    if (fs.some(f => !f.exato)) return 'cerca de ' + anos(Math.max(1, Math.round(n / 12)));
+    return [a ? anos(a) : '', m ? m + (m === 1 ? ' mês' : ' meses') : ''].filter(Boolean).join(' e ');
   }
   // Texto das colunas antigas da busca (lidas pelos agentes). Mantém os agentes enxergando o perfil íntegro.
   function identidadeTexto(p) {
@@ -315,6 +335,20 @@
       senioridade: NIVEIS.includes(p.senioridade) ? p.senioridade : null, area_principal: AREAS.includes(p.area_principal) ? p.area_principal : null,
       origem: Object.fromEntries(Object.entries(p.origem || {}).filter(([, v]) => ['curriculo', 'linkedin', 'voce'].includes(v)))
     };
+  }
+  // O que um recrutador poderia ver. Lista do que ENTRA (campo novo nasce privado) e contato escrito no meio do texto é ocultado.
+  // Hoje serve só à prévia do próprio dono; nada é publicado.
+  const CONTATO = [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, /(?:\bwa\.me|\bapi\.whatsapp\.com)\/\S+/gi, /(?<![\d.,])\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/g, /(?<![\d.,/])(?:\+?55[ .-]?)?(?:\(\d{2}\)|\d{2})[ .-]?9?[ .-]?\d{4}[ .-]?\d{4}(?![\d])/g];
+  const semContato = t => CONTATO.reduce((s, r) => s.replace(r, '[contato oculto]'), String(t == null ? '' : t));
+  function perfilPublico(p) {
+    p = Object.assign(PERFIL_VAZIO(), p || {}); const t = semContato, o = PERFIL_VAZIO();
+    for (const k of ['nome_exibicao', 'titulo', 'cargo_atual', 'empresa_atual', 'cidade', 'uf', 'resumo']) o[k] = t(p[k]);
+    for (const k of ['linkedin_url', 'github_url', 'site_url']) o[k] = p[k] || '';
+    o.experiencias = p.experiencias.map(e => ({ empresa: t(e.empresa), cargo: t(e.cargo), inicio: e.inicio, fim: e.fim, atual: !!e.atual, local: t(e.local), descricao: t(e.descricao), tecnologias: (e.tecnologias || []).map(t) }));
+    o.formacao = p.formacao.map(f => ({ instituicao: t(f.instituicao), curso: t(f.curso), inicio: f.inicio, fim: f.fim }));
+    o.certificacoes = p.certificacoes.map(c => ({ nome: t(c.nome), emissor: t(c.emissor), obtida_em: c.obtida_em, valida_ate: c.valida_ate, codigo: '' }));
+    o.idiomas = p.idiomas.map(i => ({ idioma: t(i.idioma), nivel: i.nivel })); o.competencias = p.competencias.map(t);
+    return o;
   }
   const iniciais = nome => String(nome || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 
@@ -489,7 +523,7 @@
   return Object.freeze({
     NIVEIS, AREAS, AREAS_TI, SETORES, NIVEIS_FERRAMENTA, FERRAMENTAS, MODALIDADES, NIVEIS_IDIOMA, UFS, PASSOS,
     sem, secaoDe, dataDe, periodoDe, localDe, analisarCurriculo, resumoAchado,
-    PERFIL_VAZIO, mesclar, situacaoCert, dataCurta, periodoTexto, duracao, identidadeTexto, perfilParaGravar, iniciais,
+    PERFIL_VAZIO, mesclar, situacaoCert, dataCurta, periodoTexto, duracao, emParalelo, tempoTotal, identidadeTexto, perfilParaGravar, perfilPublico, semContato, iniciais,
     setorDe, palpite, niveisPara, chaveFerramenta, rotuloFerramenta, itensValidos, sugerirFerramentas, etapas,
     outrosNiveis, soRemoto, passos, proximo, anterior, progresso, retomar, podePular, validarPasso, regimesDe, sugerirPretensao, respostasDeRevisao, montarRevisao, faltasRevisao
   });

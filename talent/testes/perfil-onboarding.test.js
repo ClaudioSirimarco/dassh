@@ -274,7 +274,47 @@ t('Refazer: respostas vêm da última busca, a senioridade vem do perfil', () =>
 
 // ---------- 5. PDF: leitura do texto (arquivo gerado pelo Chromium, com fontes subconjunto e ToUnicode) ----------
 const amostra = path.join(__dirname, 'amostras', 'curriculo-ficticio.pdf');
+// ---------- Currículo em PDF e o que um recrutador veria ----------
+const CV = require(path.join(__dirname, '..', 'app', 'perfil-cv.js'));
+const FICTICIO = { nome_exibicao: 'Ciclana Exemplo Prado', titulo: 'Coordenadora de Operações (Turno A) \\ Logística', cidade: 'Recife', uf: 'PE', resumo: 'Organizo operações há “dez” anos — com ênfase em prazo… 🚚\n\nLigue (81) 90000-0000 ou escreva para pessoa@exemplo.com.',
+  experiencias: Array.from({ length: 9 }, (_, i) => ({ empresa: 'Empresa Exemplo ' + i, cargo: 'Coordenadora de Operações', inicio: (2024 - i) + '-01', fim: (2024 - i) + '-12', atual: false, local: 'Recife, PE', descricao: '• Reduzi o prazo de entrega em 18%.\n- ' + 'Conduzi a equipe da manhã com metas semanais. '.repeat(6), tecnologias: ['Excel', 'SAP'] })),
+  formacao: [{ instituicao: 'Faculdade Exemplo', curso: 'Administração', inicio: '2010', fim: '2014' }], certificacoes: [{ nome: 'Certificação Exemplo', emissor: 'Emissor', obtida_em: '', valida_ate: '2020-01', codigo: 'SEGREDO-1' }], idiomas: [{ idioma: 'Inglês', nivel: 'Avançado' }], competencias: ['Negociação', 'Excel'], linkedin_url: 'https://www.linkedin.com/in/pessoa-ficticia' };
+t('duração: só com o ano a conta é aproximada', () => {
+  assert.strictEqual(D.duracao({ inicio: '2009', fim: '2021' }), 'cerca de 12 anos'); assert.strictEqual(D.duracao({ inicio: '2021-03', fim: '2022-03' }), '1 ano e 1 mês');
+  assert.strictEqual(D.duracao({ inicio: '2026-11', atual: true }, '2026-12-22'), '2 meses'); assert.strictEqual(D.duracao({ inicio: '2024', fim: '2024' }), '');
+});
+t('experiências ao mesmo tempo: diz com quem e não soma em dobro', () => {
+  const l = [{ empresa: 'Alfa', inicio: '2023-03', fim: '2026-08' }, { empresa: 'Beta', inicio: '2024-10', fim: '2025-05' }, { empresa: 'Gama', inicio: '2021-03', fim: '2022-03' }];
+  assert.deepStrictEqual(l.map((_, i) => D.emParalelo(l, i)), [[], ['Alfa'], []]); assert.strictEqual(D.tempoTotal(l), '4 anos e 7 meses'); // 42 + 13, sem os 8 da Beta
+  const duas = [{ empresa: 'Alfa', inicio: '2025-01', atual: true }, { empresa: 'Beta', inicio: '2025-01', atual: true }]; assert.deepStrictEqual(duas.map((_, i) => D.emParalelo(duas, i, '2026-12-22')), [[], ['Alfa']]); assert.strictEqual(D.tempoTotal(duas, '2026-12-22'), '2 anos');
+  const troca = [{ empresa: 'Alfa', inicio: '2020-01', fim: '2022-03' }, { empresa: 'Beta', inicio: '2022-03', fim: '2023-01' }]; assert.deepStrictEqual(D.emParalelo(troca, 1), [], 'mês da troca não é paralelo');
+  assert.strictEqual(D.tempoTotal(l.concat({ empresa: 'Delta', inicio: '2009', fim: '2021' })), 'cerca de 17 anos'); assert.strictEqual(D.tempoTotal([{ inicio: '' }]), '');
+  assert.deepStrictEqual(D.emParalelo([{ empresa: 'Alfa', inicio: '2020-01', atual: true }, { empresa: 'alfa', inicio: '2021-01', atual: true }], 1, '2026-12-22'), [], 'promoção na mesma empresa não é paralelo');
+});
+t('recrutador: contato no texto some, campo privado não passa, números comuns ficam', () => {
+  const r = D.perfilPublico(Object.assign({ telefone: '81900000000', cpf: 'x', pretensao: 9, foto_url: 'https://x.y/z' }, FICTICIO)), j = JSON.stringify(r);
+  assert(!/90000|pessoa@|SEGREDO|cpf|telefone|pretensao|x\.y/.test(j), j); assert(r.resumo.includes('[contato oculto]')); assert.strictEqual(r.experiencias.length, 9);
+  const s = '3.000 servidores, 80.000 usuários, 2019-2020, R$ 1.250.000'; assert.strictEqual(D.semContato(s), s);
+  assert.strictEqual(FICTICIO.certificacoes[0].codigo, 'SEGREDO-1', 'o perfil original não muda');
+});
+t('PDF: estrutura, posições e páginas', () => {
+  const b = Buffer.from(CV.gerar(FICTICIO, { D, email: 'pessoa@exemplo.com', modalidades: ['Remoto'], ferramentas: ['Excel', 'Power BI'], hoje: '2026-12-22' })), s = b.toString('latin1');
+  assert(s.startsWith('%PDF-1.4') && s.endsWith('%%EOF\n')); assert(/^[\x00-\x7f]*$/.test(s));
+  const x = +/startxref\n(\d+)/.exec(s)[1]; assert.strictEqual(s.slice(x, x + 4), 'xref');
+  [...s.slice(x).matchAll(/^(\d{10}) 00000 n /gm)].forEach((m, i) => assert(s.slice(+m[1]).startsWith((i + 1) + ' 0 obj'), 'objeto ' + (i + 1)));
+  for (const m of s.matchAll(/\/Length (\d+) >>\nstream\n/g)) assert.strictEqual(s.substr(m.index + m[0].length + +m[1], 10), '\nendstream');
+  assert(+/\/Count (\d+)/.exec(s)[1] >= 2); assert(s.includes('/URI (https://www.linkedin.com/in/pessoa-ficticia)'));
+  assert(s.includes('(Turno A\\) \\\\ Log'), 'parênteses e barra escapados'); assert.strictEqual((s.match(/Excel ·|Excel \\267 SAP/g) || []).length >= 1, true); assert(s.includes('Power BI')); assert(!s.includes('Excel \\267 Excel'));
+  for (const m of s.matchAll(/ ([\d.]+) ([\d.]+) Td/g)) assert(+m[2] > 20 && +m[2] < 842 && +m[1] >= 47, m[0]);
+  if (process.env.PDF_SAIDA) fs.writeFileSync(process.env.PDF_SAIDA, b);
+});
+t('PDF: linha nenhuma passa da margem, nem com palavra gigante; perfil vazio não quebra', () => {
+  for (const l of CV.quebrar('a '.repeat(80) + 'W'.repeat(400) + ' fim', 10, false, 499)) assert(CV.largura(l, 10, false) <= 499.01, l);
+  assert(CV.gerar({}, { D }).length > 500); assert.strictEqual(CV.nomeArquivo({ nome_exibicao: 'José da Silva/..' }), 'Curriculo-Jose-da-Silva.pdf'); assert.strictEqual(CV.nomeArquivo({}), 'Curriculo-DASSH-Talent.pdf');
+});
+
 (async () => {
+  const lido = await PDF.textoDoPdf(new Uint8Array(CV.gerar(FICTICIO, { D, email: 'pessoa@exemplo.com', hoje: '2026-12-22' }))); for (const x of ['Ciclana Exemplo Prado', 'Experiência', 'há “dez” anos — com ênfase em prazo…', 'Certificação Exemplo']) assert(lido.includes(x), x + '\n' + lido.slice(0, 600)); ok++;
   if (fs.existsSync(amostra)) {
     const texto = await PDF.textoDoPdf(new Uint8Array(fs.readFileSync(amostra)));
     const r = D.analisarCurriculo(texto, 'curriculo');

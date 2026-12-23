@@ -14,14 +14,15 @@ function normalizarTermos(lista){const out=[],seen=new Set();for(const raw of (A
 // Nulo = todos os portais ativos (inclui portais novos automaticamente).
 function portaisPayload(marcados,catalogo){const ativos=(catalogo||[]).map(c=>c.codigo);const sel=ativos.filter(c=>marcados.has(c));return sel.length===ativos.length?null:sel;}
 function portaisIniciais(salvo,catalogo){const ativos=(catalogo||[]).map(c=>c.codigo);return new Set(Array.isArray(salvo)?ativos.filter(c=>salvo.includes(c)):ativos);}
-function garantirCss(){if(typeof document==='undefined')return;for(const href of ['escolha.css?v=1','perfil.css?v=1']){if(document.querySelector('link[href^="'+href.split('?')[0]+'"]'))continue;const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.append(l);}}
+function garantirCss(){if(typeof document==='undefined')return;for(const href of ['escolha.css?v=1','perfil.css?v=2']){if(document.querySelector('link[href^="'+href.split('?')[0]+'"]'))continue;const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.append(l);}}
 // Linha do banco → perfil de trabalho (nulos viram vazio; itens de lista ganham todas as chaves).
 const ITENS={experiencias:{empresa:'',cargo:'',inicio:'',fim:'',atual:false,local:'',descricao:'',tecnologias:[]},formacao:{instituicao:'',curso:'',inicio:'',fim:''},certificacoes:{nome:'',emissor:'',obtida_em:'',valida_ate:'',codigo:''},idiomas:{idioma:'',nivel:''}};
 function proDeLinha(row){const P=D().PERFIL_VAZIO();if(!row||typeof row!=='object')return P;for(const k of Object.keys(P)){const v=row[k];if(v==null)continue;if(Array.isArray(P[k]))P[k]=Array.isArray(v)?v.slice():[];else if(k==='origem')P[k]=v&&typeof v==='object'?Object.assign({},v):{};else P[k]=v;}for(const [k,base] of Object.entries(ITENS))P[k]=P[k].filter(x=>x&&typeof x==='object').map(x=>Object.assign({},base,x,k==='experiencias'?{tecnologias:Array.isArray(x.tecnologias)?x.tecnologias.slice():[]}:{}));P.competencias=P.competencias.filter(x=>typeof x==='string');return P;}
 // Sem a tabela nova (atualização do banco pendente): mostra o que a busca tem, só para leitura na prévia.
 function proDeRevisao(p){const linhas=t=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);return proDeLinha({nome_exibicao:p?.nome||'',resumo:p?.resumo||'',formacao:linhas(p?.formacao).map(curso=>({curso})),certificacoes:linhas(p?.certificacoes).map(nome=>({nome})),competencias:String(p?.competencias||'').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean)});}
 const copia=o=>JSON.parse(JSON.stringify(o));
-function esqueleto(){const s=n('div',null,'tp-shell tp-esq');s.setAttribute('aria-busy','true');s.append(n('div',null,'esq tp-esq-tit'),n('div',null,'esq tp-esq-card'));for(let i=0;i<2;i++){s.append(n('div',null,'esq tp-esq-cap'),n('div',null,'esq tp-esq-lista'));}return s;}
+function esqueleto(){const s=n('div',null,'tp-shell tp-esq');s.setAttribute('aria-busy','true');s.setAttribute('aria-label','Carregando o perfil');const topo=n('div',null,'tp-esq-topo'),grade=n('div',null,'tp-esq-grade');topo.append(n('div',null,'tp-esq-capa'),n('div',null,'esq tp-esq-foto'),n('div',null,'esq tp-esq-nome'),n('div',null,'esq tp-esq-linha'),n('div',null,'esq tp-esq-linha curta'));for(let i=0;i<2;i++){const c=n('div',null,'tp-esq-sec');c.append(n('div',null,'esq tp-esq-cap'),n('div',null,'esq tp-esq-linha'),n('div',null,'esq tp-esq-linha'),n('div',null,'esq tp-esq-linha curta'));grade.append(c);}s.append(n('div',null,'esq tp-esq-tit'),topo,grade);return s;}
+const reais=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
 function canLeave(){return !changed?.()||confirm('Sair sem salvar as alterações do perfil?');}
 function clear(){generation++;cleanup?.();cleanup=home=changed=null;}
 async function mount(host,session,api,login,agents,pilot=false){
@@ -44,11 +45,12 @@ async function mount(host,session,api,login,agents,pilot=false){
  if(ferrOk){const ja=D().itensValidos(fr.value.itens);for(const k of Object.keys(guardadas))if(!(k in ja))ferrMud[k]=ferr[k];}
  host.scrollTop=0;
  const shell=n('div',null,'tp-shell'),menu=n('div',null,'tp-menu'),form=n('form',null,'tp-form');
- const title=n('h1','Meu perfil'),intro=n('div',null,'tp-intro'),avatar=n('span','','tp-avatar');
- const who=n('div'),name=n('strong'),subtitle=n('span'),identity=n('button',null,'tp-identity');
+ const title=n('h1','Meu perfil');
+ // Duas abas: Perfil (leitura, quem você é) e Ajustes (busca, documentos, conta e segurança). Nunca se misturam.
+ const seg=n('div',null,'tt-seg tp-abas'),abas={},paineis={perfil:n('div',null,'tp-perfil'),ajustes:n('div',null,'tp-ajustes')};let vit=null;
  const back=n('button','Perfil','tp-back'),heading=n('h2'),panel=n('div',null,'tp-editor');
  const top=n('div',null,'tp-top'),footer=n('div',null,'tp-footer');
- const account=n('div',null,'tp-services'),grupos=n('div',null,'tp-grupos');
+ const account=n('div',null,'tp-services'),grupos=n('div',null,'tp-grupos'),proList=n('div');
  const icons={
   user:'M5 21v-2a7 7 0 0 1 14 0v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   search:'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
@@ -71,9 +73,10 @@ async function mount(host,session,api,login,agents,pilot=false){
  const pages=[],subs={},fields={},groups={};
  let current=null,dirty=false,dispose=null;
  function scrollHome(){host.scrollTop=0;if(!document.body.classList.contains('mobile-product'))window.scrollTo(0,0);}
- function open(page){
-  dispose?.();dispose=null;account.replaceChildren();
-  current=page;menu.hidden=!!page;panel.hidden=!page;form.hidden=!page?.section;
+ let abrirNovo=false;
+ function open(page,op={}){
+  const antes=current;dispose?.();dispose=null;account.replaceChildren();
+  current=page;abrirNovo=!!op.novo;menu.hidden=!!page;panel.hidden=!page;form.hidden=!page?.section;
   account.hidden=!page||!!page.section;
   for(const entry of pages)if(entry.section)entry.section.hidden=entry!==page;
   if(page){
@@ -82,9 +85,10 @@ async function mount(host,session,api,login,agents,pilot=false){
     const close=page.service(account);
     dispose=typeof close==='function'?close:null;
    }
-   back.focus({preventScroll:true});
+   if(!op.novo||!account.contains(document.activeElement))back.focus({preventScroll:true});
   }else updateMenu();
-  scrollHome();
+  abrirNovo=false;scrollHome();
+  if(!page&&antes?.pro)vit.mostrar(antes.chave);
  }
  // Cada grupo abre e fecha; no celular só um fica aberto por vez, para o Perfil caber na tela. No computador ficam todos à vista.
  const gavetas=[];
@@ -99,20 +103,22 @@ async function mount(host,session,api,login,agents,pilot=false){
   const btn=n('button',null,'tp-row'),box=n('span',null,'tp-icon'),copy=n('span',null,'tp-copy'),sub=n('small',desc);
   btn.type='button';btn.onclick=action;box.append(icon(key));copy.append(n('strong',label),sub);btn.append(box,copy,icon('next'));root.append(btn);return {btn,sub};
  }
- identity.type=back.type='button';who.append(name,subtitle);identity.append(avatar,who,icon('edit'));
- intro.append(identity);menu.append(title,intro,grupos);
+ back.type='button';
+ function aba(k,foco){for(const x of ['perfil','ajustes']){const v=x===k;paineis[x].hidden=!v;abas[x].setAttribute('aria-selected',String(v));abas[x].tabIndex=v?0:-1;}if(foco)abas[k].focus({preventScroll:true});}
+ seg.setAttribute('role','tablist');seg.setAttribute('aria-label','Partes do perfil');
+ for(const [k,t] of [['perfil','Perfil'],['ajustes','Busca e conta']]){const b=n('button',t,'te-tab');b.type='button';b.id='tp-aba-'+k;b.setAttribute('role','tab');b.setAttribute('aria-controls','tp-painel-'+k);b.onclick=()=>aba(k);b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();aba(k==='perfil'?'ajustes':'perfil',true);}};paineis[k].id='tp-painel-'+k;paineis[k].setAttribute('role','tabpanel');paineis[k].setAttribute('aria-labelledby',b.id);abas[k]=b;seg.append(b);}
+ paineis.ajustes.append(grupos);menu.append(title,seg,paineis.perfil,paineis.ajustes);aba('perfil');
  if(proOk&&!pr.value.onboarding_concluido_em&&!p&&window.TalentOnboarding){
   const c=n('button',null,'tp-continuar'),tx=n('span');c.type='button';tx.append(n('strong',pr.value.onboarding_passo?'Continuar a configuração':'Configurar em 2 minutos'),n('small','Uma pergunta por vez, com o seu currículo ou sem ele'));c.append(tx,icon('next'));
   c.onclick=()=>window.TalentOnboarding.abrir(session,api,{piloto:pilot,aoTerminar:()=>{if(id===generation)mount(host,session,api,login,agents,pilot);},aoFechar:()=>{}});
-  intro.after(c);
+  paineis.perfil.append(c);
  }
- const proList=groupTitle('Perfil profissional','Quem você é');
  const preferences=groupTitle('Minha busca','O que você procura agora');
  const documents=groupTitle('Documentos e respostas','Currículos em PDF e respostas prontas');
- back.prepend(icon('back'));back.onclick=()=>{const last=current;open(null);last?.button?.focus({preventScroll:true});};
+ back.prepend(icon('back'));back.onclick=()=>{const last=current;open(null);if(!last?.pro)last?.button?.focus({preventScroll:true});};
  top.append(back,heading);panel.append(top,form,account);panel.hidden=true;
  shell.append(menu,panel,footer);host.replaceChildren(shell);
- home=()=>open(null);
+ home=()=>{open(null);aba('perfil');scrollHome();};
  changed=()=>dirty||proDirty||ferrDirty();
  const beforeUnload=e=>{if(dirty||proDirty||ferrDirty()){e.preventDefault();e.returnValue='';}};
  window.addEventListener('beforeunload',beforeUnload);
@@ -134,7 +140,7 @@ async function mount(host,session,api,login,agents,pilot=false){
 
  // ---------------- Meu perfil profissional ----------------
  const ferrDirty=()=>Object.keys(ferrMud).length>0;
- function marcarPro(soFerr){if(soFerr!==true)proDirty=true;footer.hidden=false;save.hidden=false;msg.textContent='';msg.className='small';updateMenu();}
+ function marcarPro(soFerr){if(soFerr!==true)proDirty=true;footer.hidden=false;save.hidden=false;descarta.hidden=dirty;msg.textContent='';msg.className='small';updateMenu();}
  const ORIGEM={linkedin:'do LinkedIn',curriculo:'do currículo'};
  function campo(box,k,label,op={}){
   const wrap=n('label',null,'tp-label'),cab=n('span',null,'pf-cab'),v=n(op.area?'textarea':op.opcoes?'select':'input',null,'campo');
@@ -186,18 +192,20 @@ async function mount(host,session,api,login,agents,pilot=false){
     wrap.append(n('span',c.rotulo),v);f.append(wrap);
    }
    deps.forEach(d=>d());
-   const acoes=n('div',null,'pf-form-acoes'),ok=n('button',novo?'Adicionar':'Concluir','btn lime'),cancel=n('button','Cancelar','btn fantasma');ok.type=cancel.type='button';
-   ok.onclick=()=>{const erro=cfg.validar?.(it);if(erro){aviso.textContent=erro;return;}if(novo)draft[cfg.k].push(it);else draft[cfg.k][i]=it;ordenar();draft.origem[cfg.k]='voce';marcarPro();lista();};
+   const acoes=n('div',null,'pf-form-acoes'),ok=n('button','Salvar','btn lime'),cancel=n('button','Cancelar','btn fantasma');ok.type=cancel.type='button';
+   ok.onclick=()=>{const erro=cfg.validar?.(it);if(erro){aviso.textContent=erro;return;}if(novo)draft[cfg.k].push(it);else draft[cfg.k][i]=it;ordenar();draft.origem[cfg.k]='voce';marcarPro();lista();salvar();};
    cancel.onclick=lista;acoes.append(ok,cancel);f.append(aviso,acoes);
-   if(!novo){const rm=n('button','Remover do perfil','pf-remover');rm.type='button';rm.onclick=()=>{if(!confirm('Remover “'+cfg.titulo(it)+'” do seu perfil?'))return;draft[cfg.k].splice(i,1);draft.origem[cfg.k]='voce';marcarPro();lista();};f.append(rm);}wrap.append(f);f.querySelector('input,textarea,select')?.focus({preventScroll:true});
+   if(!novo){const rm=n('button','Remover do perfil','pf-remover');rm.type='button';rm.onclick=()=>{if(!confirm('Remover “'+cfg.titulo(it)+'” do seu perfil?'))return;draft[cfg.k].splice(i,1);draft.origem[cfg.k]='voce';marcarPro();lista();salvar();};f.append(rm);}wrap.append(f);f.querySelector('input,textarea,select')?.focus({preventScroll:true});
   }
-  lista();
+  if(abrirNovo)editar(-1);else lista();
  }
  const mes=v=>/^\d{4}(-\d{2})?$/.test(String(v||''));
  const proIndisponivel=box=>{box.append(n('p','Experiência, certificações, idiomas e a importação do LinkedIn chegam assim que a atualização do sistema terminar.','faint small pf-aviso'));};
+ // Seções do perfil: abrem pelo lápis da vitrine, só com os campos delas, e voltam para a leitura ao salvar.
+ const secoes={};function secaoPro(chave,titulo,fn){const page=service(proList,'user',titulo,'',fn);page.pro=true;page.chave=chave;secoes[chave]=page;return page;}
  let sobre;
  if(proOk){
-  sobre=service(proList,'user','Sobre você','',box=>{
+  sobre=secaoPro('topo','Apresentação',box=>{
    const c=n('section',null,'card');box.append(c);
    campo(c,'nome_exibicao','Nome',{max:160,autocomplete:'name'});
    campo(c,'titulo','Título profissional',{max:220,placeholder:'Ex.: Assistente administrativo'});
@@ -205,48 +213,56 @@ async function mount(host,session,api,login,agents,pilot=false){
    const loc=n('div',null,'pf-duas pf-local');c.append(loc);campo(loc,'cidade','Cidade',{max:120,autocomplete:'address-level2'});campo(loc,'uf','UF',{opcoes:[['','—'],...D().UFS.map(u=>[u,u])]});
    campo(c,'senioridade','Seu nível hoje',{opcoes:[['','Escolha'],...D().NIVEIS.map(x=>[x,x])]});
    campo(c,'area_principal','Área principal',{opcoes:[['','Escolha'],...D().AREAS.map(x=>[x,x])]});
-   campo(c,'resumo','Resumo',{area:true,max:3000});
    const l=n('details',null,'card pf-det');l.append(n('summary','Links'));if(draft.linkedin_url||draft.github_url||draft.site_url)l.open=true;box.append(l);
    for(const [k,t] of [['linkedin_url','LinkedIn'],['github_url','GitHub'],['site_url','Site ou portfólio']])campo(l,k,t,{type:'url',max:300,placeholder:'https://',inputmode:'url'});
-  },'sobre');
-  service(proList,'case','Experiência','',box=>editorLista(box,{k:'experiencias',rotuloAdd:'Adicionar experiência',vazio:'Nenhuma experiência ainda. Importe do currículo ou adicione.',
+  });
+  secaoPro('sobre','Sobre',box=>{const c=n('section',null,'card pf-sobre');box.append(c);campo(c,'resumo','Conte quem você é, em primeira pessoa',{area:true,max:3000,placeholder:'O que você faz, os resultados que já entregou e o que procura.'});});
+  secaoPro('experiencias','Experiência',box=>editorLista(box,{k:'experiencias',rotuloAdd:'Adicionar experiência',vazio:'Nenhuma experiência ainda. Importe do currículo ou adicione.',
    novo:()=>({empresa:'',cargo:'',inicio:'',fim:'',atual:false,local:'',descricao:'',tecnologias:[]}),
    titulo:e=>e.cargo||'Cargo',sub:e=>[e.empresa,D().periodoTexto(e)].filter(Boolean).join(' · '),
    ordem:(a,b)=>(b.atual-a.atual)||String(b.inicio).localeCompare(String(a.inicio)),
    validar:e=>!e.cargo.trim()?'Informe o cargo.':!e.empresa.trim()?'Informe a empresa.':e.inicio&&!mes(e.inicio)?'Início no formato AAAA-MM.':e.fim&&!mes(e.fim)?'Fim no formato AAAA-MM.':e.fim&&e.inicio&&e.fim<e.inicio?'O fim precisa ser depois do início.':'',
-   campos:[{k:'cargo',rotulo:'Cargo'},{k:'empresa',rotulo:'Empresa'},{k:'inicio',rotulo:'Início',tipo:'mes'},{k:'atual',rotulo:'Trabalho aqui atualmente',tipo:'check'},{k:'fim',rotulo:'Fim',tipo:'mes',desligaSe:'atual'},{k:'local',rotulo:'Local',max:120},{k:'descricao',rotulo:'O que você fazia',tipo:'area'},{k:'tecnologias',rotulo:'Tecnologias',tipo:'chips',placeholder:'Ex.: Excel, SAP'}]}),'experiencias');
-  service(proList,'grad','Formação','',box=>editorLista(box,{k:'formacao',rotuloAdd:'Adicionar formação',vazio:'Nenhuma formação ainda.',
+   campos:[{k:'cargo',rotulo:'Cargo'},{k:'empresa',rotulo:'Empresa'},{k:'inicio',rotulo:'Início',tipo:'mes'},{k:'atual',rotulo:'Trabalho aqui atualmente',tipo:'check'},{k:'fim',rotulo:'Fim',tipo:'mes',desligaSe:'atual'},{k:'local',rotulo:'Local',max:120},{k:'descricao',rotulo:'O que você fazia',tipo:'area'},{k:'tecnologias',rotulo:'Tecnologias',tipo:'chips',placeholder:'Ex.: Excel, SAP'}]}));
+  secaoPro('formacao','Formação',box=>editorLista(box,{k:'formacao',rotuloAdd:'Adicionar formação',vazio:'Nenhuma formação ainda.',
    novo:()=>({instituicao:'',curso:'',inicio:'',fim:''}),titulo:f=>f.curso||f.instituicao||'Formação',sub:f=>[f.curso?f.instituicao:'',[f.inicio,f.fim].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
    ordem:(a,b)=>String(b.fim||b.inicio).localeCompare(String(a.fim||a.inicio)),validar:f=>!f.curso.trim()&&!f.instituicao.trim()?'Informe o curso ou a instituição.':(f.inicio&&!/^\d{4}$/.test(f.inicio))||(f.fim&&!/^\d{4}$/.test(f.fim))?'Use o ano com 4 dígitos.':'',
-   campos:[{k:'curso',rotulo:'Curso'},{k:'instituicao',rotulo:'Instituição'},{k:'inicio',rotulo:'Ano de início',tipo:'ano'},{k:'fim',rotulo:'Ano de conclusão',tipo:'ano'}]}),'formacao');
-  service(proList,'badge','Certificações','',box=>editorLista(box,{k:'certificacoes',rotuloAdd:'Adicionar certificação',vazio:'Nenhuma certificação ainda.',
+   campos:[{k:'curso',rotulo:'Curso'},{k:'instituicao',rotulo:'Instituição'},{k:'inicio',rotulo:'Ano de início',tipo:'ano'},{k:'fim',rotulo:'Ano de conclusão',tipo:'ano'}]}));
+  secaoPro('certificacoes','Licenças e certificados',box=>editorLista(box,{k:'certificacoes',rotuloAdd:'Adicionar certificação',vazio:'Nenhuma certificação ainda.',
    novo:()=>({nome:'',emissor:'',obtida_em:'',valida_ate:'',codigo:''}),titulo:c=>c.nome||'Certificação',sub:c=>[c.emissor,c.obtida_em?'emitida em '+D().dataCurta(c.obtida_em):''].filter(Boolean).join(' · '),
-   extra:c=>{const st=D().situacaoCert(c);return n('span',st==='valida'?'Válida até '+D().dataCurta(c.valida_ate):st==='vencida'?'Vencida em '+D().dataCurta(c.valida_ate):'Sem validade','vt-selo '+st);},
+   extra:c=>{const st=D().situacaoCert(c);return n('span',st==='valida'?'Válida até '+D().dataCurta(c.valida_ate):st==='vencida'?'Vencida em '+D().dataCurta(c.valida_ate):'Validade não informada','vt-selo '+st);},
    validar:c=>!c.nome.trim()?'Informe o nome da certificação.':(c.obtida_em&&!mes(c.obtida_em))||(c.valida_ate&&!mes(c.valida_ate))?'Datas no formato AAAA-MM.':'',
-   campos:[{k:'nome',rotulo:'Nome'},{k:'emissor',rotulo:'Emissor',max:120},{k:'obtida_em',rotulo:'Emitida em',tipo:'mes'},{k:'valida_ate',rotulo:'Válida até (se tiver)',tipo:'mes'},{k:'codigo',rotulo:'Código da credencial',max:80}]}),'certificacoes');
-  service(proList,'globe','Idiomas e competências','',box=>{
+   campos:[{k:'nome',rotulo:'Nome'},{k:'emissor',rotulo:'Emissor',max:120},{k:'obtida_em',rotulo:'Emitida em',tipo:'mes'},{k:'valida_ate',rotulo:'Válida até (se tiver)',tipo:'mes'},{k:'codigo',rotulo:'Código da credencial',max:80}]}));
+  secaoPro('competencias','Competências e ferramentas',box=>{
    const c=n('section',null,'card');c.append(n('h3','Competências'),n('p','O que você sabe fazer.','faint small'));c.append(chipsEditor(draft.competencias,()=>{draft.origem.competencias='voce';marcarPro();},'Ex.: Atendimento, Excel','Adicionar competência'));box.append(c);
-   const i=n('section',null,'card');i.append(n('h3','Idiomas'));box.append(i);
-   editorLista(i,{k:'idiomas',rotuloAdd:'Adicionar idioma',vazio:'Nenhum idioma ainda.',novo:()=>({idioma:'',nivel:''}),titulo:x=>x.idioma||'Idioma',sub:x=>x.nivel,
-    validar:x=>!x.idioma.trim()?'Informe o idioma.':'',campos:[{k:'idioma',rotulo:'Idioma',max:40},{k:'nivel',rotulo:'Nível',opcoes:[['','Escolha'],...D().NIVEIS_IDIOMA.map(x=>[x,x])]}]});
-  },'idiomas');
-  if(ferrOk)service(proList,'tool','Ferramentas e experiências','',box=>{
-   const c=n('section',null,'card');c.append(n('p',pilot?'Toque e diga o seu nível. Fica guardado no seu perfil para você consultar na hora da inscrição.':'Toque e diga o seu nível. O robô usa em todas as inscrições e não pergunta de novo.','faint small'));box.append(c);
+   if(!ferrOk)return;
+   const f=n('section',null,'card');f.append(n('h3','Ferramentas e experiências'),n('p',pilot?'Toque e diga o seu nível. Fica guardado para você consultar na hora da inscrição. No perfil aparecem só as que você usa.':'Toque e diga o seu nível. O robô usa em todas as inscrições e não pergunta de novo. No perfil aparecem só as que você usa.','faint small'));box.append(f);
    const areas=[draft.area_principal,...groups.areas].filter(Boolean).slice(0,2);
-   UI().ferramentas(c,{itens:ferr,fichas:D().sugerirFerramentas(draft,areas,ferr),aoMudar:(k,v)=>{ferrMud[k]=v;marcarPro(true);}});
-  },'ferramentas');
-  service(proList,'upload','Importar currículo ou LinkedIn','PDF do currículo ou do LinkedIn',box=>{
+   UI().ferramentas(f,{itens:ferr,fichas:D().sugerirFerramentas(draft,areas,ferr),aoMudar:(k,v)=>{ferrMud[k]=v;marcarPro(true);}});
+  });
+  secaoPro('idiomas','Idiomas',box=>editorLista(box,{k:'idiomas',rotuloAdd:'Adicionar idioma',vazio:'Nenhum idioma ainda.',novo:()=>({idioma:'',nivel:''}),titulo:x=>x.idioma||'Idioma',sub:x=>x.nivel,
+    validar:x=>!x.idioma.trim()?'Informe o idioma.':'',campos:[{k:'idioma',rotulo:'Idioma',max:40},{k:'nivel',rotulo:'Nível',opcoes:[['','Escolha'],...D().NIVEIS_IDIOMA.map(x=>[x,x])]}]}));
+  secaoPro('importar','Importar currículo ou LinkedIn',box=>{
    const c=n('section',null,'card');box.append(c);
-   UI().importador(c,{rotuloUsar:'Usar e salvar',usar:(achado,usar)=>{const m=D().mesclar(draft,achado,usar);Object.assign(draft,m);marcarPro();salvar().then(ok=>{if(ok)open(vitrinePg);});}});
+   UI().importador(c,{rotuloUsar:'Usar e salvar',usar:(achado,usar)=>{const m=D().mesclar(draft,achado,usar);Object.assign(draft,m);marcarPro();salvar();}});
   });
  }else{
   const s=section('Dados profissionais',null,proList,'user','sobre');
   input(s,'nome','Nome','text',160).required=true;input(s,'resumo','Resumo profissional','textarea',3000);input(s,'formacao','Formação','textarea',2000);input(s,'certificacoes','Certificações','textarea',3000);input(s,'competencias','Competências','textarea',4000);
-  sobre=pages[pages.length-1];proIndisponivel(s);
+  sobre=pages[pages.length-1];sobre.pro=true;sobre.chave='topo';secoes.topo=sobre;proIndisponivel(s);
  }
- const vitrinePg=service(proList,'eye','Ver como os outros veem','Prévia só para você',box=>{box.append(UI().vitrine(proOk?draft:proDeRevisao(Object.assign({},p,{nome:fields.nome?.value||p?.nome,resumo:fields.resumo?.value||p?.resumo}))));});
- if(proOk)proList.prepend(vitrinePg.button);
- identity.onclick=()=>open(sobre);
+ // ---------------- Vitrine (leitura) ----------------
+ function pretensaoTexto(){const m=p?.salario_modo;if(!m)return '';if(m==='inteligente')return 'Cálculo inteligente';return ['clt','pj'].filter(r=>p[r+'_min']!=null).map(r=>r.toUpperCase()+' '+reais(p[r+'_min'])+(m==='faixa'&&p[r+'_max']!=null?' a '+reais(p[r+'_max']):'')).join(' · ');}
+ const lerPerfil=()=>({perfil:proOk?draft:proDeRevisao(Object.assign({},p,{nome:fields.nome?.value||p?.nome,resumo:fields.resumo?.value||p?.resumo})),modalidades:p?.modalidades||[],ferramentas:ferr,privado:[['E-mail da conta',session.email||''],['Pretensão',pretensaoTexto()]]});
+ // O PDF nasce aqui, no aparelho. Leva o e-mail da conta para contato; pretensão e telefone nunca entram.
+ function arquivoCv(){const v=lerPerfil(),bytes=window.TalentCvPdf.gerar(v.perfil,{D:D(),email:session.email||'',modalidades:v.modalidades,ferramentas:UI().usadas(ferr).map(x=>x[0])});return new File([bytes],window.TalentCvPdf.nomeArquivo(v.perfil),{type:'application/pdf'});}
+ const recado=n('p','','small tp-recado');recado.setAttribute('role','status');
+ function baixarCv(){try{const f=arquivoCv(),url=URL.createObjectURL(f),a=n('a');a.href=url;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);recado.textContent='Currículo gerado em PDF'+(session.email?', com o seu e-mail para contato.':'.');}catch(_){recado.textContent='Não foi possível gerar o PDF. Tente de novo.';}}
+ async function compartilharCv(){let f;try{f=arquivoCv();}catch(_){recado.textContent='Não foi possível gerar o PDF. Tente de novo.';return;}
+  if(!navigator.canShare?.({files:[f]})){baixarCv();return;}
+  try{await navigator.share({files:[f],title:'Currículo'});recado.textContent='';}catch(e){if(e?.name!=='AbortError')baixarCv();}}
+ vit=UI().vitrine({ler:lerPerfil,semLista:!proOk,editar:(k,novo)=>open(secoes[k],{novo}),importar:proOk?()=>open(secoes.importar):null,baixar:baixarCv,compartilhar:compartilharCv});
+ paineis.perfil.append(vit.el,recado);
+ if(proOk){const b=n('button',null,'tp-importar');b.type='button';b.dataset.editar='importar';b.append(icon('upload'),n('span','Importar currículo ou LinkedIn'));b.onclick=()=>open(secoes.importar);paineis.perfil.append(b);}
 
  // ---------------- Minha busca ----------------
  let s=section('Vagas de interesse','Escolha pelo menos uma opção em cada grupo.',preferences,'search','vagas');group(s,'areas','Áreas',['Infraestrutura','Cloud','Segurança','DevOps','Redes','Suporte','Gestão de TI','Desenvolvimento','Dados','Inteligência Artificial','Avaliação de IA e Busca','Recursos Humanos','Administração','Finanças','Comercial','Marketing','Logística','Engenharia','Educação','Saúde','Outras']);group(s,'regimes','Contratação',['CLT','PJ','Temporário','Cooperado']);group(s,'modalidades','Modalidade',['Presencial','Híbrido','Remoto']);
@@ -318,31 +334,20 @@ async function mount(host,session,api,login,agents,pilot=false){
  const logout=document.getElementById('sair');
  if(logout&&!pilot){
    const exit=n('button','Sair da conta','btn tp-logout');
-   exit.type='button';exit.onclick=()=>logout.click();menu.append(exit);
+   exit.type='button';exit.onclick=()=>logout.click();paineis.ajustes.append(exit);
  }
- const save=n('button','Salvar alterações','btn lime grande'),msg=n('p','','small');
- save.type='button';msg.setAttribute('role','status');footer.append(msg,save);footer.hidden=true;
+ const save=n('button','Salvar alterações','btn lime grande'),descarta=n('button','Descartar','btn tp-descarta'),msg=n('p','','small');
+ let ferrBase=Object.assign({},ferr);for(const k of Object.keys(ferrMud))delete ferrBase[k];
+ descarta.type='button';descarta.hidden=true;
+ // Só para o que muda o perfil; os campos da busca continuam no formulário.
+ descarta.onclick=()=>{if(busy)return;Object.assign(draft,copia(pro));proDirty=false;for(const k of Object.keys(ferrMud))delete ferrMud[k];for(const k of Object.keys(ferr))delete ferr[k];Object.assign(ferr,ferrBase);descarta.hidden=footer.hidden=true;msg.textContent='';open(null);};
+ save.type='button';msg.setAttribute('role','status');footer.append(msg,save,descarta);footer.hidden=true;
  function updateMenu(){
   const val=k=>fields[k]?.value.trim()||'';
   const label=k=>fields[k].selectedOptions[0]?.textContent||'';
-  const areas=[...groups.areas],D_=D();
-  const nome=proOk?draft.nome_exibicao.trim():val('nome');
-  name.textContent=nome||'Complete seu perfil';
-  // Identidade: nome, título e local. Nunca os níveis de busca.
-  const local=[draft.cidade,draft.uf].filter(Boolean).join(', ');
-  subtitle.textContent=proOk?([draft.titulo,local].filter(Boolean).join(' · ')||'Toque para montar seu perfil profissional'):'Dados profissionais';
-  avatar.replaceChildren();avatar.textContent=D_.iniciais(nome);
-  if(!avatar.textContent)avatar.append(icon('user'));
+  const areas=[...groups.areas];
+  if(!current)vit.atualizar();
   const set=(k,t)=>{if(subs[k])subs[k].textContent=t;};
-  if(proOk){
-   set('sobre',draft.titulo||'Nome, título, local e resumo');
-   const ex=draft.experiencias,at=ex.find(e=>e.atual);set('experiencias',ex.length?ex.length+(ex.length===1?' experiência':' experiências')+(at?' · atual: '+(at.empresa||at.cargo):''):'Adicione ou importe');
-   const nf=Object.keys(ferr).length;set('ferramentas',nf?nf+(nf===1?' respondida':' respondidas'):'Com o que você já trabalhou');
-   set('formacao',draft.formacao.length?draft.formacao.map(f=>f.curso||f.instituicao).slice(0,2).join(' · '):'Cursos e graduação');
-   const sts=draft.certificacoes.map(c=>D_.situacaoCert(c)),v=sts.filter(x=>x==='valida').length,vc=sts.filter(x=>x==='vencida').length;
-   set('certificacoes',draft.certificacoes.length?[v||vc?'':draft.certificacoes.length+(draft.certificacoes.length===1?' certificação':' certificações'),v?v+(v===1?' válida':' válidas'):'',vc?vc+(vc===1?' vencida':' vencidas'):''].filter(Boolean).join(' · '):'Com validade e código');
-   set('idiomas',[draft.competencias.length?draft.competencias.length+' competências':'',draft.idiomas.map(i=>i.idioma).slice(0,3).join(', ')].filter(Boolean).join(' · ')||'Idiomas e habilidades');
-  }else set('sobre',val('nome')||'Nome, resumo e formação');
   set('vagas',areas.length?areas.slice(0,2).join(' · ')+(areas.length>2?' +'+(areas.length-2):''):'Áreas, contratação e modalidade');
   set('niveis',[...groups.niveis].join(' · ')||'Níveis das vagas que você aceita');
   set('local',enable.checked?val('origem_distancia')+' · '+slider.value+' km':label('escopo'));
@@ -355,7 +360,7 @@ async function mount(host,session,api,login,agents,pilot=false){
  updateMenu();
  const mark=e=>{
    if(e?.target?.type==='file')return;
-   dirty=true;save.hidden=false;footer.hidden=false;msg.textContent='';msg.className='small';updateMenu();
+   dirty=true;descarta.hidden=true;save.hidden=false;footer.hidden=false;msg.textContent='';msg.className='small';updateMenu();
  };
  form.addEventListener('input',mark);form.addEventListener('change',mark);
  form.addEventListener('click',e=>{if(e.target.closest('.chip,.tg-option'))mark();});
@@ -367,7 +372,7 @@ async function mount(host,session,api,login,agents,pilot=false){
   footer.hidden=false;msg.className='small erro';msg.textContent=text;
   element.focus({preventScroll:true});element.scrollIntoView({block:'center'});
  }
- function invalidPro(text,k){open(sobre);footer.hidden=false;msg.className='small erro';msg.textContent=text;const el=[...account.querySelectorAll('label')].find(l=>l.querySelector('.campo')&&l.textContent.startsWith(k));el?.querySelector('.campo')?.focus({preventScroll:true});}
+ function invalidPro(text,k){if(current!==sobre)open(sobre);footer.hidden=false;msg.className='small erro';msg.textContent=text;const el=[...account.querySelectorAll('label')].find(l=>l.querySelector('.campo')&&l.textContent.startsWith(k));el?.querySelector('.campo')?.focus({preventScroll:true});}
  function salaryFields(){
   const mode=fields.salario_modo.value;
   for(const k of ['clt_min','clt_max','pj_min','pj_max']){
@@ -414,7 +419,7 @@ async function mount(host,session,api,login,agents,pilot=false){
    Object.assign(payload,identidade());
    if(!payload.nome){invalidPro('Diga como quer ser chamado.','Nome');return false;}
   }
-  busy=true;save.disabled=true;form.inert=true;back.disabled=true;msg.className='small';msg.textContent='Salvando…';
+  busy=true;save.disabled=descarta.disabled=true;form.inert=account.inert=true;back.disabled=true;msg.className='small';msg.textContent='Salvando…';
   try{
    if(proOk&&proDirty){
     const corpo=Object.assign({user_id:session.user_id},D().perfilParaGravar(draft));
@@ -425,13 +430,13 @@ async function mount(host,session,api,login,agents,pilot=false){
     if(!payload&&p){const idt=identidade();if(REV_COLS.some(k=>k in idt&&idt[k]!==(p[k]??''))){const copiaRev={};for(const k of REV_COLS)if(k in p)copiaRev[k]=p[k];if(buscaOk){if('portais' in p)copiaRev.portais=p.portais;if('termos_personalizados' in p)copiaRev.termos_personalizados=p.termos_personalizados;}Object.assign(copiaRev,idt);await gravarRevisao(copiaRev);}}
    }
    if(payload){await gravarRevisao(payload);dirty=false;}
-   if(ferrDirty()){const m=Object.assign({},ferrMud);await UI().salvarFerramentas(request,m);for(const k of Object.keys(m))if(ferrMud[k]===m[k])delete ferrMud[k];}
+   if(ferrDirty()){const m=Object.assign({},ferrMud);await UI().salvarFerramentas(request,m);for(const k of Object.keys(m))if(ferrMud[k]===m[k])delete ferrMud[k];ferrBase=Object.assign({},ferr);}
    if(id!==generation)return false;
-   updateMenu();if(current&&!current.service)open(null);save.hidden=true;msg.className='small';msg.textContent='Perfil salvo';
+   updateMenu();if(current&&(!current.service||current.pro))open(null);save.hidden=descarta.hidden=true;msg.className='small';msg.textContent='Perfil salvo';
    setTimeout(()=>{if(!dirty&&!proDirty&&!ferrDirty()){footer.hidden=true;msg.textContent='';}},2800);
    return true;
   }catch(e){msg.className='small erro';msg.textContent='Não foi possível salvar. Suas alterações continuam aqui. Tente de novo.';return false;}
-  finally{busy=false;form.inert=false;save.disabled=false;back.disabled=false;}
+  finally{busy=false;form.inert=account.inert=false;save.disabled=descarta.disabled=false;back.disabled=false;}
  }
 }
 return {mount,clear,canLeave,sujo:()=>!!changed?.(),home:()=>home?.(),normalizarTermos,portaisPayload,portaisIniciais,proDeLinha};

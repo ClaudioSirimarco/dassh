@@ -61,7 +61,7 @@ def percurso(T, b, w, h, nome):
     p.locator('.pv-carta [data-ficha]').first.click(); p.wait_for_selector('dialog.ficha[open]'); p.wait_for_timeout(300); t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'{nome}-{t.i:02d}-ficha.png')); p.locator('.ficha-fechar').click(); p.wait_for_timeout(500)
     p.locator('.tt-seg button', has_text='Radar').click(); p.wait_for_selector('.pv-radar'); assert p.locator('.pv-radar').count() == 12 and p.locator('.abas [data-s=cands]').get_attribute('aria-current') == 'page'; t.cap('radar', 3.6)
     assert p.locator('.pv-radar', has_text='Só busca').get_by_role('button', name='Quero').count() == 0
-    t.ir('perfil'); p.wait_for_timeout(500); t.cap('perfil', 1.6)
+    t.ir('perfil'); p.wait_for_timeout(500); t.cap('perfil', 2.4)
     t.ir('inicio'); p.locator('#inicio .kpi').nth(1).click(); p.wait_for_selector('.pv-carta'); assert p.locator('.pv-carta').count() == 3, 'enviadas hoje abre o recorte de hoje'
     t.ir('inicio'); p.locator('#inicio .pv-inicio .btn').click(); p.wait_for_timeout(300); assert p.evaluate("location.hash") == '#fazer'
     t.fim()
@@ -130,7 +130,7 @@ def banco_atual(T):
 def onboarding(T):
     """O titular já configurado nunca é jogado no onboarding, mas pode abrir e rever pelo Perfil, com as respostas dele, e sair sem mudar nada."""
     b = Banco(pausado=True); t = T(b, nome='onboarding'); t.abrir(); p = t.p; p.wait_for_timeout(500); assert p.locator('.ob').count() == 0, 'não força quem já configurou'
-    t.ir('perfil'); p.get_by_text('Minha busca').click(); p.wait_for_timeout(400); t.cap('perfil-busca', 2)
+    t.ir('perfil'); p.locator('#tp-aba-ajustes').click(); p.get_by_text('Minha busca').click(); p.wait_for_timeout(400); t.cap('perfil-busca', 2)
     p.get_by_text('Rever configuração inicial').first.click(); p.wait_for_selector('.ob'); p.wait_for_timeout(700)
     CAPS and p.screenshot(path=str(CAPS / 'onboarding-00-comecar.png')); p.locator('.ob').get_by_text('Só rever as respostas').click(); p.wait_for_timeout(600)
     antes = len([c for c in b.chamadas if c[1]])
@@ -162,7 +162,7 @@ def troca(T, convidado=False):
         p.wait_for_selector('.pv-radar'); campo = p.locator('.pv-busca:visible'); campo.fill('nuvem')
         app = pasta / 'talent/app'
         for f in ('index.html', 'sw.js'):
-            x = (app / f).read_text(encoding='utf-8'); x = re.sub(r'app\.js\?v=\d+', 'app.js?v=999', x).replace('talent-casco-v60', 'talent-casco-v999'); (app / f).write_text(x, encoding='utf-8', newline='')
+            x = (app / f).read_text(encoding='utf-8'); x = re.sub(r'app\.js\?v=\d+', 'app.js?v=999', x); x = re.sub(r'talent-casco-v\d+', 'talent-casco-v999', x); (app / f).write_text(x, encoding='utf-8', newline='')
         volta = "document.dispatchEvent(new Event('visibilitychange'))"; novo = "!!document.querySelector('script[src=\"app.js?v=999\"]')"
         p.evaluate(volta); p.wait_for_timeout(6500); assert campo.input_value() == 'nuvem' and not p.evaluate(novo), 'recarregou com texto digitado'
         entradas = sum(c[0] == 'token' for c in b.chamadas)
