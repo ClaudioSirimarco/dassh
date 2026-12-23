@@ -1,0 +1,39 @@
+/* DASSH Talent — botões e chaves de "Minha busca". Só tokens de app.css; o que se repete anda no período --batida. */
+.rg-bloco{display:grid;gap:8px;margin:22px 0 0;min-width:0}.rg-bloco[hidden],.rg-bloco [hidden],.rg-aviso[hidden]{display:none}
+.tp-shell .rg-bloco>h3,.tp-shell .rg-bloco>p{margin:0}.card>.rg-bloco:first-child{margin-top:0}
+.tp-shell .rg-bloco h4{margin:6px 0 0;font-size:14px;font-weight:600}
+.tp-shell .rg-chips .chip,.tp-shell .rg-tags .chip{min-height:44px}
+/* o tique é só visual: o leitor de tela já ouve "pressionado" */
+.tp-shell .rg-chips .chip[aria-pressed=true]::before{content:"✓ ";content:"✓ " / ""}
+.rg-chave{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--raised);font:inherit;color:var(--ink);text-align:left}
+.rg-chave-t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.rg-chave-t strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}.rg-chave-t small{flex-basis:100%;font-size:13px;color:var(--t2);line-height:1.4}.rg-chave-t .tp-pill{flex-basis:auto;font-size:11px}
+.rg-chave>i{flex:none;width:46px;height:28px;border-radius:999px;background:#8A8A8A;position:relative;transition:background-color .2s var(--ease)}
+.rg-chave>i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.rg-chave[aria-checked=true]>i{background:var(--lime-d)}.rg-chave[aria-checked=true]>i::after{transform:translateX(18px)}
+.rg-chave:disabled{cursor:default;opacity:.6}
+.rg-chave:focus-visible,.rg-mais:focus-visible,.rg-sug:focus-visible,.rg-aviso-b:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* apertado: responde antes de qualquer rede */
+.rg-chave,.rg-regiao .tp-mode,.tp-modes .tp-mode,.tp-shell .tp-chips .chip,.rg-sug,.rg-mais{transition:transform .12s var(--ease),background-color .15s var(--ease),border-color .15s var(--ease)}
+.rg-chave:active:not(:disabled),.tp-modes .tp-mode:active:not(:disabled),.tp-shell .tp-chips .chip:active,.rg-sug:active,.rg-mais:active{transform:scale(.97)}
+/* salvando, salvo, falta, erro */
+.tp-form [data-g=salvando]{animation:rg-salva var(--batida) ease-in-out infinite}
+.tp-form [data-g=salvo]{box-shadow:0 0 0 2px var(--lime-d)}
+.tp-form [data-g=falta]{box-shadow:0 0 0 2px var(--ink)}.tp-form [data-g=erro]{box-shadow:0 0 0 2px var(--erro)}
+@keyframes rg-salva{0%,100%{opacity:1}50%{opacity:.62}}
+.rg-raio{display:grid;gap:4px;border-left:3px solid var(--line);padding-left:14px;min-width:0}.rg-raio-n{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:600}.rg-raio-n strong{font-size:18px;font-variant-numeric:tabular-nums}
+.rg-raio input[type=range]{width:100%;min-height:44px;margin:0;border-radius:12px;accent-color:var(--lime-d)}
+.rg-cidade{display:grid;gap:6px;min-width:0}.rg-cidade p{margin:0}.rg-cidade .campo,.rg-inclui .campo{width:100%;min-width:0;padding:12px 14px;font-size:16px;min-height:50px}.rg-inclui p{margin:6px 0 0}
+.rg-sug{min-height:44px;border:1px solid var(--line);background:var(--raised);border-radius:12px;text-align:left;padding:10px 14px;font:inherit;color:var(--ink);overflow-wrap:anywhere}
+.rg-mais{justify-self:start;min-height:44px;padding:0 16px;border:1px dashed #8A8A8A;border-radius:999px;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--ink)}
+.tp-shell .rg-outra .tp-label{margin:0}.rg-outra textarea{resize:none;overflow:hidden;line-height:1.5}.rg-outra p{margin:6px 0 0}
+.rg-sempre{list-style:none;margin:0;padding:0;display:grid;border-radius:16px;background:var(--bg)}.rg-sempre li{display:flex;align-items:center;gap:12px;padding:12px 14px}.rg-sempre li+li{border-top:1px solid var(--line)}
+.rg-sempre span{flex:1;min-width:0;display:grid;gap:2px}.rg-sempre strong{font-size:14px;font-weight:600}.rg-sempre small{font-size:13px;color:var(--t2);line-height:1.4}.rg-sempre em{flex:none;font-style:normal;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--green-s);color:var(--green)}
+.rg-breve{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.rg-breve li{padding:7px 12px;border-radius:999px;background:var(--bg);color:var(--t2);font-size:13px}
+.tp-portais .rg-chave{min-height:52px}
+.rg-aviso{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:10px;min-height:48px;margin-top:12px;padding:6px 8px 6px 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;box-shadow:0 4px 12px #1414141a}
+.rg-aviso>span{flex:1;min-width:0}.rg-aviso>i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--lime)}
+.rg-aviso[data-g=salvando]>i{animation:batida var(--batida) var(--ease) infinite}
+.rg-aviso[data-g=salvo]>i{width:12px;height:7px;border-radius:0;background:none;border-left:2.5px solid var(--lime);border-bottom:2.5px solid var(--lime);transform:translateY(-2px) rotate(-45deg)}
+.rg-aviso[data-g=falta],.rg-aviso[data-g=erro]{border-radius:20px}.rg-aviso[data-g=falta]>i{background:#fff}.rg-aviso[data-g=erro]>i{background:#FF9A8F}
+.rg-aviso-b{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--lime);color:var(--ink);font:inherit;font-size:13px;font-weight:700}
+@media(prefers-reduced-motion:reduce){.tp-form [data-g=salvando],.rg-aviso>i{animation:none!important}.rg-chave>i,.rg-chave>i::after,.rg-chave,.tp-modes .tp-mode,.tp-shell .tp-chips .chip,.rg-sug,.rg-mais{transition:none}.rg-chave:active:not(:disabled),.tp-modes .tp-mode:active:not(:disabled),.tp-shell .tp-chips .chip:active,.rg-sug:active,.rg-mais:active{transform:none}}
