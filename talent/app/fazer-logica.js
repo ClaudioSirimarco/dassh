@@ -141,6 +141,8 @@
       const p = /^([a-z]+):portal:(.+)$/i.exec(sk); return p ? m.get('c:v|' + p[1].toLowerCase() + '|' + p[2].toLowerCase()) || null : null;
     };
   }
+  // Candidatura já começada na Gupy: não está no radar, então desistir tem função própria no banco (não passa pelo Match).
+  const CANDIDATURA = /^gupy:candidatura:./i;
   const FILA_FECHADA = new Set(['enviada', 'cancelada', 'esgotada']);
   const GENERICA = /\b(nesta|desta|nossa|nosso|n[ao]|d[ao]|pel[ao]) (empresa|companhia|instituicao|organizacao)\b|\bgrupo$|\b(conosco|aqui)\b/;
   const PORTAIS = { gupy: 'Gupy', linkedin: 'LinkedIn', infojobs: 'InfoJobs', inhire: 'InHire', pandape: 'Pandapé', vagas: 'Vagas.com', catho: 'Catho', indeed: 'Indeed' };
@@ -157,7 +159,7 @@
       const f = fila.get(sk) || {}, r = radar.get(sk) || {}, v = acha(sk) || {}, c = ctxs.get(sk) || {};
       return { sk, empresa: nome(c.empresa) || nome(r.empresa) || nome(v.empresa), vaga: nome(c.vaga) || nome(r.vaga) || nome(v.vaga),
         portal: portalNome(c.portal || r.portal || f.portal || v.plataforma || v.portal), link: [r.link, v.link].find(l => /^https:\/\//i.test(l || '')) || '',
-        aderencia: Number.isFinite(f.aderencia) ? f.aderencia : null, podeDesistir: radar.has(sk) };
+        aderencia: Number.isFinite(f.aderencia) ? f.aderencia : null, podeDesistir: radar.has(sk) || CANDIDATURA.test(sk) };
     };
     const ctxs = new Map(), quer = new Map(); // quer: pergunta_id global -> vagas que esperam por ela
     for (const f of e.fila || []) if (f.estado === 'pergunta_pendente') for (const p of f.perguntas || []) { if (!quer.has(p)) quer.set(p, []); quer.get(p).push(f.source_key); }
@@ -210,5 +212,5 @@
   function ordenarVagas(l) { return l.sort((a, b) => valor(b) - valor(a) || a.faltam - b.faltam || a.empresa.localeCompare(b.empresa) || a.sk.localeCompare(b.sk)); }
 
   return Object.freeze({ limpar, normalizar, soOpcao, semTexto, documento, opcoes, NIVEIS, ferramenta, ferramentasDe, daSkill, itensGravados, itensParaGravar, lerNiveis, respostaPelasFichas,
-    indiceVagas, montarPlano, ordenarVagas, valor, chaveQ, nome, canon });
+    candidatura: sk => CANDIDATURA.test(sk || ''), indiceVagas, montarPlano, ordenarVagas, valor, chaveQ, nome, canon });
 });

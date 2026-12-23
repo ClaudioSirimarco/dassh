@@ -81,6 +81,8 @@ assert.deepStrictEqual(p.paradas.map(v => v.empresa), ['Empresa 7'], 'sem o text
 const v1 = p.vagas.find(v => v.sk.endsWith('1')), v6 = p.vagas.find(v => v.sk.endsWith('6'));
 assert.deepStrictEqual([v1.link, v1.portal, v1.podeDesistir, v6.empresa, v6.link], ['https://x.test/1', 'Gupy', true, 'Empresa 6', ''], 'link só https; emoji sai do nome');
 assert.strictEqual(p.vagas.find(v => v.sk.endsWith('2')).podeDesistir, false);
+const cand = F.montarPlano({ perguntas: [q('n', 'Fala inglês?', 'Gupy:candidatura:9')], fila: [], vagas: [], radar: [] }).vagas[0];
+assert.ok(cand.podeDesistir && F.candidatura(cand.sk) && !F.candidatura('gupy:portal:9') && !F.candidatura(''), 'candidatura começada na Gupy: dá para desistir sem radar');
 
 // Sim/Não com níveis misturados volta a ser pergunta comum da vaga
 const mix = F.montarPlano({ perguntas: [q('m', 'Possui experiência com Docker e Ansible?', 'gupy:portal:1', sn)], fila: [], vagas: [], radar: [], niveis: { docker: 'pratica', ansible: 'nunca' } });

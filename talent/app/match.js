@@ -11,7 +11,7 @@ window.TalentMatch = (function makeMatch(){
   const POS = new Set(['direita', 'repescar', 'quero']), NEG = new Set(['esquerda', 'descartar']);
   const MODOS_ROBO = {
     escolha: { rotulo: 'Escolher', sim: 'QUERO', nao: 'NÃO', btnSim: 'Quero', btnNao: 'Não quero', eyebrow: 'VAGA PARA VOCÊ ESCOLHER',
-      ok: 'Liberada: o robô vai se inscrever nesta vaga.', nok: 'Pronto, esta vaga não volta para você.' },
+      ok: 'Guardada na fila do robô.', nok: 'Pronto, esta vaga não volta para você.' },
     repescagem: { rotulo: 'Repescagem', sim: 'REPESCAR', nao: 'DESCARTAR', btnSim: 'Repescar', btnNao: 'Descartar', eyebrow: 'VAGA DESCARTADA PARA REVER',
       ok: 'Repescada: volta para a fila do robô se ainda estiver aberta.', nok: 'Descarte mantido.' }
   };
@@ -95,6 +95,8 @@ window.TalentMatch = (function makeMatch(){
 
   async function start(session, nuvem, host, reauth, op = {}){
     const MODOS = op.pessoa ? MODOS_PESSOA : MODOS_ROBO;
+    // Titular: o aviso depois do “Quero” muda com o robô ligado ou pausado (op.robo() vem de titular.js).
+    const dito = c => !op.pessoa && op.robo ? op.robo()[c.modo === 'escolha' ? 'match' : 'repescada'] : MODOS[c.modo].ok;
     stop(); mounted = host; garantirCss();
     const token = () => session.access_token;
     let modo = 'escolha'; try { modo = sessionStorage.getItem(ABA_KEY) === 'repescagem' ? 'repescagem' : 'escolha'; } catch (_) {}
@@ -160,7 +162,7 @@ window.TalentMatch = (function makeMatch(){
     // Atualiza só os números e a dica, sem redesenhar a carta (não atrapalha um arraste em curso).
     function pintarMetro(){
       const meter = stage.querySelector('.tm-meter'), dica = stage.querySelector('.te-learn'), deck = decks[modo];
-      if (meter) { meter.firstChild.textContent = 'Hoje: ' + hoje.sim + ' sim · ' + hoje.nao + ' não'; meter.lastChild.textContent = deck ? deck.length + ' na fila' : 'Carregando…'; }
+      if (meter) { meter.firstChild.textContent = 'Hoje: ' + hoje.sim + ' sim · ' + hoje.nao + ' não'; meter.lastChild.textContent = deck ? deck.length + (op.pessoa ? ' na fila' : modo === 'escolha' ? ' para escolher' : ' para rever') : 'Carregando…'; }
       if (dica) { dica.textContent = aprendizado(aceitas); dica.hidden = !dica.textContent; }
     }
     function controles(){
@@ -207,7 +209,7 @@ window.TalentMatch = (function makeMatch(){
       let titulo, frase;
       if (erro[modo]) { titulo = 'Não foi possível carregar'; frase = erro[modo]; }
       else if (modo === 'escolha' && indisponivel.escolha) { titulo = 'O Match de escolha liga em breve'; frase = 'Assim que a esteira nova estiver no ar, as vagas aprovadas pelo analista aparecem aqui para você decidir. Enquanto isso, a Repescagem já funciona.'; }
-      else if (modo === 'escolha' && modoAuto === true && !op.pessoa) { titulo = 'Nada para escolher'; frase = 'Você está no modo Inscrição automática: o robô se inscreve sozinho nas vagas aderentes. Aqui só aparecem as que pedem a sua decisão.'; }
+      else if (modo === 'escolha' && modoAuto === true && !op.pessoa) { titulo = 'Nada para escolher'; frase = 'No modo Inscrição automática, as vagas aderentes vão direto para a fila do robô. Aqui só aparecem as que pedem a sua decisão.' + (op.pausado?.() === true ? ' O robô está pausado e nada é enviado até ele voltar.' : ''); }
       else if (modo === 'escolha') { titulo = 'Tudo escolhido por agora'; frase = op.pessoa ? 'O radar procura vagas novas ao longo do dia e separa as que combinam com o seu perfil. Volte mais tarde ou veja o que você já guardou.' : 'O radar procura vagas a cada 30 minutos e o analista separa as que combinam com você. Volte mais tarde ou reveja a Repescagem.'; }
       else { titulo = 'Nenhuma vaga para repescar'; frase = 'As vagas descartadas pelo analista aparecem aqui para você dar uma segunda chance.'; }
       box.append(n('strong', titulo), n('p', frase));
@@ -323,7 +325,7 @@ window.TalentMatch = (function makeMatch(){
       if (expirada()) { pedirLogin(); return; }
       const c = deck.shift(), M = MODOS[c.modo], item = { c, decisao };
       historico.push(item); if (decisao === 'direita') aceitas.push(c); contar(decisao, 1);
-      aviso(decisao === 'direita' ? M.ok : M.nok, decisao === 'direita' && op.verVagas ? btn('Ver Minhas vagas', 'te-link', op.verVagas) : null);
+      aviso(decisao === 'direita' ? dito(c) : M.nok, decisao === 'direita' && op.verVagas ? btn('Ver Minhas vagas', 'te-link', op.verVagas) : null);
       const card = el || stage.querySelector('.tm-card.te-card:not(.tm-next)'), next = nextEl || stage.querySelector('.tm-next');
       if (card && !calmo()) {
         const sinal = decisao === 'direita' ? 1 : -1;

@@ -6,7 +6,7 @@ window.TalentQuestions=(()=>{
  const n=(tag,t,cls)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e};
  const bt=(t,cls,fn)=>{const b=n('button',t,cls);b.type='button';if(fn)b.onclick=fn;return b;};
  const plural=(q,um,varios)=>q+' '+(q===1?um:varios);
- const RESPOSTAS='/rest/v1/talent_respostas_candidato',PERGUNTAS='/rest/v1/talent_perguntas',RPC_RESPONDER='/rest/v1/rpc/talent_pergunta_responder',RPC_DECIDIR='/rest/v1/rpc/talent_match_decidir';
+ const RESPOSTAS='/rest/v1/talent_respostas_candidato',PERGUNTAS='/rest/v1/talent_perguntas',RPC_RESPONDER='/rest/v1/rpc/talent_pergunta_responder',RPC_DECIDIR='/rest/v1/rpc/talent_match_decidir',RPC_DESISTIR='/rest/v1/rpc/talent_vaga_desistir';
  const PAGINA=5,PAGINA_FICHAS=6,ESPERA=20000;
  const CURTO={nunca:'Nunca',estudei:'Estudei',pratica:'Pratico',dominio:'Domino'};
  const exclusive=v=>/^(Nenhum(a)? (desses|dessas)|Não tenho certeza)$/i.test(v);
@@ -29,14 +29,22 @@ window.TalentQuestions=(()=>{
    vivos.delete(it.k);const lugar=antes?antes.nextSibling:pai.firstChild;if(e!==lugar)pai.insertBefore(e,lugar);antes=e;}
   for(const e of vivos.values())e.remove();
  }
+ /* talent_vaga_desistir (migration 20261222210100) pode ainda não estar no banco: sem ela, a candidatura começada na Gupy não mostra o
+    botão. A consulta é um GET: roda só para leitura e com chave inválida, então nunca muda nada. 404 = não existe. */
+ const existeRpc=e=>e?.status===404?false:[400,405].includes(e?.status)?true:null;
+ let temDesistir=null,desistirEm=0;
  let stop=null,seenAccount=null,seenOpen=null,ultimaConta=null;
- function clear(reset=false){if(stop)stop();stop=null;if(reset){seenAccount=null;seenOpen=null;ultimaConta=null;}}
+ let mudancas=()=>false;
+ /** Há resposta escrita e ainda não gravada? */
+ const sujo=()=>!!stop&&mudancas();
+ function clear(reset=false){if(stop)stop();stop=null;mudancas=()=>false;if(reset){seenAccount=null;seenOpen=null;ultimaConta=null;}}
 
- async function mount(host,session,api,reauth,vagasDoApp){
+ async function mount(host,session,api,reauth,vagasDoApp,esperaDoResumo){
   clear();if(seenAccount!==session?.user_id){seenAccount=session?.user_id;seenOpen=null;ultimaConta=null;}
   let closed=false,timer=null,lendo=null,carregou=false,erroLeitura='',mostrar=PAGINA,mostrarFichas=PAGINA_FICHAS,tela={nome:'lista'};
   const d={perguntas:[],fila:[],radar:new Map(),niveis:{},itens:{},legadas:0};
   const enviados=new Map(),desistidas=new Set(),rascunhos=new Map(),falhas=new Map();let niveisRascunho={},gravando=0,liberadas=0;
+  mudancas=()=>gravando>0||falhas.size>0||tela.nome!=='lista'||Object.keys(niveisRascunho).length>0||[...rascunhos.values()].some(v=>v&&(typeof v!=='object'||Object.values(v).some(x=>x&&String(x).trim())));
   stop=()=>{closed=true;clearInterval(timer);removeEventListener('online',voltouRede);};
   const valid=()=>!closed&&host.isConnected;
   const avisos=n('div',null,'fz-avisos'),palco=n('div',null,'fz-palco');avisos.setAttribute('role','status');
@@ -79,21 +87,25 @@ window.TalentQuestions=(()=>{
    for(let i=0;i<faltam.length;i+=50)lotes.push(faltam.slice(i,i+50));
    for(const a of await Promise.all(lotes.map(l=>request('GET','/rest/v1/talent_cloud_radar?select=source_key,portal,empresa,vaga,link&source_key=in.('+encodeURIComponent(l.map(s=>'"'+s+'"').join(','))+')').catch(()=>[]))))for(const r of Array.isArray(a)?a:[])d.radar.set(r.source_key,r);
   }
+  async function verDesistir(){
+   if(temDesistir===true||Date.now()-desistirEm<600000||!plano().vagas.some(v=>F.candidatura(v.sk)))return;
+   desistirEm=Date.now();const r=await request('GET',RPC_DESISTIR+'?p_source_key=consulta').then(()=>true,existeRpc);temDesistir=r;if(r===null)desistirEm=0;
+  }
   function carregar(){
    if(!valid())return Promise.resolve();if(lendo)return lendo;
    if(vencida()){erroLeitura='sessao';pintar();return Promise.resolve();}
-   lendo=ler().then(()=>{carregou=true;erroLeitura='';},e=>{erroLeitura=motivo(e);}).then(()=>{lendo=null;if(!valid())return;pintar();avisarNovas();});
+   lendo=ler().then(()=>{carregou=true;erroLeitura='';},e=>{erroLeitura=motivo(e);}).then(()=>{lendo=null;if(!valid())return;pintar();avisarNovas();if(carregou)verDesistir().catch(()=>{});});
    return lendo;
   }
   function voltouRede(){if(valid())carregar();}
 
   // ---------- contagem (VAGAS esperando, não perguntas) ----------
+  // Sem a lista (ainda carregando ou sem resposta do banco), vale a última contagem ou a do resumo da conta.
   function pintarConta(p){
-   const q=p?p.vagas.length:null;if(q!=null)ultimaConta=q;
+   const q=p?p.vagas.length:session?ultimaConta??esperaDoResumo?.()??null:null;if(p)ultimaConta=q;
    const badge=document.querySelector('[data-s="fazer"] .tq-badge');if(badge){badge.textContent=q||'';badge.hidden=!q;if(q)badge.setAttribute('aria-label',plural(q,'vaga esperando você','vagas esperando você'));}
    document.querySelectorAll('[data-fazer-vagas]').forEach(e=>{e.textContent=q==null?'—':q;});
-   const casa=document.getElementById('app-pending-count'),txt=document.getElementById('app-pending-text'),linha=document.getElementById('app-open-tasks');
-   if(casa)casa.textContent=String(q||0);if(txt)txt.textContent=q===1?'vaga esperando você':'vagas esperando você';if(linha)linha.hidden=!q;
+   document.dispatchEvent(new CustomEvent('talent:esperando',{detail:{q,lendo:!!session&&!carregou&&!erroLeitura}}));
    if(q==null||typeof Notification==='undefined'||Notification.permission!=='granted')return;
    try{if(typeof navigator.setAppBadge==='function')Promise.resolve(navigator.setAppBadge(q)).catch(()=>{});}catch(_){}
   }
@@ -136,7 +148,10 @@ window.TalentQuestions=(()=>{
   }
   async function desistir(v){
    desistidas.add(v.sk);const k='desistir:'+v.sk;falhas.delete(k);gravando++;voltar();
-   try{await request('POST',RPC_DECIDIR,{p_source_key:v.sk,p_decisao:'esquerda'});}
+   const decidir=x=>request('POST',RPC_DECIDIR,{p_source_key:v.sk,p_decisao:x});
+   try{if(F.candidatura(v.sk))await request('POST',RPC_DESISTIR,{p_source_key:v.sk});
+    // Decisão repetida: antes da migration 20261222210100 o banco não mexia na fila. Voltar e decidir de novo tira a vaga nos dois casos.
+    else if((await decidir('esquerda'))?.repetida){await decidir('desfazer');await decidir('esquerda');}}
    catch(e){desistidas.delete(v.sk);if(valid())falhas.set(k,{titulo:'Desistir de '+(v.empresa||v.vaga),motivo:motivo(e),sessao:e?.status===401||vencida(),de:()=>desistir(v)});}
    gravando--;if(valid())depoisDeGravar();
   }
@@ -155,6 +170,7 @@ window.TalentQuestions=(()=>{
    const p=plano();pintarConta(p);if(tela.nome==='lista')pintarLista(p);
   }
   function esqueleto(){const s=n('div',null,'fz-lista');s.setAttribute('aria-hidden','true');s.append(n('div',null,'esq fz-esq-t'));for(let i=0;i<4;i++)s.append(n('div',null,'esq fz-esq'));palco.replaceChildren(s);}
+  const nomeVaga=v=>[v.empresa,v.vaga].filter(Boolean).join(' · ')||'vaga sem nome';
   const meta=v=>[v.portal,v.aderencia==null?'':v.aderencia+'% de aderência'].filter(Boolean).join(' · ');
   function linkAnuncio(v){if(!v.link)return null;const a=n('a','Ver anúncio','fz-link');a.href=v.link;a.target='_blank';a.rel='noopener noreferrer';return a;}
   function cartaoVaga(v){
@@ -218,7 +234,7 @@ window.TalentQuestions=(()=>{
   const avancar=()=>{tela.pos++;passo();};
   function rodape(principal,extra){
    const r=n('div',null,'fz-acoes'),v=tela.vaga;if(tela.passos.length>1)r.append(bt('Pular','btn',avancar));r.append(principal);const out=[r];if(extra)out.unshift(extra);
-   if(v&&v.podeDesistir){const caixa=n('div',null,'fz-desistir'),abre=bt('Desistir desta vaga','fz-link',()=>{const s=bt('Desistir','btn ink peq',()=>desistir(v));caixa.replaceChildren(n('p','Desistir de '+(v.empresa||'esta vaga')+'? O robô para de tentar e o Match entende que você não quer vagas assim.'),bt('Manter','btn peq',()=>caixa.replaceChildren(abre)),s);s.focus({preventScroll:true});caixa.scrollIntoView({block:'nearest'});});caixa.append(abre);out.push(caixa);}
+   if(v&&v.podeDesistir&&(!F.candidatura(v.sk)||temDesistir===true)){const caixa=n('div',null,'fz-desistir'),abre=bt('Desistir desta vaga','fz-link',()=>{const s=bt('Desistir','btn ink peq',()=>desistir(v));caixa.replaceChildren(n('p','Desistir de '+(v.empresa||'esta vaga')+'? O robô para de tentar'+(F.candidatura(v.sk)?' e as perguntas desta vaga saem da lista.':' e o Match entende que você não quer vagas assim.')),bt('Manter','btn peq',()=>caixa.replaceChildren(abre)),s);s.focus({preventScroll:true});caixa.scrollIntoView({block:'nearest'});});caixa.append(abre);out.push(caixa);}
    return out;
   }
   function campoOpcoes(ops,multi,inicial,mudou){
@@ -248,7 +264,7 @@ window.TalentQuestions=(()=>{
    const nomes=g.sks.map(s=>acharVaga(p,s)).filter(Boolean);
    const rotular=()=>{const q=escolhidas.size;salvar.textContent=g.geral?'Responder para todas':daVaga.length>1?(q===1?'Usar em 1 vaga':'Usar nas '+q+' vagas'):'Responder';salvar.disabled=!g.geral&&!q;};
    if(g.escopo==='perfil')quais=n('p','A resposta ajusta a sua busca.','fz-nota');
-   else if(g.geral){const outras=nomes.filter(v=>v.sk!==tela.sk);quais=n('p',(tela.vaga?'Vale para todas as vagas.':'Vale para todas as vagas'+(nomes.length?'. Pedida agora por '+outras.slice(0,3).map(v=>v.empresa||v.vaga).join(', ')+(outras.length>3?' e mais '+(outras.length-3):'')+'.':'.')),'fz-nota');}
+   else if(g.geral){const outras=nomes.filter(v=>v.sk!==tela.sk);quais=n('p',(tela.vaga?'Vale para todas as vagas.':'Vale para todas as vagas'+(nomes.length?'. Pedida agora por '+outras.slice(0,3).map(nomeVaga).join('; ')+(outras.length>3?' e mais '+(outras.length-3):'')+'.':'.')),'fz-nota');}
    else if(daVaga.length>1){quais=n('div',null,'fz-quais');quais.append(n('p','A mesma pergunta aparece em '+daVaga.length+' vagas. Usar em:','small'));
     const caixa=n('div',null,'fz-quais-l');daVaga.forEach((i,ix)=>{const v=acharVaga(p,i.sk)||{},b=bt(null,'fz-qual',()=>{escolhidas.has(i.sk)?escolhidas.delete(i.sk):escolhidas.add(i.sk);b.setAttribute('aria-pressed',String(escolhidas.has(i.sk)));rotular();});b.setAttribute('aria-pressed','true');b.append(n('b',v.empresa||'Empresa não informada'),n('span',v.vaga||''));b.hidden=ix>=4;caixa.append(b);});
     if(daVaga.length>4){const m=bt('Ver todas as '+daVaga.length,'fz-link',()=>{for(const b of caixa.children)b.hidden=false;m.remove();});quais.append(caixa,m);}else quais.append(caixa);}
@@ -281,7 +297,9 @@ window.TalentQuestions=(()=>{
      const c=n('div',null,'fz-ficha'),h=n('div',null,'fz-ficha-t'),g=n('div',null,'fz-niveis'),bs=[];h.append(n('b',f.rotulo));if(f.vagas>1)h.append(n('small',f.vagas+' vagas'));g.setAttribute('role','group');g.setAttribute('aria-label','Seu nível em '+f.rotulo);
      const paint=()=>{for(const [b,v] of bs)b.setAttribute('aria-pressed',String(nivel(f.chave)===v));};
      for(const [v,nomeN] of F.NIVEIS){const b=bt(CURTO[v],'fz-nivel',()=>{niveisRascunho[f.chave]=v;erro.textContent='';paint();pintarPrevia();});b.title=nomeN;bs.push([b,v]);g.append(b);}
-     paint();c.append(h,g);return c;}})));
+     // Fora do fluxo de uma vaga, a ficha diz de quem veio a pergunta.
+     const de=tela.vaga?[]:[...new Set(itens.filter(i=>i.fs.some(x=>x.chave===f.chave)).flatMap(i=>i.sks))].map(s=>acharVaga(p,s)).filter(Boolean);
+     paint();c.append(h);if(de.length)c.append(n('small',nomeVaga(de[0])+(de.length>1?' e mais '+(de.length-1):''),'fz-de'));c.append(g);return c;}})));
     mais.hidden=fichas.length<=vis.length;mais.textContent='Ver mais ('+(fichas.length-vis.length)+')';
    }
    pintarFichas();pintarPrevia();
@@ -309,5 +327,5 @@ window.TalentQuestions=(()=>{
   esqueleto();if(ultimaConta==null)pintarConta(null);addEventListener('online',voltouRede);
   await carregar();if(valid())timer=setInterval(()=>{if(!valid()){closed=true;clearInterval(timer);removeEventListener('online',voltouRede);return;}if(!document.hidden)carregar();},90000);
  }
- return {mount,clear,pending,choose,normalizarOpcoes,normalizarResposta,numeroBR,chaveNova};
+ return {mount,clear,sujo,existeRpc,sincronizarFilhos,pending,choose,normalizarOpcoes,normalizarResposta,numeroBR,chaveNova};
 })();

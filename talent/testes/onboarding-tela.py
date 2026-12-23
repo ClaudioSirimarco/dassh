@@ -198,8 +198,8 @@ def perfil(T):
                 t.p.locator('.fe-ficha').get_by_text('Azure', exact=True).click(); t.p.get_by_role('button', name='Domino').click(); t.p.wait_for_timeout(100); t.cap('ferramentas-marcada'); t.p.get_by_text('Salvar alterações').click(); t.p.wait_for_timeout(400); assert b.resp[-1]['resposta']['itens'] == {'azure': 'dominio'} and len(b.revs) == 1, (b.resp, len(b.revs))
             t.p.locator('.tp-back').click(); t.p.wait_for_timeout(100)
         if w == 1366:
-            linha('Refazer configuração'); t.ob(); t.espera('Oi, Ciclana'); t.cap('refazer'); antes = len(b.chamadas); t.op('Só rever'); t.espera('Quem é você'); t.cap('refazer-quem'); t.seguir(); t.espera('Em que área'); t.cap('refazer-area')
-            assert not [c for c in b.chamadas[antes:] if c[0] == 'POST'], 'refazer só grava no fim'; t.p.get_by_label('Terminar depois').click(); t.p.wait_for_selector('.ob', state='detached')
+            linha('Rever configuração'); t.ob(); t.espera('Oi, Ciclana'); t.cap('refazer'); antes = len(b.chamadas); t.op('Só rever'); t.espera('Quem é você'); t.cap('refazer-quem'); t.seguir(); t.espera('Em que área'); t.cap('refazer-area')
+            assert not [c for c in b.chamadas[antes:] if c[0] == 'POST'], 'refazer só grava no fim'; t.p.get_by_label('Fechar sem salvar').click(); t.p.wait_for_selector('.ob', state='detached')
         t.fim()
 
 

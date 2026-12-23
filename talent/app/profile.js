@@ -307,7 +307,7 @@ async function mount(host,session,api,login,agents,pilot=false){
  service(access,'vault','Cofre de acessos','Protegido por código',box=>window.TalentAccount.mount(box,session,api,pilot));
  service(access,'plan','Minha assinatura','Plano e situação da conta',box=>window.TalentAccount.billing(box,session,api,pilot));
  if(!pilot&&window.TalentAparelho)row(access,'device','Acesso neste aparelho','Manter conectado e '+(window.TalentUnlock?.nomeBiometria()||'biometria'),()=>window.TalentAparelho.ajustes());
- if(proOk&&p&&window.TalentOnboarding)row(access,'redo','Refazer configuração inicial','Responder de novo as perguntas do começo',()=>{
+ if(proOk&&p&&window.TalentOnboarding)row(...(pilot?[access,'redo','Refazer configuração inicial','Responder de novo as perguntas do começo']:[preferences,'redo','Rever configuração inicial','O que você já respondeu vem marcado']),()=>{
   if((dirty||proDirty||ferrDirty())&&!confirm('Você tem alterações não salvas. Continuar mesmo assim?'))return;
   window.TalentOnboarding.abrir(session,api,{refazer:true,piloto:pilot,aoTerminar:()=>{if(id===generation)mount(host,session,api,login,agents,pilot);}});
  });
@@ -434,5 +434,5 @@ async function mount(host,session,api,login,agents,pilot=false){
   finally{busy=false;form.inert=false;save.disabled=false;back.disabled=false;}
  }
 }
-return {mount,clear,canLeave,home:()=>home?.(),normalizarTermos,portaisPayload,portaisIniciais,proDeLinha};
+return {mount,clear,canLeave,sujo:()=>!!changed?.(),home:()=>home?.(),normalizarTermos,portaisPayload,portaisIniciais,proDeLinha};
 })();

@@ -54,7 +54,7 @@ window.TalentOnboarding = (() => {
     const raiz = el('div', null, 'ob'); raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-modal', 'true'); raiz.setAttribute('aria-label', 'Configuração inicial');
     const caixa = el('div', null, 'ob-caixa');
     const topo = el('div', null, 'ob-topo'), voltar = btn(null, 'ob-icone'), barra = el('div', null, 'ob-barra'), conta = el('span', '', 'ob-conta'), sair = btn(null, 'ob-icone');
-    voltar.append(icone('voltar')); voltar.setAttribute('aria-label', 'Voltar'); sair.append(icone('fechar')); sair.setAttribute('aria-label', 'Terminar depois');
+    voltar.append(icone('voltar')); voltar.setAttribute('aria-label', 'Voltar'); sair.append(icone('fechar')); sair.setAttribute('aria-label', op.refazer && !op.piloto ? 'Fechar sem salvar' : 'Terminar depois');
     barra.setAttribute('role', 'progressbar'); barra.setAttribute('aria-valuemin', '0'); barra.setAttribute('aria-valuemax', '100'); barra.setAttribute('aria-label', 'Progresso');
     const meio = el('div', null, 'ob-meio'); meio.append(conta, barra); topo.append(voltar, meio, sair);
     const palco = el('div', null, 'ob-palco'), rodape = el('div', null, 'ob-rodape');
@@ -122,7 +122,7 @@ window.TalentOnboarding = (() => {
       }, () => { falhou = true; if (meu === ultimo) guardarRascunho({ user_id: session.user_id, corpo: meu }); avisoRede(); }) : null);
       return fila;
     }
-    function terminarDepois() { if (ocupado) return; if (perfil && !op.refazer) salvarPasso({ adiar: true }); fecharTudo(); if (perfil && !op.refazer) avisar('Guardado. Continue em Perfil.'); if (op.aoFechar) op.aoFechar(); }
+    function terminarDepois() { if (ocupado) return; if (perfil && !op.refazer) salvarPasso({ adiar: true }); fecharTudo(); if (perfil && !op.refazer) avisar('Guardado. Continue em Perfil.'); else if (op.refazer && !op.piloto) avisar('Nada foi alterado.'); if (op.aoFechar) op.aoFechar(); }
     sair.onclick = terminarDepois;
 
     // ---------- navegação ----------
