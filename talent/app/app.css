@@ -705,3 +705,9 @@ dialog.evid::backdrop{background:rgba(20,20,20,.45);backdrop-filter:blur(3px);-w
 }
 @keyframes ev-bat{50%{opacity:.5}}
 @media(prefers-reduced-motion:reduce){#ev-esq{animation:none}}
+/* Minha assinatura: plano da conta e níveis */
+.tb-plano,.tb-niveis{display:grid;gap:12px}.tb-plano h2,.tb-niveis h2{margin:0}.tb-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tb-uso{margin:0;color:var(--t2)}.tb-uso b{font-size:30px;line-height:1;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:4px}
+.tb-barra{height:8px;border-radius:999px;background:var(--line);overflow:hidden}.tb-barra i{display:block;height:100%;border-radius:inherit;background:var(--lime-d)}
+.tb-inclui{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}.tb-inclui li{padding-left:18px;position:relative}.tb-inclui li::before{content:"";position:absolute;left:0;top:.5em;width:8px;height:8px;border-radius:50%;background:var(--lime-d)}
+.tb-nivel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px}.tb-nivel[data-atual]{border-color:var(--lime-d)}.tb-nivel>div{display:grid;gap:2px;min-width:0}.tb-nivel .tag{flex:none}

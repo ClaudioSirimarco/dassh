@@ -424,7 +424,8 @@
       catch(_){s.equipe=undefined;return;}
     }
     if(contaSessao!==s||!s.equipe)return;
-    for(const ref of modoApp()?[$('#view-toggle')]:[$('#sair2'),$('#aparelho-ajustes')]){
+    if(modoApp())return; // no aplicativo não aparece: é ferramenta da equipe
+    for(const ref of [$('#sair2'),$('#aparelho-ajustes')]){
       if(!ref||ref.parentElement.querySelector('.abrir-bo'))continue;
       const b=document.createElement('button');b.type='button';b.className=(ref.id==='sair2'?'linkbtn':'btn peq')+' abrir-bo';b.textContent='Abrir o Back-office';b.onclick=abrirBackoffice;ref.before(b);
     }

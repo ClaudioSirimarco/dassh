@@ -139,7 +139,7 @@ body.mobile-product .pv-inicio .btn.grande{width:100%;min-width:0}
 .tt-ultimas .recent-job{min-height:64px;padding:12px 0}
 .tt-pe{display:grid;gap:10px;justify-items:center;padding:2px 0 8px}
 .tt-pe-l{display:flex;align-items:center;justify-content:center;gap:12px}.tt-pe-l p{margin:0}.tt-pe-l .te-link{min-height:44px;font-size:13px}
-.tt-pe-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.tt-pe-b .btn{min-height:44px;margin:0;background:var(--raised)}
+.tt-pe-b{display:none;flex-wrap:wrap;justify-content:center;gap:8px}.tt-pe-b .btn{min-height:44px;margin:0;background:var(--raised)}
 .tt-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 12px;border-radius:999px;background:var(--raised);border:1px solid var(--line)}
 .tt-seg .te-tab{justify-content:center;min-height:44px;font-size:13.5px}
 .tt-cortes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 6px}.tt-cortes[hidden]{display:none}
@@ -176,3 +176,5 @@ body.mobile-product .pv-inicio .btn.grande{width:100%;min-width:0}
 .tp-shell .tp-chips .chip.tp-term[aria-pressed]::before{content:none}
 
 @media(prefers-reduced-motion:reduce){.tm-card.te-volta{transition:none!important}}
+/* Trocar para a versão de mesa só existe no computador. */
+@media(min-width:1100px) and (pointer:fine){.tt-pe-b{display:flex}}
