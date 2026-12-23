@@ -18,6 +18,7 @@
 .fz-palco{container-type:inline-size}
 .fz-lista{display:grid;gap:12px}
 .fz-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fz-topo .btn{flex:none}
 .fz-resumo{font-size:13px;line-height:1.45;color:var(--t2);margin-top:-6px!important}
 .fz-gerais,.fz-vagas,.fz-resto{display:grid;gap:8px}.fz-resto:empty{display:none}
 .fz-entrada{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:16px;padding:12px 14px;background:var(--lime-soft);min-height:60px}

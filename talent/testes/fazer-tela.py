@@ -4,6 +4,8 @@ import json, os, re, sys, threading, time, functools
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 from playwright.sync_api import sync_playwright, expect
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from titular_dados import cartoes
 ThreadingHTTPServer.request_queue_size = 128  # com a fila padrão (5), a máquina cheia recusava arquivos do app
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -52,7 +54,7 @@ def base(qtd):
     return P, F, R, V
 
 class Banco:
-    def __init__(s, qtd): s.P, s.F, s.R, s.V = base(qtd); s.resp, s.chamadas, s.modo, s.lentidao, s.espera = [], [], 'ok', 0, 7
+    def __init__(s, qtd): s.P, s.F, s.R, s.V = base(qtd); s.resp, s.chamadas, s.modo, s.lentidao, s.espera = [], [], 'ok', 0, 7; s.cartoes = None  # None = servidor ainda sem os cartões
     def tratar(s, metodo, url, corpo):
         u = urlparse(url); q = {k: v[0] for k, v in parse_qs(u.query).items()}; cam = u.path
         if cam.startswith('/auth/v1/token'): return 200, dict(access_token='t', refresh_token='r', expires_in=3600, expires_at=int(time.time()) + 3600, user=dict(id='u1', email='pessoa@exemplo.test'))
@@ -71,6 +73,10 @@ class Banco:
                     f['perguntas'].remove(a[0]['pergunta_id'])
                     if not f['perguntas']: f['estado'] = 'liberada'; lib += 1
             return 200, dict(vagas_liberadas=lib)
+        if cam == '/rest/v1/rpc/dassh_cartoes': return (404, dict(code='PGRST202')) if s.cartoes is None else (200, dict(total=len(s.cartoes), itens=s.cartoes))
+        if cam == '/rest/v1/rpc/dassh_responder':
+            if s.modo == 'erro': return 500, dict(message='falha simulada')
+            s.chamadas.append(('cartao', corpo)); s.cartoes = [c for c in s.cartoes if c['id'] != corpo['p_id']]; return 200, dict(repetida=False, resolucao=corpo['p_acao'])
         if cam == '/rest/v1/rpc/talent_match_decidir':
             if s.modo == 'erro': return 500, {}
             s.chamadas.append(('decidir', corpo)); next(f for f in s.F if f['source_key'] == corpo['p_source_key'])['estado'] = 'cancelada'; return 200, dict(estado='descartada_triagem')
@@ -120,7 +126,7 @@ def main():
                 return pg
             def foto(pg, nome, cheia=False):
                 pg.wait_for_timeout(120)
-                larg = pg.evaluate('[document.documentElement.scrollWidth, innerWidth]'); confere(larg[0] <= larg[1], nome + ': sem rolagem lateral ' + str(larg))
+                larg = pg.evaluate('[document.documentElement.scrollWidth, innerWidth]'); confere(larg[0] <= larg[1], nome + ': sem rolagem lateral ' + str(larg)); confere(pg.evaluate("[...document.querySelectorAll('.fz .btn')].every(e=>!e.offsetParent||e.scrollWidth<=e.clientWidth+1)"), nome + ': botão sem texto espremido')
                 fora = pg.evaluate('''()=>[...document.querySelectorAll('.fz *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>innerWidth+1||r.left<-1)}).map(e=>e.className||e.tagName)'''); confere(not fora, f'{nome}: nada cortado {fora[:3]}')
                 if CAPS: pg.screenshot(path=os.path.join(CAPS, nome + '.png'), full_page=cheia)
             def achar(pg, t):
@@ -187,9 +193,31 @@ def main():
             pg.click('.fz-desistir .ink'); expect(pg.locator('.fz-topo h2')).to_have_text('Nada esperando você'); confere(b.chamadas == [('desistir', dict(p_source_key='Gupy:candidatura:77'))], 'desistência da candidatura gravada'); fim(pg)
             pg = abrir(360, 740, Banco(140), 'app'); foto(pg, '360-lista-140'); pg.click('.fz-entrada:has-text("Ferramentas")'); foto(pg, '360-ferramentas'); fim(pg)
             pg = abrir(390, 844, Banco(140), 'portal'); expect(pg.locator('[data-fazer-vagas]')).not_to_have_text('—'); pg.locator('#fazer').scroll_into_view_if_needed(); foto(pg, '390-portal'); fim(pg)
+            # ---------- cartões do robô (cartoes.js): o que travou vem primeiro, com o link e as respostas que o servidor oferece ----------
+            GRADE = '''()=>[...document.querySelectorAll('.dc-acoes')].map(g=>{const r=g.getBoundingClientRect(),b=[...g.children].map(e=>{const x=e.getBoundingClientRect();return [Math.round(x.left-r.left),Math.round(x.right-r.left),Math.round(x.top),x.height,e.scrollWidth>e.clientWidth+1]});return {larg:Math.round(r.width),b}})'''
+            def alinhados(pg, nome):
+                for g in pg.evaluate(GRADE):
+                    linhas = {}
+                    for esq, dir_, topo, alt, corta in g['b']: linhas.setdefault(topo, []).append((esq, dir_)); confere(alt >= 44 and not corta, f'{nome}: botão com área de toque e sem corte {g}')
+                    for l in linhas.values(): confere(min(l)[0] <= 1 and max(x[1] for x in l) >= g['larg'] - 1 and max(b - a for a, b in l) - min(b - a for a, b in l) <= 1, f'{nome}: botões iguais, de borda a borda {g}')
+            for larg, alt, modo in ((320, 568, 'app'), (390, 844, 'app'), (768, 1024, 'app'), (1366, 768, 'portal')):
+                b = Banco(140); b.cartoes = cartoes(); pg = abrir(larg, alt, b, modo); n0 = espera_vagas(b); nome = f'{larg}-cartoes'
+                expect(pg.locator('.fz-topo h2')).to_have_text(f'{n0+4} pendências esperando você'); expect(pg.locator('[data-s=fazer] .tq-badge')).to_have_text(str(n0 + 4))
+                confere(pg.locator('.dc-cartao').count() == 3 and pg.locator('.dc-mais').inner_text() == 'Ver mais (1)', nome + ': três por vez'); alinhados(pg, nome); foto(pg, nome)
+                pg.click('.dc-mais'); expect(pg.locator('.dc-cartao')).to_have_count(4); alinhados(pg, nome); foto(pg, nome + '-todos', cheia=True); fim(pg)
+            b = Banco(140); b.cartoes = cartoes(); pg = abrir(390, 844, b, 'app'); n0 = espera_vagas(b); cx = lambda t: pg.locator('.dc-cartao', has_text=t); titulo = lambda q: expect(pg.locator('.fz-topo h2')).to_have_text(f'{n0+q} pendências esperando você')
+            site = cx('O site não aceitou o login'); link = site.locator('a'); confere([link.get_attribute(a) for a in ('href', 'target', 'rel')] == ['https://exemplo.invalid/vaga/71', '_blank', 'noopener noreferrer'], 'abre o site em outra aba'); confere('parou de tentar' in site.inner_text(), 'diz que o robô parou no site')
+            cx('três vezes').evaluate("e=>e.dataset.marca='mesma'"); site.get_by_role('button', name='Tentar de novo').click(); expect(site).to_have_count(0); titulo(3); expect(pg.locator('.dc-recado')).to_have_text('O robô volta a este site na próxima rodada.'); foto(pg, '390-cartao-respondido')
+            confere(b.chamadas[-1] == ('cartao', dict(p_id=cartoes()[0]['id'], p_acao='tentar_de_novo')) and cx('três vezes').get_attribute('data-marca') == 'mesma', 'grava a resposta e não redesenha os outros cartões')
+            etapa = cx('arquivo além do currículo'); etapa.get_by_role('button', name='Desistir').click(); expect(etapa).to_contain_text('Quer mesmo desistir?'); foto(pg, '390-cartao-desistir'); etapa.get_by_role('button', name='Voltar').click(); expect(etapa.locator('.dc-certeza')).to_have_count(0); confere(len(b.cartoes) == 3, 'desistir pergunta antes')
+            b.modo = 'erro'; etapa.get_by_role('button', name='Desistir').click(); etapa.locator('.dc-certeza .ink').click(); expect(etapa.locator('.dc-falha')).to_contain_text('Resposta não gravada'); titulo(3); foto(pg, '390-cartao-falha'); confere(pg.evaluate('window.TalentQuestions.sujo()'), 'resposta não gravada segura a saída')
+            b.modo = 'ok'; etapa.locator('.dc-falha button').click(); expect(etapa).to_have_count(0); titulo(2); confere(b.chamadas[-1][1]['p_acao'] == 'desistir', 'nova tentativa grava a mesma resposta'); cx('não confirmou o envio').get_by_role('button', name='Entrou', exact=True).click(); titulo(1)
+            b.cartoes = []; pg.click('.fz-topo .btn'); expect(pg.locator('.dc-cartao')).to_have_count(0); expect(pg.locator('.fz-topo h2')).to_have_text(f'{n0} vagas esperando você'); fim(pg)  # resolvido em outro aparelho
+            b = Banco(0); b.cartoes = cartoes()[:1]; b.cartoes[0]['link'] = 'javascript:alert(1)'; pg = abrir(360, 740, b, 'app'); expect(pg.locator('.fz-topo h2')).to_have_text('1 pendência esperando você'); expect(pg.locator('.fz-resumo')).to_have_text('O robô travou aqui e precisa de você.'); confere(pg.locator('.dc-cartao a').count() == 0, 'só abre link https'); foto(pg, '360-cartao-sozinho')
+            pg.locator('.dc-cartao').get_by_role('button', name='Tentar de novo').click(); expect(pg.locator('.fz-topo h2')).to_have_text('Nada esperando você'); expect(pg.locator('.dc-recado')).to_be_visible(); confere(pg.locator('[data-s=fazer] .tq-badge').is_hidden(), 'selo some com o último cartão'); fim(pg)
             # ---------- 1366 ----------
             b = Banco(140); pg = abrir(1366, 768, b, 'portal'); confere(pg.locator('.fz-vaga').count() == 5, 'mesa: 5 vagas'); foto(pg, '1366-lista-140'); achar(pg, 'Faltam 4 respostas').locator('.fz-vaga-b').click(); foto(pg, '1366-vaga'); pg.click('.fz-voltar'); pg.click('.fz-entrada:has-text("Ferramentas")'); foto(pg, '1366-ferramentas'); fim(pg)
             pg = abrir(1366, 768, Banco(0), 'portal'); foto(pg, '1366-vazio'); fim(pg)
         finally: nav.close(); srv.shutdown()
-    print(f'ok: tela da aba Fazer, {ok} conferências (0, 1 e 140 perguntas; 360, 390 e 1366 px; sem rede; erro ao gravar)')
+    print(f'ok: tela da aba Fazer, {ok} conferências (0, 1 e 140 perguntas; cartões do robô; 320 a 1366 px; sem rede; erro ao gravar)')
 main()

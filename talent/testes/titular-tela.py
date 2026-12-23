@@ -3,7 +3,7 @@ Uso: python talent/testes/titular-tela.py [pasta-das-capturas] [cenario ...]   (
 import functools, http.server, pathlib, re, shutil, sys, tempfile, threading, traceback
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from titular_dados import Banco, EMP, CARGO
+from titular_dados import Banco, EMP, CARGO, cartoes
 http.server.ThreadingHTTPServer.request_queue_size = 128
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
@@ -241,6 +241,24 @@ def telinha(T):
     b = Banco(pausado=True); t = T(b, nome='avsem'); t.abrir(); assert t.p.locator('.av-linha').is_hidden(); n = len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']); t.ir('match'); t.ir('inicio'); assert len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']) == n == 1, 'servidor sem a telinha: pergunta uma vez só'; t.fim()
 
 
+def pendencias(T):
+    """O que travou o robô aparece no Início, na telinha parada e em Fazer, com o mesmo número."""
+    vivo = dict(robo=True, pausado=False, proxima='2099-01-01T12:25:00Z', cheio=False, sessoes=[], ultima=dict(id=None, em='2026-12-22T21:40:00Z', etapa=None, resultado='cancelada', ensaio=False, portal='gupy', empresa=EMP[1], vaga=CARGO[0]), imagem=None)
+    for w, h, modo in [(320, 568, 'app'), (390, 844, 'app'), (844, 390, 'app'), (1366, 768, 'portal')]:
+        b = Banco(pausado=True, cartoes=cartoes()); b.vivo = vivo; t = T(b, w, h, f'pend{w}'); t.abrir(modo, '.abas' if modo == 'app' else '.mesa-topo'); p = t.p
+        assert p.locator('[data-s=fazer] .tq-badge').inner_text() == '8'
+        if modo == 'app':
+            assert t.num()[3] == '8'; assert p.locator('#inicio .pv-inicio .btn.grande').inner_text() == 'Resolver 8 pendências'
+            if h > 500: t.cap('inicio')
+            p.locator('.av-linha .btn').click()
+        else: p.locator('[data-ao-vivo]').click()
+        p.wait_for_selector('.av-espera:visible'); assert '8 pendências esperando você' in p.locator('.av-espera').inner_text(); t.i += 1; p.wait_for_timeout(300); CAPS and p.screenshot(path=str(CAPS / f'pend{w}-{t.i:02d}-telinha.png'))
+        m = p.evaluate("(()=>{const d=document.querySelector('dialog.av'),r=d.getBoundingClientRect(),c=d.querySelector('.av-corpo');return [r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1,c.scrollWidth<=c.clientWidth+1]})()"); assert all(m), (w, m)
+        p.locator('.av-espera .btn').click(); p.wait_for_selector('dialog.av', state='detached'); p.wait_for_selector('.dc-cartao:visible'); assert p.evaluate('location.hash') == '#fazer'
+        if modo == 'app' and h > 500: t.cap('fazer', 6)
+        t.fim()
+
+
 def assinatura(T):
     for plano, w, h, tem in (('ilimitado', 390, 844, 'Até 4 robôs ao mesmo tempo'), ('plus', 360, 640, '3 de 15 inscrições'), (None, 1366, 768, 'Sem assinatura ativa')):
         b = Banco(); b.plano = plano; t = T(b, w, h, 'plano-' + str(plano)); t.abrir(); p = t.p
@@ -258,7 +276,7 @@ def assinatura(T):
         t.erros[:] = [e for e in t.erros if '500' not in str(e)]; t.fim()
 
 
-CENARIOS = [assinatura, telinha, evidencia, banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
+CENARIOS = [assinatura, telinha, pendencias, evidencia, banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
 if __name__ == '__main__':
     pontos = [c for c in SO if c not in {f.__name__ for f in CENARIOS}]; assert not pontos, pontos
     if CAPS: CAPS.mkdir(parents=True, exist_ok=True)

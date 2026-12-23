@@ -73,11 +73,13 @@ window.TalentAoVivo=(()=>{
    '<ol class="av-fases" data-a="fases" aria-hidden="true">'+FASES.map(f=>'<li><i></i>'+f+'</li>').join('')+'</ol>'+
    '<div class="av-vaga"><b data-a="empresa"></b><span data-a="vaga"></span><span class="tag" data-a="ensaio" hidden>Ensaio: nada é enviado</span></div>'+
    '<dl class="av-parado" data-a="parado" hidden><div><dt>Última atividade</dt><dd><b data-a="ultima-v"></b><span data-a="ultima"></span></dd></div><div><dt>Próxima rodada</dt><dd data-a="proxima"></dd></div></dl>'+
+   '<div class="av-espera" data-a="espera" hidden><b data-a="espera-t"></b></div>'+
    '<div class="av-erro" data-a="erro" hidden><span data-a="erro-t"></span></div></div>'+
    '<footer class="av-pe faint small" data-a="pe">Você só observa. O robô trabalha igual com esta tela aberta ou fechada.</footer>';
   document.body.append(d);
   const q=k=>d.querySelector('[data-a="'+k+'"]'),e={};for(const x of d.querySelectorAll('[data-a]'))e[x.dataset.a]=x;
   const tentar=btn('Tentar de novo','btn ink',()=>{falhas=0;ja();});e.erro.append(tentar);
+  e.espera.append(btn('Resolver','btn ink',()=>{fechar();ctx.ir('#fazer');if(!document.body.classList.contains('mobile-product'))document.getElementById('fazer')?.scrollIntoView();}));
   let ap=null,vivo=true,timer=0,volta=0,falhas=0,cegas=0,chaves={},tem={sessao:null,ordem:0},url='',escolhida=null,atual=null,acabou=null,ultimo=null;
 
   function zoom(sim){e.tela.dataset.zoom=sim?'1':'';e.lupa.setAttribute('aria-pressed',String(sim));e.lupa.setAttribute('aria-label',sim?'Reduzir a imagem':'Ampliar a imagem');const c=e.img.parentNode;c.scrollTo(sim?(c.scrollWidth-c.clientWidth)/2:0,0);}  // o conteúdo dos portais fica no meio da página
@@ -107,6 +109,7 @@ window.TalentAoVivo=(()=>{
     por(e.etapa,r.pausado?'Pausado':'Parado agora');
     mostra(e['ultima-v'],!!r.ultima);por(e['ultima-v'],r.ultima?quem(r.ultima):'');por(e.ultima,ultima(r));por(e.proxima,proxima(r));
    }
+   const pede=!s&&!mostrandoFim&&ctx.textoEspera?.()||'';mostra(e.espera,!!pede);por(e['espera-t'],pede);
    const varias=(r.sessoes||[]).length>1;mostra(e.outras,varias);
    if(varias){const sig=JSON.stringify([r.sessoes.map(x=>[x.id,x.empresa]),s?.id]);if(e.outras.dataset.sig!==sig){e.outras.dataset.sig=sig;e.outras.classList.toggle('muitas',r.sessoes.length>3);
     e.outras.replaceChildren(...r.sessoes.map((x,k)=>{const b=btn(x.empresa||'Vaga '+(k+1),'chip',()=>{escolhida=x.id;tem={sessao:null,ordem:0};pintar(ultimo);ja();});b.setAttribute('aria-pressed',String(x.id===s?.id));return b;}));}}
