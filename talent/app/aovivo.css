@@ -1,7 +1,7 @@
 /* Telinha ao vivo do robô. A folha é a mesma da ficha (dialog.ficha). */
 .av-topo{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:12px;align-items:center;padding:12px 20px 14px;flex:none}
 .av-topo h2{font-size:18px;line-height:1.2;margin:0}.av-topo p{margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.av-topo img{width:36px;height:36px}
+.av-topo>img{width:36px;height:36px}
 .av-corpo{display:grid;grid-auto-rows:max-content;gap:14px;padding:0 20px 14px;overflow:auto;overscroll-behavior:contain;min-height:0}
 .av-corpo>*{min-width:0}.av-corpo [hidden]{display:none!important}
 .av-tela{position:relative;overflow:hidden;border-radius:16px;background:var(--bg);border:1px solid var(--line);aspect-ratio:var(--av-prop,1366/900);width:100%}
@@ -25,19 +25,90 @@
 .av-parado dt{font-size:12.5px;font-weight:600;color:var(--t2)}.av-parado dd{display:grid;gap:2px;margin:4px 0 0;font-size:14.5px;overflow-wrap:anywhere}
 .av-espera{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--lime-soft);border-radius:16px;padding:12px 12px 12px 16px;font-size:14.5px}
 .av-erro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px}
-.av-outras{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
-/* mais de três robôs em paralelo: em pares, e o ímpar que sobra ocupa a linha */
-.av-outras.muitas{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.av-outras.muitas .chip:last-child:nth-child(odd){grid-column:1/-1}
-.av-outras .chip{min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.av-pe{padding:10px 20px calc(14px + env(safe-area-inset-bottom));text-align:center;border-top:1px solid var(--line);flex:none}
-.av-linha{display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--t2)}
-.av-linha[hidden]{display:none}.av-linha i{width:9px;height:9px;border-radius:50%;background:var(--line)}
-.av-linha[data-vivo="1"]{color:var(--ink)}.av-linha[data-vivo="1"] i{background:var(--lime-d);animation:batida var(--batida) var(--ease) infinite}
-.av-linha .btn{min-height:44px;margin:0}
-@media(max-width:350px){.av-fases{gap:4px;font-size:10px}}
+.av-corpo .av-destaque{display:grid;grid-auto-rows:max-content;gap:14px;min-width:0}.av-destaque>*{min-width:0}
+.av-vaga .av-et{margin-top:4px;color:var(--ink);font-weight:600}
+/* outros robôs: em pares; o ímpar que sobra ocupa a linha */
+.av-outros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+.av-robozinho{display:grid;gap:4px;align-content:start;min-width:0;min-height:96px;padding:12px 14px;border:0;border-radius:16px;background:var(--card);text-align:left;font-size:12px;color:var(--t2)}
+.av-outros .av-robozinho:last-child:nth-child(odd){grid-column:1/-1}
+.av-robozinho img{width:100%;aspect-ratio:1366/900;object-fit:cover;object-position:top;border-radius:10px;margin-bottom:4px}
+.av-outros:has(img:not([hidden])) .av-robozinho:has(img[hidden])::before{content:"Sem imagem agora";text-align:center;display:grid;place-items:center;aspect-ratio:1366/900;border-radius:10px;margin-bottom:4px;background:var(--bg)}
+/* cartão largo com imagem: ela fica ao lado do texto */
+.av-outros:has(img:not([hidden])) .av-robozinho:last-child:nth-child(odd){grid-template-columns:40% minmax(0,1fr);column-gap:12px;align-content:center}.av-outros:has(img:not([hidden])) .av-robozinho:last-child:nth-child(odd)>*{grid-column:2}
+.av-outros:has(img:not([hidden])) .av-robozinho:last-child:nth-child(odd)>img,.av-outros:has(img:not([hidden])) .av-robozinho:last-child:nth-child(odd):has(img[hidden])::before{grid-column:1;grid-row:1/span 4;align-self:center;margin:0}
+.av-robozinho small{font-size:11.5px;font-weight:600}.av-robozinho b{font-size:14px;color:var(--ink)}
+.av-robozinho :is(small,b,span:last-child){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av-robozinho:focus-visible,.fl-casa button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.av-barra{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:4px 0}
+.av-barra i{height:5px;border-radius:3px;background:var(--line)}.av-barra [data-f=feita]{background:var(--lime-d)}
+.av-barra [data-f=agora]{background:var(--lime);animation:av-bate var(--batida) var(--ease) infinite}
+.av-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 14px;padding:8px 20px calc(8px + env(safe-area-inset-bottom));text-align:center;border-top:1px solid var(--line);flex:none}
+.av-pe .te-link{min-height:44px}
+
+/* ---------- janela flutuante ---------- */
+.fl-casa{position:fixed;inset:0;z-index:29;overflow:hidden;pointer-events:none}
+.fl-area{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden}
+.fl-win,.fl-aba{margin:0;position:absolute;left:0;top:0;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .34s var(--ease),opacity .2s,visibility 0s}
+.fl-win{width:min(300px,calc(100vw - 20px));border-radius:20px;background:var(--raised);box-shadow:0 0 0 1px rgba(20,20,20,.08),0 14px 40px rgba(20,20,20,.22);overflow:hidden;cursor:grab}
+.fl-win.fora,.fl-aba.fora{opacity:0;visibility:hidden;transition:transform .28s var(--ease),opacity .2s .08s,visibility 0s .28s}
+.puxando .fl-win,.puxando .fl-aba{transition:none;cursor:grabbing}
+.fl-casa [hidden]{display:none!important}
+.fl-topo{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;align-items:center;height:48px}
+.fl-topo p{margin:0;font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap}
+.fl-topo button{height:44px;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:14px}
+.fl-mover{cursor:grab}.fl-mover img{width:26px;height:26px;pointer-events:none}
+.fl-b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fl-win .av-tela{border:0;border-radius:0;cursor:pointer}.fl-win .av-rola img{cursor:pointer}
+.fl-win .av-aviso b{font-size:14px}.fl-win .av-aviso span{font-size:12px}.fl-win .av-faixa{padding:8px 12px;font-size:12.5px}
+.fl-texto{display:grid;gap:8px;padding:12px}
+.fl-win[data-estado=parado] .fl-texto{padding-top:2px}
+.fl-vaga{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.fl-vaga>div{display:grid;min-width:0}
+.fl-vaga b,.fl-vaga div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fl-vaga b{font-size:14px}.fl-vaga div span{font-size:12.5px;color:var(--t2)}
+.fl-prox{min-width:60px;min-height:44px;padding:0 10px;border:0;border-radius:14px;background:var(--card);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.fl-etapa{display:grid;gap:4px;font-size:12.5px;font-weight:600}.fl-texto .tag{justify-self:start}
+.fl-parado{display:grid;gap:2px;font-size:12.5px;color:var(--t2)}.fl-parado b{text-wrap:balance;font-size:14px;color:var(--ink)}
+.fl-win .av-espera,.fl-win .av-erro{padding:8px 8px 8px 12px;font-size:12.5px;border-radius:14px;gap:8px}.fl-win .av-espera .btn,.fl-win .av-erro .btn{min-height:44px;padding:0 14px}
+[data-lado=esq] .fl-rec svg{transform:scaleX(-1)}
+/* recolhida: a marca pulsando na borda, com a contagem */
+.fl-aba.fl-aba{transition:transform .34s var(--ease),scale .14s var(--ease),opacity .2s,visibility 0s}.fl-aba.fl-aba.fora{transition:transform .28s var(--ease),opacity .2s .08s,visibility 0s .28s}.puxando .fl-aba.fl-aba{transition:none}
+.fl-aba{width:52px;height:60px;padding:0;border:0;display:grid;place-items:center;background:var(--raised);box-shadow:0 0 0 1px rgba(20,20,20,.08),0 8px 24px rgba(20,20,20,.2)}
+[data-lado=dir] .fl-aba{border-radius:18px 0 0 18px}[data-lado=esq] .fl-aba{border-radius:0 18px 18px 0}
+.fl-aba img{width:32px;height:32px;pointer-events:none}
+.fl-aba em{position:absolute;top:5px;display:grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--ink);color:var(--lime);font-size:11px;font-weight:700;font-style:normal}
+[data-lado=dir] .fl-aba em{left:5px}[data-lado=esq] .fl-aba em{right:5px}
+.fl-aba:not([data-k=vivo]) img{animation:none}
+
+/* todo toque responde: apertado, fazendo, feito */
+.fl-casa button,dialog.av button,#inicio button{transition:scale .14s var(--ease),background-color .14s}.fl-casa button:active,dialog.av button:active,#inicio button:active{scale:.96}
+.fl-topo button:active{background:var(--card)}.av-robozinho:active,.fl-prox:active,#inicio .recent-job:active{background:var(--line)}
+@media(hover:hover){.fl-topo button:hover,#inicio .recent-job:hover{background:var(--card)}.av-robozinho:hover,.fl-prox:hover{background:var(--bg)}}
+.fl-win.oi{box-shadow:0 0 0 3px var(--lime),0 14px 40px rgba(20,20,20,.22)}
+.av-erro .btn:disabled{opacity:.6}#atualizar-vivo{min-width:112px}#atualizar-vivo[aria-busy]{opacity:.6;text-decoration:none}
+
+/* ---------- o robô no Início ---------- */
+.av-robo{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:2px 10px;margin:0 0 12px;padding:12px 12px 12px 14px;border-radius:16px;background:var(--card);font-size:14px;line-height:1.35}
+.av-robo[hidden],.av-robo [hidden]{display:none}
+.av-robo i{width:10px;height:10px;border-radius:50%;background:var(--t3)}.av-robo p{margin:0;min-width:0;text-wrap:balance}
+.av-robo .av-apoio{grid-column:2;white-space:pre-line;font-size:13px;color:var(--t2);overflow-wrap:anywhere}.av-robo .av-apoio:empty{display:none}
+.av-robo .btn{grid-column:3;grid-row:1/span 2;min-height:44px;margin:0;background:var(--raised)}.av-robo .btn.ink{background:var(--ink)}
+.av-robo[data-k=vivo] i{background:var(--lime-d);animation:batida var(--batida) var(--ease) infinite}
+.av-robo[data-k=voce] i{background:var(--lime);box-shadow:0 0 0 1.5px var(--ink)}
+.av-robo[data-k=pausado] i{background:none;box-shadow:inset 0 0 0 3px var(--t3)}
+.av-robo[data-esq]{min-height:68px;background:linear-gradient(90deg,#E9E9E9 0,#F7F7F7 50%,#E9E9E9 100%);background-size:200% 100%;animation:brilho var(--batida) linear infinite}.av-robo[data-esq]>*{visibility:hidden}
+
+@media(max-width:350px){.av-fases{gap:4px;font-size:10px}.fl-win{width:280px}.av-robo .btn{padding-inline:10px}}
+/* Computador: o destaque à esquerda e os outros em grade ao lado. */
+@media(min-width:900px) and (min-height:501px){
+ dialog.av[open]:has(.av-outros:not([hidden])){width:min(1080px,calc(100vw - 48px),max(760px,calc((86dvh - 290px)*2.35 + 56px)))} /* cabe inteira, sem rolar, na altura da tela */
+ dialog.av:has(.av-outros:not([hidden])) .av-corpo{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);align-items:start;gap:16px}
+ dialog.av:not(:is([data-outros="4"],[data-outros="5"],[data-outros="6"],[data-outros="7"])) .av-outros{grid-template-columns:minmax(0,1fr)}
+ dialog.av:is([data-outros="1"],[data-outros="2"],[data-outros="3"]) .av-outros:has(img:not([hidden])) .av-robozinho{grid-template-columns:40% minmax(0,1fr);column-gap:12px;align-content:center}dialog.av:is([data-outros="1"],[data-outros="2"],[data-outros="3"]) .av-outros:has(img:not([hidden])) .av-robozinho>*{grid-column:2}
+ dialog.av:is([data-outros="1"],[data-outros="2"],[data-outros="3"]) .av-outros:has(img:not([hidden])) .av-robozinho>img,dialog.av:is([data-outros="1"],[data-outros="2"],[data-outros="3"]) .av-outros:has(img:not([hidden])) .av-robozinho:has(img[hidden])::before{grid-column:1;grid-row:1/span 4;align-self:center;margin:0}
+ .fl-win{width:340px}}
 /* Celular deitado: a tela do robô à esquerda e o resto ao lado, sem rolar. */
-@media(max-height:500px) and (min-width:560px){dialog.av[open]{width:min(860px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 16px)}.av-topo{padding:10px 20px}.av-pe{padding:8px 20px}
- dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-corpo{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:repeat(4,max-content) 1fr}
- dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-corpo>*{grid-column:2}dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-tela{grid-column:1;grid-row:1/span 5;max-height:calc(100dvh - 150px)}
- .av-tela[data-zoom="1"]{height:calc(100dvh - 150px)}.av-fases{font-size:10px;gap:4px}}
-@media(prefers-reduced-motion:reduce){.av-fases i,.av-linha i{animation:none!important}}
+@media(max-height:500px) and (min-width:560px){dialog.av[open]{width:min(860px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 16px)}.av-topo{padding:10px 20px}.av-pe{padding:0 20px}
+ dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-destaque{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:repeat(3,max-content) 1fr}
+ dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-destaque>*{grid-column:2}dialog.av:is([data-estado=vivo],[data-estado=fim]) .av-tela{grid-column:1;grid-row:1/span 4;max-height:calc(100dvh - 160px)}
+ .av-tela[data-zoom="1"]{height:calc(100dvh - 160px)}.av-fases{font-size:10px;gap:4px}
+ .fl-win{width:min(440px,calc(100vw - 20px))}.fl-win:is([data-estado=vivo],[data-estado=fim],[data-estado=abrindo]) .fl-corpo{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:center}}
+@media(prefers-reduced-motion:reduce){.av-fases i,.av-barra i,.av-robo i,.av-robo{animation:none!important}.fl-win,.fl-aba{transition:none!important}}

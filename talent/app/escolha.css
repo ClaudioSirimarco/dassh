@@ -127,12 +127,6 @@ body.mobile-product .tt-abas em:not([hidden]){position:absolute;top:0;left:calc(
 /* A coluna do app tem no máximo 520 px, também no computador. */
 body.mobile-product .pv-numeros,body.mobile-product .pv-etapas{grid-template-columns:repeat(2,minmax(0,1fr))}
 body.mobile-product .pv-inicio .btn.grande{width:100%;min-width:0}
-.tt-robo{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--t2)}
-.tt-robo span:first-child{display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
-.tt-robo span:first-child::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--t3)}
-.tt-robo[data-estado=ligado] span:first-child::before{background:var(--lime-d)}
-.tt-robo[data-estado=pausado] span:first-child::before{background:var(--amber)}
-.tt-robo span[hidden]{display:none}
 .btn.tt-esq{color:transparent;background:var(--line);opacity:1}
 .tt-ultimas{padding-bottom:6px!important}.tt-ultimas .tit-linha{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .tt-ultimas h2{margin:0}.tt-ultimas .te-link{min-height:44px;font-size:13px}

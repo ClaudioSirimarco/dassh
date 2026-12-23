@@ -292,10 +292,15 @@ body.mobile-product .portal-only{display:none!important}
 
 /* Início do aplicativo */
 
-body.mobile-product .topo{background:var(--bg)}
+/* Fundo cheio e nada passa por baixo: o desfoque herdado só servia para borrar a marca no iPhone. */
+body.mobile-product .topo{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
 body.mobile-product .topo .selo{display:none}
 body.mobile-product .topo .cont{width:min(520px,100% - 28px);padding-bottom:6px}
 body.mobile-product .topo .marca{margin-right:auto}
+/* O iPhone (iOS 26) desfoca o alto da tela quando não há nada preso ali; esta faixa lisa, da cor do fundo, ocupa só o respiro acima da marca. */
+body.mobile-product::before{content:"";position:fixed;inset:0 0 auto;height:calc(6px + env(safe-area-inset-top));background:var(--bg);z-index:6;pointer-events:none}
+/* App instalado: o iPhone pode desfocar os primeiros pontos abaixo da barra de status; a marca desce um pouco para ficar fora dessa faixa. */
+@media(display-mode:standalone){body.mobile-product .topo .cont{padding-top:calc(16px + env(safe-area-inset-top))}}
 .recent-job:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #atualizar-vivo{min-width:42px;min-height:42px;display:grid;place-items:center}
 .recent-job{display:flex;align-items:center;gap:12px;padding:16px 0;text-decoration:none}
