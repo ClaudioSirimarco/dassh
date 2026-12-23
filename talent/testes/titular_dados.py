@@ -82,13 +82,13 @@ class Banco:
             return s.j(route, linha if m == 'POST' else [linha])
         if fim('talent_fila_envio'):
             l = [f for f in s.fila if f['perguntas']] if 'perguntas' in qs else s.fila
+            if s.lento and 'perguntas' not in qs: s.presas.append(lambda: s.j(route, l[int(qs.get('offset', 0)):][:1000])); return  # o teste solta quando quiser
             return s.j(route, l[int(qs.get('offset', 0)):][:1000])
         if fim('talent_perguntas'): return s.j(route, s.perg)
         if fim('talent_cloud_radar'):
             l = [r for r in s.radar if r['source_key'] in unquote(qs['source_key'])] if 'source_key' in qs else s.radar
             return s.j(route, l[int(qs.get('offset', 0)):][:500])
         if fim('talent_radar_por_perfil'):
-            if s.lento: s.presas.append(lambda: s.j(route, s.novas + s.radar[:4])); return  # o teste solta quando quiser
             return s.j(route, s.novas + s.radar[:4])
         if fim('talent_match_deck'): return s.j(route, s.deck if c['p_modo'] == 'escolha' else [])
         if fim('talent_match_decidir'):
