@@ -342,4 +342,4 @@ def main():
     srv.shutdown(); print(f'{feitos - falhas}/{feitos} cenários passaram'); sys.exit(1 if falhas else 0)
 
 
-main()
+if __name__ == "__main__": main()
