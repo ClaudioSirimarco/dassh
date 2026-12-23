@@ -157,7 +157,7 @@ def fila_vazia(T):
 
 def dono(T):
     b = Banco(dono=True); t = T(b, 390, 844, 'dono'); t.abrir(); assert not t.p.locator('.pilot-nav').count(); t.p.locator('.abas a', has_text='Match').click(); t.p.wait_for_selector('.te-card:not(.tm-next)'); t.p.wait_for_timeout(300)
-    t.quero(); t.p.wait_for_timeout(300); assert t.p.locator('.tm-message').inner_text() == 'Liberada: o robô vai se inscrever nesta vaga.', t.p.locator('.tm-message').inner_text(); t.foto('match')
+    t.quero(); t.p.wait_for_timeout(300); assert t.p.locator('.tm-message').inner_text() == 'Guardada na fila do robô. Ver Minhas vagas', t.p.locator('.tm-message').inner_text(); t.foto('match')
     assert not [c for c, _ in b.chamadas if 'minha' in c], 'o dono não usa as funções da conta pessoal'; t.fim()
 
 

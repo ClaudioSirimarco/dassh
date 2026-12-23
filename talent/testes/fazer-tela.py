@@ -75,6 +75,7 @@ class Banco:
             if s.modo == 'erro': return 500, {}
             s.chamadas.append(('decidir', corpo)); next(f for f in s.F if f['source_key'] == corpo['p_source_key'])['estado'] = 'cancelada'; return 200, dict(estado='descartada_triagem')
         if cam == '/rest/v1/rpc/talent_vaga_desistir':
+            if metodo == 'GET': return 400, dict(code='22023', message='chave inválida')  # consulta do app: a função existe?
             s.chamadas.append(('desistir', corpo)); next(f for f in s.F if f['source_key'] == corpo['p_source_key'])['estado'] = 'cancelada'; s.P = [p for p in s.P if p['contexto'].get('source_key') != corpo['p_source_key']]; return 200, dict(estado='cancelada')
         if cam == '/rest/v1/talent_respostas_candidato':
             if metodo == 'POST':
