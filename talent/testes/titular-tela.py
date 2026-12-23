@@ -3,7 +3,7 @@ Uso: python talent/testes/titular-tela.py [pasta-das-capturas] [cenario ...]   (
 import functools, http.server, pathlib, re, shutil, sys, tempfile, threading, traceback
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from titular_dados import Banco
+from titular_dados import Banco, EMP, CARGO
 http.server.ThreadingHTTPServer.request_queue_size = 128
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
@@ -64,7 +64,7 @@ def percurso(T, b, w, h, nome):
     assert not [c for c in b.chamadas if 'talent_radar_por_perfil' in str(c) or 'talent_cloud_radar?select=source_key,portal,empresa,id_vaga' in str(c)], 'baixou o radar inteiro'
     t.ir('perfil'); p.wait_for_timeout(500); t.cap('perfil', 2.4)
     t.ir('inicio'); p.locator('#inicio .kpi').nth(1).click(); p.wait_for_selector('.pv-carta'); assert p.locator('.pv-carta').count() == 3, 'enviadas hoje abre o recorte de hoje'
-    t.ir('inicio'); p.locator('#inicio .pv-inicio .btn').click(); p.wait_for_timeout(300); assert p.evaluate("location.hash") == '#fazer'
+    t.ir('inicio'); p.locator('#inicio .pv-inicio .btn.grande').click(); p.wait_for_timeout(300); assert p.evaluate("location.hash") == '#fazer'
     t.fim()
 
 
@@ -109,7 +109,7 @@ def banco_atual(T):
     """Produção hoje: sem a coluna vagas_esperando e sem talent_vaga_desistir. Nada pode dar erro nem mostrar botão que não funciona."""
     for novo in (False, True):
         b = Banco(pausado=True, novo=novo, candidatura=True); t = T(b, nome='banco-' + ('novo' if novo else 'atual')); t.abrir(); p = t.p
-        assert t.num() == ['24', '3', '12', '5'], t.num(); assert p.locator('.tq-badge').inner_text() == '5' and p.locator('#inicio .pv-inicio .btn').inner_text() == 'Responder 5 vagas'; t.cap('inicio')
+        assert t.num() == ['24', '3', '12', '5'], t.num(); assert p.locator('.tq-badge').inner_text() == '5' and p.locator('#inicio .pv-inicio .btn.grande').inner_text() == 'Responder 5 vagas'; t.cap('inicio')
         t.ir('fazer'); p.locator('.fz-vaga', has_text='Indústria Candeia').locator('.fz-vaga-b').click(); p.wait_for_timeout(400)
         tem = p.get_by_role('button', name='Desistir desta vaga').count(); assert tem == int(novo), (novo, tem); t.cap('fazer-vaga')
         assert 'Indústria Candeia' in t.texto() and 'Supervisor de Redes' in t.texto()
@@ -205,7 +205,42 @@ def evidencia(T):
         p.locator('#ev-zoom').click(); p.locator('#ev-fechar').click(); p.wait_for_selector('#dialog-evidencia', state='detached'); t.fim()
 
 
-CENARIOS = [evidencia, banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
+def telinha(T):
+    """Robô ao vivo: cabe inteira do celular pequeno ao computador, com nome comprido, várias vagas ao mesmo tempo e sem rede; tudo na mesma batida. A imagem de verdade é provada em robo/tests/test_ao_vivo.py, no repositório do Talent."""
+    LONGO = dict(empresa='Companhia Brasileira de Serviços Compartilhados e Tecnologia do Grupo Mirante', vaga='Especialista em Infraestrutura, Redes, Nuvem e Segurança da Informação Sênior')
+    sessao = lambda i, **k: dict(dict(id=f'00000000-0000-4000-8000-00000000000{i}', empresa=EMP[i], vaga=CARGO[i % 5], portal='gupy', ensaio=False, etapa='perguntas', coberta=False, etapa_ha=3, comecou_ha=30, sinal_ha=1), **k)
+    base = dict(robo=True, pausado=False, proxima='2099-01-01T12:25:00Z', cheio=False, sessoes=[], ultima=dict(id=None, em='2026-12-22T21:40:00Z', etapa=None, resultado='enviada', ensaio=False, portal='gupy', **LONGO), imagem=None)
+    casos = [('parado', base), ('pausado', dict(base, pausado=True, proxima=None, ultima=None)), ('esperando-imagem', dict(base, sessoes=[sessao(1, ensaio=True, **LONGO)])), ('coberta', dict(base, sessoes=[sessao(1, etapa='login')])),
+             ('tres', dict(base, sessoes=[sessao(1), sessao(2, etapa='confirmacao'), sessao(3, **LONGO)])), ('cheio', dict(base, cheio=True, sessoes=[sessao(4)])),
+             ('quatro', dict(base, sessoes=[sessao(1), sessao(2, etapa='confirmacao'), sessao(3, **LONGO), sessao(4)])), ('cinco', dict(base, sessoes=[sessao(i) for i in range(1, 6)]))]
+    for w, h, nome in [(320, 568, 'av320'), (390, 844, 'av390'), (844, 390, 'avdeitado'), (768, 1024, 'avtablet'), (1366, 768, 'avpc')]:
+        b = Banco(pausado=True); b.vivo = casos[0][1]; t = T(b, w, h, nome, movimento='no-preference'); t.abrir('app' if w < 1300 else 'portal', '.abas' if w < 1300 else '.mesa-topo'); p = t.p
+        if w < 1300: p.wait_for_selector('.av-linha:visible'); assert p.locator('.av-linha .btn').bounding_box()['height'] >= 44; p.locator('.av-linha .btn').click()
+        else: p.locator('[data-ao-vivo]').click()
+        for caso, r in casos:
+            b.vivo = r; p.wait_for_timeout(3300 if caso != 'parado' else 900); t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'{nome}-{t.i:02d}-{caso}.png'))
+            m = p.evaluate("""(()=>{const d=document.querySelector('dialog.av'),r=d.getBoundingClientRect(),W=document.documentElement.clientWidth,c=d.querySelector('.av-corpo');
+              return {fora:r.top<0||r.left<0||r.bottom>innerHeight+1||r.right>W+1,vaza:c.scrollWidth>c.clientWidth+1||d.scrollWidth>d.clientWidth+1,fecha:d.querySelector('.ficha-fechar').getBoundingClientRect().top>=0,
+              sobrepostos:[...c.children].filter(e=>e.offsetParent).map(e=>[e.className,e.getBoundingClientRect()]).flatMap(([a,x],i,l)=>l.slice(i+1).filter(([,y])=>x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1).map(([b])=>a+' x '+b)),
+              cortados:[...d.querySelectorAll('.av-fases li,.btn,.av-aviso b,.av-aviso span,.av-vaga b,.av-parado dd')].filter(e=>e.offsetParent&&e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),estado:d.dataset.estado,texto:d.innerText}})()""")
+            assert not m['fora'] and not m['vaza'] and m['fecha'] and not m['cortados'] and not m['sobrepostos'], (nome, caso, m)
+            assert {'parado': '18h40', 'pausado': 'Nenhuma: o robô está pausado.', 'esperando-imagem': 'nada é enviado', 'coberta': 'Tela coberta', 'tres': 'Respondendo às perguntas', 'cheio': '4 aparelhos', 'quatro': 'Respondendo às perguntas', 'cinco': 'Respondendo às perguntas'}[caso] in m['texto'], (nome, caso, m['texto'])
+            if caso in ('tres', 'quatro', 'cinco'):  # robôs em paralelo: os botões alinham nas duas bordas e têm área de toque
+                cx = p.evaluate("(()=>{const o=document.querySelector('.av-outras'),r=o.getBoundingClientRect();return {l:Math.round(r.left),d:Math.round(r.right),c:[...o.children].map(b=>{const x=b.getBoundingClientRect();return [Math.round(x.left),Math.round(x.right),Math.round(x.top),x.width,x.height]})}})()")
+                for topo in {c[2] for c in cx['c']}: linha = [c for c in cx['c'] if c[2] == topo]; assert abs(min(c[0] for c in linha) - cx['l']) <= 1 and abs(max(c[1] for c in linha) - cx['d']) <= 1 and max(c[3] for c in linha) - min(c[3] for c in linha) <= 1, (nome, caso, cx)
+                assert all(c[4] >= 44 and c[3] >= 80 for c in cx['c']), (nome, caso, cx)
+            an = p.evaluate("document.getAnimations().filter(a=>a.effect.getTiming().iterations===Infinity&&a.effect.target.closest('dialog.av')&&a.effect.target.offsetParent).map(a=>[a.effect.getTiming().duration,a.startTime])"); assert an and all(d % 1600 == 0 for d, _ in an) and len({s for _, s in an}) == 1, (nome, caso, an)
+        if caso and w == 390:
+            b.vivo = casos[4][1]; p.wait_for_timeout(1200); assert p.locator('.av-outras .chip').count() == 3; p.locator('.av-outras .chip').nth(1).click(); p.wait_for_timeout(1300); assert 'Enviando e esperando' in p.locator('dialog.av').inner_text()
+            b.fora = True; p.wait_for_timeout(5200); t.i += 1; CAPS and p.screenshot(path=str(CAPS / f'{nome}-{t.i:02d}-semrede.png')); assert 'segue trabalhando' in p.locator('dialog.av').inner_text()
+            b.fora = False; p.locator('dialog.av').get_by_role('button', name='Tentar de novo').click(); p.wait_for_timeout(900); assert p.locator('.av-erro').is_hidden()
+        antes = len(b.chamadas); p.keyboard.press('Escape'); p.wait_for_timeout(900); assert p.locator('dialog.av').count() == 0; assert any(c[0] == 'talent_ao_vivo' and c[1] and c[1].get('p_chave') == '' for c in b.chamadas[antes:]), 'avisa que fechou'
+        depois = len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']); p.wait_for_timeout(2500); assert len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']) == depois, 'fechada, não consulta mais'
+        t.fim()
+    b = Banco(pausado=True); t = T(b, nome='avsem'); t.abrir(); assert t.p.locator('.av-linha').is_hidden(); n = len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']); t.ir('match'); t.ir('inicio'); assert len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']) == n == 1, 'servidor sem a telinha: pergunta uma vez só'; t.fim()
+
+
+CENARIOS = [telinha, evidencia, banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
 if __name__ == '__main__':
     pontos = [c for c in SO if c not in {f.__name__ for f in CENARIOS}]; assert not pontos, pontos
     if CAPS: CAPS.mkdir(parents=True, exist_ok=True)

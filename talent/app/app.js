@@ -166,7 +166,7 @@
     let v=null;try{const r=await nuvem('GET','/rest/v1/talent_executor_config?select=pausado&limit=1',undefined,s.access_token);if(typeof r?.[0]?.pausado==='boolean')v=r[0].pausado;}catch(_){}
     if(contaSessao===s){roboPausado=v;roboEm=Date.now();}
   }
-  function limparConta(){roboPausado=null;roboEm=0;esperandoVoce=null;lendoFazer=true;window.TalentTitular.limpar();}
+  function limparConta(){window.TalentAoVivo.fechar();roboPausado=null;roboEm=0;esperandoVoce=null;lendoFazer=true;window.TalentTitular.limpar();}
   // O que não é urgente chega depois que o app já abriu, sem travar a entrada.
   async function carregarOperacaoDepois(s){
     await Promise.allSettled([lerExtras(s)]);
@@ -949,6 +949,7 @@
       api:async(m,u,b)=>{const s=contaSessao;await renovarSessao();if(!s||contaSessao!==s)throw Error('Sua sessão terminou.');return nuvem(m,u,b,s.access_token);},
       ir:irApp,atualizar:()=>atualizarNuvem(false),versaoCompleta:mudarModo};
   }
+  document.addEventListener('click',e=>{if(e.target.closest?.('[data-ao-vivo]')&&dentro)window.TalentAoVivo.abrir(ctxTitular());});  // versão completa
   // A aba Fazer conta as vagas esperando a pessoa; o Início mostra o mesmo número.
   document.addEventListener('talent:esperando',e=>{const {q,lendo}=e.detail;if(esperandoVoce===q&&lendoFazer===lendo)return;esperandoVoce=q;lendoFazer=lendo;if(dentro&&modoApp())window.TalentTitular.pintar();});
   function montar() {

@@ -163,7 +163,7 @@
       '<div class="mesa-secoes">' +
       '<section class="mesa-sec mesa-rola" data-mesa="inicio" id="inicio" aria-label="Início"><div class="mesa-inicio">' +
         '<article class="painel painel-ultimas"><header><h2>Últimas inscrições</h2><button type="button" class="linkbtn" data-faixa="enviadas">Ver todas</button></header><div id="mesa-ultimas"></div></article>' +
-        '<article class="painel"><header><h2>O que os agentes fizeram</h2></header><ul class="mesa-ativ" id="mesa-ativ"></ul></article>' +
+        '<article class="painel"><header><h2>O que os agentes fizeram</h2><button type="button" class="btn peq" data-ao-vivo>Ver o robô</button></header><ul class="mesa-ativ" id="mesa-ativ"></ul></article>' +
         '<article class="painel"><header><h2>Processos que andaram</h2></header><div id="mesa-proc"></div></article>' +
         '<article class="painel"><header><h2>Inscrições por portal</h2></header><div id="mesa-portais"></div></article>' +
         '<article class="painel painel-aparelho"><header><h2>Avisos e acesso neste aparelho</h2></header>' +

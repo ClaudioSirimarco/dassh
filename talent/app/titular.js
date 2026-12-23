@@ -56,7 +56,7 @@ window.TalentTitular=(()=>{
  function inicio(){
   const casa=n('div');casa.id='inicio';casa.dataset.appScreen='inicio';
   const card=n('section',null,'card pv-inicio'),robo=n('p',null,'tt-robo'),frase=n('p',null,'faint'),acao=btn('','btn lime grande',()=>{});
-  robo.append(n('span',''),n('span',''));card.append(n('h1','Sua busca de emprego'),robo,frase,acao);
+  const vivo=window.TalentAoVivo.linha(ctx);robo.append(n('span',''),n('span',''));card.append(n('h1','Sua busca de emprego'),robo,frase,acao,vivo.el);
   const kpis=n('div',null,'pv-numeros'),casas={};
   for(const [k,r,fn] of [['enviada','inscrições enviadas',()=>abrir('enviadas')],['hoje','enviadas hoje',()=>abrir('enviadas','hoje')],['match','para escolher',()=>ctx.ir('#match')],['fazer','esperando você',()=>ctx.ir('#fazer')]]){
    const b=btn(null,'kpi',fn),v=n('b','–','pv-num');b.append(v,n('span',r));casas[k]=v;kpis.append(b);}
@@ -70,7 +70,7 @@ window.TalentTitular=(()=>{
    const num=ctx.numeros(),r=ctx.resumo(),t=textosRobo(ctx.pausado()),fila=naFila(),esp=ctx.esperando(),match=r?.esteira_match;
    por(robo.firstChild,t.selo);robo.firstChild.hidden=!t.selo;robo.dataset.estado=ctx.pausado()===true?'pausado':ctx.pausado()===false?'ligado':'';
    por(robo.lastChild,fila==null?'':fila?plural(fila,'vaga na fila','vagas na fila'):'Fila vazia');robo.hidden=!t.selo&&fila==null;
-   por(frase,t.inicio);
+   por(frase,t.inicio);vivo.pintar();
    const [txt,ir]=proximoPasso(esp||0,match||0);por(acao,txt);acao.onclick=()=>ctx.ir('#'+ir);
    // Sem a contagem no resumo (banco sem vagas_esperando), espera a da aba Fazer antes de sugerir o próximo passo.
    const conta=esp==null&&ctx.lendoFazer();const nova=conta&&!casas.fazer.classList.contains('esq');acao.disabled=conta;acao.classList.toggle('tt-esq',conta);casas.fazer.classList.toggle('esq',conta);if(nova)UI.alinhar(kpis);
