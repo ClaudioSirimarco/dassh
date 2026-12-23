@@ -8,7 +8,7 @@ CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
 EMP = ['Aurora Sistemas', 'Banco Horizonte', 'Cooperativa Serra Azul', 'Delta Telecom', 'Estrela Varejo', 'Fábrica Norte', 'Grupo Mirante de Tecnologia', 'Hospital Vale Verde']
 CARGO = ['Coordenador de Infraestrutura', 'Analista de Segurança da Informação Sênior', 'Gerente de Tecnologia', 'Especialista em Nuvem', 'Líder de Suporte e Operações']
 SP = timezone(timedelta(hours=-3))
-REVISAO = dict(user_id=UID, revisao='11111111-1111-4111-8111-1111111111aa', criado_em='2026-12-01T10:00:00Z', nome='Marcos Modelo', areas=['Tecnologia'], niveis=['Coordenação'], regimes=['CLT'], modalidades=['Remoto'],
+REVISAO = dict(user_id=UID, revisao='11111111-1111-4111-8111-1111111111aa', criado_em='2026-12-01T10:00:00Z', nome='Marcos Modelo', areas=['Infraestrutura', 'Cloud', 'Segurança'], niveis=['Coordenação'], regimes=['CLT'], modalidades=['Remoto'],
                escopo='brasil', salario_modo='inteligente', resposta_empresa='perguntar', resposta_indicacao='perguntar', candidaturas_automaticas=True, portais=None, termos_personalizados=[])
 
 

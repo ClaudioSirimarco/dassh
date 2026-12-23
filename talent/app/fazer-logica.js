@@ -6,6 +6,7 @@
   else raiz.TalentFazer = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  const Titulos = typeof module === 'object' && module.exports ? require('./titulos.js') : self.TalentTitulos;
   const semAcento = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const chapado = t => semAcento(t).replace(/[^a-z0-9+#]+/g, ' ').trim();
   const texto = v => (typeof v === 'string' ? v.trim() : '');
@@ -157,7 +158,7 @@
     const fechada = sk => { const f = fila.get(sk), v = acha(sk); return !!((f && FILA_FECHADA.has(f.estado)) || (v && (v.classe === 'enviada' || v.classe === 'descartada'))); };
     const dados = sk => {
       const f = fila.get(sk) || {}, r = radar.get(sk) || {}, v = acha(sk) || {}, c = ctxs.get(sk) || {};
-      return { sk, empresa: nome(c.empresa) || nome(r.empresa) || nome(v.empresa), vaga: nome(c.vaga) || nome(r.vaga) || nome(v.vaga),
+      return { sk, empresa: Titulos.empresa(nome(c.empresa) || nome(r.empresa) || nome(v.empresa)), vaga: Titulos.titulo(nome(c.vaga) || nome(r.vaga) || nome(v.vaga)),
         portal: portalNome(c.portal || r.portal || f.portal || v.plataforma || v.portal), link: [r.link, v.link].find(l => /^https:\/\//i.test(l || '')) || '',
         aderencia: Number.isFinite(f.aderencia) ? f.aderencia : null, podeDesistir: radar.has(sk) || CANDIDATURA.test(sk) };
     };
