@@ -2,16 +2,42 @@
 window.TalentAccount=(()=>{
  const n=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=v;if(c)e.className=c;return e};
  const labels={nao_informado:'Não informado',tenho_conta:'Já tenho conta',preciso_criar:'Preciso criar conta',nao_utilizar:'Não utilizar'};
- const plans={pendente:'Pendente',ativa:'Ativa',suspensa:'Suspensa',cancelada:'Cancelada',expirada:'Expirada'};
+ /* Plano: o que a conta tem hoje e os níveis. Quem limita é o banco (talent_meu_plano); aqui só se mostra. */
+ const porDia=v=>v==null?'Inscrições sem limite por dia':'Até '+v+' inscrições por dia';
+ const robos=v=>v===1?'1 robô por vez':v+' robôs ao mesmo tempo';
  async function billing(host,session,api,pilot){
-  const card=n('section',null,'card'),status=n('p','Verificando assinatura…','faint');
-  card.append(status);host.append(card);
-  try{
-   const sub=await api('GET','/rest/v1/talent_assinaturas?select=plano_codigo,status,periodo_fim&limit=1',undefined,session.access_token);
-   if(!card.isConnected||!Array.isArray(sub))throw Error();
-   const s=sub[0];
-   status.textContent=s?'Plano '+(s.plano_codigo||'').replace(/[-_]/g,' ').replace(/^./,c=>c.toUpperCase())+' · assinatura '+(plans[s.status]||'a confirmar').toLowerCase()+(s.periodo_fim?' · até '+new Date(s.periodo_fim).toLocaleDateString('pt-BR'):''):pilot?'Acesso antecipado por convite.':'Nenhuma assinatura paga cadastrada.';
-  }catch{status.textContent='Não foi possível consultar sua assinatura.';}
+  const card=n('section',null,'card tb-plano'),lista=n('section',null,'card tb-niveis');let g=0;
+  card.setAttribute('aria-busy','true');host.append(card);
+  async function ler(){
+   const vez=++g;const ui=window.TalentPilot.ui,q=ui.esqueleto(2,44);card.replaceChildren(q);ui.alinhar(q);card.setAttribute('aria-busy','true');lista.remove();
+   let d;
+   try{d=await api('POST','/rest/v1/rpc/talent_meu_plano',{},session.access_token);if(!d||!Array.isArray(d.planos))throw Error();}
+   catch{
+    if(vez!==g||!card.isConnected)return;
+    const t=n('p','Não foi possível carregar o seu plano. Confira a internet.'),b=n('button','Tentar de novo','btn');t.setAttribute('role','alert');b.type='button';b.onclick=ler;
+    card.replaceChildren(t,b);card.removeAttribute('aria-busy');return;
+   }
+   if(vez!==g||!card.isConnected)return;
+   card.removeAttribute('aria-busy');const p=d.plano;
+   if(!p){card.replaceChildren(n('h2',pilot?'Acesso antecipado':'Sem assinatura ativa'),n('p',pilot?'Sua conta entrou por convite. Você se inscreve no site de cada vaga e acompanha aqui.':'Sem assinatura, o robô não faz inscrições. O Match e as suas vagas continuam aqui.','faint'));}
+   else{
+    const topo=n('div',null,'tb-topo');topo.append(n('h2','Plano '+p.nome),n('span','Ativo','tag avancou'));
+    const uso=n('p',null,'tb-uso');uso.append(n('b',d.hoje),document.createTextNode(p.inscricoes_por_dia==null?(d.hoje===1?' inscrição do robô hoje':' inscrições do robô hoje'):' de '+p.inscricoes_por_dia+' inscrições do robô hoje'));
+    card.replaceChildren(topo,uso);
+    if(p.inscricoes_por_dia!=null){const b=n('div',null,'tb-barra'),f=n('i');f.style.width=Math.min(100,100*d.hoje/p.inscricoes_por_dia)+'%';b.append(f);card.append(b);}
+    const inclui=n('ul',null,'tb-inclui');for(const t of [porDia(p.inscricoes_por_dia),p.robos>1?'Até '+robos(p.robos)+', um em cada site':robos(p.robos),d.ate?'Vale até '+new Date(d.ate).toLocaleDateString('pt-BR'):'Sem data de término'])inclui.append(n('li',t));card.append(inclui);
+   }
+   if(pilot)return;
+   lista.replaceChildren(n('h2','Planos'));
+   for(const x of d.planos){
+    const l=n('div',null,'tb-nivel'),e=n('div');e.append(n('b',x.nome),n('span',porDia(x.inscricoes_por_dia),'small faint'));l.append(e);
+    if(p&&p.codigo===x.codigo){l.dataset.atual='1';l.append(n('span','Seu plano','tag avancou'));}
+    if(x.robos_max>1)e.append(n('span','Adicional Paralelo: de 2 a '+x.robos_max+' robôs ao mesmo tempo, um em cada site','small faint'));
+    lista.append(l);
+   }
+   card.after(lista);
+  }
+  await ler();
  }
  // Apenas o estado do teste fica no app. O login continua no ambiente do operador.
  const dotPath='/rest/v1/rpc/talent_dot_acesso';

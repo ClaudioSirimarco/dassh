@@ -94,6 +94,7 @@ def acoes(T):
 def sem_rede(T):
     b = Banco(); t = T(b, nome='semrede'); t.abrir(); p = t.p; b.fora = True
     b.fora = True; t.ir('inicio'); p.click('#atualizar-vivo'); p.wait_for_timeout(700); assert 'Falha ao atualizar' in p.locator('.tt-pe').inner_text() and t.num()[0] == '24'; t.cap('inicio-falha')
+    assert not p.locator('.abrir-bo').count() and not p.locator('#view-toggle').is_visible()
     b.fora = False; p.click('#atualizar-vivo'); p.wait_for_timeout(700); assert 'Atualizado às' in p.locator('.tt-pe').inner_text(); t.fim()
 
 
@@ -240,7 +241,24 @@ def telinha(T):
     b = Banco(pausado=True); t = T(b, nome='avsem'); t.abrir(); assert t.p.locator('.av-linha').is_hidden(); n = len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']); t.ir('match'); t.ir('inicio'); assert len([c for c in b.chamadas if c[0] == 'talent_ao_vivo']) == n == 1, 'servidor sem a telinha: pergunta uma vez só'; t.fim()
 
 
-CENARIOS = [telinha, evidencia, banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
+def assinatura(T):
+    for plano, w, h, tem in (('ilimitado', 390, 844, 'Até 4 robôs ao mesmo tempo'), ('plus', 360, 640, '3 de 15 inscrições'), (None, 1366, 768, 'Sem assinatura ativa')):
+        b = Banco(); b.plano = plano; t = T(b, w, h, 'plano-' + str(plano)); t.abrir(); p = t.p
+        def abrir():
+            if w < 1100: t.ir('perfil')
+            else: p.locator('.abas [data-s=perfil]').click()
+            p.locator('#tp-aba-ajustes').click(); linha = p.get_by_text('Minha assinatura').first
+            if not linha.is_visible(): p.locator('.tp-grupo', has_text='Minha assinatura').locator('.tp-gaveta').click()
+            linha.click()
+        b.recusar = True; abrir(); p.wait_for_selector('.tb-plano [role=alert]'); assert not p.locator('.tb-niveis').count()
+        b.recusar = False; p.locator('.tb-plano button').click(); p.wait_for_selector('.tb-nivel'); assert tem in p.locator('.tb-plano').inner_text(), p.locator('.tb-plano').inner_text()
+        assert p.locator('.tb-nivel').count() == 4 and p.locator('.tb-nivel[data-atual]').count() == (1 if plano else 0) and 'R$' not in p.locator('#perfil-view').inner_text()
+        if w < 1100: t.cap('assinatura', 1.6)
+        elif CAPS: p.screenshot(path=str(CAPS / 'plano-pc.png'))
+        t.erros[:] = [e for e in t.erros if '500' not in str(e)]; t.fim()
+
+
+CENARIOS = [assinatura, telinha, evidencia, banco_atual, onboarding, pausado, ligado, sem_config, vazio, acoes, sem_rede, esqueleto, computador, troca, troca_convidado]
 if __name__ == '__main__':
     pontos = [c for c in SO if c not in {f.__name__ for f in CENARIOS}]; assert not pontos, pontos
     if CAPS: CAPS.mkdir(parents=True, exist_ok=True)

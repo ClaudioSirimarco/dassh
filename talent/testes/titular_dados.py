@@ -74,6 +74,11 @@ class Banco:
         if fim('token'): return s.j(route, dict(access_token='t', refresh_token='r', expires_in=3600, user=dict(id=UID, email='pessoa@exemplo.com', user_metadata={})))
         if fim('talent_acesso'): return s.j(route, [dict(user_id=UID)])
         if fim('talent_ao_vivo'): return s.j(route, s.vivo, 200) if s.vivo else s.j(route, dict(code='PGRST202', message='Could not find the function public.talent_ao_vivo in the schema cache'), 404)
+        if fim('talent_meu_plano'):
+            if s.recusar: return s.j(route, dict(message='falha simulada'), 500)
+            nv = [('essencial', 'Essencial', 5, 1), ('plus', 'Plus', 15, 1), ('pro', 'Pro', 40, 1), ('ilimitado', 'Ilimitado', None, 4)]; pl = getattr(s, 'plano', 'ilimitado')
+            pls = [dict(codigo=a, nome=n, inscricoes_por_dia=d, robos_max=r) for a, n, d, r in nv]; meu = next((x for x in pls if x['codigo'] == pl), None)
+            return s.j(route, dict(plano=meu and dict(meu, robos=meu['robos_max']), ate=None, hoje=3, planos=pls))
         if fim('talent_vagas_resumo'): return s.j(route, [s.resumo()])
         if fim('talent_vagas'): return s.j(route, s.vagas[int(qs.get('offset', 0)):][:1000])
         if fim('talent_executor_config'): return s.j(route, [dict(pausado=s.pausado)]) if s.config else s.j(route, dict(message='x'), 403)
