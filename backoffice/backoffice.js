@@ -5,7 +5,8 @@
 //  3. senão → vai para a entrada do app (/talent/app/?volta=backoffice): mesma tela, Google/GitHub/e-mail, Face ID,
 //     selo de último acesso. Depois de entrar, o app devolve a sessão para cá. O OAuth volta para /talent/app/, que já
 //     está na lista do Supabase.
-// Depois: só entra quem tem linha ativa em talent_admin_membros, e o segundo fator (AAL2) é exigido. Se a sessão do app
+// Depois: só entra quem tem linha ativa em talent_admin_membros. O código do autenticador é pedido só de quem o deixou ligado
+// em Segurança; quem decide é o banco (dassh_admin_entra). Cofre e assinaturas pedem o código sempre. Se a sessão do app
 // já está em aal2, não pede de novo; se pede, usa o mesmo componente do app (TalentMfa). Só a chave publicável.
 const NUVEM = 'https://hxrdhetvrejiyrfdcfjo.supabase.co', NUVEM_CHAVE = 'sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR';
 const APP_URL=new URL('../talent/app/',location.href).href;
@@ -63,10 +64,10 @@ async function iniciar(){
 async function adotar(s){
  session=s;generation++;
  veuLigar(true,'Conferindo o acesso…');
- let m,aal2;
- try{[m,aal2]=await Promise.all([
+ let m,entra;
+ try{[m,entra]=await Promise.all([
   api('GET','/rest/v1/talent_admin_membros?select=papel&ativo=eq.true&user_id=eq.'+encodeURIComponent(s.user_id)+'&limit=1',undefined,s.access_token),
-  api('POST','/rest/v1/rpc/talent_vault_mfa_verificada',{},s.access_token)])}
+  api('POST','/rest/v1/rpc/dassh_admin_entra',{},s.access_token)])}
  catch(e){
   if(session!==s)return;
   if(e.status===401){session=null;return irParaEntrada()}
@@ -77,7 +78,7 @@ async function adotar(s){
  if(!m?.length){session=null;return porta('Esta conta não tem acesso ao Back-office','Você entrou como '+(s.email||'esta conta')+'. O Back-office é só para a equipe autorizada pelo proprietário. Nada foi aberto.',[['Voltar ao Talent',APP_URL,'primary'],['Sair e entrar com outra conta',()=>sair(s,true)]])}
  s.papel=m[0].papel;
  s.verificarTotp=(f,c)=>verificarTotp(s,f,c);
- if(aal2===true)return entrarNoConsole();
+ if(entra===true)return entrarNoConsole();
  portaMfa(s);
 }
 // Segundo fator: o mesmo desafio do app; os tokens novos (aal2) voltam cifrados para o aparelho, e o app também ganha.
@@ -140,6 +141,21 @@ function portaMfa(s){
  const a=n('div',null,'porta-acoes');a.append(button('Sair',()=>sair(s)));c.append(a);
  window.TalentMfa.mount(host,s,api,false,ok=>{if(ok&&session===s)entrarNoConsole()},{titulo:'Código do autenticador',status:'Abra o aplicativo autenticador e digite o código de 6 dígitos.',botao:'Entrar no Back-office'});
  host.querySelector('input')?.focus();
+}
+// Código do autenticador: cada administrador liga ou desliga aqui dentro. Ligar só vale depois de um código aceito.
+async function codigoDialogo(){
+ const s=session;if(!s)return;
+ const d=n('dialog',null,'sair'),corpo=n('div',null,'porta-mfa'),aviso=n('p','Consultando…','faint small'),a=n('div',null,'porta-acoes');aviso.setAttribute('role','status');
+ a.append(button('Fechar',()=>d.close()));d.append(n('h2','Código do autenticador'),aviso,corpo,a);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+ const pedir=v=>api('POST','/rest/v1/rpc/dassh_admin_codigo',v==null?{}:{p_exigir:v},s.access_token);
+ const mudar=async v=>{aviso.textContent='Salvando…';for(const b of corpo.querySelectorAll('button'))b.disabled=true;try{mostrar(await pedir(v))}catch(e){aviso.textContent='Não foi salvo: '+motivo(e)+'.';for(const b of corpo.querySelectorAll('button'))b.disabled=false}};
+ const provar=v=>{corpo.replaceChildren();aviso.textContent=v?'Cadastre o aplicativo e digite o código. Só fica ligado depois de um código aceito.':'Para desligar, digite o código atual.';
+  window.TalentMfa.mount(corpo,s,api,false,ok=>{if(ok&&session===s)mudar(v)},{titulo:'Aplicativo autenticador',status:'Google Authenticator, Microsoft Authenticator ou Senhas da Apple.',botao:'Confirmar código'})};
+ function mostrar(r){
+  aviso.textContent=r.exige?'Ligado: o Back-office pede o código a cada sessão nova.':'Desligado: você entra só com Google, GitHub ou e-mail e senha.';
+  corpo.replaceChildren(button(r.exige?'Desligar':'Ligar',()=>r.confirmado?mudar(!r.exige):provar(!r.exige),r.exige?'':'primary'));
+ }
+ try{await renovar();mostrar(await pedir())}catch(e){aviso.textContent='Não foi possível consultar: '+motivo(e)+'.'}
 }
 function panel(t){const p=n('section',null,'panel');p.append(n('h2',t));return p}
 function kpis(p,items){const g=n('div',null,'grid');for(const [l,v] of items){const k=n('div',null,'kpi');k.append(n('b',v),n('span',l));g.append(k)}p.append(g)}
@@ -489,10 +505,11 @@ function vClientes(c,d,bo){
 }
 function vFinanceiro(c,d){const f=d.financeiro||{};const p=panel('FinOps — orçamento e custos internos');kpis(p,[['Orçamentos ativos',num(f.orcamentos_ativos)],['Limite',usd(f.limite_usd)],['Reservado',usd(f.reservado_usd)],['Conciliado',usd(f.conciliado_usd)],['Faturado',usd(f.faturado_usd)]]);lines(p,(f.medicoes||[]).map(x=>[x.componente+' · '+x.metrica,num(x.quantidade)+' ('+x.eventos+' eventos)']));nota(p,'Medições dos últimos 30 dias; orçamento do mês UTC. Tempo de reserva não é custo de IA. Receita e margem ainda não integradas.');c.append(p)}
 function vSeguranca(c,d,bo){
+ const e=panel('Entrada no Back-office');e.append(n('p','Você entra com Google, GitHub ou e-mail e senha. O código do autenticador é opcional aqui; o cofre de senhas e as mudanças de assinatura sempre pedem.','faint'),button('Código do autenticador',codigoDialogo));c.append(e);
  const v=d.vault||{};const p=panel('Segurança e conexões');
  const it=[['Portais cadastrados',num(v.portais)],['Solicitações em aberto',num(v.solicitacoes)]];
  if(bo){const sem=(bo.acessos.admins||[]).filter(x=>x.ativo&&!x.segundo_fator).length,pub=(bo.banco.armazenamento||[]).filter(x=>x.publico).length;it.push(['Administradores sem segundo fator',num(sem)],['Pastas de arquivos públicas',num(pub)])}
- kpis(p,it);p.append(n('p','Somente leitura, autorização administrativa e segundo fator. Sem exposição de credenciais, cookies ou dados pessoais; e-mails sempre mascarados.','faint'));c.append(p);
+ kpis(p,it);p.append(n('p','Somente leitura e só para a equipe autorizada. Sem exposição de credenciais, cookies ou dados pessoais; e-mails sempre mascarados.','faint'));c.append(p);
 }
 setInterval(()=>{if(session&&last&&!document.hidden)load()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&last&&Date.now()-consultadoEm>60000)load()});
