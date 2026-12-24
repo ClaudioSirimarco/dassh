@@ -1,7 +1,7 @@
 // Telas do Back-office. Toda página usa as mesmas peças: medidas, bloco, tabela e pares. O detalhe abre na gaveta lateral.
 // Camada nova: uma linha em SECOES. Projeto novo: aparece sozinho quando o vigia passa a medir itens dele.
 const SECOES=[
- ['painel','Painel','Operação',[]],['incidentes','Incidentes','Operação',[]],
+ ['painel','Painel','Operação',[]],['incidentes','Incidentes','Operação',[]],['equipe','Equipe','Operação',[]],
  ['front','Front-end','Infraestrutura',['Site e app','Tela do cliente','Domínio e rede']],
  ['api','API e funções','Infraestrutura',['Entrada e API','Funções']],
  ['banco','Banco de dados','Infraestrutura',['Banco']],
@@ -10,7 +10,10 @@ const SECOES=[
  ['seguranca','Segurança','Infraestrutura',['Segurança']],
  ['backoffice','Back-office','Infraestrutura',['Back-office','Vigia']],
  ['robos','Robôs e radar','Talent',['Robô e radar']],['vagas','Vagas','Talent',[]],['clientes','Clientes','Talent',[]],['financeiro','Financeiro','Talent',['Pagamento']]];
-const DESC={painel:'Situação de todos os projetos',incidentes:'O que quebrou, quem cuida e o que foi feito',front:'O que a pessoa abre: páginas, app e domínio',api:'Login, dados e funções na nuvem',banco:'Espaço, conexões, rotinas e cópia',conexoes:'Login de terceiros, assistentes e homologação',externos:'Sites e fornecedores dos quais dependemos',seguranca:'Travas, administradores e entrada',backoffice:'A infraestrutura desta própria gestão',robos:'Busca, análise e envio de inscrições',vagas:'De quem é a vez e o ritmo de envio',clientes:'Contas, acessos e assinaturas',financeiro:'Pagamentos e consumo'};
+// Isto só esconde a página; quem barra o dado é o banco.
+const podeAgir=()=>['proprietario','administrador','gestor'].includes(session?.papel);
+const podeVer=id=>id==='equipe'?session?.papel==='proprietario':!['clientes','financeiro'].includes(id)||!['gestor','leitura'].includes(session?.papel);
+const DESC={equipe:'Quem entra aqui, com que nível e em quais projetos',painel:'Situação de todos os projetos',incidentes:'O que quebrou, quem cuida e o que foi feito',front:'O que a pessoa abre: páginas, app e domínio',api:'Login, dados e funções na nuvem',banco:'Espaço, conexões, rotinas e cópia',conexoes:'Login de terceiros, assistentes e homologação',externos:'Sites e fornecedores dos quais dependemos',seguranca:'Travas, administradores e entrada',backoffice:'A infraestrutura desta própria gestão',robos:'Busca, análise e envio de inscrições',vagas:'De quem é a vez e o ritmo de envio',clientes:'Contas, acessos e assinaturas',financeiro:'Pagamentos e consumo'};
 const ANTIGAS={monitoramento:'painel',visao:'painel',busca:'vagas',agentes:'robos',recursos:'robos',aplicacao:'front'};
 const slug=t=>String(t).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
 const secaoDoGrupo=g=>(SECOES.find(s=>s[3].includes(g))||SECOES.find(s=>s[0]==='backoffice'))[0];
@@ -18,7 +21,7 @@ const projetos=()=>[...new Set((mon?.itens||[]).map(i=>i.projeto))].sort((a,b)=>
 const doProjeto=i=>proj==='todos'||slug(i.projeto)===proj;
 const itensDe=sec=>(mon?.itens||[]).filter(i=>doProjeto(i)&&secaoDoGrupo(i.grupo)===sec);
 const pior=is=>is.reduce((m,i)=>(NOTA_NIVEL[i.nivel]||0)>(NOTA_NIVEL[m]||0)?i.nivel:m,'ok');
-const doTalent=()=>proj==='todos'||proj==='talent';
+const doTalent=()=>(proj==='todos'||proj==='talent')&&(!session?.projetos||session.projetos.includes('*')||session.projetos.includes('Talent'));
 
 // ---- peças
 const estado=(nivel,txt)=>{const e=n('span',null,'est '+(nivel||'neutro'));e.append(n('i'),n('span',txt||NIVEL[nivel||'neutro']));return e};
@@ -67,7 +70,7 @@ function vPainel(c,d,bo){
  if(!bo||!doTalent())return;
  const g=lado(c),cn=bo.banco.conexoes,ex=bo.recursos.executor||{},rb=bo.conexoes.robo||{},o=bo.dono;
  medidor(bloco(g,'Capacidade','uso agora'),[['Conexões do banco',cn.em_uso,cn.limite,num(cn.em_uso)+' de '+num(cn.limite)],['Espaço do banco',bo.banco.bytes,524288000,tam(bo.banco.bytes)+' de 500 MB'],['Minutos do robô no mês',rb.minutos_mes,ex.teto_minutos_mes,num(rb.minutos_mes)+' de '+num(ex.teto_minutos_mes)]]);
- pares(bloco(g,'Talent agora'),[['Vagas em aberto',num(o.em_aberto)],['Esperando você',num(o.voce)],['Contas',num(bo.acessos.usuarios)]]);
+ pares(bloco(g,'Talent agora'),[['Vagas em aberto',num(o.em_aberto)],['Esperando você',num(o.voce)],...(bo.acessos?[['Contas',num(bo.acessos.usuarios)]]:[])]);
 }
 function vIncidentes(c){
  const l=incDoProjeto(),f=l.filter(x=>x.resolvido_em),ab=l.filter(x=>!x.resolvido_em),med=f.length?f.reduce((s,x)=>s+Date.parse(x.resolvido_em)-Date.parse(x.aberto_em),0)/f.length:null;
@@ -99,8 +102,8 @@ function vBanco(c,d,bo){
 }
 const vConexoes=c=>tabelaItens(c,'conexoes'),vExternos=c=>tabelaItens(c,'externos');
 function vSeguranca(c,d,bo){
- const e=bloco(c,'Sua entrada',button('Código do autenticador',codigoDialogo));e.append(n('p','Você entra com Google, GitHub ou e-mail e senha. O código é opcional aqui; o cofre de senhas e as mudanças de assinatura sempre pedem.','txt'));
- tabelaItens(c,'seguranca');if(!bo)return;
+ const dono=session?.papel==='proprietario'||session?.papel==='auditor',e=bloco(c,'Sua entrada',dono?button('Código do autenticador',codigoDialogo):'com código');e.append(n('p',dono?'Você entra com Google, GitHub ou e-mail e senha. O código é opcional para entrar; convidar pessoas, abrir o cofre e mudar assinaturas sempre pedem.':'Quem é convidado sempre entra com o código do autenticador.','txt'));
+ tabelaItens(c,'seguranca');if(!bo?.acessos?.admins)return;
  tabela(bloco(c,'Administradores'),[['Conta','larga'],['Papel','curta'],['Segundo fator','curta sec'],['Último acesso','curta']],(bo.acessos.admins||[]).map(x=>({cel:[estado(x.ativo?'ok':'neutro',x.email),PAPEL[x.papel]||x.papel,x.segundo_fator?'Cadastrado':'Sem cadastro',ha(x.ultimo_acesso)]})));
 }
 function vBackoffice(c){
@@ -119,7 +122,7 @@ function vVagas(c,d,bo){
  tabela(bloco(q,'Inscrições por site'),[['Site','larga'],['Inscrições','num']],pt.slice(0,8).map(([a,v])=>({cel:[a,num(v)]})));
  const ROT={liberada:'Liberada para o robô',pergunta_pendente:'Com pergunta para você',enviada:'Enviada',esgotada:'Tentativas esgotadas',cancelada:'Cancelada'};
  tabela(bloco(q,'Fila do robô'),[['Situação','larga'],['Vagas','num']],[...Object.entries(est).map(([a,v])=>({cel:[ROT[a]||a.replace(/_/g,' '),num(v)]})),...(o?[{cel:['Match sem decisão',num(o.esteira_match)]},{cel:['Perguntas abertas',num(o.perguntas_abertas)]}]:[])]);
- tabela(bloco(c,'Atividade recente'),[['O que houve','larga'],['Quando','curta']],(t.agentes||[]).slice(0,10).map(e=>({cel:[dupla(String(e.tipo||'').replace(/_/g,' '),e.texto||''),ha(e.em)]})),'Sem atividade.');
+ if(t.agentes)tabela(bloco(c,'Atividade recente'),[['O que houve','larga'],['Quando','curta']],(t.agentes||[]).slice(0,10).map(e=>({cel:[dupla(String(e.tipo||'').replace(/_/g,' '),e.texto||''),ha(e.em)]})),'Sem atividade.');
 }
 function vRobos(c,d,bo){
  tabelaItens(c,'robos');if(!bo)return;
@@ -134,7 +137,7 @@ function vRobos(c,d,bo){
  tabela(bloco(c,'Últimas rodadas'),[['Quando','larga'],['Vagas','num'],['Minutos','num sec'],['Observação','larga sec'],['Registro','curta']],(rb.ultimas||[]).slice(0,8).map(x=>({cel:[dc(x.quando),num(x.liberados),num(x.minutos),x.observacao||'—',x.run_id?link('Abrir','https://github.com/ClaudioSirimarco/DASSH-talent/actions/runs/'+encodeURIComponent(x.run_id)):'—']})),'Nenhuma rodada registrada.');
 }
 function vClientes(c,d,bo){
- if(!bo)return void bloco(c,'Clientes').append(n('p','Sem dados ainda.','vazio'));const a=bo.acessos;
+ if(!bo?.acessos)return void bloco(c,'Clientes').append(n('p','Sem dados ainda.','vazio'));const a=bo.acessos;
  medidas(c,[['Contas',num(a.usuarios)],['Entraram em 7 dias',num(a.ativos_7d)],['Entraram em 30 dias',num(a.ativos_30d)],['Com segundo fator',num(a.com_segundo_fator)]]);
  tabela(bloco(c,'Assinaturas'),[['Plano','larga'],['Situação','curta'],['Contas','num']],(a.assinaturas||[]).map(x=>({cel:[x.plano,x.status,num(x.n)]})),'Nenhuma assinatura ainda.');
  tabela(bloco(c,'Contas','as 20 com acesso mais recente'),[['Conta','larga'],['Tipo','curta'],['Segundo fator','curta sec'],['Criada','curta sec'],['Último acesso','curta']],(a.lista||[]).map(x=>({cel:[x.email,x.admin?'Administrador':x.piloto?'Convidado':x.legado?'Titular':'Comum',x.segundo_fator?'Sim':'Não',dt(x.criado).slice(0,10),ha(x.ultimo_acesso)]})));
@@ -146,4 +149,4 @@ function vFinanceiro(c,d){
  tabela(bloco(c,'Consumo medido','últimos 30 dias'),[['Componente','larga'],['Medida','larga'],['Eventos','num sec'],['Quantidade','num']],(f.medicoes||[]).map(x=>({cel:[x.componente,x.metrica,num(x.eventos),num(x.quantidade)]})),'Nada medido ainda.');
  bloco(c,'Receita').append(n('p','A receita aparece aqui quando a cobrança pelo Asaas for ligada.','vazio'));
 }
-const VISTAS={painel:vPainel,incidentes:vIncidentes,front:vFront,api:vApi,banco:vBanco,conexoes:vConexoes,externos:vExternos,seguranca:vSeguranca,backoffice:vBackoffice,robos:vRobos,vagas:vVagas,clientes:vClientes,financeiro:vFinanceiro};
+const VISTAS={painel:vPainel,incidentes:vIncidentes,equipe:vEquipe,front:vFront,api:vApi,banco:vBanco,conexoes:vConexoes,externos:vExternos,seguranca:vSeguranca,backoffice:vBackoffice,robos:vRobos,vagas:vVagas,clientes:vClientes,financeiro:vFinanceiro};

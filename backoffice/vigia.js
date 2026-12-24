@@ -34,7 +34,7 @@ async function agir(inc,acao,texto){
 }
 function linhaDoTempo(inc){
  const l=n('ol',null,'tempo');
- for(const e of inc.eventos.slice().reverse()){const x=n('li');x.append(n('strong',FEITO[e.o]||e.o),n('span',dc(e.em),'faint small'));if(e.texto)x.append(n('p',e.texto));l.append(x)}
+ for(const e of inc.eventos.slice().reverse()){const x=n('li');x.append(n('strong',FEITO[e.o]||e.o),n('span',dc(e.em),'faint small'));if(e.por)x.append(n('span',' · '+e.por,'faint small'));if(e.texto)x.append(n('p',e.texto));l.append(x)}
  return l;
 }
 // ---- gaveta: o detalhe de um item ou incidente abre ao lado, sem tirar a pessoa da lista
@@ -47,7 +47,7 @@ function gavetaCorpo(){
  const b=n('div',null,'gv-c');c.append(b);
  b.append(estado(nivel,inc?.resolvido_em?'Resolvido':NIVEL[nivel||'neutro']),n('p',inc?inc.texto:i.texto||'Ainda não medido.','gv-t'));
  if(i?.suspeitos.length){const q=n('p',null,'susp');q.append(n('strong','Comece por aqui: '),i.suspeitos.join(' '));b.append(q)}
- if(aberto&&!aberto.resolvido_em&&session?.papel!=='auditor'){
+ if(aberto&&!aberto.resolvido_em&&podeAgir()){
   const a=n('div',null,'gv-a');if(!aberto.assumido_em)a.append(button('Assumir',()=>agir(aberto,'assumir'),'primary'));else a.append(n('span','Assumido '+ha(aberto.assumido_em),'faint'));b.append(a);
   const f=n('div',null,'nota-f'),e=n('input');e.id='nota-inc';e.maxLength=600;e.placeholder='O que você fez ou descobriu';e.setAttribute('aria-label','Anotação do incidente');
   f.append(e,button('Anotar',()=>{const k=document.getElementById('nota-inc'),z=k.value.trim();if(z){k.value='';agir(aberto,'nota',z)}}));b.append(f)}
