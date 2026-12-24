@@ -68,7 +68,7 @@ dialog.cg-tela::backdrop{background:var(--bg)}
 .cg-lugar strong,.cg-txt strong,.cg-txt small{overflow-wrap:anywhere}
 div.cg-linha{cursor:default}button.cg-linha{font:inherit;color:inherit;cursor:pointer}button.cg-linha:disabled{opacity:.55;cursor:default}
 .cg-quem{display:flex;gap:14px;align-items:center;min-width:0}.cg-quem>div{min-width:0}.cg-quem h1{margin:0;font-size:26px}.cg-quem .cg-av{width:64px;height:64px;font-size:22px}
-.cg-mais{justify-self:start;min-height:44px;margin-top:12px}.cg-msg{white-space:pre-line;overflow-wrap:anywhere}
+.cg-card>.btn{justify-content:center;min-height:48px;font-size:15px}.cg-card>.btn.cg-mais{font-size:13.5px}.cg-mais{justify-self:start;min-height:44px;margin-top:12px}.cg-msg{white-space:pre-line;overflow-wrap:anywhere}
 .cg-sug{display:grid;gap:6px;border-top:1px solid var(--bg);padding-top:14px}.cg-sug:first-child{border-top:0;padding-top:0}.cg-sug small{color:var(--t2);font-size:13px}.cg-sug .cg-dois{margin-top:6px}
 /* dentro do perfil de outra pessoa */
 .cg-abas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border-radius:16px;padding:4px}

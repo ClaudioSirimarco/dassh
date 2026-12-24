@@ -18,6 +18,7 @@ window.TalentCuidar=(()=>{
  }
  const linhas=(...x)=>{const d=n('div',null,'cg-linhas');d.append(...x);return d;};
  function marcar(texto,aoMudar){const l=n('label',null,'cg-ck'),i=n('input');i.type='checkbox';i.onchange=()=>aoMudar(i.checked);l.append(i,n('span',texto));return {el:l,campo:i};}
+ const NIVEIS=[['nunca','Nunca usou'],['estudei','Só estudou'],['pratica','Usou no trabalho'],['dominio','Domina']];
  const semBanco=e=>e?.status===404,semAcesso=e=>e?.status===403;
 
  /* ---------- convite guardado até a pessoa entrar (só nesta aba, por um dia) ---------- */
@@ -238,7 +239,7 @@ window.TalentCuidar=(()=>{
   const pede=(acao,dados)=>c.pede('talent_gestao',{p_perfil:x.perfil,p_acao:acao,p_dados:dados||{}});
   const acabou=e=>{if(!semAcesso(e))return false;clearInterval(c.ciclo);corpo.replaceChildren(card('O seu acesso terminou',n('p','Este perfil não está mais disponível para você.','sub'),bt('Ver os meus perfis','btn ink',()=>telaListaOuPerfil(c,null))));return true;};
   const bs={},guardado={};let aba='',vez=0;
-  const abrir=k=>{if(k===aba)return;aba=k;const id=++vez,aqui=()=>atual()&&id===vez;for(const [q,b] of Object.entries(bs)){b.setAttribute('aria-selected',String(q===k));b.tabIndex=q===k?0:-1;}corpo.setAttribute('aria-labelledby',bs[k].id);clearInterval(c.ciclo);corpo.replaceChildren();({resumo,vagas,match,sugerir})[k](aqui);ui().alinhar(corpo);};
+  const abrir=k=>{if(k===aba)return;aba=k;const id=++vez,aqui=()=>atual()&&id===vez;for(const [q,b] of Object.entries(bs)){b.setAttribute('aria-selected',String(q===k));b.tabIndex=q===k?0:-1;}corpo.setAttribute('aria-labelledby',bs[k].id);clearInterval(c.ciclo);c.host.querySelector('.cg-aviso')?.remove();corpo.replaceChildren();({resumo,vagas,match,sugerir})[k](aqui);ui().alinhar(corpo);};
   for(const [k,r] of ABAS){const b=bs[k]=bt(r,'',()=>abrir(k));b.id='cg-aba-'+k;b.setAttribute('role','tab');b.setAttribute('aria-controls','cg-corpo');b.onkeydown=e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();const i=(ABAS.findIndex(y=>y[0]===k)+d+ABAS.length)%ABAS.length;abrir(ABAS[i][0]);bs[ABAS[i][0]].focus();};seg.append(b);}
   const com=f=>{f.erro=acabou;return f;};
   const vagaLinha=(v,sub,fim)=>linha(av(v.empresa,'d'),v.vaga||'Vaga sem nome',[v.empresa,sub].filter(Boolean).join(' · '),fim);
@@ -281,11 +282,11 @@ window.TalentCuidar=(()=>{
     for(const [v,r] of ops){const b=bt(r,'chip',async()=>{if(g.getAttribute('aria-busy'))return;const antes=certo;certo=v;pinta();if(!await enviar(assunto,v,rotulo,g)){certo=antes;pinta();}});b.dataset.v=v;chips.append(b);}
     const pinta=()=>{for(const b of chips.children)b.setAttribute('aria-pressed',String(b.dataset.v===certo));};pinta();g.append(n('strong',rotulo),chips);return g;
    };
-   const busca=n('input',null,'campo'),achados=n('div',null,'cg-achados'),escolhido=n('div'),st=n('p','','sub');busca.type='search';busca.placeholder='Digite uma ferramenta ou certificação';busca.setAttribute('aria-label','Ferramenta ou certificação');busca.autocomplete='off';st.setAttribute('role','status');st.hidden=true;let espera=null;
+   const busca=n('input',null,'campo'),achados=n('div',null,'cg-achados'),escolhido=n('div'),st=n('p','','sub');busca.type='search';busca.placeholder='Ferramenta ou certificado';busca.setAttribute('aria-label','Ferramenta ou certificação');busca.autocomplete='off';st.setAttribute('role','status');st.hidden=true;let espera=null;
    busca.oninput=()=>{clearTimeout(espera);espera=setTimeout(()=>{const q=chapa(busca.value.trim());achados.replaceChildren();st.hidden=true;if(q.length<2)return;
     const l=todas.filter(y=>chapa(y[1]).includes(q)).sort((a,b)=>chapa(a[1]).indexOf(q)-chapa(b[1]).indexOf(q)||a[1].length-b[1].length).slice(0,6);
     if(!l.length){st.textContent='Não está na lista.';st.hidden=false;}
-    for(const [k,r] of l)achados.append(bt(r,'chip',()=>{busca.value='';achados.replaceChildren();escolhido.replaceChildren(escolha(k,r,k.startsWith('ferramenta:')?SL.NIVEIS:SL.SN));}));},150);};
+    for(const [k,r] of l)achados.append(bt(r,'chip',()=>{busca.value='';achados.replaceChildren();escolhido.replaceChildren(escolha(k,r,k.startsWith('ferramenta:')?NIVEIS:SL.SN));}));},150);};
    corpo.append(card('O que '+nome+' sabe usar',busca,achados,st,escolhido),card('Disponibilidade de '+nome,...L.SIMNAO.map(([k,r])=>escolha(k,r,SL.SN))));
   }
   abrir('resumo');

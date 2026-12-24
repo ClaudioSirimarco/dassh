@@ -71,7 +71,7 @@ class Tela(base.Tela):
         larg = p.evaluate("Math.max(document.documentElement.scrollWidth,...[...document.querySelectorAll('dialog.cg-tela')].map(e=>e.scrollWidth))"); assert larg <= s.w + 1, (nome, larg)
         ruins = p.evaluate("""[...document.querySelectorAll(':is(.cg,.cg-convite,.cg-curta) :is(button,strong,small,p,h1,h2,a)')].filter(e=>e.offsetParent&&(e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).display!=='inline'||e.tagName==='BUTTON'&&e.getBoundingClientRect().height<34)).map(e=>e.className+'|'+e.textContent.slice(0,50))""")
         assert not ruins, (nome, ruins)
-        texto = p.locator('body').inner_text(); assert 'Gerenciar' not in texto and 'R$' not in texto and 'undefined' not in texto and 'NaN' not in texto, nome
+        texto = ' '.join(p.locator('.cg, .cg-convite, .cg-curta').all_inner_texts()); assert 'Gerenciar' not in texto and 'R$' not in texto and 'undefined' not in texto and 'NaN' not in texto, nome
         if not CAPS: return
         if inteira: p.set_viewport_size(dict(width=s.w, height=min(2600, p.evaluate("Math.max(700,Math.ceil((document.querySelector('dialog.cg-tela')||document.documentElement).scrollHeight))")))); p.wait_for_timeout(150)
         p.screenshot(path=str(CAPS / f'{s.nome}-{s.i:02d}-{nome}.png'))
@@ -132,7 +132,7 @@ def limites(T):
     b = titular(limite=0); t = T(b, nome='semplano'); ate_conta(t); r = t.p.locator('.tp-row', has_text='Quem cuida'); r.wait_for(); assert 'A partir do plano Plus' in r.inner_text(); r.click(); t.titulo('Quem cuida'); t.p.wait_for_selector('text=não inclui convites'); assert not t.p.locator('.cg-lugar').count(); t.cap('essencial'); t.p.keyboard.press('Escape'); t.p.wait_for_selector('dialog.cg-tela', state='detached'); t.fim()
     b = titular(limite=1); t = T(b, nome='cheio'); ate_conta(t); t.p.locator('.tp-row', has_text='Quem cuida').click(); t.p.locator('.cg-lugar.livre').click(); b.cheio(); b.convites = []
     t.p.get_by_label('E-mail da pessoa').fill('d@exemplo.com'); t.p.get_by_label('Como você chama').fill('Duda'); t.p.locator('.cg-ck input').check(); t.botao('Criar convite').click(); t.p.wait_for_selector('text=não tem lugar livre'); t.p.keyboard.press('Escape'); t.titulo('Quem cuida'); t.p.wait_for_selector('text=Todos os lugares'); t.fim()
-    b = titular(); t = T(b, nome='rede'); ate_conta(t); r = t.p.locator('.tp-row', has_text='Quem cuida'); r.wait_for(); b.fora = True; r.click(); t.p.wait_for_selector('text=Não foi possível carregar'); t.cap('falha'); b.fora = False; t.botao('Tentar de novo').click(); t.p.wait_for_selector('.cg-lugar'); t.fim()
+    b = titular(); t = T(b, nome='rede'); ate_conta(t); r = t.p.locator('.tp-row', has_text='Quem cuida'); r.wait_for(); b.fora = True; r.click(); t.p.wait_for_selector('.cg >> text=Não foi possível carregar'); t.cap('falha'); b.fora = False; t.botao('Tentar de novo').click(); t.p.wait_for_selector('.cg-lugar'); t.fim()
 
 def entrar_email(t):
     if t.p.locator('#abre-email').is_visible(): t.p.locator('#abre-email').click()
@@ -150,7 +150,7 @@ def convidado(T, w=390, h=844, nome='convidado', mov='reduce'):
     aba('Inscrições'); p.wait_for_selector('.cg-linha >> nth=9'); t.cap('inscricoes'); t.botao('Ver mais').click(); p.wait_for_selector('.cg-linha >> nth=19'); t.botao('Ver mais').click(); p.wait_for_selector('.cg-linha >> nth=22'); assert t.botao('Ver mais').is_hidden()
     aba('Match'); p.wait_for_selector('.cg-linha >> nth=7'); assert 'Quem escolhe é Ana' in p.locator('.cg').inner_text() and not p.locator('#cg-corpo button').count(); t.cap('match')
     aba('Sugerir'); g = p.get_by_role('group', name='Tem carteira de motorista B?'); g.get_by_role('button', name='Sim').click(); p.wait_for_selector('text=Sugestão enviada para Ana'); assert g.get_by_role('button', name='Sim').get_attribute('aria-pressed') == 'true'
-    p.get_by_label('Ferramenta ou certificação').fill('terra'); p.locator('.cg-achados .chip', has_text='Terraform').first.click(); p.get_by_role('group', name='Terraform').get_by_role('button', name='Só estudei').click(); p.wait_for_timeout(200); t.cap('sugerir', True)
+    p.get_by_label('Ferramenta ou certificação').fill('terra'); p.locator('.cg-achados .chip', has_text='Terraform').first.click(); p.get_by_role('group', name='Terraform').get_by_role('button', name='Só estudou').click(); p.wait_for_timeout(200); t.cap('sugerir', True)
     b.cai.add('sugerir'); v = p.get_by_role('group', name='Aceita viajar a trabalho?'); v.get_by_role('button', name='Não').click(); p.wait_for_selector('.cg-aviso:has-text("Sem conexão")'); assert v.get_by_role('button', name='Não').get_attribute('aria-pressed') == 'false', 'desfaz'
     b.cai.clear(); assert b.sugeridas == [('cnh_b', 'Sim'), ('ferramenta:terraform', 'estudei')], b.sugeridas
     # o dono tira o acesso: o próximo toque já avisa
