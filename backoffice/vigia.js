@@ -1,4 +1,5 @@
 // Vigia: dados, notas do que fazer e a gaveta de detalhe. Tudo vem do banco (dassh_monitor_painel), só para administrador.
+// O vigia confere se esta página traz a marca vMonitor.
 let mon=null,monErro=null,gav=null,gavFoco=null;
 const monAberto=new Set(),NOTA_NIVEL={falha:2,atencao:1,ok:0};
 const FEITO={abriu:'Abriu',mudou:'Mudou',voltou:'Voltou ao normal','caiu de novo':'Caiu de novo',assumir:'Assumido',nota:'Anotação'};

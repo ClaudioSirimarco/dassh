@@ -1,15 +1,14 @@
 // DASSH Back-office — console de administração da plataforma DASSH (https://dassh.com.br/backoffice/). Seção Talent.
-// Entrada: a MESMA do app do Talent. Sem tela de login própria:
+// Mora em /gestao/backoffice/ (o endereço /backoffice/ leva para lá). Entrada, em porta.js: mesma conta e mesma sessão do app do Talent.
 //  1. sessão passada pelo app nesta aba (TalentUnlock.receber, cifrada, some na leitura) → entra direto;
 //  2. acesso salvo no aparelho em "manter conectado" (sem biometria) → abre em silêncio, igual ao app;
-//  3. senão → vai para a entrada do app (/talent/app/?volta=backoffice): mesma tela, Google/GitHub/e-mail, Face ID,
-//     selo de último acesso. Depois de entrar, o app devolve a sessão para cá. O OAuth volta para /talent/app/, que já
-//     está na lista do Supabase.
+//  3. senão → tela de entrada daqui: Google, GitHub, Face ID ou e-mail e senha. Google e GitHub voltam por /talent/app/, que
+//     já está na lista do Supabase, e o app devolve a sessão para cá.
 // Depois: só entra o proprietário ou quem ele convidou (dassh_admin_quem), cada um com o seu nível e os seus projetos. O proprietário
 // escolhe se quer o código do autenticador; convidado sempre usa. Quem decide é o banco, não a tela. Cofre e assinaturas pedem o código sempre. Se a sessão do app
 // já está em aal2, não pede de novo; se pede, usa o mesmo componente do app (TalentMfa). Só a chave publicável.
 const NUVEM = 'https://hxrdhetvrejiyrfdcfjo.supabase.co', NUVEM_CHAVE = 'sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR';
-const APP_URL=new URL('../talent/app/',location.href).href;
+const APP_URL=new URL('/talent/app/',location.origin).href;
 const root=document.getElementById('raiz');
 let session=null,last=null,tab='painel',proj='todos',generation=0;
 const n=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=String(v);if(c)e.className=c;return e};
@@ -30,7 +29,7 @@ const U=()=>window.TalentUnlock;
 const rotaAtual=()=>{const h=location.hash.slice(1);return /^\/[a-z0-9/-]{0,60}$/.test(h)?h:''};
 // Proteção contra vaivém: se o app devolveu a sessão e ela não serviu duas vezes seguidas, para e explica.
 const VAIVEM='dassh-bo:idas';
-function irParaEntrada(){
+function irParaApp(){
  let idas=[];try{idas=JSON.parse(sessionStorage.getItem(VAIVEM)||'[]').filter(t=>Date.now()-t<60000)}catch(_){}
  if(idas.length>=2){try{sessionStorage.removeItem(VAIVEM)}catch(_){}return porta('Não foi possível abrir a sessão','A conta entrou no app, mas a sessão não chegou ao Back-office. Tente de novo; se repetir, saia do app e entre outra vez.',[['Tentar de novo',()=>location.reload(),'primary'],['Abrir o app do Talent',APP_URL]])}
  idas.push(Date.now());try{sessionStorage.setItem(VAIVEM,JSON.stringify(idas))}catch(_){}
@@ -40,6 +39,7 @@ function irParaEntrada(){
 }
 function sessaoDe(x,email){return{access_token:x.access_token,refresh_token:x.refresh_token,expira:exp(x),user_id:x.user.id,email:x.user.email||email||''}}
 async function iniciar(){
+ if(window.DASSH_INDO)return;
  veuLigar(true,'Abrindo o Back-office…');
  if(conviteGuardar())return conviteAbrir();
  let s=null;
@@ -59,7 +59,7 @@ async function iniciar(){
    }catch(e){if(e.rede)return porta('Sem conexão',motivo(e)+'. Nada foi alterado.',[['Tentar de novo',iniciar,'primary']])}
   }
  }
- if(!s)return irParaEntrada();   // Face ID, outra conta ou nada salvo: quem resolve é a entrada do app
+ if(!s)return irParaEntrada();
  return adotar(s);
 }
 async function adotar(s){
@@ -74,7 +74,7 @@ async function adotar(s){
  }
  if(session!==s)return;
  try{sessionStorage.removeItem(VAIVEM)}catch(_){}
- if(!q){session=null;return porta('Esta conta não tem acesso ao Back-office','Você entrou como '+(s.email||'esta conta')+'. O Back-office é só para a equipe autorizada pelo proprietário. Nada foi aberto.',[['Voltar ao Talent',APP_URL,'primary'],['Sair e entrar com outra conta',()=>sair(s,true)]])}
+ if(!q){session=null;return porta('Esta conta não tem acesso ao Back-office','Você entrou como '+(s.email||'esta conta')+'. O Back-office é só para a equipe autorizada pelo proprietário. Nada foi aberto.',[['Voltar ao Talent',APP_URL,'primary'],['Sair e entrar com outra conta',()=>sair(s)]])}
  s.papel=q.papel;s.projetos=q.projetos;
  s.verificarTotp=(f,c)=>verificarTotp(s,f,c);
  if(q.entra===true)return entrarNoConsole();
@@ -111,11 +111,11 @@ async function renovar(){
 }
 function sessaoTerminou(){session=null;last=null;mon=null;gav=null;generation++;shell=null;porta('Sua sessão terminou','Entre de novo para continuar. Nenhum dado ficou na tela.',[['Entrar de novo',irParaEntrada,'primary']])}
 // Sair encerra a sessão da conta neste aparelho (é a mesma do app) e apaga o acesso salvo, como o "Sair" do app.
-async function sair(s=session,outraConta=false){
+async function sair(s=session){
  session=null;last=null;mon=null;gav=null;generation++;shell=null;veuLigar(true,'Saindo…');
  if(s)try{await api('POST','/auth/v1/logout?scope=local',{},s.access_token)}catch(_){}
  try{await U().apagar()}catch(_){}
- if(outraConta){const u=new URL(APP_URL);u.searchParams.set('volta','backoffice');location.replace(u.href)}else location.replace(APP_URL);
+ location.replace(location.pathname);
 }
 function confirmarSair(){
  const d=n('dialog',null,'sair');d.append(n('h2','Sair do Back-office?'),n('p','A sessão é a mesma do app do Talent: sair aqui também sai do app neste aparelho.','faint small'));
@@ -125,14 +125,14 @@ function confirmarSair(){
 // ---- porta: cartão simples no lugar da casca (autenticador, recusa, falha). Nunca mostra dado do painel.
 function cartaoPorta(titulo,texto){
  shell=null;root.className='porta';root.removeAttribute('aria-busy');
- const c=n('section',null,'porta-c'),m=n('span',null,'marca-bo'),img=n('img'),t=n('span','DASSH Back-office');img.src='marca.svg';img.alt='';m.append(img,t);
+ const c=n('section',null,'porta-c'),m=n('span',null,'marca-bo'),img=n('img'),t=n('span','DASSH Back-office');img.src='/backoffice/marca.svg';img.alt='';m.append(img,t);
  c.append(m,n('h1',titulo));if(texto)c.append(n('p',texto,'faint'));
  root.replaceChildren(c);clearTimeout(veuTimer);veu.classList.remove('on');return c;
 }
 function porta(titulo,texto,botoes=[]){
  const c=cartaoPorta(titulo,texto),a=n('div',null,'porta-acoes');
  for(const [rot,acao,cls] of botoes){if(typeof acao==='string'){const l=n('a',rot,'botao'+(cls?' '+cls:''));l.href=acao;a.append(l)}else a.append(button(rot,acao,cls))}
- c.append(a);const r=n('p',null,'porta-rodape'),l=n('a','Termos');l.href='../termos/';const pv=n('a','Privacidade');pv.href='../privacidade/';r.append(l,' · ',pv);c.append(r);
+ c.append(a);const r=n('p',null,'porta-rodape'),l=n('a','Termos');l.href='/termos/';const pv=n('a','Privacidade');pv.href='/privacidade/';r.append(l,' · ',pv);c.append(r);
 }
 function portaMfa(s){
  const c=cartaoPorta('Confirme sua identidade','O Back-office pede o código do autenticador uma vez por sessão. Depois disso o app também fica confirmado.');
@@ -212,8 +212,8 @@ async function sonda(nome,url,o={}){const t0=performance.now();try{const r=await
 async function sondar(){
  if(probing)return;probing=true;
  try{
-  const [site,app,sw,man,st,api_]=await Promise.all([sonda('Site','../',{rotulo:'dassh.com.br'}),sonda('App do Talent','../talent/app/index.html',{texto:1,rotulo:'dassh.com.br/talent/app/'}),sonda('Service worker','../talent/app/sw.js',{texto:1,rotulo:'dassh.com.br/talent/app/sw.js'}),sonda('Manifesto do app','../talent/app/manifest.webmanifest',{rotulo:'dassh.com.br/talent/app/manifest'}),sonda('Página de status','../status/',{rotulo:'dassh.com.br/status/'}),sonda('Banco e login (Supabase)',NUVEM+'/auth/v1/health',{headers:{apikey:NUVEM_CHAVE},rotulo:'hxrdhetvrejiyrfdcfjo.supabase.co'})]);
-  let reg=null;try{if('serviceWorker' in navigator)reg=await navigator.serviceWorker.getRegistration('../talent/app/')}catch(_){}
+  const [site,app,sw,man,st,api_]=await Promise.all([sonda('Site','/',{rotulo:'dassh.com.br'}),sonda('App do Talent','/talent/app/index.html',{texto:1,rotulo:'dassh.com.br/talent/app/'}),sonda('Service worker','/talent/app/sw.js',{texto:1,rotulo:'dassh.com.br/talent/app/sw.js'}),sonda('Manifesto do app','/talent/app/manifest.webmanifest',{rotulo:'dassh.com.br/talent/app/manifest'}),sonda('Página de status','/status/',{rotulo:'dassh.com.br/status/'}),sonda('Banco e login (Supabase)',NUVEM+'/auth/v1/health',{headers:{apikey:NUVEM_CHAVE},rotulo:'hxrdhetvrejiyrfdcfjo.supabase.co'})]);
+  let reg=null;try{if('serviceWorker' in navigator)reg=await navigator.serviceWorker.getRegistration('/talent/app/')}catch(_){}
   const htmlApp=app.txt||'',txtSw=sw.txt||'';
   probes={em:Date.now(),lista:[site,app,sw,man,st,api_],
    appVersao:(htmlApp.match(/app\.js\?v=(\d+)/)||[])[1]||null,
@@ -232,12 +232,12 @@ function garantirShell(){
  if(shell&&shell.conteudo.isConnected)return;
  root.className='bo';root.removeAttribute('aria-busy');
  const lateral=n('aside',null,'lateral'),marca=n('a',null,'marca-bo'),img=n('img');lateral.id='lateral';
- marca.href=hashDe('painel','todos');img.src='marca.svg';img.alt='';marca.append(img,n('span','DASSH Back-office'));
+ marca.href=hashDe('painel','todos');img.src='/backoffice/marca.svg';img.alt='';marca.append(img,n('span','DASSH Back-office'));
  const esc=n('label','Projeto','esc'),sel=n('select');sel.id='projeto';sel.onchange=()=>irPara(tab,sel.value);esc.append(sel);
  const nav=n('nav',null,'nav');nav.setAttribute('aria-label','Páginas do Back-office');
  const links={};let grupo='',caixa;
  for(const [id,rot,g] of SECOES){if(!podeVer(id))continue;if(g!==grupo){grupo=g;caixa=n('div');caixa.dataset.g=g;caixa.append(n('p',g,'nav-g'));nav.append(caixa)}const a=n('a'),c=n('b');a.append(icone(id),n('span',rot),c);caixa.append(a);links[id]=a}
- const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Gestão','../gestao/backoffice/'],['Estúdio','../estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
+ const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Gestão do Estúdio','/gestao/estudio/'],['Estúdio','/estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
  const conta=n('div',null,'conta'),quem=n('div');quem.append(n('strong',session?.email||'Conta DASSH'),n('span',PAPEL[session?.papel]||''));conta.append(quem,button('Sair',confirmarSair));
  lateral.append(marca,esc,nav,conta);
  const principal=n('main',null,'principal'),topo=n('div',null,'topo'),menu=button(null,()=>document.body.classList.toggle('menu'),'menu-b'),tit=n('div'),h1=n('h1'),sub=n('p'),dir=n('div',null,'topo-d'),snap=n('span'),atualizar=button('Atualizar',()=>load(true));

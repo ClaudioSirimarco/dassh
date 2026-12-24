@@ -108,7 +108,7 @@ function vSeguranca(c,d,bo){
 }
 function vBackoffice(c){
  tabelaItens(c,'backoffice');
- pares(bloco(c,'Como ele funciona'),[['Página','GitHub Pages, sem servidor próprio'],['Entrada','a mesma conta do app'],['Números do Talent',last?'gravados '+ha(last.atualizado_em):'—'],['Vigia interno',mon?'mediu '+ha(mon.medido_em):'—'],['Se o banco cair','o vigia de fora manda e-mail'],['Painel antigo da Gestão',link('Abrir Gestão','../gestao/backoffice/')]]);
+ pares(bloco(c,'Como ele funciona'),[['Página','GitHub Pages, sem servidor próprio'],['Entrada','a mesma conta do app'],['Números do Talent',last?'gravados '+ha(last.atualizado_em):'—'],['Vigia interno',mon?'mediu '+ha(mon.medido_em):'—'],['Se o banco cair','o vigia de fora manda e-mail'],['Estúdio e Muse, enquanto não vêm para cá',link('Abrir','/gestao/estudio/')]]);
 }
 
 // ---- Talent
