@@ -109,3 +109,7 @@ dialog.sair{width:min(92vw,400px);max-height:90dvh;overflow:auto;padding:20px;bo
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* no celular, como aplicativo: respeita o recorte e a barra do aparelho */
 .lateral{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}.gv-h{padding-top:max(16px,env(safe-area-inset-top))}.gv-c,.principal{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+/* equipe */
+.fm{display:grid;gap:12px;margin-top:12px}.fm fieldset{margin:0;padding:0;border:0;display:grid;gap:4px}.fm legend,.fm label.r{padding:0 0 4px;font-size:var(--p);color:var(--t3)}.fm label.c{display:flex;align-items:center;gap:8px;min-height:32px}.fm label.c input{width:16px;height:16px;margin:0;accent-color:var(--ouro)}
+.fm .msg{min-height:18px;color:var(--erro);font-size:var(--p)}.fm .porta-acoes{margin:0}.porta-c input{height:40px}
+.niveis .par div{display:grid;grid-template-columns:104px minmax(0,1fr)}.niveis .par dd{text-align:left;color:var(--t2)}

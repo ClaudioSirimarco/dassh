@@ -5,8 +5,8 @@
 //  3. senão → vai para a entrada do app (/talent/app/?volta=backoffice): mesma tela, Google/GitHub/e-mail, Face ID,
 //     selo de último acesso. Depois de entrar, o app devolve a sessão para cá. O OAuth volta para /talent/app/, que já
 //     está na lista do Supabase.
-// Depois: só entra quem tem linha ativa em talent_admin_membros. O código do autenticador é pedido só de quem o deixou ligado
-// em Segurança; quem decide é o banco (dassh_admin_entra). Cofre e assinaturas pedem o código sempre. Se a sessão do app
+// Depois: só entra o proprietário ou quem ele convidou (dassh_admin_quem), cada um com o seu nível e os seus projetos. O proprietário
+// escolhe se quer o código do autenticador; convidado sempre usa. Quem decide é o banco, não a tela. Cofre e assinaturas pedem o código sempre. Se a sessão do app
 // já está em aal2, não pede de novo; se pede, usa o mesmo componente do app (TalentMfa). Só a chave publicável.
 const NUVEM = 'https://hxrdhetvrejiyrfdcfjo.supabase.co', NUVEM_CHAVE = 'sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR';
 const APP_URL=new URL('../talent/app/',location.href).href;
@@ -41,6 +41,7 @@ function irParaEntrada(){
 function sessaoDe(x,email){return{access_token:x.access_token,refresh_token:x.refresh_token,expira:exp(x),user_id:x.user.id,email:x.user.email||email||''}}
 async function iniciar(){
  veuLigar(true,'Abrindo o Back-office…');
+ if(conviteGuardar())return conviteAbrir();
  let s=null;
  try{
   const p=await U().receber();
@@ -64,10 +65,8 @@ async function iniciar(){
 async function adotar(s){
  session=s;generation++;
  veuLigar(true,'Conferindo o acesso…');
- let m,entra;
- try{[m,entra]=await Promise.all([
-  api('GET','/rest/v1/talent_admin_membros?select=papel&ativo=eq.true&user_id=eq.'+encodeURIComponent(s.user_id)+'&limit=1',undefined,s.access_token),
-  api('POST','/rest/v1/rpc/dassh_admin_entra',{},s.access_token)])}
+ let q;
+ try{if(conviteLer()&&!await conviteAceitar(s))return;q=await api('POST','/rest/v1/rpc/dassh_admin_quem',{},s.access_token)}
  catch(e){
   if(session!==s)return;
   if(e.status===401){session=null;return irParaEntrada()}
@@ -75,10 +74,10 @@ async function adotar(s){
  }
  if(session!==s)return;
  try{sessionStorage.removeItem(VAIVEM)}catch(_){}
- if(!m?.length){session=null;return porta('Esta conta não tem acesso ao Back-office','Você entrou como '+(s.email||'esta conta')+'. O Back-office é só para a equipe autorizada pelo proprietário. Nada foi aberto.',[['Voltar ao Talent',APP_URL,'primary'],['Sair e entrar com outra conta',()=>sair(s,true)]])}
- s.papel=m[0].papel;
+ if(!q){session=null;return porta('Esta conta não tem acesso ao Back-office','Você entrou como '+(s.email||'esta conta')+'. O Back-office é só para a equipe autorizada pelo proprietário. Nada foi aberto.',[['Voltar ao Talent',APP_URL,'primary'],['Sair e entrar com outra conta',()=>sair(s,true)]])}
+ s.papel=q.papel;s.projetos=q.projetos;
  s.verificarTotp=(f,c)=>verificarTotp(s,f,c);
- if(entra===true)return entrarNoConsole();
+ if(q.entra===true)return entrarNoConsole();
  portaMfa(s);
 }
 // Segundo fator: o mesmo desafio do app; os tokens novos (aal2) voltam cifrados para o aparelho, e o app também ganha.
@@ -160,11 +159,11 @@ async function codigoDialogo(){
 // ====== o console ======
 // A tela nasce uma vez; cada atualização compara o que mudou e mexe só nisso (morph). As páginas estão em telas.js.
 const BATIDA=1600; // ms — igual a --batida (1,6 s) em admin.css
-const ICONE={painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
+const ICONE={painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',equipe:'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-4 3-5 6-5s6 1 6 5M18 8v6M15 11h6',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
 function icone(id){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const [k,v] of [['d',ICONE[id]],['fill','none'],['stroke','currentColor'],['stroke-width','1.7'],['stroke-linecap','round'],['stroke-linejoin','round']])p.setAttribute(k,v);s.append(p);return s}
 // endereço de cada página: /backoffice/#/<projeto ou todos>/<página>; os endereços antigos continuam valendo
 const hashDe=(id,p=proj)=>'#/'+p+'/'+id;
-function lerEndereco(){const [,p='todos',x='']=location.hash.match(/^#\/([a-z0-9-]+)(?:\/([a-z]+))?/)||[],id=ANTIGAS[x]||x;return{p,id:VISTAS[id]?id:'painel'}}
+function lerEndereco(){const [,p='todos',x='']=location.hash.match(/^#\/([a-z0-9-]+)(?:\/([a-z]+))?/)||[],id=ANTIGAS[x]||x;return{p,id:VISTAS[id]&&podeVer(id)?id:'painel'}}
 let shell=null,probes=null,probing=false,carregando=false,erroBg=null,consultadoEm=0,veuTimer=0;
 const animados=new WeakSet();
 // ---- formatadores
@@ -227,7 +226,7 @@ async function sondar(){
 function irPara(id,p=proj){const h=hashDe(id,p);if(location.hash!==h)location.hash=h;else aoTrocarEndereco()}
 function aoTrocarEndereco(){if(!shell)return;const e=lerEndereco();if(e.id===tab&&e.p===proj&&shell.atual===e.p+e.id)return;tab=e.id;proj=e.p;gav=null;document.body.classList.remove('menu');pintarCasca();render();window.scrollTo({top:0})}
 addEventListener('hashchange',aoTrocarEndereco);
-const PAPEL={proprietario:'Proprietário',auditor:'Auditor'};
+const PAPEL={proprietario:'Proprietário',auditor:'Auditor',administrador:'Administrador',gestor:'Gestor',leitura:'Só leitura'};
 // ---- casca: a lateral nasce uma vez; trocar de página troca só o conteúdo
 function garantirShell(){
  if(shell&&shell.conteudo.isConnected)return;
@@ -237,7 +236,7 @@ function garantirShell(){
  const esc=n('label','Projeto','esc'),sel=n('select');sel.id='projeto';sel.onchange=()=>irPara(tab,sel.value);esc.append(sel);
  const nav=n('nav',null,'nav');nav.setAttribute('aria-label','Páginas do Back-office');
  const links={};let grupo='',caixa;
- for(const [id,rot,g] of SECOES){if(g!==grupo){grupo=g;caixa=n('div');caixa.dataset.g=g;caixa.append(n('p',g,'nav-g'));nav.append(caixa)}const a=n('a'),c=n('b');a.append(icone(id),n('span',rot),c);caixa.append(a);links[id]=a}
+ for(const [id,rot,g] of SECOES){if(!podeVer(id))continue;if(g!==grupo){grupo=g;caixa=n('div');caixa.dataset.g=g;caixa.append(n('p',g,'nav-g'));nav.append(caixa)}const a=n('a'),c=n('b');a.append(icone(id),n('span',rot),c);caixa.append(a);links[id]=a}
  const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Gestão','../gestao/backoffice/'],['Estúdio','../estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
  const conta=n('div',null,'conta'),quem=n('div');quem.append(n('strong',session?.email||'Conta DASSH'),n('span',PAPEL[session?.papel]||''));conta.append(quem,button('Sair',confirmarSair));
  lateral.append(marca,esc,nav,conta);
@@ -251,7 +250,7 @@ function garantirShell(){
 function pintarCasca(){
  if(!shell)return;const s=SECOES.find(x=>x[0]===tab),ps=projetos();
  shell.h1.textContent=s[1];shell.sub.textContent=DESC[tab];document.title=s[1]+' · DASSH Back-office';
- const op=[['todos','Todos os projetos'],...ps.map(p=>[slug(p),p])];if(!op.some(o=>o[0]===proj))op.push([proj,proj]);
+ const op=[['todos',session?.projetos?.includes('*')?'Todos os projetos':'Meus projetos'],...ps.map(p=>[slug(p),p])];if(!op.some(o=>o[0]===proj))op.push([proj,proj]);
  if(shell.sel.dataset.op!==op.join()){shell.sel.dataset.op=op.join();shell.sel.replaceChildren(...op.map(([v,t])=>{const o=n('option',t);o.value=v;return o}))}shell.sel.value=proj;
  for(const [id,a] of Object.entries(shell.links)){a.href=hashDe(id);id===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   const q=!mon?0:id==='incidentes'?incDoProjeto().filter(x=>!x.resolvido_em).length:id==='painel'?0:itensDe(id).filter(i=>i.nivel&&i.nivel!=='ok').length,b=a.lastChild;b.textContent=q||'';b.className=id!=='incidentes'&&q?pior(itensDe(id)):'';if(q)b.title=q+(id==='incidentes'?' em aberto':' com problema')}
@@ -271,10 +270,10 @@ async function load(manual){
  if(manual)shell.atualizar.disabled=true;
  if(!last){shell.conteudo.replaceChildren(skeleton());sincronizar();veuLigar(false)} // o véu sai logo: quem espera vê o esqueleto
  try{
-  const [rows]=await Promise.all([api('GET','/rest/v1/talent_admin_snapshot?select=atualizado_em,dados&limit=1',undefined,s.access_token),monCarregar(s.access_token)]);
+  const [foto]=await Promise.all([api('POST','/rest/v1/rpc/dassh_admin_retrato',{},s.access_token),monCarregar(s.access_token),equipeCarregar(s)]);
   if(session!==s||g!==generation)return;
-  if(!rows?.length){session=null;porta('Acesso não confirmado','O banco não confirmou o seu papel ou o segundo fator nesta sessão. Entre de novo.',[['Entrar de novo',irParaEntrada,'primary']]);return}
-  consultadoEm=Date.now();erroBg=null;last=rows[0];render();
+  if(!foto){session=null;porta('Acesso não confirmado','O banco não confirmou o seu papel ou o segundo fator nesta sessão. Entre de novo.',[['Entrar de novo',irParaEntrada,'primary']]);return}
+  consultadoEm=Date.now();erroBg=null;last=foto;render();
   sondar().then(()=>{if(session===s&&g===generation)render()}).catch(()=>{});
  }catch(e){
   if(session!==s||g!==generation)return;
