@@ -31,7 +31,7 @@ REVISAO = dict(user_id=UID, revisao='11111111-1111-4111-8111-111111111111', cria
 class Banco:
     def __init__(s, acesso='assinante', nome='Joana Modelo', linha=None, revisao=None, tabela=True, respostas_ok=True):
         s.acesso, s.nome, s.tabela, s.respostas_ok, s.fora = acesso, nome, tabela, respostas_ok, False
-        s.linha = linha; s.revs = [revisao] if revisao else []; s.resp = []; s.chamadas = []
+        s.linha = linha; s.revs = [revisao] if revisao else []; s.resp = []; s.chamadas = []; s.pdfs = []; s.pdf_falha = False
 
     def vazia(s):
         return dict(user_id=UID, experiencias=[], formacao=[], certificacoes=[], idiomas=[], competencias=[], origem={}, onboarding_concluido_em=None, onboarding_passo=None, onboarding_respostas={})
@@ -42,6 +42,12 @@ class Banco:
             return s.j(route, {'features': [{'properties': dict(countrycode='BR', name='Recife', state='Pernambuco', osm_type='R', osm_id=1), 'geometry': dict(coordinates=[-34.9, -8.05])}]})
         if m == 'OPTIONS':
             return route.fulfill(status=204, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'})
+        if '/storage/v1/object/' in p:
+            if '/list/' in p: return s.j(route, s.pdfs[::-1])
+            s.chamadas.append((m, p, None))
+            if s.pdf_falha: return s.j(route, {}, 500)
+            if m == 'POST': assert q.post_data_buffer[:5] == b'%PDF-' and f'/talent-curriculos/{UID}/' in p, p; s.pdfs.append(dict(id=str(len(s.pdfs)), name=p.split('/')[-1], created_at='2026-12-24T12:00:00Z', metadata=dict(size=len(q.post_data_buffer))))
+            return s.j(route, {})
         corpo = json.loads(q.post_data) if q.post_data else None
         s.chamadas.append((m, p, corpo))
         if s.fora: return route.abort()
@@ -116,8 +122,8 @@ def ti_curriculo(T):
     b = Banco(nome=''); t = T(b, 390, 844, 'ti'); t.abrir(); t.ob(); t.espera('Boas-vindas'); t.cap('inicio')
     t.op('Com o meu currículo'); t.espera('currículo'); t.cap('importar')
     antes = len(b.chamadas); t.p.set_input_files('.pi input[type=file]', PDF); t.p.wait_for_selector('.pi-rev'); t.espera('Encontramos isto'); t.cap('conferir-arquivo')
-    assert not [c for c in b.chamadas[antes:] if 'talent_perfil' not in c[1] and c[0] == 'POST'], 'o arquivo não pode gerar envio'
-    t.p.get_by_text('Usar estes dados').click(); t.espera('Confira quem você é'); t.cap('quem'); assert t.p.locator('.ob input').first.input_value() == 'Ciclana Exemplo Prado'
+    assert not [c for c in b.chamadas[antes:] if 'talent_perfil' not in c[1] and c[0] == 'POST'], 'nada é enviado antes de confirmar'
+    t.p.get_by_text('Usar estes dados').click(); t.espera('Confira quem você é'); t.cap('quem'); assert len(b.pdfs) == 1, 'ao confirmar, o PDF fica guardado'; assert t.p.locator('.ob input').first.input_value() == 'Ciclana Exemplo Prado'
     assert not b.linha.get('nome_exibicao'), 'nada do currículo é salvo antes de confirmar'
     t.seguir(); t.espera('Em que área'); t.cap('setor'); t.seguir() if t.p.locator('.ob-chip[aria-pressed=true]').count() else t.chip('Tecnologia')
     t.espera('especialidade'); t.cap('especialidade'); t.chip('DevOps'); t.espera('nível hoje'); t.cap('nivel'); t.op('Sênior')
@@ -263,6 +269,15 @@ def vitrine_vazia(T):
         t.fim()
 
 
+def curriculo_guardado(T):
+    for w, h in ((360, 740), (390, 844), (1366, 768)):
+        b, t = com_perfil(w, h, f'cv{w}', T); p = t.p; ed = lambda: p.evaluate("TalentCV.mount(document.body.appendChild(Object.assign(document.createElement('div'),{id:'cvx'})),{user_id:'%s',expira:Date.now()+9e6,access_token:'t'})" % UID)
+        ed(); cx = p.locator('#cvx'); cx.get_by_text('Nenhum PDF guardado').wait_for(); cx.scroll_into_view_if_needed(); t.cap('vazio')
+        for n in (1, 2): cx.locator('input[type=file]').set_input_files(PDF); p.wait_for_function("n => document.querySelectorAll('#cvx .tc-row').length === n", arg=n)
+        assert cx.get_by_text('Em uso pelo robô').count() == 1 and 'Em uso' in cx.locator('.tc-row').first.inner_text() and 'O robô já usa este' in cx.inner_text(); t.cap('guardado')
+        b.pdf_falha = True; cx.locator('input[type=file]').set_input_files(PDF); cx.get_by_text('Não foi possível concluir').wait_for(); assert cx.locator('.tc-row').count() == 2; t.fim()
+
+
 def vitrine_longa(T):
     for w, h, nome in ((390, 844, 'longo390'), (360, 740, 'longo360'), (1366, 768, 'longo1366')):
         b, t = com_perfil(w, h, nome, T, LONGO); p = t.p; folha(t, 'leitura'); r = p.locator('.vt-resumo'); antes = r.bounding_box()['height']; m = p.locator('.vt section:has(#vt-sobre) .vt-mais'); m.click(); assert r.bounding_box()['height'] > antes * 1.5 and m.inner_text() == 'Ver menos' and m.get_attribute('aria-expanded') == 'true'; m.click(); assert abs(r.bounding_box()['height'] - antes) < 1
@@ -311,7 +326,7 @@ def arquivo_que_falta(T):
     ruim[0] = False; t.p.locator('.falha button').click(); t.p.wait_for_selector('#raiz .abas', timeout=15000); t.fim()
 
 
-CENARIOS = [ti_curriculo, fora_de_ti, pular_tudo, voltar_fechar_retomar, sem_rede, quem_ja_usa, perfil, vitrine, vitrine_vazia, vitrine_longa, vitrine_falha, vitrine_convidado, vitrine_esqueleto, computador, arquivo_que_falta]
+CENARIOS = [ti_curriculo, fora_de_ti, pular_tudo, voltar_fechar_retomar, sem_rede, quem_ja_usa, perfil, vitrine, vitrine_vazia, curriculo_guardado, vitrine_longa, vitrine_falha, vitrine_convidado, vitrine_esqueleto, computador, arquivo_que_falta]
 
 
 class Mudo(http.server.SimpleHTTPRequestHandler):
