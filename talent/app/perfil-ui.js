@@ -22,7 +22,7 @@ window.TalentPerfilUI = (() => {
     const ler = btn('Ler o texto', 'btn ink', () => analisar(area.value));
     colar.append(sum, area, ler);
     const esq = el('div', null, 'pi-esq'); esq.hidden = true; esq.append(el('div', null, 'esq'), el('div', null, 'esq'), el('div', null, 'esq'));
-    const pintarDica = () => { dica.textContent = fonte === 'linkedin' ? 'No LinkedIn, abra o seu perfil, toque em “Mais” e em “Salvar em PDF”. Depois escolha o arquivo aqui. O arquivo é lido neste aparelho e não é enviado.' : 'Escolha o PDF do seu currículo. Ele é lido neste aparelho e não é enviado.'; };
+    const pintarDica = () => { dica.textContent = fonte === 'linkedin' ? 'No LinkedIn, abra o seu perfil, toque em “Mais” e em “Salvar em PDF”. Depois escolha o arquivo aqui. O arquivo é lido neste aparelho e não é enviado.' : 'Escolha o PDF do seu currículo. Ao confirmar, ele fica guardado só na sua conta, para o robô anexar nas inscrições.'; };
     if (!op.fonte) {
       escolha.setAttribute('role', 'radiogroup'); escolha.setAttribute('aria-label', 'De onde importar');
       for (const [v, t] of [['curriculo', 'Currículo'], ['linkedin', 'LinkedIn']]) {
@@ -35,22 +35,22 @@ window.TalentPerfilUI = (() => {
     pintarDica(); if (op.aoRevisar) dica.textContent = fonte === 'linkedin' ? 'No LinkedIn, abra o seu perfil, toque em “Mais” e em “Salvar em PDF”.' : ''; dica.hidden = !dica.textContent;
     raiz.append(dica, arquivo, pegar, colar, esq, status);
     box.replaceChildren(raiz);
-    async function analisar(texto) {
+    async function analisar(texto, pdf) {
       const a = D.analisarCurriculo(texto, fonte);
       if (D.resumoAchado(a).vazio) { esq.hidden = true; status.className = 'small erro pi-status'; status.textContent = 'Não encontrei dados para importar. Confira o arquivo ou cole o texto.'; colar.open = true; return; }
-      revisar(box, a, op);
+      revisar(box, a, op, fonte === 'curriculo' ? pdf : null); // o PDF do LinkedIn não é currículo: não se guarda
     }
     arquivo.onchange = async () => {
       const f = arquivo.files && arquivo.files[0]; arquivo.value = ''; if (!f) return;
       if (f.size > 10 * 1024 * 1024) { status.className = 'small erro pi-status'; status.textContent = 'Escolha um PDF de até 10 MB.'; return; }
       pegar.disabled = true; esq.hidden = false; status.className = 'small faint pi-status'; status.textContent = 'Lendo o PDF…';
-      try { const texto = await window.TalentPdf.textoDoPdf(new Uint8Array(await f.arrayBuffer())); if (!raiz.isConnected) return; await analisar(texto); }
+      try { const texto = await window.TalentPdf.textoDoPdf(new Uint8Array(await f.arrayBuffer())); if (!raiz.isConnected) return; await analisar(texto, f); }
       catch (e) { esq.hidden = true; status.className = 'small erro pi-status'; status.textContent = e.message || 'Não consegui ler este PDF. Cole o texto abaixo.'; colar.open = true; }
       finally { pegar.disabled = false; if (raiz.isConnected) { esq.hidden = true; if (status.textContent === 'Lendo o PDF…') status.textContent = ''; } }
     };
   }
   // Tela "Encontramos isto, confira": nada é gravado sem o usuário tocar em "Usar estes dados".
-  function revisar(box, a, op) {
+  function revisar(box, a, op, pdf) {
     const raiz = el('div', null, 'pi-rev'), grupos = {};
     if (!op.aoRevisar) raiz.append(el('h3', 'Encontramos isto, confira'), el('p', 'Desmarque o que não quiser trazer. Nada é salvo antes de você confirmar.', 'faint small'));
     const item = (chave, titulo, corpo) => {
@@ -72,6 +72,7 @@ window.TalentPerfilUI = (() => {
     const usarTudo = () => {
       const u = k => !grupos[k] || grupos[k].checked;
       const usar = { nome_exibicao: u('nome'), titulo: u('nome'), cidade: u('local'), uf: u('local'), resumo: u('resumo'), experiencias: u('experiencias'), cargo_atual: u('experiencias'), empresa_atual: u('experiencias'), formacao: u('formacao'), certificacoes: u('certificacoes'), idiomas: u('idiomas'), competencias: u('competencias'), linkedin_url: u('links'), github_url: u('links'), site_url: u('links') };
+      if (pdf && op.guardar) op.guardar(pdf);
       op.usar && op.usar(a, usar);
     };
     // No onboarding o botão principal é o do rodapé, sempre à vista; aqui dentro fica só a troca de arquivo.

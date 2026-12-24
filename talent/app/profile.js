@@ -260,7 +260,7 @@ async function mount(host,session,api,login,agents,pilot=false){
     validar:x=>!x.idioma.trim()?'Informe o idioma.':'',campos:[{k:'idioma',rotulo:'Idioma',max:40},{k:'nivel',rotulo:'Nível',opcoes:[['','Escolha'],...D().NIVEIS_IDIOMA.map(x=>[x,x])]}]}));
   secaoPro('importar','Importar currículo ou LinkedIn',box=>{
    const c=n('section',null,'card');box.append(c);
-   UI().importador(c,{rotuloUsar:'Usar e salvar',usar:(achado,usar)=>{const m=D().mesclar(draft,achado,usar);Object.assign(draft,m);marcarPro();salvar();}});
+   UI().importador(c,{rotuloUsar:'Usar e salvar',guardar:f=>window.TalentCV.guardar(f,session).catch(()=>{const t=document.getElementById('toast');if(t){t.textContent='O PDF não foi guardado. Anexe em Currículos.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2800);}}),usar:(achado,usar)=>{const m=D().mesclar(draft,achado,usar);Object.assign(draft,m);marcarPro();salvar();}});
   });
  }else{
   const s=section('Dados profissionais',null,proList,'user','sobre');

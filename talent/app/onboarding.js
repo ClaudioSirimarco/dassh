@@ -177,10 +177,11 @@ window.TalentOnboarding = (() => {
         }
         case 'importar': {
           const box = el('div', null, 'ob-import'); corpo.append(box);
-          const pedir = () => { h.textContent = r.comecar === 'linkedin' ? 'Traga o seu LinkedIn' : 'Traga o seu currículo'; dica.textContent = 'O arquivo é lido aqui no seu aparelho e não é enviado a ninguém.'; principal.hidden = true; };
+          const pedir = () => { h.textContent = r.comecar === 'linkedin' ? 'Traga o seu LinkedIn' : 'Traga o seu currículo'; dica.textContent = r.comecar === 'linkedin' ? 'O arquivo é lido aqui no seu aparelho e não é enviado a ninguém.' : 'Ao confirmar, ele fica guardado só na sua conta, para o robô anexar nas inscrições.'; principal.hidden = true; };
           pedir();
           UI().importador(box, { fonte: r.comecar === 'linkedin' ? 'linkedin' : 'curriculo', aoEscolher: pedir,
             aoRevisar: usar => { h.textContent = 'Encontramos isto'; dica.textContent = 'Desmarque o que não quiser trazer. Nada foi salvo ainda.'; principal.hidden = false; principal.textContent = 'Usar estes dados'; principal.onclick = usar; palco.scrollTop = 0; h.focus({ preventScroll: true }); },
+            guardar: f => window.TalentCV.guardar(f, session).catch(() => avisar('O PDF não foi guardado. Anexe depois em Perfil, Currículos.')),
             usar: (a, u) => { perfil = R.mesclar(perfil, a, u); importado = a; trocouEm = 0; avancar(); } });
           pular.textContent = 'Seguir sem arquivo'; pular.onclick = () => ir('quem', 'frente');
           break;
