@@ -39,11 +39,11 @@
   vencido:['Este convite venceu','Cada convite vale por 7 dias. Peça um novo a quem mandou.','entrar'],
   invalido:['Este convite não vale mais','O link pode estar incompleto ou ter sido cancelado. Peça um novo a quem mandou.','entrar'],
   outro_email:['Este convite é de outro e-mail','Você entrou com outra conta.','trocar'],
-  use_google:['Entre com o Google','O convite só abre com a conta Google do e-mail convidado.','trocar'],
+  confirme_email:['Falta confirmar o seu e-mail','Abra a mensagem de confirmação que enviamos e tente de novo.','tentar'],
   sem_lugar:['Não há lugar livre neste perfil','O plano de quem convidou não comporta mais uma pessoa. Avise quem mandou o convite.','entrar'],
   perfis_demais:['Você já cuida de 3 perfis','Este é o limite por enquanto. Saia de um deles para aceitar este convite.','perfis']};
  const porque=e=>PORQUES[e]||PORQUES.invalido;
- const mensagem=(nome,link)=>'Oi, '+primeiro(nome)+'! Quero a sua ajuda para acompanhar a minha busca de vagas no DASSH Talent. Abra este link e entre com a sua conta Google:\n'+link;
+ const mensagem=(nome,link)=>'Oi, '+primeiro(nome)+'! Quero a sua ajuda para acompanhar a minha busca de vagas no DASSH Talent. Abra este link e entre com o e-mail que eu convidei:\n'+link;
  const FEITOS={convite_criado:'Convite criado',convite_cancelado:'Convite cancelado',convite_aceito:'Aceitou o convite',acesso_tirado:'Você tirou o acesso',convidado_saiu:'Saiu do seu perfil',sugestao_aceita:'Você aceitou a sugestão',sugestao_recusada:'Você recusou a sugestão'};
  const feito=r=>r&&(r.rotulo||FEITOS[r.acao])||'Usou o perfil';
  /** Frase da linha no Perfil. */
