@@ -74,7 +74,7 @@ class Tela:
     def __init__(s, nav, porta, banco, w, h, nome, movimento='reduce'):
         s.b, s.w, s.h, s.nome, s.i, s.porta, s.erros = banco, w, h, nome, 0, porta, []
         s.cx = nav.new_context(viewport=dict(width=w, height=h), service_workers='block', reduced_motion=movimento, has_touch=w < 700, locale='pt-BR')
-        s.cx.route(lambda u: '127.0.0.1' not in u, banco.tratar)
+        s.cx.route(lambda u: not u.startswith('http://127.0.0.1:'), banco.tratar)
         s.p = s.cx.new_page(); s.p.set_default_timeout(8000); s.p.on('pageerror', lambda e: s.erros.append(str(e)))
         s.p.add_init_script("sessionStorage.setItem('dassh-talent:pkce', JSON.stringify({v:'v',prov:'google',manter:false}))")
 

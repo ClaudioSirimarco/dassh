@@ -80,7 +80,7 @@ class Tela:
     def __init__(s, nav, porta, banco, w, h, nome, movimento='reduce'):
         s.b, s.w, s.nome, s.i, s.porta, s.erros, s.fora = banco, w, nome, 0, porta, [], []
         s.mov = movimento != 'reduce'; s.cx = nav.new_context(viewport=dict(width=w, height=h), service_workers='block', reduced_motion=movimento, has_touch=w < 700, locale='pt-BR')
-        s.cx.route(lambda u: '127.0.0.1' not in u, banco.tratar)
+        s.cx.route(lambda u: not u.startswith('http://127.0.0.1:'), banco.tratar)
         s.cx.on('request', lambda r: s.fora.append(r.url) if not re.search(r'127\.0\.0\.1|supabase\.co|photon\.komoot|^blob:|^data:', r.url) else None)
         s.p = s.cx.new_page(); s.p.on('pageerror', lambda e: s.erros.append(str(e)))
         s.p.add_init_script("sessionStorage.setItem('dassh-talent:pkce', JSON.stringify({v:'v',prov:'google',manter:false}))")
