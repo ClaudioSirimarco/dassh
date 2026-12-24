@@ -17,7 +17,7 @@
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   // A escolha explícita prevalece; a preferência só guarda o layout, nunca dados pessoais.
-  function modoInicial(){const v=new URLSearchParams(location.search).get('view');if(v==='app'||v==='portal')return v;if(instalado())return 'app';try{const x=sessionStorage.getItem('talent:view');if(x==='app'||x==='portal')return x;}catch(_){}return matchMedia('(max-width:760px)').matches?'app':'portal';}
+  function modoInicial(){const v=new URLSearchParams(location.search).get('view');if(v==='app'||v==='portal')return v;if(instalado()&&!matchMedia('(min-width:1100px)').matches)return 'app';try{const x=sessionStorage.getItem('talent:view');if(x==='app'||x==='portal')return x;}catch(_){}return matchMedia('(max-width:760px)').matches?'app':'portal';}
   let visualMode=modoInicial();
   const modoApp=()=>visualMode==='app';
   // Mesa de trabalho: modo portal num computador (≥ 1100 px). Abaixo disso, tudo continua como antes.
@@ -974,9 +974,9 @@
 
   const NAV_PORTAL=`
       <a href="#inicio" data-s="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
-      <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fazer<em class="tq-badge" hidden></em></a>
-      <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Vagas</a>
       <a href="#match" data-s="match"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/></svg>Match</a>
+      <a href="#fazer" data-s="fazer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.3l2.8 2.8L16 9.6"/></svg>Fazer<em class="tq-badge" hidden></em></a>
+      <a href="#cands" data-s="cands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/></svg>Minhas vagas</a>
       <a href="#perfil" data-s="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Perfil</a>`;
   // Tudo que as telas do titular no celular precisam do app (titular.js).
   function ctxTitular(){
@@ -1035,7 +1035,7 @@
         <section class="card" id="fazer"><h1 class="app-only">Fazer</h1><div id="perguntas-nuvem"></div><div class="legacy-actions"><hr><h2>Próximos passos das vagas</h2><p class="small faint">Toque numa vaga para ver a ficha completa.</p><div id="acoes"></div></div></section>
         <section class="card"><h2>Processos que andaram</h2><div class="proc" id="proc"></div></section>
       </div>
-      <section class="card" id="cands"><div class="tit-linha"><h2>Vagas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas (CSV)">Baixar CSV</button></div>
+      <section class="card" id="cands"><div class="tit-linha"><h2>Minhas vagas</h2><button class="btn peq" id="csv" title="Baixar todas as vagas (CSV)">Baixar CSV</button></div>
         <div class="filtros" role="group" aria-label="Filtrar vagas">
           ${FILTROS.map(f => `<button class="chip" data-f="${f.id}" aria-pressed="${filtro === f.id}">${f.titulo} (<span data-total-vagas="${f.conta}">${v(f.conta)}</span>)</button>`).join('')}
           <input class="busca" id="busca" type="search" placeholder="Buscar empresa, vaga, portal ou ID" aria-label="Buscar empresa, vaga, portal ou ID" value="${esc(busca)}" enterkeyhint="search">

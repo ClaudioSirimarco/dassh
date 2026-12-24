@@ -164,17 +164,17 @@ body.mesa .tp-menu>h1{margin:4px 0 14px}
 .vt-add{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;border-radius:999px;background:none;font-weight:600;font-size:14px}
 .vt-resumo,.vt-desc{white-space:pre-line;margin:0;font-size:14.5px;line-height:1.55}
 .vt-curto{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
-.vt-linha{list-style:none;margin:0 0 0 5px;padding:0 0 0 20px;border-left:2px solid var(--line);display:grid;gap:22px}
-.vt-linha>li{position:relative;display:grid;gap:3px;min-width:0}
-.vt-linha>li[hidden],.vt-lista>li[hidden],.vt-chips>li[hidden]{display:none}
-.vt-linha>li::before{content:"";position:absolute;left:-27px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--lime);border:2px solid var(--ink)}
+ol.vt-linha{list-style:none;margin:0 0 0 5px;padding:0 0 0 20px;border-left:2px solid var(--line);display:grid;gap:22px}
+ol.vt-linha>li{position:relative;display:grid;gap:3px;min-width:0}
+ol.vt-linha>li[hidden],.vt-lista>li[hidden],.vt-chips>li[hidden]{display:none}
+ol.vt-linha>li::before{content:"";position:absolute;left:-27px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--lime);border:2px solid var(--ink)}
 .vt-emp,.vt-lista span:not(.vt-selo){font-size:14.5px}
-.vt-linha small,.vt-lista small{color:var(--t2);font-size:13px}
+ol.vt-linha small,.vt-lista small{color:var(--t2);font-size:13px}
 .vt-desc{margin-top:6px}
 .vt-sec .vt-total{margin:-6px 0 16px;font-size:14px;color:var(--t2)}
-.vt-linha .vt-junto{justify-self:start;margin-top:3px;padding:3px 10px;border-radius:999px;background:var(--lime-soft);color:var(--ink)}
+ol.vt-linha .vt-junto{justify-self:start;margin-top:3px;padding:3px 10px;border-radius:999px;background:var(--lime-soft);color:var(--ink)}
 .vt-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:7px}
-.vt-linha .vt-chips{margin-top:8px}
+ol.vt-linha .vt-chips{margin-top:8px}
 .vt-chips .chip{display:inline-flex;align-items:center;font-size:13px;padding:6px 12px;background:var(--bg);min-width:0}
 .vt-chips small{margin-left:6px;font-weight:400;color:var(--t2);font-size:12px}
 .vt-sec .vt-sub-t{margin:18px 0 10px}
@@ -199,6 +199,12 @@ body.mesa .tp-menu>h1{margin:4px 0 14px}
   .vt-acoes{grid-column:2;align-self:end;margin:0;display:flex}.vt-acoes .btn{padding:0 18px}
   .vt-corpo:not(.uma){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .vt-sec{padding:20px 26px 24px}
+}
+/* Modo aplicativo numa janela larga: a coluna tem 520 px, então vale o desenho do celular. */
+@media(min-width:901px){
+  body.mobile-product .vt-topo,body.mobile-product .vt-corpo:not(.uma),body.mobile-product .vt-barra,body.mobile-product .tp-esq-grade{grid-template-columns:minmax(0,1fr)}
+  body.mobile-product .vt-chave,body.mobile-product .vt-nota{grid-column:1;grid-row:auto}
+  body.mobile-product .vt-acoes{grid-column:1;display:grid;margin-top:16px}
 }
 @media(prefers-reduced-motion:reduce){.vt-chave i,.vt-chave i::after{transition:none}}
 

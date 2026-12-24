@@ -24,14 +24,14 @@
  const plural=(n,um,muitos)=>n+' '+(n===1?um:muitos);
  /** O que falta no convite. '' = pode enviar. Mesmas regras do banco. */
  function falta(f,meu){
+  if(!limpo(f.nome))return ['nome','Escreva o nome de quem você vai convidar.'];
   const e=limpo(f.email).toLowerCase();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(e)||e.length>254)return ['email','Confira o e-mail da pessoa.'];
   if(meu&&e===String(meu).trim().toLowerCase())return ['email','Este é o seu próprio e-mail.'];
-  if(!limpo(f.nome))return ['nome','Diga como você chama esta pessoa.'];
   if(!f.acordo)return ['acordo','Marque que você quer compartilhar a sua busca.'];
   return '';
  }
- const RECUSAS={email_invalido:'Confira o e-mail da pessoa.',falta_nome:'Diga como você chama esta pessoa.',e_voce:'Este é o seu próprio e-mail.',ja_cuida:'Esta pessoa já acompanha a sua busca.',limite_hora:'Muitos convites em pouco tempo. Tente de novo em uma hora.',falta_concordar:'Marque que você quer compartilhar a sua busca.',nivel_indisponivel:'Por enquanto, a pessoa só pode acompanhar.'};
+ const RECUSAS={email_invalido:'Confira o e-mail da pessoa.',falta_nome:'Escreva o nome de quem você vai convidar.',e_voce:'Este é o seu próprio e-mail.',ja_cuida:'Esta pessoa já acompanha a sua busca.',limite_hora:'Muitos convites em pouco tempo. Tente de novo em uma hora.',falta_concordar:'Marque que você quer compartilhar a sua busca.',nivel_indisponivel:'Por enquanto, a pessoa só pode acompanhar.'};
  const recusa=e=>RECUSAS[e]||'Não foi possível criar o convite. Tente de novo.';
  /** Convite que não abre: [título, texto, o que o botão faz]. */
  const PORQUES={

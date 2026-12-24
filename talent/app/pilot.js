@@ -14,7 +14,7 @@ window.TalentPilot=(()=>{
   ['respondida','Com resposta','Nenhuma resposta marcada','Quando a empresa responder, conte aqui para acompanhar tudo num lugar só.'],
   ['desisti','Desisti','Nenhuma desistência','As vagas de que você desistir ficam guardadas aqui, caso mude de ideia.']];
  const RESPOSTAS={entrevista:'Entrevista',teste:'Teste',proposta:'Proposta',negativa:'Não fui selecionado(a)',desistencia:'Saí do processo'};
- const PORTAIS={gupy:'Gupy',lever:'Lever',greenhouse:'Greenhouse',smartrecruiters:'SmartRecruiters',linkedin:'LinkedIn',infojobs:'InfoJobs'};
+ const PORTAIS={gupy:'Gupy',lever:'Lever',greenhouse:'Greenhouse',smartrecruiters:'SmartRecruiters',linkedin:'LinkedIn',infojobs:'InfoJobs',solides:'Sólides','sólides':'Sólides',inhire:'InHire',pandape:'Pandapé','pandapé':'Pandapé',indeed:'Indeed',quickin:'QuickIn',recrutei:'Recrutei',workday:'Workday',empregare:'Empregare',jobbol:'Jobbol',catho:'Catho'};
  const portal=p=>PORTAIS[String(p||'').toLowerCase()]||p||'';
  const link=u=>/^https:\/\//i.test(u||'')?u:'';
  /** Como a vaga fica logo depois do toque, antes de o banco responder. */

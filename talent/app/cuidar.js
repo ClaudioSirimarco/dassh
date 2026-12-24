@@ -114,10 +114,10 @@ window.TalentCuidar=(()=>{
  function telaConvidar(c,main,atual,antes={}){
   topo(c,main);main.append(n('h1','Convidar alguém'));
   const f=n('form',null,'cg-pilha'),campo=(rot,tipo,auto,v)=>{const l=n('label',null,'cg-campo'),i=n('input',null,'campo');i.type=tipo;i.autocomplete=auto;i.maxLength=tipo==='email'?254:40;i.value=v||'';l.append(n('span',rot),i);return [l,i];};
-  const [le,email]=campo('E-mail da pessoa','email','off',antes.email),[ln,nome]=campo('Como você chama','text','off',antes.nome);email.inputMode='email';email.autocapitalize='none';
+  const [le,email]=campo('E-mail de quem você vai convidar','email','off',antes.email),[ln,nome]=campo('Nome de quem você vai convidar','text','off',antes.nome);email.inputMode='email';email.autocapitalize='none';
   const erro=n('p','','erro'),vai=bt('Criar convite','btn lime grande');erro.setAttribute('role','alert');vai.type='submit';f.noValidate=true;let acordo=false;
   const ck=marcar('Quero compartilhar minha busca com esta pessoa. Posso tirar o acesso quando quiser.',v=>{acordo=v;erro.textContent='';});
-  f.append(card(null,le,ln),card('Esta pessoa vai poder',lista(['Ver suas vagas e inscrições','Ver as vagas do Match e as notas','Ver o que o robô está fazendo','Sugerir informações, que só valem com o seu OK'])),ck.el,erro,vai);
+  f.append(card(null,ln,le),card('Esta pessoa vai poder',lista(['Ver suas vagas e inscrições','Ver as vagas do Match e as notas','Ver o que o robô está fazendo','Sugerir informações, que só valem com o seu OK'])),ck.el,erro,vai);
   f.onsubmit=async ev=>{
    ev.preventDefault();if(vai.disabled)return;
    const falta=L.falta({email:email.value,nome:nome.value,acordo},c.session.email);
