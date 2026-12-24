@@ -1,5 +1,5 @@
 /* DASSH Back-office. Quatro tamanhos de letra (12, 13, 15 e 18), uma fonte, uma altura de linha de tabela. Ouro só para o que está ativo. */
-@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(../estudio/app/dassh/fontes/Inter-latin.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/estudio/app/dassh/fontes/Inter-latin.woff2) format('woff2')}
 :root{
   --batida:1.6s;
   --f0:#0B1220;--f1:#111A2C;--f2:#18233A;--l1:#1E2A43;--l2:#2C3B5A;
@@ -109,3 +109,15 @@ dialog.sair{width:min(92vw,400px);max-height:90dvh;overflow:auto;padding:20px;bo
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* no celular, como aplicativo: respeita o recorte e a barra do aparelho */
 .lateral{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}.gv-h{padding-top:max(16px,env(safe-area-inset-top))}.gv-c,.principal{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+
+/* tela de entrada: a arte tem o único título grande do sistema */
+.ent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:100dvh}
+.ent-a{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:64px 64px 0;background:radial-gradient(ellipse at 65% 85%,#22496a,transparent 60%),linear-gradient(125deg,#0C1627,#142A44)}
+.ent-a .marca-bo{padding:0;font-size:var(--m)}.ent-a .marca-bo img{width:32px;height:32px}
+.ent-a h1{font-size:clamp(36px,4.6vw,64px);font-weight:700;line-height:1.1}.ent-a em{font-style:normal;color:var(--ouro)}.ent-a p{margin-top:12px;font-size:var(--m);color:var(--t2)}
+.ent-b{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:end;height:30dvh}.ent-b i{border-radius:6px 6px 0 0;border-top:2px solid var(--ouro);background:linear-gradient(#94CBDE40,#94CBDE0A)}
+.ent-b i:nth-child(1){height:90%}.ent-b i:nth-child(2){height:29%}.ent-b i:nth-child(3){height:100%}.ent-b i:nth-child(4){height:52%}.ent-b i:nth-child(5){height:48%}
+.ent-f{display:grid;place-items:center;padding:32px 24px calc(32px + env(safe-area-inset-bottom))}.ent-c{width:min(100%,360px);display:grid;gap:12px}.ent-c h2{font-size:var(--g)}.ent-c>.faint{margin:-8px 0 8px}
+button.ent-bt{position:relative;height:48px;width:100%;border-radius:10px;font-weight:600}.ent-bt small{position:absolute;top:-8px;right:12px;padding:0 8px;border-radius:8px;background:var(--f2);border:1px solid var(--l2);color:var(--t2);font-weight:500}
+.ent-e{display:grid;gap:12px}.ent-e input{height:44px;font-size:16px}.ent-e button{height:48px;border-radius:10px}.ent-c .msg{min-height:20px;color:var(--erro)}.ent .porta-rodape a{margin-right:8px}
+@media(max-width:899px){.ent{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.ent-a{gap:24px;padding:calc(24px + env(safe-area-inset-top)) 24px 0}.ent-a h1{font-size:36px}.ent-a p{margin-top:4px}.ent-b{height:88px;gap:10px}.ent-f{place-items:start center}}
