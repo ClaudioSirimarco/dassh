@@ -111,7 +111,7 @@ def dono(T, w=390, h=844, nome='dono'):
     p.get_by_role('group', name='Tem carteira de motorista B?').get_by_role('button', name='Está certo').click(); p.wait_for_selector('text=Confirmado'); assert b.chamadas[-1][2] == dict(p_id='s1', p_aceita=True), b.chamadas[-1]
     b.cai.add('talent_gestao_decidir'); g = p.get_by_role('group', name='Terraform'); g.get_by_role('button', name='Não é isso').click(); p.wait_for_selector('.cg-aviso:has-text("Sem conexão")'); assert g.is_visible(), 'a sugestão volta'
     b.cai.clear(); g.get_by_role('button', name='Não é isso').click(); p.wait_for_selector('text=Recusado'); assert p.locator('text=Esperando o seu OK').is_hidden() and b.chamadas[-1][2] == dict(p_id='s2', p_aceita=False)
-    t.botao('Ver mais').click(); p.wait_for_timeout(250); assert p.locator('.cg-linhas .cg-linha').count() == 14 and t.botao('Ver mais').is_hidden()
+    t.botao('Ver mais').click(); p.wait_for_selector('.cg-linhas .cg-linha >> nth=9'); t.botao('Ver mais').click(); p.wait_for_timeout(250); assert p.locator('.cg-linhas .cg-linha').count() == 14 and t.botao('Ver mais').is_hidden()
     # convidar: consentimento desmarcado, erros claros, link uma vez só
     p.locator('.cg-lugar.livre').click(); t.titulo('Convidar alguém'); assert not p.locator('.cg-ck input').is_checked(); t.cap('convidar', True)
     vai = t.botao('Criar convite'); erro = p.locator('.cg .erro'); vai.click(); assert 'e-mail' in erro.inner_text()
@@ -143,7 +143,7 @@ def convidado(T, w=390, h=844, nome='convidado', mov='reduce'):
     b = Banco(acesso='nenhum', nome='Carla Reis'); t = T(b, w, h, nome, mov); p = t.p
     p.goto(f'http://127.0.0.1:{t.porta}/talent/convite/#{COD}'); p.wait_for_url('**/talent/app/**'); t.titulo('Ana convidou você'); assert COD not in p.url; t.cap('convite')
     t.botao('Criar meu cadastro').click(); p.wait_for_selector('.entrada'); assert p.locator('.entrada h1').inner_text() == 'Criar cadastro' and 'c•••@exemplo.com' in p.locator('.aviso-login').inner_text(); t.cap('cadastro')
-    entrar_email(t); t.titulo('Falta combinar com Ana'); assert [c for c in b.chamadas if c[1] == 'signup']; ok = t.botao('Aceitar e começar'); assert not p.locator('.cg-ck input').is_checked() and ok.is_disabled(); t.cap('aceite', True)
+    entrar_email(t); t.titulo('Falta combinar com Ana'); assert [c for c in b.chamadas if c[1] == 'signup'], [c[:2] for c in b.chamadas]; ok = t.botao('Aceitar e começar'); assert not p.locator('.cg-ck input').is_checked() and ok.is_disabled(); t.cap('aceite', True)
     p.locator('.cg-ck input').check(); ok.click(); t.titulo('A busca de Ana'); p.wait_for_selector('text=Trabalhando agora'); p.wait_for_selector('.cg-card .cg-linha >> nth=4'); t.cap('dentro', True)
     assert p.locator('.cg-nums b').all_inner_texts() == ['128', '6', '8'] and 'Empresa Alfa, anexando o currículo' in p.locator('.cg').inner_text() and not p.locator('.cg img, .cg canvas, .cg a[href]').count()
     aba = lambda n: p.get_by_role('tab', name=n, exact=True).click()
@@ -191,7 +191,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Mudo, directory=str(base.RAIZ))); threading.Thread(target=srv.serve_forever, daemon=True).start(); ruins = 0
     import os
     with sync_playwright() as pw:
-        nav = pw.chromium.launch(executable_path=os.environ.get('DASSH_ROBO_CHROMIUM') or None)
+        nav = pw.chromium.launch(executable_path=os.environ.get('DASSH_ROBO_CHROMIUM') or None, args=['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'])  # nada sai da máquina, nem por engano
         for f in CENARIOS:
             if SO and f.__name__ not in SO: continue
             try: f(lambda b, w=390, h=844, nome='x', mov='reduce': tela(nav, srv.server_port, b, w, h, nome, mov)); print('ok', f.__name__, flush=True)

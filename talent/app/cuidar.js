@@ -3,7 +3,7 @@
    Só "Acompanhar": aqui não existe botão que escolha, responda ou desista por outra pessoa. */
 window.TalentCuidar=(()=>{
  'use strict';
- const L=window.TalentCuidarLogica,RPC='/rest/v1/rpc/',GUARDA='dassh-talent:convite',CICLO=30000,POR_PAGINA=10;
+ const L=window.TalentCuidarLogica,RPC='/rest/v1/rpc/',GUARDA='dassh-talent:convite',CICLO=30000,POR_PAGINA=10,REGISTRO=5;
  const n=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=v;if(c)e.className=c;return e;};
  const bt=(t,c,fn)=>{const b=n('button',t,c);b.type='button';if(fn)b.onclick=fn;return b;};
  const P={ok:'M5 12l5 5 9-10',nao:'M6 6l12 12M18 6L6 18',seta:'M9 5l7 7-7 7',volta:'M14 5l-7 7 7 7',mais:'M12 5v14M5 12h14'};
@@ -92,9 +92,9 @@ window.TalentCuidar=(()=>{
   caixa.append(card('Ninguém além de você vê',lista(['Senhas e cofre','CPF, RG e documentos','Salário, plano e pagamento','A tela do robô'])));
  }
  function registro(c,corpo,atual){
-  const caixa=linhas(),mais=bt('Ver mais','btn claro cg-mais'),pinta=r=>{for(const x of r)caixa.append(linha(av(x.quem),L.feito(x),x.quem+' · '+L.quando(x.quando)));mais.hidden=r.length<POR_PAGINA;ultimo=r[r.length-1]?.id;};let ultimo=null;
-  mais.onclick=()=>fazendo(mais,'Buscando…',async()=>{try{const r=await c.pede('talent_gestao_registro',{p_limite:POR_PAGINA,p_antes:ultimo});if(atual())pinta(r||[]);}catch(e){if(atual())dizer(c,e.message);}});
-  carregar(corpo,atual,()=>c.pede('talent_gestao_registro',{p_limite:POR_PAGINA}),r=>{if(!r?.length){corpo.append(n('p','Nada ainda. Cada acesso ao seu perfil aparece aqui por 12 meses.','sub'));return;}corpo.append(caixa,mais);pinta(r);},[2,52]);
+  const caixa=linhas(),mais=bt('Ver mais','btn claro cg-mais'),pinta=r=>{for(const x of r)caixa.append(linha(av(x.quem),L.feito(x),x.quem+' · '+L.quando(x.quando)));mais.hidden=r.length<REGISTRO;ultimo=r[r.length-1]?.id;};let ultimo=null;
+  mais.onclick=()=>fazendo(mais,'Buscando…',async()=>{try{const r=await c.pede('talent_gestao_registro',{p_limite:REGISTRO,p_antes:ultimo});if(atual())pinta(r||[]);}catch(e){if(atual())dizer(c,e.message);}});
+  carregar(corpo,atual,()=>c.pede('talent_gestao_registro',{p_limite:REGISTRO}),r=>{if(!r?.length){corpo.append(n('p','Nada ainda. Cada acesso ao seu perfil aparece aqui por 12 meses.','sub'));return;}corpo.append(caixa,mais);pinta(r);},[2,52]);
  }
  function cardSugestoes(c){
   const s=n('section',null,'cg-card'),corpo=n('div',null,'cg-pilha');s.append(n('h2','Esperando o seu OK'),n('p','Só vale depois que você confirma.','sub'),corpo);
@@ -174,7 +174,7 @@ window.TalentCuidar=(()=>{
   catch(e){if(semBanco(e)){esquecer();return op.desistir();}capa(raiz,'Não foi possível abrir o convite',e.message).append(bt('Tentar de novo','btn lime grande',()=>convite(raiz,op)));return;}
   if(!v||typeof v!=='object'||!v.estado){esquecer();return op.desistir();}
   if(v.estado!=='ok'){const [t,x]=L.porque(v.estado);esquecer();capa(raiz,t,x).append(bt('Entrar no Talent','btn lime grande',()=>op.desistir()));return;}
-  const de=v.de||'Alguém',b=capa(raiz,de+' convidou você para acompanhar a busca de vagas','Convite para '+v.email+' · até '+L.data(v.vence_em),{de}),s=n('div',null,'sociais');
+  const de=v.de||'Alguém',b=capa(raiz,de+' convidou você para acompanhar a busca de vagas','Convite para '+v.email+' · até '+L.data(v.vence_em).replace(/ /g,'\u00a0'),{de}),s=n('div',null,'sociais');
   s.append(bt('Criar meu cadastro','btn lime grande',()=>op.entrar(v,true)),bt('Já tenho conta','btn claro grande',()=>op.entrar(v,false)));
   b.append(lista(['Veja as vagas e as inscrições de '+de,'Acompanhe o que o robô está fazendo','Sugira informações que ajudam '+de]),s,n('p','Grátis para você. Senhas, documentos e salário não aparecem.','nota'),rodape());
  }

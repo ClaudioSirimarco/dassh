@@ -501,7 +501,7 @@
   async function cadastrar(email,senha,op){
     const r=await nuvem('POST','/auth/v1/signup?'+new URLSearchParams({redirect_to:location.origin+location.pathname}),{email,password:senha});
     if(r?.access_token)return entrarComConta(r,'email',op);
-    conviteAberto={...conviteAberto,cadastro:false};
+    veu(false);conviteAberto={...conviteAberto,cadastro:false};
     telaEntrada('','Enviamos uma mensagem para '+email+'. Confirme o e-mail e volte aqui para entrar com a sua senha.');
     $('#fe').hidden=false;$('#abre-email').hidden=true;$('#email').value=email;
   }
@@ -558,6 +558,7 @@
     d.showModal();return d;
   }
   function oferecerBiometria(){
+    if(window.TalentCuidar.pendente())return; // primeiro o convite; a oferta volta no próximo login
     const nome=esc(window.TalentUnlock.nomeBiometria());
     const d=dialogoCurto('<h2>Abrir o Talent com '+nome+'?</h2><p class="faint small">Na próxima vez, é só olhar para o aparelho. O acesso fica cifrado só aqui.</p><div class="linha-btn"><button type="button" class="btn ink" data-s>Ativar '+nome+'</button><button type="button" class="btn" data-n>Agora não</button></div>');
     d.querySelector('[data-n]').onclick=()=>d.close();

@@ -61,7 +61,7 @@
 dialog.cg-tela{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain;animation:cg-entra .28s var(--ease)}
 dialog.cg-tela::backdrop{background:var(--bg)}
 @keyframes cg-entra{from{opacity:0;transform:translateY(14px)}}
-.cg-topo{display:flex;align-items:center;gap:12px;min-height:52px;padding-top:env(safe-area-inset-top)}
+.cg-topo .btn.peq{min-height:44px}.cg-topo{display:flex;align-items:center;gap:12px;min-height:52px;padding-top:env(safe-area-inset-top)}
 .cg h1:focus{outline:none}.cg h1{overflow-wrap:anywhere}
 .cg-pilha{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}.cg .btn.grande{white-space:normal}
 .cg .erro{color:var(--erro);font-size:14px;min-height:0}.cg .erro:empty{display:none}
