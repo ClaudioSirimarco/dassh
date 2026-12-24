@@ -91,4 +91,4 @@ dialog.cg-curta{gap:14px}dialog.cg-curta[open]{display:grid}dialog.cg-curta .cg-
 @media(min-width:761px){.cg{padding-top:20px}.cg-convite{padding-top:24px}.cg-arte{border-radius:32px}}
 @media(max-width:360px){.cg-abas button{font-size:12.5px}.cg-lugares{gap:6px}.cg-card{padding:16px}}
 @media(prefers-reduced-motion:reduce){dialog.cg-tela,.cg-nums.esperando b,.cg-luz,.cg-pergunta,.cg-indo{animation:none!important}.cg-abas button,.cg .chip{transition:none}}
-.cg-campo .cg-dica{font-size:13px;font-weight:400;color:var(--t2)}
+.form [hidden]{display:none!important}
