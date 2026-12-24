@@ -303,6 +303,7 @@
       const d = await nv.valida(); if (!d) return;
       const r = await Promise.race([chamar("conta_nuvem_sessao", [d.access_token]), dormir(15000).then(() => null)]);
       if (r && r.ok && r.token) sessionStorage.setItem("dassh.conta", r.token);
+      else if (r && r.erro && typeof window.toast === "function") window.toast("O computador não abriu a sua conta: " + r.erro, "aviso");
     } catch (_) {}   // Conector antigo (sem o método) ou sem rede: segue para a tela de conta de sempre
   }
   // ---- acionamento automático do Conector ----
@@ -683,6 +684,13 @@
     const sid = typeof a[0] === "string" ? a[0] : "";
     if ((nome === "desconectar" || nome === "aba_fechar") && sid.startsWith("pc_")) {   // fechar no celular uma aba DO PC: só solta (ela continua no PC)
       rem.anexadas.delete(sid); rem.soltas.add(sid); return Promise.resolve(true);
+    }
+    // Google/GitHub pelo celular: o login acontece NESTE aparelho (no PC seria recusado e abriria o navegador lá); na volta,
+    // entregarConta() abre no PC a mesma conta. Vincular (já dentro da conta, com token) continua sendo feito no PC.
+    if (nome === "conta_nuvem_oauth" && !a[3]) {
+      if (window.DASSH_CASCA) return Promise.resolve({ ok: false, erro: "O app do iPhone ainda não abre o login do Google/GitHub. Abra dassh.com.br/code/app no Safari ou entre com e-mail e senha." });
+      gravarRem(true);   // ao voltar do provedor, a página reconecta no PC
+      return CONTA_WEB.conta_nuvem_oauth(a[0], a[1]);
     }
     if (nome === "conectar" && sid) rem.minhas.add(sid);
     // sem canal (caiu/revogado): a tela de reconexão está à frente; a chamada fica parada em vez de virar erro solto na interface
