@@ -21,23 +21,36 @@ PASSO = """dt=>{const m=window.__an||(window.__an=new WeakMap());for(const a of 
 let t=m.has(a)?m.get(a)+dt:(+a.currentTime||0);if(isFinite(f)&&t>=f){m.delete(a);try{a.finish()}catch{a.cancel()}continue}m.set(a,t);a.pause();a.currentTime=t}}"""
 
 
-def clique_wav(caminho, taxa=48000):
-    """Som curto de toque, gerado aqui (sem arquivo de terceiros)."""
-    rnd = random.Random(5); a = array.array('h')
+def _toque(taxa, rnd):
+    r = []
     for i in range(int(taxa * .07)):
-        t = i / taxa; v = .55 * math.sin(2 * math.pi * (1500 * t - 5200 * t * t)) * math.exp(-t * 95) + .35 * rnd.uniform(-1, 1) * math.exp(-t * 650)
-        a.append(int(max(-1, min(1, v * min(1, t * 4000))) * 24000))
-    with wave.open(str(caminho), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa); w.writeframes(a.tobytes())
+        t = i / taxa; v = .55 * math.sin(2 * math.pi * (1500 * t - 5200 * t * t)) * math.exp(-t * 95) + .35 * rnd.uniform(-1, 1) * math.exp(-t * 650); r.append(max(-1, min(1, v * min(1, t * 4000))) * 19000)
+    return r
+def _tecla(taxa, rnd):
+    f, g, r = rnd.uniform(160, 230), rnd.uniform(.75, 1), []
+    for i in range(int(taxa * .06)):
+        t = i / taxa; u = max(0, t - .028); v = .5 * math.sin(2 * math.pi * f * t) * math.exp(-t * 90) + .5 * rnd.uniform(-1, 1) * math.exp(-t * 420) + (.22 * rnd.uniform(-1, 1) * math.exp(-u * 520) if u else 0); r.append(v * g * min(1, t * 6000) * 17000)
+    return r
+def trilha(caminho, total, cliques, teclas, taxa=48000):
+    """Toques e teclas gerados aqui (sem arquivo de terceiros), cada um no instante certo."""
+    rnd = random.Random(5); a = [0.0] * int(total * taxa)
+    for lista, faz in ((cliques, _toque), (teclas, _tecla)):
+        for q in lista:
+            o = int(q * taxa)
+            for i, v in enumerate(faz(taxa, rnd)):
+                if o + i < len(a): a[o + i] += v
+    with wave.open(str(caminho), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa); w.writeframes(array.array('h', (int(max(-32000, min(32000, v))) for v in a)).tobytes())
 
 
 class Gravador:
     """O relógio do app só anda quando um quadro é gravado: a duração e a fluidez não dependem da velocidade do PC. A página precisa de page.clock.install() antes de abrir."""
     def __init__(s, page, pasta, nome, larg=1080, alt=1920, fps=30):
-        s.p, s.nome, s.larg, s.alt, s.fps = page, nome, larg, alt, fps; s.saida = pathlib.Path(pasta); s.n, s.cliques = 0, []; s.cdp = page.context.new_cdp_session(page); s.t0 = time.time(); s.dev = 0.0
+        s.p, s.nome, s.larg, s.alt, s.fps = page, nome, larg, alt, fps; s.saida = pathlib.Path(pasta); s.n, s.cliques, s.teclas, s.antes = 0, [], [], None; s.cdp = page.context.new_cdp_session(page); s.t0 = time.time(); s.dev = 0.0
         s.mudo = s.saida / ('_' + nome + '.mp4'); page.clock.pause_at(page.evaluate('(Date.now()+50)/1000')); page.evaluate(DEDO)
         s.ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', str(fps), '-i', '-', '-vf', f'scale={larg}:{alt}:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', str(s.mudo)], stdin=subprocess.PIPE)
 
     def quadro(s):
+        if s.antes: s.antes()
         s.dev += 1000 / s.fps; ms = int(s.dev); s.dev -= ms
         s.p.clock.run_for(ms); s.p.evaluate(PASSO, 1000 / s.fps)
         s.ff.stdin.write(base64.b64decode(s.cdp.send('Page.captureScreenshot', dict(format='jpeg', quality=94, optimizeForSpeed=True))['data'])); s.n += 1
@@ -78,11 +91,10 @@ class Gravador:
 
     def digita(s, loc, texto, ritmo=70):
         s.toque(loc, depois=.15); s.p.evaluate('__dedo.mostra(false)')  # o dedo não cobre o que está sendo escrito
-        for c in texto: loc.press_sequentially(c); s.pausa(ritmo / 1000)
+        for c in texto: s.teclas.append((s.n / s.fps, c)); loc.press_sequentially(c); s.pausa(ritmo / 1000)
         s.pausa(.4)
 
     def fim(s, sobra=.8):
-        s.pausa(sobra); s.ff.stdin.close(); assert s.ff.wait(60) == 0; s.p.clock.resume(); total = s.n / s.fps; som = s.saida / ('_' + s.nome + '.wav'); clique_wav(som); cl = s.cliques; n = max(1, len(cl))
-        filt = f"[1:a]asplit={n}" + ''.join(f'[a{i}]' for i in range(n)) + ';' + ''.join(f'[a{i}]adelay={int((cl[i] if cl else 0) * 1000)},volume={.8 if cl else 0}[b{i}];' for i in range(n)) + ''.join(f'[b{i}]' for i in range(n)) + f'amix=inputs={n}:normalize=0,apad,atrim=0:{total:.3f}[a]'
-        saida = s.saida / (s.nome + '.mp4'); subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(s.mudo), '-i', str(som), '-filter_complex', filt, '-map', '0:v', '-map', '[a]', '-t', f'{total:.3f}', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(saida)], check=True)
+        s.pausa(sobra); s.ff.stdin.close(); assert s.ff.wait(60) == 0; s.p.clock.resume(); total = s.n / s.fps; som = s.saida / ('_' + s.nome + '.wav'); trilha(som, total, s.cliques, [t for t, _ in s.teclas]); saida = s.saida / (s.nome + '.mp4')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(s.mudo), '-i', str(som), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(saida)], check=True); cl = s.cliques
         s.mudo.unlink(); som.unlink(); print(f'{s.nome}: {total:.1f}s, {s.n} quadros, {len(cl)} toques, {saida.stat().st_size // 1024} KB, gravado em {time.time() - s.t0:.0f}s', flush=True)
