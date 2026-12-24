@@ -1,6 +1,6 @@
 """Teste de tela dos convites: quem cuida da minha busca, página do convite, aceite e perfis acompanhados.
 API simulada e dados fictícios. Uso: python talent/testes/cuidar-tela.py [pasta-das-capturas] [cenario ...]"""
-import datetime, functools, http.server, importlib.util, json, pathlib, re, sys, threading, traceback
+import datetime, functools, http.server, importlib.util, json, pathlib, re, sys, threading, traceback, urllib.parse
 from playwright.sync_api import sync_playwright
 AQUI = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('base', AQUI / 'onboarding-tela.py'); base = importlib.util.module_from_spec(spec); spec.loader.exec_module(base)
@@ -15,7 +15,7 @@ class Banco(base.Banco):
     """existe=False: o banco dos convites ainda não foi aplicado (404 em tudo)."""
     def __init__(s, existe=True, limite=5, estado='ok', aceite='ok', cuido=(), **k):
         super().__init__(**k); s.existe, s.limite, s.estado, s.aceite, s.cai, s.fechado = existe, limite, estado, aceite, set(), False
-        s.pessoas, s.convites, s.sugestoes, s.reg, s.sugeridas, s.trabalhando = [], [], [], [], [], True; s.cuido = [s.perfil(i, x) for i, x in enumerate(cuido)]; s.cadastro_confirma = False
+        s.pessoas, s.convites, s.sugestoes, s.reg, s.sugeridas, s.trabalhando = [], [], [], [], [], True; s.cuido = [s.perfil(i, x) for i, x in enumerate(cuido)]; s.google = 'ok'; s.provedor = []
 
     def perfil(s, i, nome, ativo=True): return dict(id='ac%d' % i, perfil=[ANA, DIEGO][i], nome=nome, nivel='acompanhar', desde=em(days=-9), ativo=ativo)
     def cheio(s):
@@ -27,10 +27,12 @@ class Banco(base.Banco):
 
     def tratar(s, route):
         u = route.request.url.split('?')[0]; f = u.split('/')[-1]; m = route.request.method
-        if m != 'POST' or not (f.startswith(('talent_gestao', 'talent_convite', 'talent_papel')) or f == 'signup'): return super().tratar(route)
+        if f == 'authorize':
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(route.request.url).query); s.provedor.append(q); fim = 'code=x' if s.google == 'ok' else 'error=access_denied'
+            return route.fulfill(content_type='text/html', body='<script>location.replace(' + json.dumps(q['redirect_to'][0] + '?' + fim) + ')</script>')
+        if m != 'POST' or not f.startswith(('talent_gestao', 'talent_convite', 'talent_papel')): return super().tratar(route)
         c = json.loads(route.request.post_data or '{}'); s.chamadas.append(('POST', f, c)); j = functools.partial(s.j, route)
         if s.fora or f in s.cai or c.get('p_acao') in s.cai: return route.abort()
-        if f == 'signup': return j(dict(id='x', confirmation_sent_at=em()) if s.cadastro_confirma else dict(access_token='t', refresh_token='r', expires_in=3600, user=dict(id=base.UID, email=c['email'], user_metadata={})))
         if not s.existe: return j(dict(code='PGRST202', message='Could not find the function'), 404)
         if f == 'talent_gestao_situacao': return j(dict(limite=s.limite, usados=len(s.pessoas) + len(s.convites), papeis=[], pessoas=s.pessoas, convites=s.convites, sugestoes=s.sugestoes, cuido=s.cuido))
         if f == 'talent_gestao_registro': return j([x for x in s.reg if not c.get('p_antes') or x['id'] < c['p_antes']][:c['p_limite']])
@@ -134,16 +136,12 @@ def limites(T):
     t.p.get_by_label('E-mail da pessoa').fill('d@exemplo.com'); t.p.get_by_label('Como você chama').fill('Duda'); t.p.locator('.cg-ck input').check(); t.botao('Criar convite').click(); t.p.wait_for_selector('text=não tem lugar livre'); t.p.keyboard.press('Escape'); t.titulo('Quem cuida'); t.p.wait_for_selector('text=Todos os lugares'); t.fim()
     b = titular(); t = T(b, nome='rede'); ate_conta(t); r = t.p.locator('.tp-row', has_text='Quem cuida'); r.wait_for(); b.fora = True; r.click(); t.p.wait_for_selector('.cg >> text=Não foi possível carregar'); t.cap('falha'); b.fora = False; t.botao('Tentar de novo').click(); t.p.wait_for_selector('.cg-lugar'); t.fim()
 
-def entrar_email(t):
-    if t.p.locator('#abre-email').is_visible(): t.p.locator('#abre-email').click()
-    t.p.locator('#email').fill('carla@exemplo.com'); t.p.locator('#senha').fill('ficticia-123'); t.p.locator('#fe [type=submit]').click()
-
 def convidado(T, w=390, h=844, nome='convidado', mov='reduce'):
     """Do link até dentro do perfil, em conta nova que só acompanha."""
     b = Banco(acesso='nenhum', nome='Carla Reis'); t = T(b, w, h, nome, mov); p = t.p
     p.goto(f'http://127.0.0.1:{t.porta}/talent/convite/#{COD}'); p.wait_for_url('**/talent/app/**'); t.titulo('Ana convidou você'); assert COD not in p.url; t.cap('convite')
-    t.botao('Criar meu cadastro').click(); p.wait_for_selector('.entrada'); assert p.locator('.entrada h1').inner_text() == 'Criar cadastro' and 'c•••@exemplo.com' in p.locator('.aviso-login').inner_text(); t.cap('cadastro')
-    entrar_email(t); t.titulo('Falta combinar com Ana'); assert [c for c in b.chamadas if c[1] == 'signup'], [c[:2] for c in b.chamadas]; ok = t.botao('Aceitar e começar'); assert not p.locator('.cg-ck input').is_checked() and ok.is_disabled(); t.cap('aceite', True)
+    assert 'c•••@exemplo.com' in p.locator('.cg-convite').inner_text() and p.locator('.cg-convite button').count() == 1
+    t.botao('Continuar com Google').click(); t.titulo('Falta combinar com Ana'); assert b.provedor[0]['provider'] == ['google'] and b.provedor[0]['prompt'] == ['select_account'] and COD not in str(b.provedor); ok = t.botao('Aceitar e começar'); assert not p.locator('.cg-ck input').is_checked() and ok.is_disabled(); t.cap('aceite', True)
     p.locator('.cg-ck input').check(); ok.click(); t.titulo('A busca de Ana'); p.wait_for_selector('text=Trabalhando agora'); p.wait_for_selector('.cg-card .cg-linha >> nth=4'); t.cap('dentro', True)
     assert p.locator('.cg-nums b').all_inner_texts() == ['128', '6', '8'] and 'Empresa Alfa, anexando o currículo' in p.locator('.cg').inner_text() and not p.locator('.cg img, .cg canvas, .cg a[href]').count()
     aba = lambda n: p.get_by_role('tab', name=n, exact=True).click()
@@ -163,11 +161,11 @@ def convidado1366(T): convidado(T, 1366, 768, 'convidado1366', 'no-preference')
 def recusas(T):
     for estado, frase in (('vencido', 'Este convite venceu'), ('usado', 'já foi usado'), ('invalido', 'não vale mais')):
         b = Banco(estado=estado, acesso='nenhum'); t = T(b, nome='recusa'); t.p.goto(t.url('#convite=' + COD, code=False)); t.titulo(frase); t.cap(estado); t.botao('Entrar no Talent').click(); t.p.wait_for_selector('.entrada'); t.fim()
-    b = Banco(aceite='outro_email', acesso='nenhum'); t = T(b, nome='recusa'); t.p.goto(t.url('#convite=' + COD, code=False)); t.titulo('Ana convidou'); t.botao('Já tenho conta').click(); assert t.p.locator('.entrada h1').inner_text() == 'Entrar'; entrar_email(t); t.titulo('Falta combinar')
+    b = Banco(aceite='outro_email', acesso='nenhum'); t = T(b, nome='recusa'); t.p.goto(t.url('#convite=' + COD, code=False)); t.titulo('Ana convidou'); t.botao('Continuar com Google').click(); t.titulo('Falta combinar')
     t.p.locator('.cg-ck input').check(); t.botao('Aceitar e começar').click(); t.titulo('é de outro e-mail'); t.cap('outro-email'); t.botao('Trocar de conta').click(); t.titulo('Ana convidou'); t.fim()
-    for e, frase in (('sem_lugar', 'Não há lugar'), ('perfis_demais', 'já cuida de 3'), ('confirme_email', 'Falta confirmar')):
+    for e, frase in (('sem_lugar', 'Não há lugar'), ('perfis_demais', 'já cuida de 3'), ('use_google', 'Entre com o Google')):
         b = Banco(aceite=e, acesso='nenhum'); t = T(b, nome='recusa'); t.p.goto(t.url('#convite=' + COD)); t.titulo('Falta combinar'); t.p.locator('.cg-ck input').check(); t.botao('Aceitar e começar').click(); t.titulo(frase); t.cap(e); t.fim()
-    b = Banco(acesso='nenhum'); b.cadastro_confirma = True; t = T(b, nome='recusa'); t.p.goto(t.url('#convite=' + COD, code=False)); t.titulo('Ana'); t.botao('Criar meu cadastro').click(); entrar_email(t); t.p.wait_for_selector('text=Confirme o e-mail'); t.cap('confirmar-email'); entrar_email(t); t.titulo('Falta combinar'); t.fim()
+    b = Banco(acesso='nenhum'); b.google = 'nao'; t = T(b, nome='recusa'); t.p.goto(t.url('#convite=' + COD, code=False)); t.titulo('Ana'); t.botao('Continuar com Google').click(); t.p.wait_for_selector('.cg-convite .erro:has-text("Login não concluído")'); t.cap('google-cancelado'); b.google = 'ok'; t.botao('Continuar com Google').click(); t.titulo('Falta combinar'); t.fim()
     b = Banco(acesso='nenhum'); b.fora = True; t = T(b, nome='recusa'); t.p.goto(t.url('#convite=' + COD, code=False)); t.titulo('Não foi possível abrir'); b.fora = False; t.botao('Tentar de novo').click(); t.titulo('Ana convidou'); t.fim()
     t = T(Banco(), nome='recusa'); t.p.goto(f'http://127.0.0.1:{t.porta}/talent/convite/#abc'); t.p.wait_for_selector('text=Este link está incompleto'); t.cap('incompleto'); t.fim()
 

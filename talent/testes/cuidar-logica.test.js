@@ -9,7 +9,7 @@ assert.strictEqual(L.quando('2026-12-23T14:10:00Z',agora),'hoje, 11:10');assert.
 assert.strictEqual(L.prazo('2026-12-29T14:00:00Z',agora),'Vale por 6 dias');assert.strictEqual(L.prazo('2026-12-23T20:00:00Z',agora),'Vence em menos de 1 dia');assert.strictEqual(L.prazo('2026-12-22T20:00:00Z',agora),'Venceu');
 const bom={email:' Bia@Exemplo.com ',nome:'Bia',acordo:true};
 assert.strictEqual(L.falta(bom,'ana@exemplo.com'),'');assert.strictEqual(L.falta(bom,'BIA@exemplo.com')[0],'email');assert.strictEqual(L.falta({...bom,email:'bia'})[0],'email');assert.strictEqual(L.falta({...bom,nome:'  '})[0],'nome');assert.strictEqual(L.falta({...bom,acordo:false})[0],'acordo');
-for(const e of ['usado','vencido','invalido','outro_email','confirme_email','sem_lugar','perfis_demais','novidade'])assert.strictEqual(L.porque(e).length,3);
+for(const e of ['usado','vencido','invalido','outro_email','use_google','sem_lugar','perfis_demais','novidade'])assert.strictEqual(L.porque(e).length,3);
 assert(!L.serve(null)&&!L.serve([])&&!L.serve({message:'x'})&&L.serve({limite:0,pessoas:[],convites:[],cuido:[]}));
 const s={limite:2,pessoas:[],convites:[],cuido:[],sugestoes:[]};
 assert.strictEqual(L.resumo(s),'Convide alguém para acompanhar');assert.strictEqual(L.resumo({...s,limite:0}),'A partir do plano Plus');assert.strictEqual(L.resumo({...s,pessoas:[{apelido:'Bia'},{apelido:'Caio'}]}),'Bia e Caio');assert.strictEqual(L.resumo({...s,sugestoes:[1]}),'1 sugestão espera o seu OK');

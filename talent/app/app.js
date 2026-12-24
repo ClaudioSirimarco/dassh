@@ -96,13 +96,13 @@
   }
   const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   let loginBusy=false;
-  async function irProvedor(prov) {
+  async function irProvedor(prov, escolher) {
     if(loginBusy)return;loginBusy=true;
     const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
     const c = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
     sessionStorage.setItem(K_PKCE, JSON.stringify({ v, prov, manter: $('#manter')?.checked !== false, biometria: !!$('#bio')?.checked && !$('#bio').disabled }));
     veu(true);
-    location.href = NUVEM + '/auth/v1/authorize?' + new URLSearchParams({ provider: prov, redirect_to: location.origin + location.pathname, code_challenge: c, code_challenge_method: 's256' });
+    location.href = NUVEM + '/auth/v1/authorize?' + new URLSearchParams({ provider: prov, redirect_to: location.origin + location.pathname, code_challenge: c, code_challenge_method: 's256', ...(escolher ? { prompt: 'select_account' } : {}) }); // convite: a pessoa escolhe a conta Google
   }
   async function voltaDoProvedor() {   // ?code=… (PKCE) ou ?error=…: troca o código pela sessão e limpa a barra de endereços
     const q = new URLSearchParams(location.search), code = q.get('code'), err = q.get('error_description') || q.get('error');
@@ -440,11 +440,11 @@
     location.assign(new URL('../../backoffice/#/talent/visao',location.href).href);
   }
   // voltar do Back-office pelo botão do navegador não pode deixar o véu parado
-  addEventListener('pageshow',e=>{if(e.persisted)veu(false);});
+  addEventListener('pageshow',e=>{if(e.persisted){loginBusy=false;veu(false);}});
   // op: { manter, biometria, restaurado (veio do acesso salvo) }
   async function entrarComConta(s, metodo, op = {}) {
     if(!$('#veu'))veu(true);
-    const destinoBo=voltaPendente();conviteAberto=null;
+    const destinoBo=voltaPendente();
     if(destinoBo)return irParaBackoffice(s,metodo,op,destinoBo);
     const U=window.TalentUnlock;
     let acesso;
@@ -492,18 +492,10 @@
     loginBusy=false;veu(false);window.TalentCuidar.start(raiz,contaSessao,nuvem,{temPerfis,sair:()=>{window.TalentCuidar.esquecer();sairConta();},trocar:trocarDeConta});
     if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
   }
-  let conviteAberto=null;
-  function mostrarConvite(){
-    conviteAberto=null;
-    return window.TalentCuidar.convite(raiz,{api:nuvem,desistir:()=>{conviteAberto=null;telaEntrada();},entrar:(v,cadastro)=>{conviteAberto={email:v.email,cadastro};telaEntrada('','Entre com o e-mail convidado: '+v.email+'.');scrollTo(0,0);}});
-  }
-  // Cadastro com e-mail só existe para quem tem convite na mão.
-  async function cadastrar(email,senha,op){
-    const r=await nuvem('POST','/auth/v1/signup?'+new URLSearchParams({redirect_to:location.origin+location.pathname}),{email,password:senha});
-    if(r?.access_token)return entrarComConta(r,'email',op);
-    veu(false);conviteAberto={...conviteAberto,cadastro:false};
-    telaEntrada('','Enviamos uma mensagem para '+email+'. Confirme o e-mail e volte aqui para entrar com a sua senha.');
-    $('#fe').hidden=false;$('#abre-email').hidden=true;$('#email').value=email;
+  // Convite só entra pelo Google: é ele quem garante que o e-mail convidado é mesmo da pessoa (o banco confere de novo).
+  function mostrarConvite(erro=''){
+    loginBusy=false;veu(false);
+    return window.TalentCuidar.convite(raiz,{api:nuvem,erro,logo:LOGO.google,desistir:()=>telaEntrada(),entrar:()=>irProvedor('google',true).catch(e=>mostrarConvite(e.message))});
   }
   // Acesso salvo: pede a biometria (se houver), troca o refresh token por uma sessão nova e guarda o token novo.
   async function entrarComDesbloqueio(){
@@ -642,8 +634,6 @@
       </div>
     </main>`;
     sincronizar(); ligarVer();
-    const novo=!!conviteAberto?.cadastro&&!!window.TalentCuidar.pendente();
-    if(novo){$('#f h1').textContent='Criar cadastro';$('#abre-email').textContent='Criar com e-mail e senha';$('#fe [type=submit]').textContent='Criar cadastro';$('#senha').autocomplete='new-password';$('#senha').minLength=8;}
     const erro = m => { loginBusy=false;veu(false); if($('#erro'))$('#erro').textContent = m; };
     const opcoes = () => ({ manter: $('#manter').checked, biometria: !!$('#bio')?.checked && $('#manter').checked });
     const bio = $('#bio'); if (bio) { const sync = () => { bio.disabled = !$('#manter').checked; }; $('#manter').onchange = sync; sync(); }
@@ -652,7 +642,7 @@
     $('#abre-email').onclick = () => { $('#fe').hidden = false; $('#abre-email').hidden = true; $('#email').focus(); };
     $('#fe').addEventListener('submit', async ev => {
       ev.preventDefault(); if(loginBusy)return;loginBusy=true;veu(true);
-      try { if(novo)return await cadastrar($('#email').value.trim(),$('#senha').value,opcoes()); const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', opcoes()); }
+      try { const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', opcoes()); }
       catch (e) { erro(e.message); }
     });
   }
@@ -1232,14 +1222,14 @@
         loginBusy=true;veu(true);return entrarComConta({access_token:p.accessToken,refresh_token:p.refreshToken,expires_at:p.expira/1000,user:{id:p.userId,email:p.email,user_metadata:{}}},metodo,{restaurado:true});}
     }
     const volta = await voltaDoProvedor();
-    if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, { manter: volta.manter, biometria: volta.biometria }) : telaEntrada(volta.erro);
+    if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, { manter: volta.manter, biometria: volta.biometria }) : window.TalentCuidar.pendente() && !voltaPendente() ? mostrarConvite(volta.erro) : telaEntrada(volta.erro);
     if (acessoSalvo?.modo === 'aparelho') { veu(true); return entrarComDesbloqueio(); }
     if(window.TalentCuidar.pendente()&&!voltaPendente())return mostrarConvite();
     telaEntrada('', voltaPendente() ? AVISO_BO : '');
   }
 
   window.TalentAtualiza.configurar({
-    sujo:()=>loginBusy||!!mfaOperacao||!!conviteAberto||window.TalentProfile.sujo()||window.TalentSaber.sujo()||window.TalentQuestions.sujo(),
+    sujo:()=>loginBusy||!!mfaOperacao||window.TalentProfile.sujo()||window.TalentSaber.sujo()||window.TalentQuestions.sujo(),
     preparar:async()=>{
       const s=contaSessao;if(!s)return;
       if(!await renovarSessao()||contaSessao!==s)throw Error('Sessão indisponível.');

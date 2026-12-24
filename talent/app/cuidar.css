@@ -5,7 +5,7 @@
 .cg h1{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:10px 0 0;text-wrap:balance}
 .cg h2{font-size:17px;margin:0}
 .cg section{margin:0}.cg p{margin:0}.cg .sub{color:var(--t2);font-size:14.5px}
-:is(.cg,.cg-tela,.cg-curta,.cg-convite) svg:not(.marca *){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:is(.cg,.cg-tela,.cg-curta,.cg-convite) svg:not(.marca *,.social *){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .cg-volta{justify-self:start;display:inline-flex;align-items:center;gap:6px;border:0;background:none;min-height:44px;padding:0 8px 0 0;font-weight:600;font-size:14px;color:var(--t2)}
 .cg-card{background:var(--raised);border-radius:var(--r);padding:18px;display:grid;gap:12px;min-width:0}
 /* avatar */
@@ -91,3 +91,4 @@ dialog.cg-curta{gap:14px}dialog.cg-curta[open]{display:grid}dialog.cg-curta .cg-
 @media(min-width:761px){.cg{padding-top:20px}.cg-convite{padding-top:24px}.cg-arte{border-radius:32px}}
 @media(max-width:360px){.cg-abas button{font-size:12.5px}.cg-lugares{gap:6px}.cg-card{padding:16px}}
 @media(prefers-reduced-motion:reduce){dialog.cg-tela,.cg-nums.esperando b,.cg-luz,.cg-pergunta,.cg-indo{animation:none!important}.cg-abas button,.cg .chip{transition:none}}
+.cg-campo .cg-dica{font-size:13px;font-weight:400;color:var(--t2)}

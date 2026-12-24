@@ -117,6 +117,7 @@ window.TalentCuidar=(()=>{
   const [le,email]=campo('E-mail da pessoa','email','off',antes.email),[ln,nome]=campo('Como você chama','text','off',antes.nome);email.inputMode='email';email.autocapitalize='none';
   const erro=n('p','','erro'),vai=bt('Criar convite','btn lime grande');erro.setAttribute('role','alert');vai.type='submit';f.noValidate=true;let acordo=false;
   const ck=marcar('Quero compartilhar minha busca com esta pessoa. Posso tirar o acesso quando quiser.',v=>{acordo=v;erro.textContent='';});
+  le.append(n('small','Precisa ser o e-mail da conta Google dela.','cg-dica'));
   f.append(card(null,le,ln),card('Esta pessoa vai poder',lista(['Ver suas vagas e inscrições','Ver as vagas do Match e as notas','Ver o que o robô está fazendo','Sugerir informações, que só valem com o seu OK'])),ck.el,erro,vai);
   f.onsubmit=async ev=>{
    ev.preventDefault();if(vai.disabled)return;
@@ -166,7 +167,7 @@ window.TalentCuidar=(()=>{
   a.append(n('h1',titulo),n('p',texto));m.append(a,b);raiz.replaceChildren(m);scrollTo(0,0);return b;
  }
  const rodape=()=>{const r=n('div',null,'rodape');for(const [t,h] of [['Termos','../../termos/'],['Privacidade','../../privacidade/']]){const x=n('a',t);x.href=h;r.append(x);}return r;};
- /** Antes do login. op: {api, entrar(info, cadastro), desistir()} */
+ /** Antes do login. op: {api, erro, logo (Google), entrar(), desistir()} */
  async function convite(raiz,op){
   const codigo=pendente();if(!codigo)return op.desistir();
   document.body.classList.remove('dentro','tm-mode','mobile-product','portal-product','mesa');
@@ -176,16 +177,15 @@ window.TalentCuidar=(()=>{
   if(!v||typeof v!=='object'||!v.estado){esquecer();return op.desistir();}
   if(v.estado!=='ok'){const [t,x]=L.porque(v.estado);esquecer();capa(raiz,t,x).append(bt('Entrar no Talent','btn lime grande',()=>op.desistir()));return;}
   const de=v.de||'Alguém',b=capa(raiz,de+' convidou você para acompanhar a busca de vagas','Convite para '+v.email+' · até '+L.data(v.vence_em).replace(/ /g,'\u00a0'),{de}),s=n('div',null,'sociais');
-  s.append(bt('Criar meu cadastro','btn lime grande',()=>op.entrar(v,true)),bt('Já tenho conta','btn claro grande',()=>op.entrar(v,false)));
-  b.append(lista(['Veja as vagas e as inscrições de '+de,'Acompanhe o que o robô está fazendo','Sugira informações que ajudam '+de]),s,n('p','Grátis para você. Senhas, documentos e salário não aparecem.','nota'),rodape());
+  const g=bt(null,'btn social',()=>op.entrar()),falhou=n('p',op.erro||'','erro');g.innerHTML=op.logo;g.append('Continuar com Google');falhou.setAttribute('role','alert');s.append(g,falhou);
+  b.append(lista(['Veja as vagas e as inscrições de '+de,'Acompanhe o que o robô está fazendo','Sugira informações que ajudam '+de]),s,n('p','Entre com a conta Google do e-mail convidado. É grátis e você não cria senha nova.','nota'),rodape());
  }
  /** Depois do login: combina e aceita. */
  function telaAceite(c,main,atual){
   const codigo=pendente(),caixa=n('div',null,'cg-pilha');main.classList.add('solo');topo(c,main,'Agora não');main.append(caixa);
   const recusou=e=>{
-   const [t,x,acao]=L.porque(e);caixa.replaceChildren(n('h1',t),n('p',x,'sub'));if(acao!=='trocar'&&acao!=='tentar')esquecer();
-   if(acao==='trocar')caixa.append(bt('Trocar de conta','btn lime grande',()=>c.op.trocar()),n('p','Só usa este e-mail? Peça um convite novo a quem mandou.','nota'));
-   if(acao==='tentar')caixa.append(bt('Tentar de novo','btn lime grande',()=>ir(c,(m,a)=>telaAceite(c,m,a),{troca:true})));
+   const [t,x,acao]=L.porque(e);caixa.replaceChildren(n('h1',t),n('p',x,'sub'));if(acao!=='trocar')esquecer();
+   if(acao==='trocar')caixa.append(bt('Trocar de conta','btn lime grande',()=>c.op.trocar()),n('p','Usa outro e-mail no Google? Peça um convite novo para ele.','nota'));
    if(acao==='perfis'||acao==='entrar')caixa.append(bt(c.op.raiz&&!c.temPerfis?'Voltar para a entrada':'Continuar','btn lime grande',()=>depois(c)));
   };
   const pinta=v=>{
