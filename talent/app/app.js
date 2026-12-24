@@ -375,11 +375,15 @@
       nuvem('GET','/rest/v1/talent_vagas_resumo?select=total',undefined,t),
       nuvem('GET','/rest/v1/talent_piloto_acesso?select=ativo&ativo=eq.true&limit=1',undefined,t)]);
     if(a.status==='fulfilled'&&Array.isArray(a.value)&&a.value.length)return 'assinante';
+    // Conta sem a chave do dono: o banco diz se ela tem robô (teste grátis ou assinatura valendo).
+    const modo=async()=>await nuvem('POST','/rest/v1/rpc/talent_modo',{},t).catch(()=>'')==='robo'?'assinante':'piloto';
+    if(p.status==='fulfilled'&&p.value?.[0]?.ativo===true)return modo();
     if(r.status==='fulfilled'&&Number(r.value?.[0]?.total)>0)return 'assinante';
-    if(p.status==='fulfilled'&&p.value?.[0]?.ativo===true)return 'piloto';
     if([a,r,p].every(x=>x.status==='rejected'))throw Error('Sem resposta do servidor.');
     if((await window.TalentCuidar.situacao(nuvem,t))?.cuido.length)return 'cuida'; // só acompanha a busca de outra pessoa
-    return window.TalentCuidar.pendente()?'convite':'nenhum';
+    if(window.TalentCuidar.pendente())return 'convite';
+    // Cadastro sem convite: quem decide se está aberto é o banco. Sem a função, ou fechado, segue como antes.
+    return await nuvem('POST','/rest/v1/rpc/talent_entrar',{},t).catch(()=>false)===true?modo():'nenhum';
   }
   // ---------- Back-office: a entrada é ESTA (mesma tela, mesmos provedores, mesma sessão) ----------
   // /backoffice/ manda para cá com ?volta=backoffice quando não há sessão; depois de entrar, a sessão passa para lá
@@ -450,7 +454,13 @@
     let acesso;
     // as vagas já começam a descer junto com a verificação; só são usadas se a conta tiver acesso
     const pre=Promise.all([lerTodasVagas(s),lerResumo(s)]).catch(()=>null);
-    try { acesso = await verificarAcesso(s); }
+    const conta=window.TalentAccount;
+    try {
+      acesso = await verificarAcesso(s);
+      if(conta.guardado.ler('dassh_talent_pagou')&&['assinante','piloto'].includes(acesso)){
+        conta.guardado.tirar('dassh_talent_pagou');veu(false);await conta.voltaDoPagamento(s,nuvem);veu(true);acesso=await verificarAcesso(s);
+      }
+    }
     catch (_) { loginBusy=false;veu(false); return telaEntrada('Não foi possível verificar o acesso à conta. Tente de novo.'); }
     if(acesso==='piloto'){
       await U.apagar();acessoSalvo=null;dentro=false;cloudVagas=null;cloudResumo=null;visaoCache=undefined;cloudError='';cloudAt='';
@@ -473,7 +483,8 @@
     if(contaSessao!==sessao)return;
     entrou(); retomarDestino();
     // Primeira entrada (ou configuração inicial pela metade): abre o onboarding por cima, sem atrasar a tela.
-    if(!abrirConvite()&&window.TalentOnboarding)window.TalentOnboarding.talvez(sessao,nuvem,{aoTerminar:()=>{if(contaSessao===sessao&&perfilVisivel){sairPerfil();entrarPerfil();}}});
+    const verPlano=()=>{if(contaSessao===sessao&&conta.guardado.ler('dassh_talent_plano'))conta.planoEscolhido(sessao,nuvem);};
+    if(!abrirConvite()&&window.TalentOnboarding)window.TalentOnboarding.talvez(sessao,nuvem,{aoTerminar:()=>{if(contaSessao===sessao&&perfilVisivel){sairPerfil();entrarPerfil();}verPlano();}}).then(()=>{if(!window.TalentOnboarding.aberto())verPlano();});
     carregarOperacaoDepois(sessao);
     if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
   }
@@ -503,7 +514,7 @@
     if(m&&(e[0]!==m[0]||e.split('@')[1]!==m.split('@')[1]))throw new Error('Este convite é para '+m+'. Use esse e-mail.');
     const r=await nuvem('POST','/auth/v1/signup?'+new URLSearchParams({redirect_to:location.origin+location.pathname}),{email,password:senha});
     if(r?.access_token)return entrarComConta(r,'email',op);
-    veu(false);conviteAberto={...conviteAberto,cadastro:false};
+    veu(false);criarConta.quer=false;if(conviteAberto)conviteAberto={...conviteAberto,cadastro:false};
     telaEntrada('','Enviamos uma mensagem para '+email+'. Confirme o e-mail e volte aqui para entrar com a sua senha.');
     $('#fe').hidden=false;$('#abre-email').hidden=true;$('#email').value=email;
   }
@@ -596,6 +607,14 @@
     raiz.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { const i = document.getElementById(b.dataset.ver), v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'ocultar' : 'ver'; b.setAttribute('aria-pressed', v); });
   }
 
+  // Quem vem da página de venda (?criar=1 ou ?plano=pro_3m) já cai no cadastro; o plano escolhido abre em Minha assinatura.
+  const criarConta=(()=>{const q=new URLSearchParams(location.search),plano=q.get('plano')||'',pagou=q.get('pagamento')==='ok';
+    if(!plano&&!q.has('criar')&&!pagou)return {quer:false};
+    if(pagou)window.TalentAccount.guardado.por('dassh_talent_pagou','1');
+    if(/^(essencial|plus|pro|ilimitado)(_3m)?$/.test(plano))window.TalentAccount.guardado.por('dassh_talent_plano',plano);
+    q.delete('plano');q.delete('criar');q.delete('pagamento');const resto=q.toString();history.replaceState(history.state,'',location.pathname+(resto?'?'+resto:'')+location.hash);
+    return {quer:!pagou};})();
+
   // ---------- entrada: arte cheia em cima, formulário embaixo ----------
   const ETAPAS = ['Busca', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
   const ICONE_BIO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>';
@@ -645,8 +664,10 @@
       </div>
     </main>`;
     sincronizar(); ligarVer();
-    const novo=!!conviteAberto?.cadastro&&!!window.TalentCuidar.pendente();
-    if(novo){$('#f h1').textContent='Criar cadastro';const sub=$('#f h1 + .faint');if(sub)sub.textContent='Convite para '+conviteAberto.email+'. Use esse e-mail e crie uma senha.';if($('#bio'))$('#bio').checked=false;raiz.querySelectorAll('.sociais,.ou,.bio-entrar,.selo-ultimo').forEach(x=>x.hidden=true);$('#fe').hidden=false;$('#abre-email').hidden=true;$('#senha').placeholder='Crie uma senha (8 ou mais)';$('#fe [type=submit]').textContent='Criar cadastro';$('#senha').autocomplete='new-password';$('#senha').minLength=8;}
+    const convidado=!!conviteAberto?.cadastro&&!!window.TalentCuidar.pendente(),novo=convidado||(criarConta.quer&&!conviteAberto&&!window.TalentCuidar.pendente());
+    if(convidado){$('#f h1').textContent='Criar cadastro';const sub=$('#f h1 + .faint');if(sub)sub.textContent='Convite para '+conviteAberto.email+'. Use esse e-mail e crie uma senha.';if($('#bio'))$('#bio').checked=false;raiz.querySelectorAll('.sociais,.ou,.bio-entrar,.selo-ultimo').forEach(x=>x.hidden=true);$('#fe').hidden=false;$('#abre-email').hidden=true;$('#senha').placeholder='Crie uma senha (8 ou mais)';$('#fe [type=submit]').textContent='Criar cadastro';$('#senha').autocomplete='new-password';$('#senha').minLength=8;}
+    else if(novo){$('#f h1').textContent='Criar conta';const sub=$('#f h1 + .faint, #f h1 + .selo-ultimo');if(sub)sub.textContent='7 dias grátis, sem cartão.';$('#abre-email').textContent='Criar com e-mail e senha';$('#senha').placeholder='Crie uma senha (8 ou mais)';$('#fe [type=submit]').textContent='Criar conta';$('#senha').autocomplete='new-password';$('#senha').minLength=8;
+      const ja=document.createElement('button');ja.type='button';ja.className='btn fantasma';ja.textContent='Já tenho conta';ja.onclick=()=>{criarConta.quer=false;telaEntrada();};$('#abre-email').after(ja);}
     const erro = m => { loginBusy=false;veu(false); if($('#erro'))$('#erro').textContent = m; };
     const opcoes = () => ({ manter: $('#manter').checked, biometria: !!$('#bio')?.checked && $('#manter').checked });
     const bio = $('#bio'); if (bio) { const sync = () => { bio.disabled = !$('#manter').checked; }; $('#manter').onchange = sync; sync(); }
