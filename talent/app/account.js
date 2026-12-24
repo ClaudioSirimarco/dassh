@@ -5,29 +5,142 @@ window.TalentAccount=(()=>{
  /* Plano: o que a conta tem hoje e os níveis. Quem limita é o banco (talent_meu_plano); aqui só se mostra. */
  const porDia=v=>v==null?'Inscrições sem limite por dia':'Até '+v+' inscrições por dia';
  const robos=v=>v===1?'1 robô por vez':v+' robôs ao mesmo tempo';
+ /* Compra: o preço vem do banco e o pagamento acontece na página do Asaas. CPF e cartão nunca passam por aqui. */
+ const reais=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+ const CICLO={mensal:['Mensal','por mês'],trimestral:['3 meses','a cada 3 meses']};
+ const RECUSA={ja_assina:'Você já tem uma assinatura ativa.',periodo_pago:'O seu período pago ainda está valendo. Assine de novo quando ele terminar.',sem_acesso:'Esta conta ainda não pode assinar.',
+  exclusao_pedida:'Há um pedido de exclusão desta conta em andamento.',sem_assinatura:'Não há assinatura para cancelar.',plano_indisponivel:'Este plano não está disponível agora.'};
+ const SITUACAO={teste:['Teste grátis','avancou'],ativa:['Ativo','avancou'],cortesia:['Cortesia','avancou'],em_atraso:['Pagamento pendente','analise'],cancelada:['Cancelado','encerrada']};
+ const pedir=(api,session,corpo)=>api('POST','/functions/v1/talent-assinar',corpo,session.access_token);
+ function botao(texto,cls,fn){const b=n('button',texto,cls);b.type='button';b.onclick=fn;return b;}
+ function comprar(ofertas,escolhido,api,session){
+  const sec=n('section',null,'card tb-compra'),seg=n('div',null,'tb-ciclo'),linhas=n('div',null,'tb-niveis'),aviso=n('p',null,'small');
+  const ciclos=Object.keys(CICLO).filter(c=>ofertas.some(o=>o.periodicidade===c));
+  let ciclo=ofertas.find(o=>o.codigo===escolhido)?.periodicidade||ciclos[0],aberto=escolhido||'',ocupado=false;
+  aviso.setAttribute('role','status');seg.setAttribute('role','group');seg.setAttribute('aria-label','Período');
+  async function ir(o,forma,b){
+   if(ocupado)return;ocupado=true;const antes=b.textContent;b.textContent='Abrindo o pagamento…';linhas.querySelectorAll('button').forEach(x=>x.disabled=true);aviso.textContent='';
+   try{
+    const r=await pedir(api,session,{acao:'assinar',plano:o.codigo,forma});
+    if(r?.ok&&/^https:\/\//.test(r.url||'')){location.assign(r.url);return;}
+    aviso.textContent=RECUSA[r?.motivo]||'O pagamento não abriu. Nada foi cobrado. Tente de novo em instantes.';
+   }catch{aviso.textContent='O pagamento não abriu. Nada foi cobrado. Confira a internet e tente de novo.';}
+   ocupado=false;b.textContent=antes;linhas.querySelectorAll('button').forEach(x=>x.disabled=false);
+  }
+  function pintar(){
+   seg.replaceChildren(...ciclos.map(c=>{const b=botao(CICLO[c][0],'tb-op',()=>{if(ocupado)return;const base=aberto.replace(/_3m$/,'');ciclo=c;aberto=ofertas.find(o=>o.periodicidade===c&&o.codigo.replace(/_3m$/,'')===base)?.codigo||'';pintar();});b.setAttribute('aria-pressed',c===ciclo);return b;}));
+   linhas.replaceChildren(...ofertas.filter(o=>o.periodicidade===ciclo).map(o=>{
+    const l=n('div',null,'tb-oferta'),topo=n('div',null,'tb-topo'),e=n('div'),nome=o.nome.replace(/^DASSH Talent /,'');
+    const preco=n('p',null,'tb-preco');preco.append(n('b',reais(o.preco_centavos)),document.createTextNode(' '+CICLO[ciclo][1]));
+    e.append(n('h3',nome),preco);topo.append(e);l.append(topo);
+    if(o.inclui?.[0])l.append(n('p',o.inclui[0]+(o.inscricoes_por_dia?'. Até '+o.inscricoes_por_dia+' inscrições por dia.':'.'),'small faint'));
+    if(o.codigo!==aberto){const b=botao('Assinar','btn ink',()=>{if(ocupado)return;aberto=o.codigo;pintar();linhas.querySelector('.tb-formas button')?.focus();});b.setAttribute('aria-label','Assinar o plano '+nome);topo.append(b);}
+    else{
+     l.dataset.aberto='1';const f=n('div',null,'tb-formas'),c=botao('Pagar com cartão','btn ink',()=>ir(o,'cartao',c)),x=botao('Pagar com Pix','btn',()=>ir(o,'pix',x));f.append(c,x);
+     l.append(f,n('p','Renova '+(ciclo==='mensal'?'todo mês':'a cada 3 meses')+'. Cancele quando quiser aqui mesmo.','small faint'));
+    }
+    return l;}));
+  }
+  pintar();sec.append(n('h2','Escolha o seu plano'));if(ciclos.length>1)sec.append(seg);
+  sec.append(linhas,aviso,n('p','O pagamento é feito na página segura do Asaas.','small faint'));return sec;
+ }
+ function cancelar(d,api,session,recarregar){
+  const sec=n('section',null,'card tb-compra'),area=n('div',null,'tb-formas'),aviso=n('p',null,'small');aviso.setAttribute('role','status');
+  const ate=d.ate?new Date(d.ate).toLocaleDateString('pt-BR'):'';
+  const inicio=()=>{area.replaceChildren(botao('Cancelar assinatura','btn',confirmar));};
+  function confirmar(){
+   aviso.textContent='Não haverá novas cobranças.'+(ate?' O acesso continua até '+ate+'.':'');
+   const sim=botao('Sim, cancelar','btn perigo',async()=>{
+    sim.disabled=nao.disabled=true;sim.textContent='Cancelando…';let r;
+    try{r=await pedir(api,session,{acao:'cancelar'});}catch{}
+    if(!sec.isConnected)return;
+    if(r?.ok)return recarregar();
+    aviso.textContent=RECUSA[r?.motivo]||'O cancelamento não foi confirmado. A assinatura continua ativa. Tente de novo.';inicio();
+   }),nao=botao('Manter assinatura','btn ink',()=>{aviso.textContent='';inicio();});
+   area.replaceChildren(nao,sim);nao.focus();
+  }
+  inicio();sec.append(n('h2','Assinatura'),n('p',d.compra.assinatura.forma==='pix'?'Pagamento por Pix.':'Pagamento no cartão.','faint'),aviso,area);return sec;
+ }
+ /* Tela cheia por cima de tudo: a volta do pagamento e o plano escolhido na página de venda. Resolve quando a pessoa sai dela. */
+ function tela(titulo){
+  const d=n('dialog',null,'tb-tela'),h=n('h1',titulo),corpo=n('div',null,'tb-tela-corpo');d.append(h,corpo);h.tabIndex=-1;
+  document.body.append(d);d.addEventListener('cancel',e=>e.preventDefault());d.showModal();h.focus();
+  return {d,h,corpo,sair:()=>{d.close();d.remove();}};
+ }
+ const espera=ms=>new Promise(r=>setTimeout(r,ms));
+ // Quem libera o plano é o aviso do Asaas ao banco. Voltar para cá não prova pagamento: a tela só espera e mostra.
+ function voltaDoPagamento(session,api,{vezes=30,pausa=3000}={}){
+  return new Promise(fim=>{
+   const t=tela('Confirmando o pagamento'),sair=()=>{t.sair();fim();};
+   async function olhar(){
+    t.h.textContent='Confirmando o pagamento';const q=window.TalentPilot.ui.esqueleto(1,44);
+    t.corpo.replaceChildren(n('p','O plano é liberado assim que o pagamento for confirmado. Você não precisa fazer nada.'),q);window.TalentPilot.ui.alinhar(q);
+    for(let i=0;i<vezes;i++){
+     let d=null;try{d=await api('POST','/rest/v1/rpc/talent_meu_plano',{},session.access_token);}catch{}
+     if(d?.compra?.situacao==='ativa'&&d.plano){
+      t.h.textContent='Plano '+d.plano.nome+' ativo';
+      const b=botao('Continuar','btn ink grande',sair);t.corpo.replaceChildren(n('p','Pagamento confirmado.'+(d.ate?' A renovação é em '+new Date(d.ate).toLocaleDateString('pt-BR')+'.':'')),b);b.focus();return;
+     }
+     await espera(pausa);
+    }
+    t.h.textContent='Pagamento ainda não confirmado';
+    t.corpo.replaceChildren(n('p','Se você já pagou, o plano será liberado sozinho quando o Asaas confirmar. A situação fica em Perfil, Minha assinatura.'),botao('Verificar de novo','btn ink grande',olhar),botao('Ir para o app','btn grande',sair));
+   }
+   olhar();
+  });
+ }
+ async function planoEscolhido(session,api){
+  let d,v;try{[d,v]=await Promise.all([api('POST','/rest/v1/rpc/talent_meu_plano',{},session.access_token),pedir(api,session,{acao:'situacao'})]);}catch{return;}
+  const ofertas=d?.compra?.ofertas||[],codigo=guardado.ler('dassh_talent_plano');
+  if(!v?.disponivel||!ofertas.some(o=>o.codigo===codigo))return;
+  guardado.tirar('dassh_talent_plano');
+  for(const o of ofertas)o.inscricoes_por_dia=d.planos.find(x=>x.codigo===o.codigo.replace(/_3m$/,''))?.inscricoes_por_dia;
+  const t=tela('Escolha o seu plano');t.corpo.append(comprar(ofertas,codigo,api,session),botao(d.compra.situacao==='teste'?'Continuar no teste grátis':'Agora não','btn grande',t.sair));
+ }
+ // Vale por 24 horas: a pessoa pode confirmar o e-mail em outra aba ou precisar entrar de novo depois de pagar.
+ const guardado={
+  ler(k){try{const x=JSON.parse(localStorage.getItem(k)||'null');return x&&Date.now()-x.em<864e5?x.v:'';}catch{return '';}},
+  por(k,v){try{localStorage.setItem(k,JSON.stringify({v,em:Date.now()}));}catch{}},
+  tirar(k){try{localStorage.removeItem(k);}catch{}}
+ };
  async function billing(host,session,api,pilot){
-  const card=n('section',null,'card tb-plano'),lista=n('section',null,'card tb-niveis');let g=0;
+  const card=n('section',null,'card tb-plano'),lista=n('section',null,'card tb-niveis'),extra=n('div',null,'tb-extra');let g=0;
   card.setAttribute('aria-busy','true');host.append(card);
   async function ler(){
-   const vez=++g;const ui=window.TalentPilot.ui,q=ui.esqueleto(2,44);card.replaceChildren(q);ui.alinhar(q);card.setAttribute('aria-busy','true');lista.remove();
-   let d;
-   try{d=await api('POST','/rest/v1/rpc/talent_meu_plano',{},session.access_token);if(!d||!Array.isArray(d.planos))throw Error();}
+   const vez=++g;const ui=window.TalentPilot.ui,q=ui.esqueleto(2,44);card.replaceChildren(q);ui.alinhar(q);card.setAttribute('aria-busy','true');lista.remove();extra.remove();
+   let d,venda;
+   try{
+    d=await api('POST','/rest/v1/rpc/talent_meu_plano',{},session.access_token);if(!d||!Array.isArray(d.planos))throw Error();
+    if(d.compra?.ofertas?.length)venda=await pedir(api,session,{acao:'situacao'}).catch(()=>null);
+   }
    catch{
     if(vez!==g||!card.isConnected)return;
     const t=n('p','Não foi possível carregar o seu plano. Confira a internet.'),b=n('button','Tentar de novo','btn');t.setAttribute('role','alert');b.type='button';b.onclick=ler;
     card.replaceChildren(t,b);card.removeAttribute('aria-busy');return;
    }
    if(vez!==g||!card.isConnected)return;
-   card.removeAttribute('aria-busy');const p=d.plano;
-   if(!p){card.replaceChildren(n('h2',pilot?'Acesso antecipado':'Sem assinatura ativa'),n('p',pilot?'Sua conta entrou por convite. Você se inscreve no site de cada vaga e acompanha aqui.':'Sem assinatura, o robô não faz inscrições. O Match e as suas vagas continuam aqui.','faint'));}
+   card.removeAttribute('aria-busy');const p=d.plano,c=d.compra||{},ofertas=venda?.disponivel?c.ofertas:[],sit=SITUACAO[c.situacao]||SITUACAO.ativa;
+   for(const o of ofertas)o.inscricoes_por_dia=d.planos.find(x=>x.codigo===o.codigo.replace(/_3m$/,''))?.inscricoes_por_dia;
+   if(!p){card.replaceChildren(n('h2',pilot&&!ofertas.length?'Acesso antecipado':'Sem assinatura ativa'),n('p',pilot&&!ofertas.length?'Sua conta entrou por convite. Você se inscreve no site de cada vaga e acompanha aqui.':'Sem assinatura, o robô não faz inscrições. O Match e as suas vagas continuam aqui.','faint'));}
    else{
-    const topo=n('div',null,'tb-topo');topo.append(n('h2','Plano '+p.nome),n('span','Ativo','tag avancou'));
-    const uso=n('p',null,'tb-uso');uso.append(n('b',d.hoje),document.createTextNode(p.inscricoes_por_dia==null?(d.hoje===1?' inscrição do robô hoje':' inscrições do robô hoje'):' de '+p.inscricoes_por_dia+' inscrições do robô hoje'));
+    const topo=n('div',null,'tb-topo');topo.append(n('h2',p.codigo==='teste'?p.nome:'Plano '+p.nome),n('span',sit[0],'tag '+sit[1]));
+    const uso=n('p',null,'tb-uso');uso.append(n('b',d.hoje),document.createTextNode(p.inscricoes_por_dia==null?(d.hoje===1?' inscrição do robô hoje':' inscrições do robô hoje'):' de '+p.inscricoes_por_dia+(p.codigo==='teste'?' inscrições do teste':' inscrições do robô hoje')));
     card.replaceChildren(topo,uso);
     if(p.inscricoes_por_dia!=null){const b=n('div',null,'tb-barra'),f=n('i');f.style.width=Math.min(100,100*d.hoje/p.inscricoes_por_dia)+'%';b.append(f);card.append(b);}
-    const inclui=n('ul',null,'tb-inclui');for(const t of [porDia(p.inscricoes_por_dia),p.robos>1?'Até '+robos(p.robos)+', um em cada site':robos(p.robos),d.ate?'Vale até '+new Date(d.ate).toLocaleDateString('pt-BR'):'Sem data de término'])inclui.append(n('li',t));card.append(inclui);
+    const inclui=n('ul',null,'tb-inclui');for(const t of [p.codigo==='teste'?'Até '+p.inscricoes_por_dia+' inscrições no total':porDia(p.inscricoes_por_dia),p.robos>1?'Até '+robos(p.robos)+', um em cada site':robos(p.robos),d.ate?(c.assinatura&&c.situacao==='ativa'?'Renova em ':'Vale até ')+new Date(d.ate).toLocaleDateString('pt-BR'):'Sem data de término'])inclui.append(n('li',t));card.append(inclui);
    }
-   if(pilot)return;
+   extra.replaceChildren();
+   if(c.fatura&&/^https:\/\//.test(c.fatura.url||'')){
+    const f=n('section',null,'card tb-compra'),a=n('a','Pagar agora','btn ink');a.href=c.fatura.url;a.rel='noopener';
+    f.append(n('h2',c.fatura.vencida?'Pagamento vencido':'Pagamento em aberto'),n('p','Vencimento em '+c.fatura.vence.split('-').reverse().join('/')+'.','faint'),a);extra.append(f);
+   }
+   if(ofertas.length){
+    const pedido=guardado.ler('dassh_talent_plano');guardado.tirar('dassh_talent_plano');
+    extra.append(comprar(ofertas,ofertas.some(o=>o.codigo===pedido)?pedido:'',api,session));
+   }
+   if(c.assinatura)extra.append(cancelar(d,api,session,ler));
+   if(extra.children.length)card.after(extra);
+   if(pilot||ofertas.length)return;
    lista.replaceChildren(n('h2','Planos'));
    for(const x of d.planos){
     const l=n('div',null,'tb-nivel'),e=n('div');e.append(n('b',x.nome),n('span',porDia(x.inscricoes_por_dia),'small faint'));l.append(e);
@@ -35,7 +148,7 @@ window.TalentAccount=(()=>{
     if(x.robos_max>1)e.append(n('span','Adicional Paralelo: de 2 a '+x.robos_max+' robôs ao mesmo tempo, um em cada site','small faint'));
     lista.append(l);
    }
-   card.after(lista);
+   (extra.isConnected?extra:card).after(lista);
   }
   await ler();
  }
@@ -232,5 +345,5 @@ window.TalentAccount=(()=>{
    }catch(e){if(active()&&epoch===current)lock('Não foi possível abrir o cofre. Tente novamente com um código novo.');}
   }
  }
- return {mount,billing};
+ return {mount,billing,voltaDoPagamento,planoEscolhido,guardado};
 })();
