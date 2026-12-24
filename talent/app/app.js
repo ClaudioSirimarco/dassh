@@ -89,7 +89,7 @@
     const tx = await r.text(); let d = null; try { d = tx ? JSON.parse(tx) : null; } catch (_) {}
     if (!r.ok) {
       const m = String((d && (d.error_description || d.msg || d.message || d.error)) || '').toLowerCase();
-      const e = new Error((TRADUZ.find(([k]) => m.includes(k)) || [, 'O servidor de contas recusou (' + r.status + ').'])[1]); e.status = r.status; throw e;
+      const e = new Error((TRADUZ.find(([k]) => m.includes(k)) || [, 'O servidor de contas recusou (' + r.status + ').'])[1]); e.status = r.status; e.codigo = d?.code; throw e;
     }
     if(onHeaders)onHeaders(r.headers);
     return metodo==='GET'||caminho.startsWith('/rest/v1/rpc/')?window.TalentTitulos.linhas(d):d; // cargo e empresa num padrão só em todas as telas
@@ -290,7 +290,7 @@
   }
   function pedirConta(paraMatch=false) {
     sessionStorage.setItem(MATCH_INTENT,paraMatch?'#match':perfilVisivel?'#perfil':(['#fazer','#cands'].includes(location.hash)?location.hash:'#inicio'));history.replaceState(null,'',location.pathname+location.search);
-    const anterior=contaSessao;contaSessao=null;window.TalentOnboarding?.fechar();window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
+    const anterior=contaSessao;contaSessao=null;window.TalentCuidar.parar();window.TalentOnboarding?.fechar();window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;
     cloudVagas=null;cloudResumo=null;cloudError='';cloudAt='';visaoCache=undefined;limparConta();dentro=false;
     if(anterior)sairDaNuvem(anterior);
     telaEntrada('',paraMatch?'Entre com sua conta DASSH para registrar escolhas no Match.':'Sua sessão terminou. Entre de novo para continuar.');scrollTo(0,0);
@@ -337,6 +337,7 @@
     if(modoMesa()){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();window.TalentMesa.secao(telaMesa(location.hash));return;}
     if(matchVisivel||perfilVisivel){if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();const id=location.hash.slice(1)||'inicio';const el=document.getElementById(id);if(el)el.scrollIntoView();}
   }
+  window.addEventListener('hashchange',()=>{if(window.TalentCuidar.guardar(location.hash)){history.replaceState(null,'',location.pathname+location.search);location.reload();}});
   window.addEventListener('hashchange',navegarHash);
   window.addEventListener('popstate',navegarHash);
   function habilitarPuxarAtualizar(){
@@ -377,7 +378,8 @@
     if(r.status==='fulfilled'&&Number(r.value?.[0]?.total)>0)return 'assinante';
     if(p.status==='fulfilled'&&p.value?.[0]?.ativo===true)return 'piloto';
     if([a,r,p].every(x=>x.status==='rejected'))throw Error('Sem resposta do servidor.');
-    return 'nenhum';
+    if((await window.TalentCuidar.situacao(nuvem,t))?.cuido.length)return 'cuida'; // só acompanha a busca de outra pessoa
+    return window.TalentCuidar.pendente()?'convite':'nenhum';
   }
   // ---------- Back-office: a entrada é ESTA (mesma tela, mesmos provedores, mesma sessão) ----------
   // /backoffice/ manda para cá com ?volta=backoffice quando não há sessão; depois de entrar, a sessão passa para lá
@@ -453,8 +455,9 @@
     if(acesso==='piloto'){
       await U.apagar();acessoSalvo=null;dentro=false;cloudVagas=null;cloudResumo=null;visaoCache=undefined;cloudError='';cloudAt='';
       finalizarSessaoConta(s);try{if(metodo)localStorage.setItem(METODO_LS,metodo);}catch(_){}loginBusy=false;veu(false);
-      return window.TalentPilot.start(raiz,contaSessao,nuvem,async()=>{const anterior=contaSessao;contaSessao=null;await sairDaNuvem(anterior);telaEntrada();});
+      return window.TalentPilot.start(raiz,contaSessao,nuvem,async()=>{const anterior=contaSessao;contaSessao=null;await sairDaNuvem(anterior);telaEntrada();}).then(()=>abrirConvite());
     }
+    if(acesso==='cuida'||acesso==='convite')return entrarParaCuidar(s,metodo,op,acesso==='cuida');
     if(acesso!=='assinante'){
       await sairDaNuvem(s);if(op.restaurado){await U.apagar();acessoSalvo=null;}
       loginBusy=false;veu(false);return telaEntrada('O acesso antecipado do Talent é por convite. Esta conta ainda não foi habilitada.');
@@ -470,9 +473,37 @@
     if(contaSessao!==sessao)return;
     entrou(); retomarDestino();
     // Primeira entrada (ou configuração inicial pela metade): abre o onboarding por cima, sem atrasar a tela.
-    if(window.TalentOnboarding)window.TalentOnboarding.talvez(sessao,nuvem,{aoTerminar:()=>{if(contaSessao===sessao&&perfilVisivel){sairPerfil();entrarPerfil();}}});
+    if(!abrirConvite()&&window.TalentOnboarding)window.TalentOnboarding.talvez(sessao,nuvem,{aoTerminar:()=>{if(contaSessao===sessao&&perfilVisivel){sairPerfil();entrarPerfil();}}});
     carregarOperacaoDepois(sessao);
     if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
+  }
+  // ---------- convites (cuidar.js) ----------
+  // Quem já usa o Talent abre o convite por cima do app; trocar de conta guarda o convite e volta à página dele.
+  async function trocarDeConta(){const s=contaSessao;window.TalentPilot.stop();await sairConta();if(s)mostrarConvite();}
+  function abrirConvite(){if(!contaSessao||!window.TalentCuidar.pendente())return false;window.TalentCuidar.aceitar(contaSessao,nuvem,{trocar:trocarDeConta});return true;}
+  // Só acompanha outra pessoa: sem painel, sem robô e sem busca própria.
+  async function entrarParaCuidar(s,metodo,op,temPerfis){
+    const U=window.TalentUnlock;dentro=false;finalizarSessaoConta(s);
+    try{if(metodo)localStorage.setItem(METODO_LS,metodo);localStorage.setItem(ULTIMO_LS,new Date().toISOString());}catch(_){}
+    if(!op.restaurado){
+      try{if(op.manter)await U.guardar({userId:contaSessao.user_id,refreshToken:contaSessao.refresh_token,email:contaSessao.email,metodo});else await U.apagar();}catch(_){}
+      acessoSalvo=await U.estado().catch(()=>null);
+    }
+    loginBusy=false;veu(false);window.TalentCuidar.start(raiz,contaSessao,nuvem,{temPerfis,sair:()=>{window.TalentCuidar.esquecer();sairConta();},trocar:trocarDeConta});
+    if(op.manter&&op.biometria&&!op.restaurado&&temBiometria)oferecerBiometria();
+  }
+  let conviteAberto=null;
+  function mostrarConvite(){
+    conviteAberto=null;
+    return window.TalentCuidar.convite(raiz,{api:nuvem,desistir:()=>{conviteAberto=null;telaEntrada();},entrar:(v,cadastro)=>{conviteAberto={email:v.email,cadastro};telaEntrada('','Entre com o e-mail convidado: '+v.email+'.');scrollTo(0,0);}});
+  }
+  // Cadastro com e-mail só existe para quem tem convite na mão.
+  async function cadastrar(email,senha,op){
+    const r=await nuvem('POST','/auth/v1/signup?'+new URLSearchParams({redirect_to:location.origin+location.pathname}),{email,password:senha});
+    if(r?.access_token)return entrarComConta(r,'email',op);
+    conviteAberto={...conviteAberto,cadastro:false};
+    telaEntrada('','Enviamos uma mensagem para '+email+'. Confirme o e-mail e volte aqui para entrar com a sua senha.');
+    $('#fe').hidden=false;$('#abre-email').hidden=true;$('#email').value=email;
   }
   // Acesso salvo: pede a biometria (se houver), troca o refresh token por uma sessão nova e guarda o token novo.
   async function entrarComDesbloqueio(){
@@ -610,6 +641,8 @@
       </div>
     </main>`;
     sincronizar(); ligarVer();
+    const novo=!!conviteAberto?.cadastro&&!!window.TalentCuidar.pendente();
+    if(novo){$('#f h1').textContent='Criar cadastro';$('#abre-email').textContent='Criar com e-mail e senha';$('#fe [type=submit]').textContent='Criar cadastro';$('#senha').autocomplete='new-password';$('#senha').minLength=8;}
     const erro = m => { loginBusy=false;veu(false); if($('#erro'))$('#erro').textContent = m; };
     const opcoes = () => ({ manter: $('#manter').checked, biometria: !!$('#bio')?.checked && $('#manter').checked });
     const bio = $('#bio'); if (bio) { const sync = () => { bio.disabled = !$('#manter').checked; }; $('#manter').onchange = sync; sync(); }
@@ -618,7 +651,7 @@
     $('#abre-email').onclick = () => { $('#fe').hidden = false; $('#abre-email').hidden = true; $('#email').focus(); };
     $('#fe').addEventListener('submit', async ev => {
       ev.preventDefault(); if(loginBusy)return;loginBusy=true;veu(true);
-      try { const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', opcoes()); }
+      try { if(novo)return await cadastrar($('#email').value.trim(),$('#senha').value,opcoes()); const s = await nuvem('POST', '/auth/v1/token?grant_type=password', { email: $('#email').value.trim(), password: $('#senha').value }); await entrarComConta(s, 'email', opcoes()); }
       catch (e) { erro(e.message); }
     });
   }
@@ -1049,7 +1082,7 @@
     const d=dialogoCurto('<h2>Sair do Talent?</h2><p class="faint small">O acesso salvo neste aparelho é apagado e você entra de novo na próxima vez.</p><div class="linha-btn"><button type="button" class="btn" data-n>Ficar</button><button type="button" class="btn ink" data-s>Sair</button></div>');
     d.querySelector('[data-n]').onclick=()=>d.close();d.querySelector('[data-s]').onclick=()=>{d.close();sairConta();};
   }
-  async function sairConta(){ sessionStorage.removeItem(MATCH_INTENT); window.TalentOnboarding?.fechar(true); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; limparConta();  dentro = false; document.body.classList.remove('mesa'); telaEntrada(); }
+  async function sairConta(){ window.TalentCuidar.parar(); sessionStorage.removeItem(MATCH_INTENT); window.TalentOnboarding?.fechar(true); const s=contaSessao;contaSessao=null;window.TalentMatch.stop();window.TalentProfile.clear();window.TalentQuestions.clear(true);matchVisivel=false;perfilVisivel=false;if(s)await sairDaNuvem(s); await window.TalentUnlock.apagar(); acessoSalvo=null; limparContador(); cloudVagas = null; cloudResumo = null; cloudError = ''; cloudAt = ''; visaoCache=undefined; limparConta();  dentro = false; document.body.classList.remove('mesa'); telaEntrada(); }
 
   // ---------- mesa de trabalho (computador ≥ 1100 px) ----------
   function telaMesa(hash){return ({'#fazer':'fazer','#cands':'cands','#operacao':'cands','#ativ-sec':'inicio'})[hash]||'inicio';}
@@ -1187,6 +1220,7 @@
     try{localStorage.removeItem('dassh-talent:k');if(localStorage.getItem(METODO_LS)==='chave')localStorage.removeItem(METODO_LS);}catch(_){}
     try{indexedDB.deleteDatabase('dassh-talent');}catch(_){}
     try{localStorage.removeItem(MODO_LS);}catch(_){}
+    if(window.TalentCuidar.guardar(location.hash))history.replaceState(null,'',location.pathname+location.search);
     lerPedidoVolta();
     const troca=window.TalentAtualiza.veioDeTroca();
     await lerAparelho();
@@ -1199,11 +1233,12 @@
     const volta = await voltaDoProvedor();
     if (volta) return volta.sessao ? entrarComConta(volta.sessao, volta.metodo, { manter: volta.manter, biometria: volta.biometria }) : telaEntrada(volta.erro);
     if (acessoSalvo?.modo === 'aparelho') { veu(true); return entrarComDesbloqueio(); }
+    if(window.TalentCuidar.pendente()&&!voltaPendente())return mostrarConvite();
     telaEntrada('', voltaPendente() ? AVISO_BO : '');
   }
 
   window.TalentAtualiza.configurar({
-    sujo:()=>loginBusy||!!mfaOperacao||window.TalentProfile.sujo()||window.TalentSaber.sujo()||window.TalentQuestions.sujo(),
+    sujo:()=>loginBusy||!!mfaOperacao||!!conviteAberto||window.TalentProfile.sujo()||window.TalentSaber.sujo()||window.TalentQuestions.sujo(),
     preparar:async()=>{
       const s=contaSessao;if(!s)return;
       if(!await renovarSessao()||contaSessao!==s)throw Error('Sessão indisponível.');
