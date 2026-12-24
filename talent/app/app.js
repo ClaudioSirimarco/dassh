@@ -444,7 +444,7 @@
   // op: { manter, biometria, restaurado (veio do acesso salvo) }
   async function entrarComConta(s, metodo, op = {}) {
     if(!$('#veu'))veu(true);
-    const destinoBo=voltaPendente();
+    const destinoBo=voltaPendente();conviteAberto=null;
     if(destinoBo)return irParaBackoffice(s,metodo,op,destinoBo);
     const U=window.TalentUnlock;
     let acesso;
