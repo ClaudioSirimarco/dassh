@@ -384,6 +384,7 @@ async function mount(host,session,api,login,agents,pilot=false){
  const access=groupTitle('Conta e segurança','Cofre, assinatura e acesso');
  service(access,'vault','Cofre de acessos','Protegido por código',box=>window.TalentAccount.mount(box,session,api,pilot));
  service(access,'plan','Minha assinatura','Plano e situação da conta',box=>window.TalentAccount.billing(box,session,api,pilot));
+ window.TalentCuidar?.entrada(access,row,session,api);
  if(!pilot&&window.TalentAparelho)row(access,'device','Acesso neste aparelho','Manter conectado e '+(window.TalentUnlock?.nomeBiometria()||'biometria'),()=>window.TalentAparelho.ajustes());
  if(proOk&&p&&window.TalentOnboarding)row(...(pilot?[access,'redo','Refazer configuração inicial','Responder de novo as perguntas do começo']:[preferences,'redo','Rever configuração inicial','O que você já respondeu vem marcado']),()=>{
   if((dirty||proDirty||ferrDirty())&&!confirm('Você tem alterações não salvas. Continuar mesmo assim?'))return;
