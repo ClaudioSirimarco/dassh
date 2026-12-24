@@ -33,6 +33,7 @@ class Banco(C.Banco):
             s.chamadas.append(('assinar', c))
             if c['acao'] == 'situacao': return s.j(route, dict(ok=True, disponivel=s.venda, teste=True))
             if s.recusa: return s.j(route, dict(ok=False, motivo=s.recusa))
+            if c['acao'] == 'cupom': return s.j(route, dict(ok=True, preco_centavos=100) if c['cupom'] == 'DASSH-AAAA-BBBB-CCCC' else dict(ok=False, motivo='cupom_invalido'))
             if c['acao'] == 'cancelar': s.situacao = 'cancelada'; s.assinatura = None; s.venda = False; return s.j(route, dict(ok=True))
             return s.j(route, dict(ok=True, url='https://pagamento.invalid/' + c['plano'] + '/' + c['forma']))
         return super().tratar(route)
@@ -65,6 +66,11 @@ def main():
             p.locator('.tb-op', has_text='Mensal').click(); assert 'R$\xa089,90' in p.locator('[data-aberto]').inner_text()
             b.recusa = 'asaas'; p.get_by_role('button', name='Pagar com Pix').click(); p.locator('.tb-compra [role=status]', has_text='Nada foi cobrado').first.wait_for()
             b.recusa = None; p.get_by_role('button', name='Pagar com Pix').click(); p.wait_for_url('https://pagamento.invalid/pro/pix'); assert not p.erros, p.erros; p.context.close()
+            # cupom: campo só com ?cupom=1; errado avisa, certo mostra R$ 1 agora e o preço de depois, e o código vai no pedido
+            b = Banco(); p = nova(b, '?cupom=1'); entrar(p); p.wait_for_selector('.pilot-tab'); plano(p); p.get_by_role('button', name='Assinar o plano Plus').click(); p.fill('.tb-cupom input', 'errado'); foto(p, 'cupom'); p.click('.tb-cupom button'); p.locator('.tb-compra [role=status]', has_text='não vale para esta conta').first.wait_for()
+            p.fill('.tb-cupom input', 'DASSH-AAAA-BBBB-CCCC'); p.click('.tb-cupom button'); p.locator('[data-aberto]', has_text='Cupom aplicado').wait_for(); tx = p.locator('[data-aberto]').inner_text(); assert 'R$\xa01,00 agora' in tx and 'R$\xa049,90 por mês' in tx, tx; foto(p, 'cupom-aplicado')
+            p.get_by_role('button', name='Pagar com Pix').click(); p.wait_for_url('https://pagamento.invalid/plus/pix'); assert b.chamadas[-1][1] == dict(acao='assinar', plano='plus', forma='pix', cupom='DASSH-AAAA-BBBB-CCCC'), b.chamadas[-1]; assert not p.erros, p.erros; p.context.close()
+            b = Banco(); p = nova(b); entrar(p); p.wait_for_selector('.pilot-tab'); plano(p); p.get_by_role('button', name='Assinar o plano Plus').click(); assert p.locator('.tb-cupom').count() == 0, 'campo escondido para todo mundo'; p.context.close()
             # assinante: fatura, cancelar com confirmação, recusa não diz que cancelou
             b = Banco(); b.situacao = 'ativa'; b.assinatura = dict(forma='pix'); b.fatura = dict(url='https://pagamento.invalid/f', vence='2026-12-30', vencida=False); p = nova(b); entrar(p); p.wait_for_selector('.pilot-tab'); plano(p); foto(p, 'assinante')
             p.get_by_role('button', name='Cancelar assinatura').click(); b.recusa = 'asaas'; p.get_by_role('button', name='Sim, cancelar').click(); p.locator('.tb-extra', has_text='continua ativa').first.wait_for()
