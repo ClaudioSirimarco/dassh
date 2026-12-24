@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const NIVEIS = ['Júnior', 'Pleno', 'Sênior', 'Especialista', 'Coordenação', 'Supervisão', 'Arquitetura', 'Gerência'];
-  const AREAS = ['Infraestrutura', 'Cloud', 'Segurança', 'DevOps', 'Redes', 'Suporte', 'Gestão de TI', 'Desenvolvimento', 'Dados', 'Inteligência Artificial', 'Avaliação de IA e Busca', 'Recursos Humanos', 'Administração', 'Finanças', 'Comercial', 'Marketing', 'Logística', 'Engenharia', 'Educação', 'Saúde', 'Outras'];
+  const AREAS = ['Infraestrutura', 'Cloud', 'Segurança', 'DevOps', 'Redes', 'Suporte', 'Gestão de TI', 'Desenvolvimento', 'Dados', 'Inteligência Artificial', 'Avaliação de IA e Busca', 'Recursos Humanos', 'Administração', 'Finanças', 'Comercial', 'Marketing', 'Logística', 'Engenharia', 'Educação', 'Saúde', 'Jurídico', 'Atendimento e Varejo', 'Produção e Manutenção', 'Construção Civil', 'Alimentação', 'Serviços Gerais e Portaria', 'Design e Criação', 'Outras'];
   const AREAS_TI = ['Infraestrutura', 'Cloud', 'Segurança', 'DevOps', 'Redes', 'Suporte', 'Gestão de TI', 'Dados', 'Desenvolvimento', 'Inteligência Artificial'];
   // No onboarding a primeira pergunta é o setor (serve para qualquer profissão); a especialidade só aparece para Tecnologia.
   const EH_TI = a => AREAS_TI.includes(a) || a === 'Avaliação de IA e Busca';
@@ -377,6 +377,13 @@
     'Engenharia': ['AutoCAD', 'Revit', 'SolidWorks', 'MS Project', 'Orçamento de obras', 'Leitura de projetos', 'Manutenção', 'NR-10', 'NR-35'],
     'Educação': ['Planejamento de aulas', 'Educação infantil', 'Ensino fundamental', 'Ensino médio', 'Educação especial', 'Google Sala de Aula', 'Moodle', 'Libras'],
     'Saúde': ['Prontuário eletrônico', 'Triagem', 'Curativos', 'Medicação', 'UTI', 'Pronto-socorro', 'Suporte básico de vida', 'Tasy', 'MV'],
+    'Jurídico': ['PJe', 'e-SAJ', 'eproc', 'Projudi', 'Legal One', 'Astrea', 'Controle de prazos', 'Pesquisa de jurisprudência', 'Contratos', 'Excel'],
+    'Atendimento e Varejo': ['Atendimento ao cliente', 'Caixa', 'Reposição de mercadorias', 'Prevenção de perdas', 'Telefonia de call center', 'CRM', 'WhatsApp Business', 'Vendas', 'Excel'],
+    'Produção e Manutenção': ['Máquinas CNC', 'Paquímetro', 'Micrômetro', 'Troca de ferramentas', 'CLP', 'Comandos elétricos', 'Solda', 'Inversores de frequência', 'SAP PM'],
+    'Construção Civil': ['Alvenaria', 'Reboco', 'Revestimentos', 'Pintura', 'Armação', 'Gesso', 'Elétrica', 'Hidráulica', 'Leitura de projetos'],
+    'Alimentação': ['Manipulação de alimentos', 'Cozinha quente', 'Confeitaria', 'Panificação', 'Chapa', 'Cozinha industrial', 'Atendimento de salão', 'Caixa'],
+    'Serviços Gerais e Portaria': ['Limpeza geral', 'Limpeza hospitalar', 'Controle de acesso', 'Monitoramento por câmeras', 'Registro de ocorrências', 'Jardinagem', 'Informática básica'],
+    'Design e Criação': ['Photoshop', 'Illustrator', 'InDesign', 'Figma', 'Canva', 'Premiere', 'After Effects', 'Identidade visual', 'CorelDRAW'],
     'Outras': ['Atendimento ao cliente', 'Caixa', 'Vendas', 'Controle de estoque', 'Excel', 'Word', 'WhatsApp Business', 'Direção']
   };
   const APELIDOS = { 'microsoft azure': 'azure', 'amazon web services': 'aws', 'amazon aws': 'aws', 'google cloud platform': 'google cloud', 'gcp': 'google cloud', 'office 365': 'microsoft 365', 'pacote office': 'microsoft office', 'vmware vsphere': 'vmware', 'ms excel': 'excel', 'microsoft excel': 'excel', 'microsoft word': 'word', 'fortigate': 'fortinet', 'k8s': 'kubernetes' };

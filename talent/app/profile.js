@@ -282,7 +282,7 @@ async function mount(host,session,api,login,agents,pilot=false){
  if(proOk){const b=n('button',null,'tp-importar');b.type='button';b.dataset.editar='importar';b.append(icon('upload'),n('span','Importar currículo ou LinkedIn'));b.onclick=()=>open(secoes.importar);paineis.perfil.append(b);}
 
  // ---------------- Minha busca ----------------
- let s=section('Vagas de interesse','Escolha pelo menos uma opção em cada grupo.',preferences,'search','vagas');group(s,'areas','Áreas',['Infraestrutura','Cloud','Segurança','DevOps','Redes','Suporte','Gestão de TI','Desenvolvimento','Dados','Inteligência Artificial','Avaliação de IA e Busca','Recursos Humanos','Administração','Finanças','Comercial','Marketing','Logística','Engenharia','Educação','Saúde','Outras']);group(s,'regimes','Contratação',['CLT','PJ','Temporário','Cooperado']);group(s,'modalidades','Modalidade',['Presencial','Híbrido','Remoto']);
+ let s=section('Vagas de interesse','Escolha pelo menos uma opção em cada grupo.',preferences,'search','vagas');group(s,'areas','Áreas',D().AREAS);group(s,'regimes','Contratação',['CLT','PJ','Temporário','Cooperado']);group(s,'modalidades','Modalidade',['Presencial','Híbrido','Remoto']);
  s=section('Níveis de vaga','Os níveis das vagas que você aceita. Pode incluir níveis abaixo do seu por estratégia; isso não muda o seu perfil.',preferences,'levels','niveis');group(s,'niveis',null,['Júnior','Pleno','Sênior','Especialista','Coordenação','Supervisão','Arquitetura','Gerência']);
  // Localização: os textos do banco continuam os mesmos; a tela mostra botões (regras-logica.js lê e escreve).
  const oculto=(k,def='')=>{const v=n('input');v.type='hidden';v.value=p?.[k]??def;fields[k]=v;return v;};
