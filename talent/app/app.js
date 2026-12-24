@@ -599,6 +599,7 @@
   // ---------- entrada: arte cheia em cima, formulário embaixo ----------
   const ETAPAS = ['Busca', 'Triagem', 'Aprovação', 'Candidatura', 'Retorno', 'Entrevista'];
   const ICONE_BIO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>';
+  // A arte tem sempre cinco barras, uma por letra de DASSH, e a maleta em cima ligando todas.
   function telaEntrada(msg = '', aviso = '') {   // msg = erro (vermelho); aviso = informação neutra
     loginBusy=false;dentro=false;
     document.body.classList.remove('dentro','tm-mode','mobile-product','portal-product','mesa');
@@ -611,7 +612,7 @@
     <main class="entrada">
       <div class="arte" aria-hidden="true">
         <div class="brilho"></div>
-        <div class="colunas">${[34, 52, 44, 70, 60, 86, 74, 100].map((h, i) => `<i style="height:${h}%" class="${i === 7 ? 'lime' : ''}"></i>`).join('')}</div>
+        <div class="colunas">${[90, 29, 100, 52, 48].map(h => `<i style="height:${h}%"></i>`).join('')}</div>
         <img class="simb pulsa" src="../marca/simbolo.svg" alt="">
         <div class="fita">${fita}</div>
       </div>

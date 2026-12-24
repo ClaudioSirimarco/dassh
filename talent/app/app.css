@@ -76,9 +76,9 @@ tr.linha{cursor:pointer}tr.linha:hover td{background:#FAFAFA}
 .arte{position:relative;overflow:hidden;background:var(--ink);display:grid;place-items:center;border-radius:0 0 32px 32px}
 @media(min-width:900px){.arte{border-radius:0 32px 32px 0}}
 .arte .brilho{position:absolute;inset:0;background:radial-gradient(90% 70% at 80% 0%,rgba(194,248,108,.42),rgba(194,248,108,0) 60%),radial-gradient(60% 50% at 0% 100%,rgba(194,248,108,.12),transparent 70%)}
-.arte .colunas{position:absolute;left:6%;right:6%;bottom:64px;top:28%;display:flex;align-items:flex-end;gap:4%}
-.arte .colunas i{flex:1;background:#262626;border-radius:14px 14px 6px 6px}.arte .colunas i.lime{background:var(--lime)}
-.arte .simb{position:relative;width:104px;height:104px;margin-bottom:56px;filter:drop-shadow(0 14px 36px rgba(194,248,108,.38))}
+.arte{--chao:64px;--barras:38%;--maleta:96px}.arte .colunas{position:absolute;left:50%;width:min(76%,400px);transform:translateX(-50%);bottom:var(--chao);height:var(--barras);display:flex;align-items:flex-end;gap:5%}
+.arte .colunas i{flex:1;background:linear-gradient(var(--lime),rgba(194,248,108,.16));border-radius:14px 14px 6px 6px}
+.arte .simb{position:absolute;left:50%;margin-left:calc(var(--maleta) / -2);bottom:calc(var(--chao) + var(--barras) + 14px);width:var(--maleta);height:var(--maleta);filter:drop-shadow(0 14px 36px rgba(194,248,108,.38))}
 .arte .fita{position:absolute;bottom:18px;left:0;display:flex;gap:8px;white-space:nowrap;animation:fita calc(var(--batida) * 14) linear infinite}
 .arte .fita span{padding:7px 13px;border-radius:999px;border:1px solid rgba(194,248,108,.22);color:#F0F0F0;font:600 12px/1 Jakarta;letter-spacing:.03em;background:rgba(255,255,255,.04)}
 .arte .fita span.voce{border-color:var(--lime);color:var(--lime)}
@@ -133,7 +133,7 @@ a.kpi{text-decoration:none;color:inherit}
 .toast{pointer-events:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;z-index:60;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:899px){.arte .fita{bottom:54px}.arte .simb{margin-bottom:80px}.arte .colunas{bottom:100px}.form .marca{display:none}}
+@media(max-width:899px){.arte .fita{bottom:54px}.arte{--chao:100px;--barras:34%}@media(max-height:760px){.arte{--barras:28%;--maleta:72px}}.form .marca{display:none}}
 
 /* conta DASSH na entrada (igual ao Estúdio) */
 .sociais{display:grid;gap:10px;margin-top:6px}
