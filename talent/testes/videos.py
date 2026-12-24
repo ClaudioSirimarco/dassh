@@ -70,8 +70,12 @@ def minhas_vagas():
     if CEL:
         g.toque(p.locator('.tt-cortes .chip', has_text='Hoje').first, depois=1.4); g.toque(p.locator('.pv-etapa', has_text='Na fila').first, depois=1.6); g.toque(p.locator('.pv-etapa', has_text='Inscrições enviadas').first, depois=1.2)
         g.rola(330, 1.6); g.toque(p.locator('.pv-carta [data-ficha]').nth(1), depois=2.4)
-    else: g.rola(420, 2); g.toque(p.locator('[data-ficha]:visible').nth(2), depois=2.4)
-    g.ate('dialog.ficha[open]'); g.toque(p.locator('.ficha-fechar').first, depois=1.0); g.fim(); t.p.context.close()
+        g.ate('dialog.ficha[open]'); g.toque(p.locator('.ficha-fechar').first, depois=1.0)
+    else:  # no computador a ficha abre ao lado, clicando na linha
+        for x in ('Enviadas', 'Todas'): g.toque(p.get_by_text(x, exact=True).locator('visible=true').first, depois=1.4)
+        for x in ('Banco Horizonte', 'Cooperativa Serra Azul'): g.toque(p.get_by_text(x, exact=True).locator('visible=true').first, depois=2.2)
+        g.digita(p.get_by_placeholder('Buscar empresa').locator('visible=true').first, 'nuvem'); g.pausa(1.2)
+    g.fim(); t.p.context.close()
 
 def perguntas():
     t = titular(); p = t.p; ir(t, 'fazer', '.fz-vaga-b, .fz-entrada'); g = g_(p, 'responder-pergunta'); g.pausa(1.5)
