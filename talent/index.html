@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>DASSH Talent — vagas que combinam com você, em um só lugar</title>
-<meta name="description" content="O DASSH Talent procura vagas de tecnologia de acordo com o seu perfil, mostra o quanto cada uma combina com você e organiza a sua busca. Em testes, com acesso por convite.">
+<meta name="description" content="O DASSH Talent procura vagas de tecnologia de acordo com o seu perfil, mostra o quanto cada uma combina com você e faz a inscrição. 7 dias grátis, sem cartão.">
 <link rel="canonical" href="https://dassh.com.br/talent/">
 <meta name="theme-color" content="#030509">
 <link rel="icon" href="marca/favicon.ico" sizes="any">
@@ -15,11 +15,11 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="DASSH">
 <meta property="og:title" content="DASSH Talent — vagas que combinam com você, em um só lugar">
-<meta property="og:description" content="Procura vagas de tecnologia pelo seu perfil e organiza a sua busca. Em testes, com acesso por convite.">
+<meta property="og:description" content="Procura vagas de tecnologia pelo seu perfil e faz a inscrição. 7 dias grátis, sem cartão.">
 <meta property="og:url" content="https://dassh.com.br/talent/">
 <meta property="og:image" content="https://dassh.com.br/raiz/og/dassh-digital.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DASSH Talent","url":"https://dassh.com.br/talent/","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":"pt-BR","description":"Procura vagas de acordo com o perfil da pessoa e organiza a busca de emprego. Em testes, com acesso por convite.","publisher":{"@type":"Organization","name":"DASSH","url":"https://dassh.com.br/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DASSH Talent","url":"https://dassh.com.br/talent/","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":"pt-BR","description":"Procura vagas de tecnologia de acordo com o perfil da pessoa, mostra a aderência e faz a inscrição.","publisher":{"@type":"Organization","name":"DASSH","url":"https://dassh.com.br/"}}</script>
 <style>
 @font-face{font-family:Inter;src:url(/raiz/fontes/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:Jet;src:url(/raiz/fontes/jetbrains-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
@@ -136,7 +136,7 @@ summary:after{content:"+";margin-left:auto;font-size:25px;font-weight:360;color:
 summary:hover{color:var(--lime)}
 details p{color:var(--muted);line-height:1.65;max-width:40em;padding-bottom:26px}
 #duvidas{border-top:1px solid var(--line)}
-/* quero testar */
+/* pedido de acesso */
 .talk{border-top:1px solid var(--line);background:radial-gradient(ellipse at 0 108%,#2b4a12,transparent 60%),#0a0e14}
 .talk .lead{margin-top:22px}.talk .link{margin-top:24px;color:var(--lime);padding-bottom:5px;border-bottom:1px solid #c2f86c66}
 form{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -181,6 +181,16 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*:after,*:before{transition:none!important;animation:none!important}}
 @media(forced-colors:active){.btn{border:1px solid}}
+.planos{margin-top:28px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch}
+.plano{background:#fff;color:#141414;border-radius:24px;padding:26px 22px 22px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.plano.foco{box-shadow:0 0 0 2px #5a9a1f,0 18px 44px #1414141f}
+.plano h3{font-size:22px;margin:0}.plano p{margin:0;color:#4d4d4d;font-size:15px;line-height:1.45}
+.plano .preco{color:#141414;margin-top:12px;display:flex;align-items:baseline;gap:6px;white-space:nowrap}.plano .preco b{font-size:34px;letter-spacing:-.04em;line-height:1}.plano .preco span{color:#4d4d4d;font-size:14px}
+.plano ul{list-style:none;margin:16px 0 22px;padding:16px 0 0;border-top:1px solid #e4e4e4;display:grid;gap:10px;font-size:15px;line-height:1.4}
+.plano .btn{margin-top:auto;justify-content:center;width:100%}.plano .btn.escuro{background:#141414;color:#fff}
+.regra{margin:22px 0 0;font-size:15px;color:#3c4248}
+@media(max-width:1080px){.planos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.planos{grid-template-columns:minmax(0,1fr)}}
 </style>
 <noscript><style>.menu,form{display:none}</style></noscript>
 </head>
@@ -200,9 +210,9 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
  <div class="wrap">
   <a class="brand" href="#inicio" aria-label="DASSH Talent, início"><img class="pulsa" src="marca/simbolo.svg" width="36" height="36" alt=""><span>DASSH<span>Talent</span></span></a>
   <nav id="nav" aria-label="Principal">
-   <a href="#como">Como funciona</a><a href="#telas">Telas</a><a href="#situacao">O que já funciona</a><a href="#duvidas">Dúvidas</a><a class="so-cel" href="app/">Entrar</a><a class="so-cel" href="/">Conhecer a DASSH</a>
+   <a href="#como">Como funciona</a><a href="#telas">Telas</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a><a class="so-cel" href="app/">Entrar</a><a class="so-cel" href="/">Conhecer a DASSH</a>
   </nav>
-  <div class="topacts"><a class="btn ghost" href="app/">Entrar</a><a class="btn primary" href="#testar">Quero testar</a></div>
+  <div class="topacts"><a class="btn ghost" href="app/">Entrar</a><a class="btn primary" href="#planos">Ver planos</a></div>
   <button type="button" class="menu" aria-expanded="false" aria-label="Menu" aria-controls="nav"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8h20M2 16h20"/></svg></button>
  </div>
 </header>
@@ -210,14 +220,14 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
 <section class="hero" aria-labelledby="titulo">
  <div class="wrap">
   <div>
-   <p class="label">Em testes · Acesso por convite</p>
+   <p class="label">Vagas, Match e inscrição automática</p>
    <h1 id="titulo">Procurar emprego não precisa ser <span>outro emprego.</span></h1>
-   <p class="lead">O DASSH Talent procura vagas de tecnologia de acordo com o seu perfil, mostra o quanto cada uma combina com você e guarda tudo em um só lugar. Você decide para onde vai o seu currículo.</p>
+   <p class="lead">O Talent encontra vagas de tecnologia que combinam com você, preenche o formulário e faz a inscrição. Você escolhe cada vaga ou deixa o robô escolher pelas suas regras.</p>
    <div class="actions">
-    <a class="btn primary" href="#testar">Quero testar <svg aria-hidden="true"><use href="#down"/></svg></a>
-    <a class="btn ghost" href="app/">Já tenho acesso <svg aria-hidden="true"><use href="#ne"/></svg></a>
+    <a class="btn primary" href="#planos">Ver planos <svg aria-hidden="true"><use href="#down"/></svg></a>
+    <a class="btn ghost" href="app/">Entrar <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </div>
-   <p class="nota">Estamos abrindo aos poucos. Hoje não há cobrança.</p>
+   <p class="nota">7 dias grátis, sem cartão. Planos a partir de R$ 29,90 por mês.</p>
   </div>
   <figure class="palco">
    <figcaption class="exemplo">Exemplo com dados fictícios</figcaption>
@@ -245,15 +255,15 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
   <ol class="passos">
    <li class="cartao"><span class="num">01</span><h3>Você conta o que procura</h3><p>Áreas, experiência, cidade, modalidade e faixa de salário. Dá para mudar quando quiser.</p></li>
    <li class="cartao"><span class="num">02</span><h3>O radar procura</h3><p>A cada 30 minutos, ele busca anúncios novos em Gupy, Greenhouse e Lever.</p></li>
-   <li class="cartao"><span class="num">03 <i>em testes</i></span><h3>Você escolhe</h3><p>Cada vaga chega com uma nota de aderência e os motivos. Você diz se quer ou não quer.</p></li>
-   <li class="cartao"><span class="num">04 <i>em testes</i></span><h3>Tudo fica registrado</h3><p>Vagas, inscrições e pendências na mesma lista, para você não perder o que já enviou.</p></li>
+   <li class="cartao"><span class="num">03</span><h3>Você escolhe</h3><p>Cada vaga chega com uma nota de aderência e os motivos. Você diz se quer ou não quer.</p></li>
+   <li class="cartao"><span class="num">04</span><h3>Tudo fica registrado</h3><p>Vagas, inscrições e pendências na mesma lista, para você não perder o que já enviou.</p></li>
   </ol>
  </div>
 </section>
 
 <section class="section" id="telas" aria-labelledby="t-telas">
  <div class="wrap">
-  <div class="cab"><p class="label">Telas</p><h2 id="t-telas">Feito para resolver no celular.</h2><p class="lead">Estas telas são ilustrações do aplicativo. Empresas, vagas e números são inventados. A nota, o Match e as perguntas ainda estão em testes.</p></div>
+  <div class="cab"><p class="label">Telas</p><h2 id="t-telas">Feito para resolver no celular.</h2><p class="lead">Estas telas são ilustrações do aplicativo. Empresas, vagas e números são inventados.</p></div>
   <div class="telas">
    <figure>
     <div class="palco"><span class="exemplo">Exemplo com dados fictícios</span>
@@ -312,26 +322,16 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
  </div>
 </section>
 
-<section class="section claro" id="situacao" aria-labelledby="t-sit">
+<section class="section claro" id="planos" aria-labelledby="t-planos">
  <div class="wrap">
-  <div class="cab"><p class="label">O que já funciona</p><h2 id="t-sit">O Talent ainda está em construção. Veja em que ponto.</h2></div>
-  <div class="sit">
-   <div><span class="selo s1">No acesso por convite</span><h3>Perfil, radar e currículos</h3><ul>
-    <li><b>Perfil</b> com suas áreas e preferências.</li>
-    <li><b>Radar</b> com as vagas do seu perfil e o link do anúncio.</li>
-    <li><b>Currículos</b> em PDF guardados na sua conta.</li>
-    <li>A inscrição é feita por você, no site da vaga.</li></ul></div>
-   <div><span class="selo s2">Em testes</span><h3>Aderência, Match e controle</h3><ul>
-    <li><b>Nota de aderência</b> com os motivos.</li>
-    <li><b>Match</b> para dizer quero ou não quero.</li>
-    <li><b>Lista de inscrições</b> com situação e pendências.</li>
-    <li>Usamos aqui dentro. Falta abrir para novas contas.</li></ul></div>
-   <div><span class="selo s3">Em testes, ainda não liberado</span><h3>Inscrição automática</h3><ul>
-    <li><b>Um robô</b> que preenche a inscrição e guarda o comprovante.</li>
-    <li>Começamos pela Gupy.</li>
-    <li>Ele já concluiu as primeiras inscrições sozinho, em testes na nossa própria conta.</li>
-    <li>Só vamos oferecer quando estiver funcionando e for seguro para a sua conta.</li></ul></div>
+  <div class="cab"><p class="label">Planos</p><h2 id="t-planos">Comece com 7 dias grátis.</h2><p class="lead">Sem cartão. O teste já vem com a inscrição automática, até 15 inscrições no total.</p></div>
+  <div class="planos">
+   <article class="plano"><h3>Essencial</h3><p>Você escolhe, o robô inscreve.</p><p class="preco">R$ <b>29,90</b><span>por mês</span></p><p class="passe">ou R$ 69,90 por 3 meses</p><ul><li>Até <b>15 vagas</b> por dia no seu Match</li><li>Até <b>5 inscrições</b> por dia</li><li>O robô se inscreve nas vagas que <b>você escolher</b></li><li>Robô ao vivo e lista de inscrições</li></ul><a class="btn escuro" href="#comecar" data-plano="Essencial">Quero o Essencial</a></article>
+   <article class="plano foco"><h3>Plus</h3><p>O robô acha a vaga e se inscreve.</p><p class="preco">R$ <b>49,90</b><span>por mês</span></p><p class="passe">ou R$ 119,90 por 3 meses</p><ul><li>Até <b>30 vagas</b> por dia</li><li>Até <b>15 inscrições</b> por dia</li><li><b>Inscrição automática</b> dentro das suas regras</li><li><b>1 convidado</b> para acompanhar a sua busca</li></ul><a class="btn primary" href="#comecar" data-plano="Plus">Quero o Plus</a></article>
+   <article class="plano"><h3>Pro</h3><p>Para quem quer acelerar.</p><p class="preco">R$ <b>89,90</b><span>por mês</span></p><p class="passe">ou R$ 214,90 por 3 meses</p><ul><li>Até <b>60 vagas</b> por dia</li><li>Até <b>40 inscrições</b> por dia</li><li><b>Inscrição automática</b> dentro das suas regras</li><li><b>2 convidados</b> para acompanhar a sua busca</li></ul><a class="btn escuro" href="#comecar" data-plano="Pro">Quero o Pro</a></article>
+   <article class="plano"><h3>Ilimitado</h3><p>Sem teto por dia.</p><p class="preco">R$ <b>149,90</b><span>por mês</span></p><p class="passe">ou R$ 359,90 por 3 meses</p><ul><li><b>Todas</b> as vagas compatíveis</li><li>Inscrições <b>sem teto por dia</b>, com uso justo</li><li><b>Inscrição automática</b> dentro das suas regras</li><li><b>5 convidados</b> para acompanhar a sua busca</li></ul><a class="btn escuro" href="#comecar" data-plano="Ilimitado">Quero o Ilimitado</a></article>
   </div>
+  <p class="regra">Os números são o máximo por dia. A quantidade real depende de haver vagas abertas que combinem com o seu perfil.</p>
  </div>
 </section>
 
@@ -339,7 +339,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
  <div class="wrap duas">
   <div><p class="label">Seus dados</p><h2 id="t-dados">Seu currículo não é vitrine.</h2></div>
   <ul class="lista">
-   <li><svg aria-hidden="true"><use href="#check"/></svg><div><b>Não pedimos a senha dos sites de vagas</b>No acesso por convite, você se inscreve no site da vaga, com a sua própria conta.</div></li>
+   <li><svg aria-hidden="true"><use href="#check"/></svg><div><b>O robô não inventa resposta</b>Ele usa só o que está no seu perfil. Quando falta algo, ele pergunta a você e guarda a resposta.</div></li>
    <li><svg aria-hidden="true"><use href="#check"/></svg><div><b>Cada conta vê só o que é dela</b>Perfil, currículos e respostas ficam separados por conta. O que todos compartilham são os anúncios públicos.</div></li>
    <li><svg aria-hidden="true"><use href="#check"/></svg><div><b>Funciona no navegador</b>No celular ou no computador. Se quiser, adicione à tela inicial como um aplicativo.</div></li>
   </ul>
@@ -348,30 +348,31 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
 
 <section class="section" id="duvidas" aria-labelledby="t-duvidas">
  <div class="wrap duas">
-  <div><p class="label">Dúvidas</p><h2 id="t-duvidas">Antes de pedir o convite.</h2></div>
+  <div><p class="label">Dúvidas</p><h2 id="t-duvidas">Antes de começar.</h2></div>
   <div>
    <details open><summary>O Talent garante emprego ou entrevista?</summary><p>Não. Ele ajuda a encontrar vagas e a organizar a busca. Quem escolhe os candidatos são as empresas.</p></details>
-   <details><summary>Quanto custa?</summary><p>O preço ainda não foi definido e hoje não há cobrança. Quando houver um plano pago, o valor será informado antes e você decide se quer continuar.</p></details>
-   <details><summary>Em quais sites ele procura?</summary><p>Hoje, em páginas públicas de vagas da Gupy, da Greenhouse e da Lever. Outros sites podem entrar depois. O Talent não é parceiro nem representante dessas empresas.</p></details>
-   <details><summary>Serve para a minha profissão?</summary><p>Hoje o radar procura só vagas de tecnologia: suporte, redes, infraestrutura, nuvem, segurança, dados, desenvolvimento e áreas próximas. Se a sua é outra, conte no pedido de convite: isso nos ajuda a escolher a próxima.</p></details>
-   <details><summary>Ele se inscreve por mim?</summary><p>Ainda não. A inscrição automática está em testes e não faz parte do acesso por convite.</p></details>
+   <details><summary>Quanto custa?</summary><p>De R$ 29,90 a R$ 149,90 por mês, conforme o plano. Também dá para pagar 3 meses de uma vez e gastar menos. Os 7 primeiros dias são grátis, sem cartão.</p></details>
+   <details><summary>Posso cancelar?</summary><p>Sim, quando quiser. O acesso continua até o fim do período já pago.</p></details>
+   <details><summary>Em quais sites ele procura?</summary><p>Em páginas públicas de vagas da Gupy, da Greenhouse e da Lever. A inscrição automática funciona na Gupy. Nas outras, você recebe o link e se inscreve no site da vaga. O Talent não é parceiro nem representante dessas empresas.</p></details>
+   <details><summary>Serve para a minha profissão?</summary><p>O radar procura vagas de tecnologia: suporte, redes, infraestrutura, nuvem, segurança, dados, desenvolvimento e áreas próximas. Se a sua é outra, conte no pedido e avisamos quando ela entrar.</p></details>
+   <details><summary>Ele se inscreve por mim?</summary><p>Sim. No Essencial, você escolhe a vaga no Match e o robô faz a inscrição. Do Plus em diante, ele também escolhe, seguindo as suas regras. Você acompanha ao vivo e pode pausar quando quiser.</p></details>
   </div>
  </div>
 </section>
 
-<section id="testar" class="section talk" aria-labelledby="t-testar">
+<section id="comecar" class="section talk" aria-labelledby="t-testar">
  <div class="wrap duas">
   <div>
-   <p class="label">Quero testar</p><h2 id="t-testar">Peça o seu convite.</h2>
-   <p class="lead">Conte o que você procura. Responderemos por <span class="junto">e-mail</span> quando houver vaga no grupo de testes.</p>
-   <a class="link" href="mailto:suporte@dassh.com.br?subject=Quero%20testar%20o%20DASSH%20Talent">suporte@dassh.com.br <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   <p class="label">Começar</p><h2 id="t-testar">Escolha o plano e peça o seu acesso.</h2>
+   <p class="lead">Conte o que você procura. Respondemos por <span class="junto">e-mail</span> com o seu acesso aos 7 dias grátis.</p>
+   <a class="link" href="mailto:suporte@dassh.com.br?subject=Quero%20o%20DASSH%20Talent">suporte@dassh.com.br <svg aria-hidden="true"><use href="#ne"/></svg></a>
   </div>
   <form action="mailto:suporte@dassh.com.br" method="post" enctype="text/plain">
    <label>Seu nome<input name="nome" required maxlength="80" autocomplete="name"></label>
    <label>Cidade e estado<input name="cidade" maxlength="80" autocomplete="off" placeholder="Ex.: Recife, PE"></label>
    <label class="largo">Cargo ou área que você procura<input name="area" required maxlength="120" autocomplete="off" placeholder="Ex.: analista financeiro"></label>
-   <label class="largo">O que mais atrapalha a sua busca hoje?
-    <select name="motivo"><option>Achar vagas que combinem</option><option>Repetir a mesma inscrição</option><option>Lembrar onde já me inscrevi</option><option>Outro motivo</option></select>
+   <label class="largo">Plano
+    <select name="plano"><option>Essencial, R$ 29,90 por mês</option><option selected>Plus, R$ 49,90 por mês</option><option>Pro, R$ 89,90 por mês</option><option>Ilimitado, R$ 149,90 por mês</option></select>
    </label>
    <div class="envio largo"><button class="btn primary" type="submit">Preparar e-mail <svg aria-hidden="true"><use href="#ne"/></svg></button><button class="btn ghost" type="button" id="copiar">Copiar mensagem</button></div>
    <small class="largo">O botão abre o seu aplicativo de e-mail com a mensagem pronta. Você revisa e envia por lá. Este site não grava o que você escreveu. <a href="/privacidade/" style="text-decoration:underline">Privacidade</a></small>
@@ -404,9 +405,10 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
  document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!nav.contains(e.target))showMenu(false)});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('active')){showMenu(false);menu.focus()}});
  document.addEventListener('focusin',e=>{if(!e.target.closest('.top'))showMenu(false)});
- // Pedido de convite: monta a mensagem no aparelho da pessoa; nada é enviado por este site.
- const form=one('form'),aviso=one('#aviso'),para='suporte@dassh.com.br',assunto='Quero testar o DASSH Talent';
- const texto=()=>{const f=form.elements;return['Quero testar o DASSH Talent.','','Nome: '+f.nome.value.trim(),'Cidade: '+(f.cidade.value.trim()||'não informada'),'Procuro: '+f.area.value.trim(),'O que mais atrapalha: '+f.motivo.value].join('\n')};
+ document.querySelectorAll('[data-plano]').forEach(a=>a.addEventListener('click',()=>{const c=form.elements.plano;c.selectedIndex=[...c.options].findIndex(o=>o.text.startsWith(a.dataset.plano+','))}));
+ // Pedido de acesso: monta a mensagem no aparelho da pessoa; nada é enviado por este site.
+ const form=one('form'),aviso=one('#aviso'),para='suporte@dassh.com.br',assunto='Quero o DASSH Talent';
+ const texto=()=>{const f=form.elements;return['Quero começar no DASSH Talent.','','Nome: '+f.nome.value.trim(),'Cidade: '+(f.cidade.value.trim()||'não informada'),'Procuro: '+f.area.value.trim(),'Plano: '+f.plano.value].join('\n')};
  function valido(){for(const c of [form.elements.nome,form.elements.area]){if(!c.value.trim())c.value=''}return form.reportValidity()}
  form.addEventListener('submit',e=>{
   e.preventDefault();if(!valido())return;
