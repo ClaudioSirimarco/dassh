@@ -97,7 +97,7 @@ h2{font-size:clamp(36px,3.7vw,58px);margin:22px 0 0}
 .t-op{display:grid;gap:2.2cqw;margin-top:3.6cqw}
 .t-op span{border:1px solid #dcdcdc;border-radius:4cqw;padding:2.8cqw 3.6cqw;font-weight:600;font-size:4.3cqw}
 .t-op .on{background:#ebfbd0;border-color:#8fd43c}
-.t-aba{margin:auto -5cqw 0;padding:3cqw 4cqw 5cqw;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid #e4e4e4;text-align:center;font-size:3.3cqw;color:#5c5c5c}
+.t-aba{margin:auto -5cqw 0;padding:3cqw 4cqw 5cqw;display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;white-space:nowrap;background:#fff;border-top:1px solid #e4e4e4;text-align:center;font-size:3.1cqw;color:#5c5c5c}
 .t-aba span{display:grid;justify-items:center;gap:.8cqw}.t-aba svg{width:5.8cqw;height:5.8cqw}
 .t-aba .on{color:#141414;font-weight:600}
 /* passos */
@@ -189,7 +189,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
  <symbol id="ne" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></symbol>
  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></symbol>
- <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
+ <symbol id="i-perfil" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></symbol><symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
  <symbol id="i-fazer" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></symbol>
  <symbol id="i-match" viewBox="0 0 24 24"><path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/></symbol>
@@ -232,7 +232,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
       <p class="t-s" style="margin-top:4cqw">Atender chamados, cuidar dos acessos e documentar soluções.</p>
      </div>
      <div class="t-bot"><span>Não quero</span><span class="sim">Quero</span></div>
-     <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Vagas</span><span><svg><use href="#i-radar"/></svg>Radar</span><span class="on"><svg><use href="#i-match"/></svg>Match</span></div>
+     <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span class="on"><svg><use href="#i-match"/></svg>Match</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Minhas vagas</span><span><svg><use href="#i-perfil"/></svg>Perfil</span></div>
     </div>
    </div>
   </figure>
@@ -260,12 +260,12 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
      <div class="fone" role="img" aria-label="Exemplo da tela Radar: lista de três vagas fictícias com a nota de aderência de cada uma">
       <div class="tela" aria-hidden="true">
        <div class="t-top"><img src="marca/simbolo.svg" alt=""><em><i class="pulsa"></i>há 12 min</em></div>
-       <div class="t-h">Seu radar</div>
+       <div class="t-h">Vagas para você</div>
        <div class="t-card"><div class="t-linha"><div><b>Analista de Redes</b><p class="t-s">Loja Modelo · Híbrido</p></div><span class="t-pct" style="--v:91%">91</span></div><div class="t-tags"><span>Perto de você</span><span class="neutra">CLT</span></div></div>
        <div class="t-card"><div class="t-linha"><div><b>Engenheira de Dados</b><p class="t-s">Grupo Fictício · Remoto</p></div><span class="t-pct" style="--v:78%">78</span></div><div class="t-tags"><span>Remoto</span><span class="neutra">CLT</span></div></div>
        <div class="t-card"><div class="t-linha"><div><b>Técnico de Suporte</b><p class="t-s">Clínica Exemplo · Presencial</p></div><span class="t-pct" style="--v:64%">64</span></div><div class="t-tags"><span class="neutra">Salário não divulgado</span></div></div>
        <p class="t-s" style="text-align:center;margin-top:4.4cqw">Mais 9 vagas no seu perfil</p>
-       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Vagas</span><span class="on"><svg><use href="#i-radar"/></svg>Radar</span><span><svg><use href="#i-match"/></svg>Match</span></div>
+       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span class="on"><svg><use href="#i-match"/></svg>Match</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Minhas vagas</span><span><svg><use href="#i-perfil"/></svg>Perfil</span></div>
       </div>
      </div>
     </div>
@@ -286,7 +286,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
         <p class="t-s" style="margin-top:3.6cqw">A resposta fica guardada para as próximas vagas.</p>
        </div>
        <div class="t-bot" style="grid-template-columns:1fr"><span class="sim">Salvar resposta</span></div>
-       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span class="on"><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Vagas</span><span><svg><use href="#i-radar"/></svg>Radar</span><span><svg><use href="#i-match"/></svg>Match</span></div>
+       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-match"/></svg>Match</span><span class="on"><svg><use href="#i-fazer"/></svg>Fazer</span><span><svg><use href="#i-vagas"/></svg>Minhas vagas</span><span><svg><use href="#i-perfil"/></svg>Perfil</span></div>
       </div>
      </div>
     </div>
@@ -302,7 +302,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
        <div class="t-card"><b>Engenheira de Dados</b><p class="t-s">Grupo Fictício</p><div class="t-tags"><span>Inscrição feita</span><span class="neutra">12/01</span></div></div>
        <div class="t-card"><b>Analista de Redes</b><p class="t-s">Loja Modelo</p><div class="t-tags"><span>Entrevista marcada</span></div></div>
        <div class="t-card"><b>Técnico de Suporte</b><p class="t-s">Clínica Exemplo</p><div class="t-tags"><span class="neutra">Encerrada pela empresa</span></div></div>
-       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span class="on"><svg><use href="#i-vagas"/></svg>Vagas</span><span><svg><use href="#i-radar"/></svg>Radar</span><span><svg><use href="#i-match"/></svg>Match</span></div>
+       <div class="t-aba"><span><svg><use href="#i-inicio"/></svg>Início</span><span><svg><use href="#i-match"/></svg>Match</span><span><svg><use href="#i-fazer"/></svg>Fazer</span><span class="on"><svg><use href="#i-vagas"/></svg>Minhas vagas</span><span><svg><use href="#i-perfil"/></svg>Perfil</span></div>
       </div>
      </div>
     </div>
@@ -329,7 +329,7 @@ footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:spac
    <div><span class="selo s3">Em testes, ainda não liberado</span><h3>Inscrição automática</h3><ul>
     <li><b>Um robô</b> que preenche a inscrição e guarda o comprovante.</li>
     <li>Começamos pela Gupy.</li>
-    <li>Ele ainda não concluiu nenhuma inscrição sozinho.</li>
+    <li>Ele já concluiu as primeiras inscrições sozinho, em testes na nossa própria conta.</li>
     <li>Só vamos oferecer quando estiver funcionando e for seguro para a sua conta.</li></ul></div>
   </div>
  </div>
