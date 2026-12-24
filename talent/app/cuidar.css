@@ -2,7 +2,7 @@
 .cg{max-width:560px;margin:0 auto;padding:4px 14px calc(40px + env(safe-area-inset-bottom));display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .cg.solo{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .cg [hidden],.cg-aviso[hidden]{display:none!important}
-.cg h1{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:10px 0 0;text-wrap:balance}
+.cg h1{font-size:var(--titulo,28px);font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:10px 0 0;text-wrap:balance}
 .cg h2{font-size:17px;margin:0}
 .cg section{margin:0}.cg p{margin:0}.cg .sub{color:var(--t2);font-size:14.5px}
 :is(.cg,.cg-tela,.cg-curta,.cg-convite) svg:not(.marca *,.social *){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -71,8 +71,8 @@ div.cg-linha{cursor:default}button.cg-linha{font:inherit;color:inherit;cursor:po
 .cg-card>.btn{justify-content:center;min-height:48px;font-size:15px}.cg-card>.btn.cg-mais{font-size:13.5px}.cg-mais{justify-self:start;min-height:44px;margin-top:12px}.cg-msg{white-space:pre-line;overflow-wrap:anywhere}
 .cg-sug{display:grid;gap:6px;border-top:1px solid var(--bg);padding-top:14px}.cg-sug:first-child{border-top:0;padding-top:0}.cg-sug small{color:var(--t2);font-size:13px}.cg-sug .cg-dois{margin-top:6px}
 /* dentro do perfil de outra pessoa */
-.cg-abas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border-radius:16px;padding:4px}
-.cg-abas button{border:0;background:none;border-radius:12px;min-height:44px;padding:0 2px;font-size:13.5px;font-weight:600;color:var(--t2);transition:background-color .18s var(--ease),color .18s var(--ease)}
+.cg-abas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--raised);border-radius:999px;padding:4px}
+.cg-abas button{border:0;background:none;border-radius:999px;min-height:44px;padding:0 2px;font-size:13.5px;font-weight:600;color:var(--t2);transition:background-color .18s var(--ease),color .18s var(--ease)}
 .cg-abas [aria-selected=true]{background:var(--ink);color:#fff}
 .cg-nums.esperando b{animation:cg-espera var(--batida) ease-in-out infinite}.cg-nums span span{padding:0;background:none;display:inline}.cg-nums>span{background:var(--raised)}
 @keyframes cg-espera{0%,100%{opacity:1}50%{opacity:.35}}
@@ -89,6 +89,8 @@ dialog.cg-curta{gap:14px}dialog.cg-curta[open]{display:grid}dialog.cg-curta .cg-
 .cg-entrada{display:block}.tp-row+.cg-entrada>.tp-row:first-child,.cg-entrada+.tp-row{border-top:1px solid var(--bg)}.cg-entrada:empty+.tp-row{border-top:1px solid var(--bg)}
 .cg-pede .tp-icon{background:var(--lime)}
 @media(min-width:761px){.cg{padding-top:20px}.cg-convite{padding-top:24px}.cg-arte{border-radius:32px}}
+/* No computador, abre no mesmo painel central da configuração inicial, com o app atrás. */
+@media(min-width:760px) and (min-height:500px){dialog.cg-tela{width:560px;height:min(720px,calc(100dvh - 48px));margin:auto;border-radius:32px;box-shadow:0 24px 80px rgba(20,20,20,.18)}dialog.cg-tela::backdrop{background:rgba(240,240,240,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}dialog.cg-tela .cg{padding:16px 22px 28px}}
 @media(max-width:360px){.cg-abas button{font-size:12.5px}.cg-lugares{gap:6px}.cg-card{padding:16px}}
 @media(prefers-reduced-motion:reduce){dialog.cg-tela,.cg-nums.esperando b,.cg-luz,.cg-pergunta,.cg-indo{animation:none!important}.cg-abas button,.cg .chip{transition:none}}
 .form [hidden]{display:none!important}
