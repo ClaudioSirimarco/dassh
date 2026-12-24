@@ -107,3 +107,5 @@ dialog.sair{width:min(92vw,400px);max-height:90dvh;overflow:auto;padding:20px;bo
   .graf{gap:3px}.graf span{visibility:hidden}.graf div:nth-child(4n+2) span{visibility:visible}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* no celular, como aplicativo: respeita o recorte e a barra do aparelho */
+.lateral{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}.gv-h{padding-top:max(16px,env(safe-area-inset-top))}.gv-c,.principal{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
