@@ -10,7 +10,7 @@
 const NUVEM = 'https://hxrdhetvrejiyrfdcfjo.supabase.co', NUVEM_CHAVE = 'sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR';
 const APP_URL=new URL('../talent/app/',location.href).href;
 const root=document.getElementById('raiz');
-let session=null,last=null,tab='overview',generation=0;
+let session=null,last=null,tab='monitor',generation=0;
 const n=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=String(v);if(c)e.className=c;return e};
 const button=(v,cb,c)=>{const e=n('button',v,c);e.type='button';e.onclick=cb;return e};
 const dt=v=>v&&!isNaN(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não registrado';
@@ -109,10 +109,10 @@ async function renovar(){
  })();
  return renovando;
 }
-function sessaoTerminou(){session=null;last=null;generation++;shell=null;porta('Sua sessão terminou','Entre de novo para continuar. Nenhum dado ficou na tela.',[['Entrar de novo',irParaEntrada,'primary']])}
+function sessaoTerminou(){session=null;last=null;mon=null;generation++;shell=null;porta('Sua sessão terminou','Entre de novo para continuar. Nenhum dado ficou na tela.',[['Entrar de novo',irParaEntrada,'primary']])}
 // Sair encerra a sessão da conta neste aparelho (é a mesma do app) e apaga o acesso salvo, como o "Sair" do app.
 async function sair(s=session,outraConta=false){
- session=null;last=null;generation++;shell=null;veuLigar(true,'Saindo…');
+ session=null;last=null;mon=null;generation++;shell=null;veuLigar(true,'Saindo…');
  if(s)try{await api('POST','/auth/v1/logout?scope=local',{},s.access_token)}catch(_){}
  try{await U().apagar()}catch(_){}
  if(outraConta){const u=new URL(APP_URL);u.searchParams.set('volta','backoffice');location.replace(u.href)}else location.replace(APP_URL);
@@ -148,15 +148,15 @@ function lines(p,items){for(const [l,v] of items){const x=n('div',null,'line');x
 // Regras: a tela nasce uma vez (cabeçalho, abas, véu); cada atualização compara o que mudou e mexe só nisso (morph).
 // Tudo aqui é LEITURA: os dados vêm de talent_admin_snapshot (dados.backoffice, dados.retaguarda…) e de sondas do próprio navegador.
 const BATIDA=1600; // ms — igual a --batida (1,6 s) em admin.css
-const TABS=[['overview','Visão e donos'],['busca','Busca e esteira'],['agents','Agentes e limites'],['app','Aplicação'],['banco','Banco'],['conexoes','Conexões'],['recursos','Recursos'],['clients','Acessos e clientes'],['finance','Financeiro'],['security','Segurança']];
+const TABS=[['monitor','Monitoramento'],['incidentes','Incidentes'],['overview','Visão e donos'],['busca','Busca e esteira'],['agents','Agentes e limites'],['app','Aplicação'],['banco','Banco'],['conexoes','Conexões'],['recursos','Recursos'],['clients','Acessos e clientes'],['finance','Financeiro'],['security','Segurança']];
 // endereço de cada seção no padrão do console da plataforma: /backoffice/#/talent/<seção>
 // ícones de traço (mesmo estilo do Estúdio)
-const ICONE={overview:'M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',agents:'M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01M3 12v3M21 12v3',app:'M7 3h10v18H7zM11 18h2',banco:'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',conexoes:'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',recursos:'M4 8h10M18 8h2M16 6v4M4 16h2M10 16h10M8 14v4',clients:'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8a3 3 0 0 1 0 6M22 20c0-3-2-4-4-5',finance:'M12 3v18M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',security:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',fora:'M7 17L17 7M9 7h8v8'};
+const ICONE={monitor:'M2 12h4l3-8 5 16 3-8h5',incidentes:'M12 3l10 18H2zM12 10v5M12 18h.01',overview:'M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',agents:'M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01M3 12v3M21 12v3',app:'M7 3h10v18H7zM11 18h2',banco:'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',conexoes:'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',recursos:'M4 8h10M18 8h2M16 6v4M4 16h2M10 16h10M8 14v4',clients:'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8a3 3 0 0 1 0 6M22 20c0-3-2-4-4-5',finance:'M12 3v18M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',security:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',fora:'M7 17L17 7M9 7h8v8'};
 function icone(id){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const [k,v] of [['d',ICONE[id]],['fill','none'],['stroke','currentColor'],['stroke-width','1.8'],['stroke-linecap','round'],['stroke-linejoin','round']])p.setAttribute(k,v);s.append(p);return s}
-const ROTA={overview:'visao',busca:'busca',agents:'agentes',app:'aplicacao',banco:'banco',conexoes:'conexoes',recursos:'recursos',clients:'clientes',finance:'financeiro',security:'seguranca'};
+const ROTA={monitor:'monitoramento',incidentes:'incidentes',overview:'visao',busca:'busca',agents:'agentes',app:'aplicacao',banco:'banco',conexoes:'conexoes',recursos:'recursos',clients:'clientes',finance:'financeiro',security:'seguranca'};
 const DE_ROTA=Object.fromEntries(Object.entries(ROTA).map(([k,v])=>[v,k]));
 const hashDe=id=>'#/talent/'+ROTA[id];
-function abaDoEndereco(){const m=location.hash.match(/^#\/talent\/([a-z]+)/);return m&&DE_ROTA[m[1]]||'overview'}
+function abaDoEndereco(){const m=location.hash.match(/^#\/talent\/([a-z]+)/);return m&&DE_ROTA[m[1]]||'monitor'}
 // Funções na nuvem: o painel não consegue perguntar o estado ao vivo; a lista foi conferida na publicação.
 const FUNCOES_CONFERIDAS_EM='17/12/2026';
 const FUNCOES=[
@@ -255,7 +255,7 @@ function garantirShell(){
  if(shell&&shell.conteudo.isConnected)return;
  root.className='bo';root.removeAttribute('aria-busy');
  const lateral=n('aside',null,'lateral'),marca=n('a',null,'marca-bo'),img=n('img'),mt=n('span','DASSH');
- marca.href=hashDe('overview');img.src='marca.svg';img.alt='';mt.append(n('small','BACK-OFFICE'));marca.append(img,mt);
+ marca.href=hashDe('monitor');img.src='marca.svg';img.alt='';mt.append(n('small','BACK-OFFICE'));marca.append(img,mt);
  const nav=n('nav',null,'nav');nav.setAttribute('aria-label','Seções do Back-office');nav.append(n('div','Talent','nav-grupo'));
  const links={};for(const [id,label] of TABS){const a=n('a');a.href=hashDe(id);a.append(icone(id),n('span',label));nav.append(a);links[id]=a}
  nav.append(n('div','Família DASSH','nav-grupo'));
@@ -291,7 +291,7 @@ async function load(manual){
  if(manual)shell.atualizar.disabled=true;
  if(!last){shell.conteudo.replaceChildren(skeleton());sincronizar();veuLigar(false)} // o véu sai logo: quem espera vê o esqueleto
  try{
-  const rows=await api('GET','/rest/v1/talent_admin_snapshot?select=atualizado_em,dados&limit=1',undefined,s.access_token);
+  const [rows]=await Promise.all([api('GET','/rest/v1/talent_admin_snapshot?select=atualizado_em,dados&limit=1',undefined,s.access_token),monCarregar(s.access_token)]);
   if(session!==s||g!==generation)return;
   if(!rows?.length){session=null;porta('Acesso não confirmado','O banco não confirmou o seu papel ou o segundo fator nesta sessão. Entre de novo.',[['Entrar de novo',irParaEntrada,'primary']]);return}
   consultadoEm=Date.now();erroBg=null;last=rows[0];render();
@@ -314,7 +314,7 @@ function render(){
  const mudou=shell.tabAtual!==tab;
  const novo=n('div',null,'conteudo');novo.id='conteudo';
  const bo=d.backoffice;
- const V={overview:vVisao,busca:vBusca,agents:vAgentes,app:vApp,banco:vBanco,conexoes:vConexoes,recursos:vRecursos,clients:vClientes,finance:vFinanceiro,security:vSeguranca};
+ const V={monitor:vMonitor,incidentes:vIncidentes,overview:vVisao,busca:vBusca,agents:vAgentes,app:vApp,banco:vBanco,conexoes:vConexoes,recursos:vRecursos,clients:vClientes,finance:vFinanceiro,security:vSeguranca};
  V[tab](novo,d,bo);
  if(mudou){shell.conteudo.replaceChildren(...novo.childNodes);shell.conteudo.classList.remove('entra');void shell.conteudo.offsetWidth;shell.conteudo.classList.add('entra');shell.tabAtual=tab}
  else morph(shell.conteudo,novo);

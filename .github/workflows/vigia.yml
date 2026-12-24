@@ -1,0 +1,27 @@
+# Vigia de fora: se o site cair, o vigia de dentro calar ou houver falha crítica sem ninguém cuidando, esta rodada falha e o GitHub avisa por e-mail.
+name: Vigia
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: vigia, cancel-in-progress: true }
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Conferir de fora
+        run: |
+          ruim=0
+          for u in https://dassh.com.br/ https://dassh.com.br/talent/app/; do
+            curl -fsS --retry 3 --retry-delay 10 --retry-all-errors -m 15 -o /dev/null "$u" || { echo "::error::Fora do ar: $u"; ruim=1; }
+          done
+          r=$(curl -fsS --retry 3 --retry-delay 10 --retry-all-errors -m 15 -X POST -H "apikey: $CHAVE" -H 'Content-Type: application/json' -d '{}' "$API/rest/v1/rpc/dassh_monitor_batida") || r='{}'
+          idade=$(jq -r '.idade_min // 9999' <<< "$r"); criticos=$(jq -r '.criticos // 0' <<< "$r")
+          [ "$idade" -le 15 ] || { echo "::error::O vigia do banco está calado. Abra o painel do Supabase."; ruim=1; }
+          [ "$criticos" -eq 0 ] || { echo "::error::$criticos falha(s) esperando alguém assumir. Abra dassh.com.br/backoffice"; ruim=1; }
+          exit $ruim
+        env:
+          API: https://hxrdhetvrejiyrfdcfjo.supabase.co
+          CHAVE: sb_publishable_v8iFSJ-BblooLQidj2XXyw_iQ63m5GR # chave pública do app
