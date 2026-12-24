@@ -1,5 +1,5 @@
 /* Telinha ao vivo do robô: só observação. Abrir, fechar ou perder a rede não muda nada no trabalho dele.
-   A imagem vem cifrada e só este aparelho abre: a chave nasce aqui a cada abertura e não é guardada. Contrato: docs/AO-VIVO.md, no repositório do Talent. */
+   A imagem vem cifrada e só este aparelho abre: a chave nasce aqui a cada abertura e não é guardada. */
 window.TalentAoVivo=(()=>{
  'use strict';
  const RPC='/rest/v1/rpc/talent_ao_vivo',QUADROS=4000,PASSO=900,PARADO=3000,PRAZO=8000,SEGURA_FIM=25000;  // a última tela fica com o resultado até a próxima vaga aparecer (8 a 20 s de pausa entre elas)

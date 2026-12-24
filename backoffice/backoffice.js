@@ -144,16 +144,16 @@ function portaMfa(s){
 function panel(t){const p=n('section',null,'panel');p.append(n('h2',t));return p}
 function kpis(p,items){const g=n('div',null,'grid');for(const [l,v] of items){const k=n('div',null,'kpi');k.append(n('b',v),n('span',l));g.append(k)}p.append(g)}
 function lines(p,items){for(const [l,v] of items){const x=n('div',null,'line');x.append(n('span',l),n('strong',v));p.append(x)}}
-// ====== Back-office do Talent — fase 1 (plano em docs/BACKOFFICE.md) ======
+// ====== Back-office do Talent ======
 // Regras: a tela nasce uma vez (cabeçalho, abas, véu); cada atualização compara o que mudou e mexe só nisso (morph).
 // Tudo aqui é LEITURA: os dados vêm de talent_admin_snapshot (dados.backoffice, dados.retaguarda…) e de sondas do próprio navegador.
 const BATIDA=1600; // ms — igual a --batida (1,6 s) em admin.css
-const TABS=[['overview','Visão e donos'],['busca','Busca e esteira'],['agents','Agentes e limites'],['app','Aplicação'],['banco','Banco'],['conexoes','Conexões'],['recursos','Recursos'],['clients','Acessos e clientes'],['finance','Financeiro'],['security','Segurança'],['mapa','Mapa e história']];
+const TABS=[['overview','Visão e donos'],['busca','Busca e esteira'],['agents','Agentes e limites'],['app','Aplicação'],['banco','Banco'],['conexoes','Conexões'],['recursos','Recursos'],['clients','Acessos e clientes'],['finance','Financeiro'],['security','Segurança']];
 // endereço de cada seção no padrão do console da plataforma: /backoffice/#/talent/<seção>
 // ícones de traço (mesmo estilo do Estúdio)
-const ICONE={overview:'M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',agents:'M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01M3 12v3M21 12v3',app:'M7 3h10v18H7zM11 18h2',banco:'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',conexoes:'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',recursos:'M4 8h10M18 8h2M16 6v4M4 16h2M10 16h10M8 14v4',clients:'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8a3 3 0 0 1 0 6M22 20c0-3-2-4-4-5',finance:'M12 3v18M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',security:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',mapa:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',fora:'M7 17L17 7M9 7h8v8'};
+const ICONE={overview:'M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',agents:'M6 8h12v11H6zM12 4v4M9 13h.01M15 13h.01M3 12v3M21 12v3',app:'M7 3h10v18H7zM11 18h2',banco:'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',conexoes:'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',recursos:'M4 8h10M18 8h2M16 6v4M4 16h2M10 16h10M8 14v4',clients:'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 21c0-4 3-6 7-6s7 2 7 6M17 8a3 3 0 0 1 0 6M22 20c0-3-2-4-4-5',finance:'M12 3v18M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',security:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',fora:'M7 17L17 7M9 7h8v8'};
 function icone(id){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const [k,v] of [['d',ICONE[id]],['fill','none'],['stroke','currentColor'],['stroke-width','1.8'],['stroke-linecap','round'],['stroke-linejoin','round']])p.setAttribute(k,v);s.append(p);return s}
-const ROTA={overview:'visao',busca:'busca',agents:'agentes',app:'aplicacao',banco:'banco',conexoes:'conexoes',recursos:'recursos',clients:'clientes',finance:'financeiro',security:'seguranca',mapa:'mapa'};
+const ROTA={overview:'visao',busca:'busca',agents:'agentes',app:'aplicacao',banco:'banco',conexoes:'conexoes',recursos:'recursos',clients:'clientes',finance:'financeiro',security:'seguranca'};
 const DE_ROTA=Object.fromEntries(Object.entries(ROTA).map(([k,v])=>[v,k]));
 const hashDe=id=>'#/talent/'+ROTA[id];
 function abaDoEndereco(){const m=location.hash.match(/^#\/talent\/([a-z]+)/);return m&&DE_ROTA[m[1]]||'overview'}
@@ -312,10 +312,9 @@ function render(){
  shell.aviso.hidden=!erroBg;
  if(erroBg){const a=n('div',null,'aviso-i');a.append(n('span','Não consegui atualizar agora: '+erroBg+'. Mostrando os dados de '+ha(last.atualizado_em)+'.'),button('Tentar de novo',()=>load(true)));shell.aviso.replaceChildren(a)}else shell.aviso.replaceChildren();
  const mudou=shell.tabAtual!==tab;
- if(tab==='mapa'&&!mudou)return; // o mapa é estático: não precisa redesenhar a cada leitura
  const novo=n('div',null,'conteudo');novo.id='conteudo';
  const bo=d.backoffice;
- const V={overview:vVisao,busca:vBusca,agents:vAgentes,app:vApp,banco:vBanco,conexoes:vConexoes,recursos:vRecursos,clients:vClientes,finance:vFinanceiro,security:vSeguranca,mapa:vMapa};
+ const V={overview:vVisao,busca:vBusca,agents:vAgentes,app:vApp,banco:vBanco,conexoes:vConexoes,recursos:vRecursos,clients:vClientes,finance:vFinanceiro,security:vSeguranca};
  V[tab](novo,d,bo);
  if(mudou){shell.conteudo.replaceChildren(...novo.childNodes);shell.conteudo.classList.remove('entra');void shell.conteudo.offsetWidth;shell.conteudo.classList.add('entra');shell.tabAtual=tab}
  else morph(shell.conteudo,novo);
@@ -495,7 +494,6 @@ function vSeguranca(c,d,bo){
  if(bo){const sem=(bo.acessos.admins||[]).filter(x=>x.ativo&&!x.segundo_fator).length,pub=(bo.banco.armazenamento||[]).filter(x=>x.publico).length;it.push(['Administradores sem segundo fator',num(sem)],['Pastas de arquivos públicas',num(pub)])}
  kpis(p,it);p.append(n('p','Somente leitura, autorização administrativa e segundo fator. Sem exposição de credenciais, cookies ou dados pessoais; e-mails sempre mascarados.','faint'));c.append(p);
 }
-function vMapa(c){c.append(window.TalentMapa?window.TalentMapa.montar():n('p','O mapa não carregou. Atualize a página.','faint'))}
 setInterval(()=>{if(session&&last&&!document.hidden)load()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&last&&Date.now()-consultadoEm>60000)load()});
 sincronizar();

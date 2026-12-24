@@ -451,7 +451,7 @@
     return '';
   }
   const regimesDe = r => r.regime === 'ambos' ? ['CLT', 'PJ'] : r.regime === 'PJ' ? ['PJ'] : r.regime === 'CLT' ? ['CLT'] : [];
-  // Ponto de partida editável (R$/mês), igual à tabela oficial do Talent (docs/PRETENSAO-SALARIAL.md): piso e teto por cargo e nível.
+  // Ponto de partida editável (R$/mês): piso e teto por cargo e nível.
   // Só existe referência para Tecnologia; nas outras áreas a tela pede o valor, sem chutar.
   const FAIXAS = { 'Júnior': [4500, 7000], 'Pleno': [7000, 10500], 'Sênior': [10000, 14500], 'Especialista': [13000, 19000], 'Arquitetura': [15000, 22000], 'Supervisão': [7000, 11000], 'Coordenação': [15000, 22000], 'Gerência': [18000, 27000] };
   const FAIXAS_AREA = { 'Suporte': { 'Júnior': [3000, 4500], 'Pleno': [4000, 6500], 'Sênior': [7000, 10500] }, 'Segurança': { 'Gerência': [22000, 32000] } };

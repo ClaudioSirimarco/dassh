@@ -117,34 +117,6 @@ a.ext{font-weight:600}
 .duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-bottom:14px}.duas .panel{margin:0}
 .diario{margin:0;padding:0}.diario li{list-style:none;padding:10px 0;border-top:1px solid var(--linha);font-size:13px;overflow-wrap:anywhere}
 
-/* mapa e história (o desenho é uma prancha clara dentro do tema escuro) */
-.mapa-raiz{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}.mapa-raiz>*{min-width:0;margin:0}.mapa h2{margin-bottom:4px}
-.mapa-tese{font-size:16.5px;line-height:1.5;max-width:880px;font-weight:600}
-.mapa-regras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}
-.mapa-regra{background:var(--tinta-2);border-radius:var(--r-p);padding:12px 14px;display:grid;gap:2px;align-content:start}.mapa-regra span{color:var(--cinza);font-size:13px}
-.mapa-quadro{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;background:#F7F3EA;border-radius:var(--r-p);padding:8px}
-.mapa-svg{display:block;min-width:980px;width:100%;height:auto;font-family:var(--fonte)}
-.mapa-svg text{font-size:13px;fill:#0A1226;text-anchor:middle}.mapa-svg .forte{font-weight:700;font-size:14px}.mapa-svg .mini{font-size:11px;fill:#4d566b}
-.mapa-svg .col-t text{font-size:11px;font-weight:700;letter-spacing:.06em;fill:#5B6478}.mapa-svg .nota{text-anchor:start}
-.mapa-svg .cx rect{fill:#fff;stroke:#CFC3AA;stroke-width:1.2}
-.mapa-svg .fonte rect{fill:#F2ECDF}.mapa-svg .nuvem rect{fill:#FFF3D4;stroke:#C98400}.mapa-svg .reserva rect{fill:#fff;stroke:#C98400;stroke-dasharray:5 4}
-.mapa-svg .banco rect{fill:#FBF9F4;stroke:#0A1226;stroke-width:1.6}.mapa-svg .tab rect{fill:#fff}
-.mapa-svg .tab .diario{fill:#0A1226;stroke:#0A1226}.mapa-svg .claro{fill:#fff}.mapa-svg .mini.claro{fill:#FFD780}.mapa-svg .tab .resumo{fill:#FFD780;stroke:#C98400}
-.mapa-svg .robo rect{fill:#0A1226;stroke:#0A1226}.mapa-svg .robo text{fill:#fff}.mapa-svg .robo .mini{fill:#FFD780}
-.mapa-svg .tela rect{fill:#fff;stroke:#0A1226}.mapa-svg .tela .plataforma{fill:#E9E1D0;stroke:#8A92A3;stroke-dasharray:5 4}
-.mapa-svg .lig path{fill:none;stroke:#0A1226;stroke-width:1.4}.mapa-svg .lig .tracejada{stroke-dasharray:5 5;stroke:#8A92A3}
-.mapa-svg marker path{fill:#0A1226}
-.mapa-legenda{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.mapa-chip{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #CFC3AA;background:#fff;color:#0A1226}
-.mapa-chip.nuvem{background:#FFF3D4;border-color:#C98400}.mapa-chip.reserva{border:1px dashed #C98400}
-.mapa-chip.robo{background:var(--tinta-3);color:#fff;border-color:var(--linha-forte)}.mapa-chip.plataforma{background:#E9E1D0;border-style:dashed}
-.mapa-caminho{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
-.mapa-caminho li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:10px 12px;background:var(--tinta-2);border-radius:var(--r-p)}
-.mapa-fase{border-left:3px solid var(--linha-forte);padding:4px 0 4px 16px;margin:14px 0}
-.mapa-fase.f3{border-color:var(--cinza)}.mapa-fase.f4{border-color:var(--menta)}.mapa-fase.f5{border-color:var(--ouro)}
-.mapa-fase-cab{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
-.mapa-linha{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.mapa-linha li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;font-size:13.5px}.mapa-linha time{font:600 12px/1.8 var(--mono);color:var(--menta)}
 
 /* ------------------------------------------------------------ esqueleto, véu e porta */
 .esq{border-radius:var(--r-p);background:linear-gradient(90deg,var(--tinta-2) 0,var(--tinta-3) 50%,var(--tinta-2) 100%);background-size:200% 100%;min-height:14px;margin:6px 0}
@@ -194,6 +166,5 @@ dialog.sair h2{margin:0 0 6px}
   .saude{grid-template-columns:minmax(0,1fr)}
   .line{flex-wrap:wrap;gap:2px 12px}.line>strong,.line>.dir{margin-left:auto;max-width:100%}.cartao .line>span:first-child{flex-shrink:1}
   .eixo span{font-size:9px;display:flex;justify-content:center;overflow:visible}.eixo span:nth-child(even){visibility:hidden}.barras span{font-size:9px}
-  .mapa-caminho li{grid-template-columns:minmax(0,1fr);gap:2px}
 }
 @media (prefers-reduced-motion:reduce){.conteudo.entra{animation:none}.barra i{transition:none}.veu{transition:none}.nav a{transition:none}}
