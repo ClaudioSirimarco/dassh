@@ -67,7 +67,7 @@ assert.strictEqual(Ops.isSent({ status: 'enviada_confirmada', classe: 'em_aberto
 // CSV: uma linha por vaga.
 assert.strictEqual(vagas.length, resumo.total);
 
-// Gráfico do Fundador e portais: só enviadas, mesma lista.
+// Gráfico por dia e portais: só enviadas, mesma lista.
 const env = vagas.filter(v => N.classe(v) === 'enviada');
 assert.strictEqual(N.porPortal(env).reduce((a, [, n]) => a + n, 0), 262);
 assert.strictEqual(N.porDia(env, dia, 1000).reduce((a, x) => a + x.n, 0), 262 - 8, 'só inscrições com data entram no gráfico');

@@ -1,5 +1,5 @@
 /* "Preciso de você": os cartões do Dassh, iguais em qualquer aplicativo da casa. O aplicativo dá o lugar na tela e a chamada ao banco;
-   textos, link e respostas possíveis vêm do servidor. Contrato: docs/PRECISO-DE-VOCE.md, no repositório do Talent. */
+   textos, link e respostas possíveis vêm do servidor. */
 window.DasshCartoes=(()=>{
  'use strict';
  const POR_VEZ=3;

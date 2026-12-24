@@ -380,14 +380,10 @@ body.mobile-product::before{content:"";position:fixed;inset:0 0 auto;height:calc
 @media(max-width:360px){.tp-identity{padding:16px 12px}.tp-list{padding:0 12px}.tp-row{gap:9px}.tp-copy strong{font-size:14px}}
 /* Perfil no computador: grupos em duas colunas (perfil.css). */
 
-.ta-test,.ta-other{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;overflow-wrap:anywhere}
-.ta-test strong,.ta-other summary{font-size:14px;font-weight:700}
-.ta-test-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ta-test-actions button{max-width:100%}
-.ta-proof{display:block;margin-top:8px}
+.ta-other{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;overflow-wrap:anywhere}
+.ta-other summary{font-size:14px;font-weight:700}
 .ta-portal .ta-other summary{display:flex;align-items:center;justify-content:space-between}
 .ta-portal[open] .ta-other:not([open])>summary::after{content:'+'}
-.tp-shell .ta-test-actions .btn:not(:first-child):not(.ta-start){background:var(--bg)}
 
 /* Ficha completa da vaga: folha que sobe no celular, diálogo no computador. */
 dialog.ficha{padding:0;border:0;background:var(--raised);color:var(--ink);overflow:hidden;flex-direction:column;box-shadow:0 -10px 40px rgba(20,20,20,.18)}

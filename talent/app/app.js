@@ -172,7 +172,7 @@
     await Promise.allSettled([lerExtras(s)]);
     if(contaSessao!==s||!dentro)return;
     if(modoMesa())window.TalentMesa.pintar();
-    if($('#barras'))pintarFund();
+    if($('#barras'))pintarPorDia();
     if($('#ativ')){pintarAtiv();pintarProc();pintarAcoes();}
     if(modoApp())window.TalentTitular.pintar();
   }
@@ -216,7 +216,7 @@
     pintarNumeros();
     if($('#lista')&&!$('#lista').contains(document.activeElement))pintarLista();
     if(modoApp())window.TalentTitular.pintar();
-    if($('#barras'))pintarFund();
+    if($('#barras'))pintarPorDia();
     if($('#ativ')){pintarAtiv();pintarProc();pintarAcoes();}
     atualizarContador();
     selo();
@@ -420,29 +420,6 @@
     location.replace(destino);
   }
   const AVISO_BO='Entre com a sua conta DASSH para abrir o Back-office.';
-  // Quem é da equipe ganha o atalho dentro do app e entra no Back-office com a sessão já aberta.
-  // É só o atalho: o acesso continua decidido no Back-office e no banco (talent_admin_membros + autenticador).
-  async function entradaBackoffice(){
-    const s=contaSessao;if(!s)return;
-    if(s.equipe===undefined){
-      s.equipe=false;
-      try{const m=await nuvem('GET','/rest/v1/talent_admin_membros?select=papel&ativo=eq.true&user_id=eq.'+encodeURIComponent(s.user_id)+'&limit=1',undefined,s.access_token);s.equipe=Array.isArray(m)&&m.length>0;}
-      catch(_){s.equipe=undefined;return;}
-    }
-    if(contaSessao!==s||!s.equipe)return;
-    if(modoApp())return; // no aplicativo não aparece: é ferramenta da equipe
-    for(const ref of [$('#sair2'),$('#aparelho-ajustes')]){
-      if(!ref||ref.parentElement.querySelector('.abrir-bo'))continue;
-      const b=document.createElement('button');b.type='button';b.className=(ref.id==='sair2'?'linkbtn':'btn peq')+' abrir-bo';b.textContent='Abrir o Back-office';b.onclick=abrirBackoffice;ref.before(b);
-    }
-  }
-  async function abrirBackoffice(){
-    const s=contaSessao;if(!s)return;veu(true);
-    if(!await renovarSessao()||contaSessao!==s){veu(false);return;}
-    try{await window.TalentUnlock.passar({userId:s.user_id,email:s.email,accessToken:s.access_token,refreshToken:s.refresh_token,expira:s.expira});}
-    catch(_){veu(false);return;}
-    location.assign(new URL('../../backoffice/#/talent/visao',location.href).href);
-  }
   // voltar do Back-office pelo botão do navegador não pode deixar o véu parado
   addEventListener('pageshow',e=>{if(e.persisted){loginBusy=false;veu(false);}});
   // op: { manter, biometria, restaurado (veio do acesso salvo) }
@@ -1073,7 +1050,7 @@
     <nav class="abas" aria-label="Seções">${modoApp()?'':NAV_PORTAL}
     </nav>`;
     if(matchPane){$('#match-view').replaceWith(matchPane);matchPane.hidden=!matchVisivel;}if(perfilPane){$('#perfil-view').replaceWith(perfilPane);perfilPane.hidden=!perfilVisivel;}
-    pintarNumeros(); pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarFund(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); configurarNotificacoes();
+    pintarNumeros(); pintarAcoes(); pintarProc(); pintarLista(); pintarAtiv(); pintarPorDia(); selo(); dicaInstalar(); abasVivas(); atualizarContador(); configurarNotificacoes();
     if(modoApp())window.TalentTitular.montar($('#conteudo'),$('.abas'),ctxTitular());
     else{
       $('#atualizar-vivo').onclick=()=>atualizarNuvem(false);
@@ -1094,7 +1071,6 @@
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{if(!modoApp()&&perfilVisivel&&!window.TalentProfile.canLeave()){e.preventDefault();return;}if(modoApp()){e.preventDefault();irApp('#inicio');return;}if(matchVisivel)sairMatch();if(perfilVisivel)sairPerfil();};
     const sair = modoApp()?confirmarSaida:sairConta;
     if($('#aparelho-ajustes'))$('#aparelho-ajustes').onclick=abrirAjustesAparelho;if($('#aparelho-app'))$('#aparelho-app').onclick=abrirAjustesAparelho;pintarAparelho();
-    entradaBackoffice();
     $('#sair').onclick = sair; $('#sair2').onclick = sair;
     $('#csv').onclick = baixarCSV;
     raiz.querySelectorAll('.chip[data-f]').forEach(b => b.onclick = () => { filtro = b.dataset.f; limite = 15; raiz.querySelectorAll('.chip[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); pintarLista(); });
@@ -1138,7 +1114,7 @@
     $('#view-toggle').onclick=mudarModo;
     $('#sair').onclick=sairConta;
     $('#csv').onclick=baixarCSV;
-    $('#aparelho-ajustes').onclick=abrirAjustesAparelho;entradaBackoffice();
+    $('#aparelho-ajustes').onclick=abrirAjustesAparelho;
     window.TalentQuestions.mount($('#perguntas-nuvem'),contaSessao,nuvem,()=>pedirConta(false),()=>cloudVagas,()=>cloudResumo?.vagas_esperando);
     raiz.querySelectorAll('.abas a').forEach(a=>a.onclick=e=>{e.preventDefault();if(perfilVisivel&&a.dataset.s==='perfil'){window.TalentProfile.home();return;}irMesa(a.dataset.s);});
     const marca=$('.topo .marca');if(marca)marca.onclick=e=>{e.preventDefault();irMesa('inicio');};
@@ -1221,8 +1197,7 @@
       return `<li><time>${esc(dataCurta(e.created_at))}</time><span>${quem?'<b>'+esc(quem)+'</b> · ':''}${esc(nomeTipo(e.tipo))}${t?` — <span class="faint">${esc(t.slice(0,140))}</span>`:''}</span></li>`;}).join(''):'<li class="faint">Sem atividade recente.</li>';
   }
 
-  // O antigo modo Fundador saiu do app (16/12): portais, esteira e diário dos agentes ficam para o back-office.
-  function pintarFund() {
+  function pintarPorDia() {
     const el=$('#barras');if(!el)return;
     const rows = visaoVagas().rows.filter(r => r.classe === 'enviada'), s = Numeros.porDia(rows, diaBrasilia, 14);
     const mx = Math.max(1, ...s.map(x => x.n));
