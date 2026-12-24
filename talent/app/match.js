@@ -183,7 +183,8 @@ window.TalentMatch = (function makeMatch(){
       else { s.style.setProperty('--v', String(c.aderencia)); s.append(n('b', c.aderencia), n('small', 'aderência')); s.title = 'Aderência ' + c.aderencia + ' de 100'; }
       return s;
     }
-    function linhaTopo(c){ return [c.portal || 'Portal não informado', quando(c.publicado) ? 'publicada ' + quando(c.publicado) : ''].filter(Boolean).join(' · '); }
+    const nomePortal = p => p && window.TalentPilot?.ui.portal ? window.TalentPilot.ui.portal(p) : p;
+    function linhaTopo(c){ return [nomePortal(c.portal) || 'Portal não informado', quando(c.publicado) ? 'publicada ' + quando(c.publicado) : ''].filter(Boolean).join(' · '); }
     function montarCard(c, proxima){
       const card = n('article', null, 'tm-card te-card' + (proxima ? ' tm-next' : ''));
       if (proxima) card.setAttribute('aria-hidden', 'true');
@@ -285,7 +286,7 @@ window.TalentMatch = (function makeMatch(){
       if (c.motivos.length) { const r = n('div', null, 'te-reasons'); for (const m of c.motivos) r.append(n('span', m, 'te-chip')); resumo.append(r); }
       out.push(resumo);
       const facts = n('dl', null, 'te-facts te-facts-full');
-      facts.append(fato('Salário anunciado', c.salario), fato('Local', c.local), fato('Modalidade', c.modalidade), fato('Regime', c.regime), fato('Portal', c.portal), fato('Publicada', quando(c.publicado)));
+      facts.append(fato('Salário anunciado', c.salario), fato('Local', c.local), fato('Modalidade', c.modalidade), fato('Regime', c.regime), fato('Portal', nomePortal(c.portal)), fato('Publicada', quando(c.publicado)));
       out.push(facts);
       if (c.modo === 'repescagem' && c.motivo) out.push(n('h3', 'Por que foi descartada'), n('p', c.motivo));
       if (c.resumo) out.push(n('h3', 'Funções'), n('p', c.resumo));

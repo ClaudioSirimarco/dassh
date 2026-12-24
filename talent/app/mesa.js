@@ -118,12 +118,12 @@
   let tabVagas = null, cache = {};
   const ICONES = {
     inicio: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
-    fazer: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-    cands: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    fazer: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.3l2.8 2.8L16 9.6"/>',
+    cands: '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',
     match: '<path d="M20.8 8.6c0 4.1-8.8 9.9-8.8 9.9S3.2 12.7 3.2 8.6a4.6 4.6 0 0 1 8.8-1.9 4.6 4.6 0 0 1 8.8 1.9z"/>',
     perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
   };
-  const SECOES = [['inicio', 'Início'], ['fazer', 'Fazer'], ['cands', 'Vagas'], ['match', 'Match'], ['perfil', 'Perfil']];
+  const SECOES = [['inicio', 'Início'], ['match', 'Match'], ['fazer', 'Fazer'], ['cands', 'Minhas vagas'], ['perfil', 'Perfil']];
   const FAIXA = [['todas', 'total', 'vagas'], ['enviadas', 'enviada', 'inscrições'], ['hoje', 'hoje', 'hoje'], ['em_aberto', 'em_aberto', 'em aberto'], ['descartadas', 'descartada', 'descartadas']];
   // Data curta: "16/12 18:04" no ano corrente; "16/12/25" nos outros (horário de Brasília).
   const fmt = typeof Intl === 'object' ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : null;

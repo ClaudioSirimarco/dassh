@@ -114,9 +114,9 @@ def dono(T, w=390, h=844, nome='dono'):
     t.botao('Ver mais').click(); p.wait_for_selector('.cg-linhas .cg-linha >> nth=9'); t.botao('Ver mais').click(); p.wait_for_timeout(250); assert p.locator('.cg-linhas .cg-linha').count() == 14 and t.botao('Ver mais').is_hidden()
     # convidar: consentimento desmarcado, erros claros, link uma vez só
     p.locator('.cg-lugar.livre').click(); t.titulo('Convidar alguém'); assert not p.locator('.cg-ck input').is_checked(); t.cap('convidar', True)
-    vai = t.botao('Criar convite'); erro = p.locator('.cg .erro'); vai.click(); assert 'e-mail' in erro.inner_text()
-    p.get_by_label('E-mail da pessoa').fill('pessoa@exemplo.com'); vai.click(); assert 'próprio' in erro.inner_text(); p.get_by_label('E-mail da pessoa').fill('duda@exemplo.com'); vai.click(); assert 'chama' in erro.inner_text()
-    p.get_by_label('Como você chama').fill('Duda'); vai.click(); assert 'compartilhar' in erro.inner_text() and not [c for c in b.chamadas if c[1] == 'talent_convite_criar']; t.cap('falta-concordar')
+    vai = t.botao('Criar convite'); erro = p.locator('.cg .erro'); vai.click(); assert 'nome' in erro.inner_text(); p.get_by_label('Nome de quem').fill('Duda'); vai.click(); assert 'e-mail' in erro.inner_text()
+    p.get_by_label('E-mail de quem').fill('pessoa@exemplo.com'); vai.click(); assert 'próprio' in erro.inner_text(); p.get_by_label('E-mail de quem').fill('duda@exemplo.com')
+    vai.click(); assert 'compartilhar' in erro.inner_text() and not [c for c in b.chamadas if c[1] == 'talent_convite_criar']; t.cap('falta-concordar')
     p.locator('.cg-ck input').check(); vai.click(); t.titulo('Convite pronto para Duda'); assert '/talent/convite/#' + COD in p.locator('.cg-link').inner_text(); t.cap('link', True)
     t.botao('Copiar link').click(); p.wait_for_selector('text=Copiado'); assert p.evaluate('__copia').endswith('/talent/convite/#' + COD); t.botao('Enviar').click(); assert p.evaluate('__fora')[0].startswith('https://wa.me/?text=Oi%2C%20Duda')
     t.botao('Pronto').click(); t.titulo('Quem cuida'); p.wait_for_selector('.cg-lugar >> nth=3'); assert COD not in p.content(), 'o link não fica na tela'
@@ -131,7 +131,7 @@ def dono1366(T): dono(T, 1366, 768, 'dono1366')
 def limites(T):
     b = titular(limite=0); t = T(b, nome='semplano'); ate_conta(t); r = t.p.locator('.tp-row', has_text='Quem cuida'); r.wait_for(); assert 'A partir do plano Plus' in r.inner_text(); r.click(); t.titulo('Quem cuida'); t.p.wait_for_selector('text=não inclui convites'); assert not t.p.locator('.cg-lugar').count(); t.cap('essencial'); t.p.keyboard.press('Escape'); t.p.wait_for_selector('dialog.cg-tela', state='detached'); t.fim()
     b = titular(limite=1); t = T(b, nome='cheio'); ate_conta(t); t.p.locator('.tp-row', has_text='Quem cuida').click(); t.p.locator('.cg-lugar.livre').click(); b.cheio(); b.convites = []
-    t.p.get_by_label('E-mail da pessoa').fill('d@exemplo.com'); t.p.get_by_label('Como você chama').fill('Duda'); t.p.locator('.cg-ck input').check(); t.botao('Criar convite').click(); t.p.wait_for_selector('text=não tem lugar livre'); t.p.keyboard.press('Escape'); t.titulo('Quem cuida'); t.p.wait_for_selector('text=Todos os lugares'); t.fim()
+    t.p.get_by_label('E-mail de quem').fill('d@exemplo.com'); t.p.get_by_label('Nome de quem').fill('Duda'); t.p.locator('.cg-ck input').check(); t.botao('Criar convite').click(); t.p.wait_for_selector('text=não tem lugar livre'); t.p.keyboard.press('Escape'); t.titulo('Quem cuida'); t.p.wait_for_selector('text=Todos os lugares'); t.fim()
     b = titular(); t = T(b, nome='rede'); ate_conta(t); r = t.p.locator('.tp-row', has_text='Quem cuida'); r.wait_for(); b.fora = True; r.click(); t.p.wait_for_selector('.cg >> text=Não foi possível carregar'); t.cap('falha'); b.fora = False; t.botao('Tentar de novo').click(); t.p.wait_for_selector('.cg-lugar'); t.fim()
 
 def entrar_email(t):
