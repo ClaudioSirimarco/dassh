@@ -47,7 +47,7 @@ window.TalentMfa=(()=>{
         const image=n('img');image.alt='QR para o aplicativo autenticador';image.width=180;image.height=180;
         image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qr);body.append(image);
        }
-       const label=n('label','Chave de configuração'),secret=n('input',null,'campo');secret.type='password';secret.readOnly=true;secret.autocomplete='off';secret.spellcheck=false;secret.value=factor.totp.secret;label.append(secret);body.append(label,b('Mostrar ou ocultar chave',()=>{secret.type=secret.type==='text'?'password':'text';}));
+       const label=n('label','Chave de configuração'),secret=n('input',null,'campo');secret.type='password';secret.readOnly=true;secret.autocomplete='off';secret.spellcheck=false;secret.value=factor.totp.secret;label.append(secret);body.append(label,b('Copiar chave',async e=>{const q=e.currentTarget;try{await navigator.clipboard.writeText(secret.value);q.textContent='Chave copiada';}catch(_){secret.type='text';secret.select();msg.textContent='Não consegui copiar sozinho: a chave está à mostra, copie por ela.';}}),b('Mostrar ou ocultar chave',()=>{secret.type=secret.type==='text'?'password':'text';}));
        const pendingId=factor.id;codeForm(()=>pendingId);body.append(b('Ocultar configuração',()=>{if(busy)return;clear();load();}));
       }catch(_){if(live())msg.textContent='Não foi possível iniciar o cadastro do autenticador. Confira a configuração de MFA do serviço.';}finally{end();}
      }));
