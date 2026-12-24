@@ -645,7 +645,7 @@
     </main>`;
     sincronizar(); ligarVer();
     const novo=!!conviteAberto?.cadastro&&!!window.TalentCuidar.pendente();
-    if(novo){$('#f h1').textContent='Criar cadastro';raiz.querySelectorAll('.sociais,.ou,.bio-entrar,.selo-ultimo').forEach(x=>x.hidden=true);$('#fe').hidden=false;$('#abre-email').hidden=true;$('#senha').placeholder='Crie uma senha (8 ou mais)';$('#fe [type=submit]').textContent='Criar cadastro';$('#senha').autocomplete='new-password';$('#senha').minLength=8;}
+    if(novo){$('#f h1').textContent='Criar cadastro';const sub=$('#f h1 + .faint');if(sub)sub.textContent='Convite para '+conviteAberto.email+'. Use esse e-mail e crie uma senha.';if($('#bio'))$('#bio').checked=false;raiz.querySelectorAll('.sociais,.ou,.bio-entrar,.selo-ultimo').forEach(x=>x.hidden=true);$('#fe').hidden=false;$('#abre-email').hidden=true;$('#senha').placeholder='Crie uma senha (8 ou mais)';$('#fe [type=submit]').textContent='Criar cadastro';$('#senha').autocomplete='new-password';$('#senha').minLength=8;}
     const erro = m => { loginBusy=false;veu(false); if($('#erro'))$('#erro').textContent = m; };
     const opcoes = () => ({ manter: $('#manter').checked, biometria: !!$('#bio')?.checked && $('#manter').checked });
     const bio = $('#bio'); if (bio) { const sync = () => { bio.disabled = !$('#manter').checked; }; $('#manter').onchange = sync; sync(); }
