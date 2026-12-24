@@ -9,23 +9,35 @@ window.TalentAccount=(()=>{
  const reais=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
  const CICLO={mensal:['Mensal','por mês'],trimestral:['3 meses','a cada 3 meses']};
  const RECUSA={ja_assina:'Você já tem uma assinatura ativa.',periodo_pago:'O seu período pago ainda está valendo. Assine de novo quando ele terminar.',sem_acesso:'Esta conta ainda não pode assinar.',
-  exclusao_pedida:'Há um pedido de exclusão desta conta em andamento.',sem_assinatura:'Não há assinatura para cancelar.',plano_indisponivel:'Este plano não está disponível agora.'};
+  exclusao_pedida:'Há um pedido de exclusão desta conta em andamento.',sem_assinatura:'Não há assinatura para cancelar.',plano_indisponivel:'Este plano não está disponível agora.',
+  cupom_invalido:'Este cupom não vale para esta conta e este plano.',cupom_reservado:'Este cupom já está em um pagamento aberto. Use a mesma forma de pagamento.',limite:'Muitas tentativas. Espere uma hora e tente de novo.'};
  const SITUACAO={teste:['Teste grátis','avancou'],ativa:['Ativo','avancou'],cortesia:['Cortesia','avancou'],em_atraso:['Pagamento pendente','analise'],cancelada:['Cancelado','encerrada']};
  const pedir=(api,session,corpo)=>api('POST','/functions/v1/talent-assinar',corpo,session.access_token);
  function botao(texto,cls,fn){const b=n('button',texto,cls);b.type='button';b.onclick=fn;return b;}
+ /* Cupom: só para quem abriu o app com ?cupom=1. O desconto e quem pode usar são decididos no banco. */
+ const comCupom=(()=>{try{if(new URLSearchParams(location.search).has('cupom'))sessionStorage.setItem('dassh_talent_cupom','1');return sessionStorage.getItem('dassh_talent_cupom')==='1';}catch{return false;}})();
  function comprar(ofertas,escolhido,api,session){
   const sec=n('section',null,'card tb-compra'),seg=n('div',null,'tb-ciclo'),linhas=n('div',null,'tb-niveis'),aviso=n('p',null,'small');
   const ciclos=Object.keys(CICLO).filter(c=>ofertas.some(o=>o.periodicidade===c));
-  let ciclo=ofertas.find(o=>o.codigo===escolhido)?.periodicidade||ciclos[0],aberto=escolhido||'',ocupado=false;
+  let ciclo=ofertas.find(o=>o.codigo===escolhido)?.periodicidade||ciclos[0],aberto=escolhido||'',ocupado=false,cupom=null;
   aviso.setAttribute('role','status');seg.setAttribute('role','group');seg.setAttribute('aria-label','Período');
   async function ir(o,forma,b){
    if(ocupado)return;ocupado=true;const antes=b.textContent;b.textContent='Abrindo o pagamento…';linhas.querySelectorAll('button').forEach(x=>x.disabled=true);aviso.textContent='';
    try{
-    const r=await pedir(api,session,{acao:'assinar',plano:o.codigo,forma});
+    const r=await pedir(api,session,{acao:'assinar',plano:o.codigo,forma,...(cupom?.plano===o.codigo?{cupom:cupom.codigo}:{})});
     if(r?.ok&&/^https:\/\//.test(r.url||'')){location.assign(r.url);return;}
     aviso.textContent=RECUSA[r?.motivo]||'O pagamento não abriu. Nada foi cobrado. Tente de novo em instantes.';
    }catch{aviso.textContent='O pagamento não abriu. Nada foi cobrado. Confira a internet e tente de novo.';}
    ocupado=false;b.textContent=antes;linhas.querySelectorAll('button').forEach(x=>x.disabled=false);
+  }
+  function campoCupom(o){
+   const f=n('form',null,'tb-cupom'),i=n('input'),b=n('button','Aplicar','btn');i.type='text';i.placeholder='Código do cupom';i.setAttribute('aria-label','Código do cupom');i.autocomplete='off';i.maxLength=40;b.type='submit';f.append(i,b);
+   f.onsubmit=async e=>{e.preventDefault();const codigo=i.value.trim();if(!codigo||ocupado)return;ocupado=true;b.disabled=true;b.textContent='Conferindo…';aviso.textContent='';let r;
+    try{r=await pedir(api,session,{acao:'cupom',plano:o.codigo,cupom:codigo});}catch{}
+    ocupado=false;b.disabled=false;b.textContent='Aplicar';
+    if(r?.ok){cupom={plano:o.codigo,codigo,preco:r.preco_centavos};pintar();linhas.querySelector('.tb-formas button')?.focus();}
+    else aviso.textContent=r?RECUSA[r.motivo]||'Não deu para conferir o cupom. Tente de novo.':'Não deu para conferir o cupom. Confira a internet e tente de novo.';};
+   return f;
   }
   function pintar(){
    seg.replaceChildren(...ciclos.map(c=>{const b=botao(CICLO[c][0],'tb-op',()=>{if(ocupado)return;const base=aberto.replace(/_3m$/,'');ciclo=c;aberto=ofertas.find(o=>o.periodicidade===c&&o.codigo.replace(/_3m$/,'')===base)?.codigo||'';pintar();});b.setAttribute('aria-pressed',c===ciclo);return b;}));
@@ -37,6 +49,8 @@ window.TalentAccount=(()=>{
     if(o.codigo!==aberto){const b=botao('Assinar','btn ink',()=>{if(ocupado)return;aberto=o.codigo;pintar();linhas.querySelector('.tb-formas button')?.focus();});b.setAttribute('aria-label','Assinar o plano '+nome);topo.append(b);}
     else{
      l.dataset.aberto='1';const f=n('div',null,'tb-formas'),c=botao('Pagar com cartão','btn ink',()=>ir(o,'cartao',c)),x=botao('Pagar com Pix','btn',()=>ir(o,'pix',x));f.append(c,x);
+     if(cupom?.plano===o.codigo){preco.replaceChildren(n('b',reais(cupom.preco)),document.createTextNode(' agora'));l.append(n('p','Cupom aplicado na primeira cobrança. Depois, '+reais(o.preco_centavos)+' '+CICLO[ciclo][1]+'.','small'));}
+     else if(comCupom)l.append(campoCupom(o));
      l.append(f,n('p','Renova '+(ciclo==='mensal'?'todo mês':'a cada 3 meses')+'. Cancele quando quiser aqui mesmo.','small faint'));
     }
     return l;}));
