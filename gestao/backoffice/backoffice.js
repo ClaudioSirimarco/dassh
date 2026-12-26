@@ -316,6 +316,19 @@ function estadoRobo(ex,rb,ultima){
 }
 // o radar grava o mesmo site com grafias diferentes ("gupy" e "Gupy"): soma numa linha só, a maior primeiro
 function porPortal(o){const m=new Map();for(const [k,v] of Object.entries(o||{})){const c=k.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),a=m.get(c)||[k,0];if(k[0]!==k[0].toLowerCase())a[0]=k;a[1]+=Number(v);m.set(c,a)}return [...m.values()].sort((a,b)=>b[1]-a[1])}
+// A leitura rápida só atualiza o monitor na tela de Esteiras. A coleta geral mantém sua cadência.
+let lendoMeta=false;
+setInterval(async()=>{
+ if(lendoMeta||carregando||!session||!last||document.hidden||tab!=='esteiras'||!doEstudio()||Date.now()-consultadoEm<12000)return;
+ const s=session,g=generation;lendoMeta=true;
+ try{
+  const proxima=await api('POST','/rest/v1/rpc/dassh_monitor_painel',{},s.access_token);
+  if(s===session&&g===generation&&!carregando&&tab==='esteiras'&&proxima&&Date.parse(proxima.agora)>=Date.parse(mon?.agora||0)){
+   mon=proxima;monErro=null;render();
+  }
+ }catch{if(s===session&&g===generation&&tab==='esteiras')render()}
+ finally{lendoMeta=false}
+},15000);
 setInterval(()=>{if(session&&last&&!document.hidden)load()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&last&&Date.now()-consultadoEm>60000)load()});
 sincronizar();

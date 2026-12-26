@@ -54,13 +54,13 @@ function vEsteiras(c){
 }
 function situacaoMeta(c,i){
  const m=i.meta;if(!m)return;
- const recente=m.valido&&idadeMin(m.medido)<=30;
+ const vivo=idadeMin(m.consulta)<=1.5,recente=vivo&&m.valido&&idadeMin(m.medido)<=30;
  const b=bloco(c,'Meta · recuperação dos envios',estado(!recente?'atencao':m.bloqueadas?'falha':'ok',!recente?'Avisos antigos':m.bloqueadas?'Bloqueio informado':'Sem aviso de bloqueio'));
  const teste=m.teste;
- pares(b,[['Último aviso do agente',dt(m.medido)],['Retidas por bloqueio',recente?num(m.bloqueadas):'Sem leitura atual'],['Problemas de mídia',recente?num(m.midia):'Sem leitura atual'],['Agentes que aceitam o teste',m.aptos],['Pedido de leitura',teste?teste.estado+' · '+ha(teste.criado_em):'Nenhum pedido'],['Acesso às contas',teste?.confirmado&&m.aptos===1?'Leitura confirmada pelo agente':'Sem confirmação recente'],['Retomada dos envios','Exige confirmação de publicação pela rede']]);
- b.append(n('p',m.aptos?'O teste consulta a autorização sem publicar. A fila precisa respeitar as pausas, os horários e os comprovantes de cada envio.':'O agente ainda não informou suporte ao teste remoto. Confira o serviço local e aguarde a próxima leitura. A ausência de alerta não comprova que houve postagem.','txt'));
+ pares(b,[['Consulta do Back-office · 30 s',dt(m.consulta)],['Relatório local de envios',dt(m.medido)],['Retidas por bloqueio',recente?num(m.bloqueadas):'Sem leitura atual'],['Problemas de mídia',recente?num(m.midia):'Sem leitura atual'],['Agentes com verificação ativa',vivo?num(m.presentes)+' de '+num(m.esperados):'Sinal vencido'],['Último teste da API',dt(m.teste_em)],['Contas com leitura confirmada',m.contas==null||!vivo?'Sem teste':num(m.lidas)+' de '+num(m.contas)],['Pedido de leitura',teste?teste.estado+' · '+ha(teste.criado_em):'Nenhum pedido'],['Acesso às contas',vivo&&m.acesso?'Leitura confirmada pelo agente':'Sem confirmação recente'],['Retomada dos envios','Exige confirmação de publicação pela rede']]);
+ b.append(n('p',vivo&&m.presentes?'O teste consulta a autorização sem publicar. A fila precisa respeitar as pausas, os horários e os comprovantes de cada envio.':'O agente ainda não informou suporte ao teste remoto. Confira o serviço local e aguarde a próxima leitura. A ausência de alerta não comprova que houve postagem.','txt'));
  if(['proprietario','administrador'].includes(session.papel)){
   const a=n('a','Revalidar acesso à Meta','botao');a.href='/gestao/backoffice/controle.html?meta=1';a.target='_blank';a.rel='noopener';
-  const p=n('p',null,'txt');if(m.aptos&&recente)p.append(a);else{const d=button('Revalidação indisponível',()=>{});d.disabled=true;p.append(d)}b.append(p)
+  const p=n('p',null,'txt');if(m.presentes&&vivo)p.append(a);else{const d=button('Revalidação indisponível',()=>{});d.disabled=true;p.append(d)}b.append(p)
  }
 }
