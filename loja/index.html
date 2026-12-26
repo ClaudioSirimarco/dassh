@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Loja DASSH — produtos digitais práticos, a partir de R$ 14,90</title>
-<meta name="description" content="Todas as linhas DASSH em um só lugar: DASSH Kids, Pet Esperto, The King Salomão, A Forja, Prontidão, Bolso Blindado, Radar IA, Altar Diário, Maratona, Refúgio Sereno, Breathe O Spirit, Stoic Fortress e Fetiche em Segredo. Pagamento seguro, acesso imediato e garantia de 7 dias.">
+<meta name="description" content="Todas as linhas DASSH em um só lugar: DASSH Kids, Pet Esperto, The King Salomão, A Forja, Prontidão, Bolso Blindado, Radar IA, Altar Diário, Maratona, Refúgio Sereno, Breathe O Spirit e Stoic Fortress. Pagamento seguro, acesso imediato e garantia de 7 dias.">
 <meta property="og:title" content="Loja DASSH — produtos digitais práticos">
 <meta property="og:description" content="Guias digitais para família, dinheiro, fé, bem-estar e vida a dois. Pagamento único, acesso imediato e garantia de 7 dias.">
 <meta property="og:image" content="https://dassh.com.br/loja/assets/dassh-kids.svg">
@@ -218,7 +218,6 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
       <button class="chip" type="button" data-filter="financas" aria-pressed="false">Finanças</button>
       <button class="chip" type="button" data-filter="fe" aria-pressed="false">Fé e Espiritualidade</button>
       <button class="chip" type="button" data-filter="bem-estar" aria-pressed="false">Bem-estar</button>
-      <button class="chip" type="button" data-filter="casais" aria-pressed="false">Para Casais</button>
     </div>
     <div class="result-count" id="resultCount" aria-live="polite">15 produtos</div>
   </div>
@@ -643,28 +642,6 @@ document.addEventListener('click',function(e){
 });
 </script>
 
-  <section class="adult-wrap" id="adultSection" data-view="loja">
-    <div class="adult-divider" id="adultDivider"><span>Para adultos</span></div>
-    <div class="adult-panel">
-    <article class="product-card adult-card" data-category="casais" data-title="Fetiche em Segredo">
-      <a class="cover" href="/loja/fetiche-em-segredo/" aria-label="Ver detalhes de Fetiche em Segredo">
-        <img src="/loja/assets/fetiche-em-segredo.svg" alt="Capa do Fetiche em Segredo com anéis entrelaçados" width="1200" height="800" loading="lazy" decoding="async">
-        <span class="price-badge"><small>a partir de</small>R$ 19,90</span>
-        <span class="category-badge">Para Casais</span>
-      </a>
-      <div class="card-body">
-        <div class="card-meta"><span>Casal · 18+</span><span>Desafios + guia de intimidade</span></div>
-        <h3>Fetiche em Segredo</h3>
-        <p>21 dias para voltar a ser casal — não só sócios da rotina. Desafios, caixinha de encontros e guia de intimidade, com discrição.</p>
-        <div class="assurance"><span>Pagamento único</span><span>Acesso imediato</span><span>Garantia de 7 dias</span></div>
-        <div class="card-actions">
-          <a class="btn-buy" href="https://pay.kiwify.com.br/ka37bz9"><span>Comprar o Premium</span><strong>R$ 37,90</strong></a>
-          <a class="btn-details" href="/loja/fetiche-em-segredo/">Ver a linha <span aria-hidden="true">→</span></a>
-        </div>
-      </div>
-    </article>
-    </div>
-  </section>
 </main>
 
 <footer>
@@ -682,7 +659,6 @@ document.addEventListener('click',function(e){
   const searchForm = document.getElementById('searchForm');
   const resultCount = document.getElementById('resultCount');
   const emptyState = document.getElementById('emptyState');
-  const adultSection = document.getElementById('adultSection');
   const clearButton = document.getElementById('clearFilters');
   let activeFilter = 'todos';
 
@@ -691,7 +667,6 @@ document.addEventListener('click',function(e){
   function applyFilters() {
     const query = normalize(searchInput.value.trim());
     let visible = 0;
-    let adultVisible = false;
 
     cards.forEach((card) => {
       const matchesCategory = activeFilter === 'todos' || (card.dataset.category || '').split(' ').includes(activeFilter);
@@ -699,10 +674,8 @@ document.addEventListener('click',function(e){
       const show = matchesCategory && matchesSearch;
       card.hidden = !show;
       if (show) visible += 1;
-      if (show && card.classList.contains('adult-card')) adultVisible = true;
     });
 
-    adultSection.hidden = !adultVisible;
     emptyState.classList.toggle('show', visible === 0);
     resultCount.textContent = visible === 1 ? '1 produto' : `${visible} produtos`;
   }
