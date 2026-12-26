@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DASSH Gestão — Back-office: a infraestrutura da sua aplicação sob controle</title>
+<meta name="description" content="O Back-office da DASSH Gestão: monitoramento de APIs, segurança, nuvem e on-premise, DNS, chaves, MCPs, replicação, backup, testes, alertas e alarmes — a infraestrutura inteira da operação em um painel só.">
+<meta name="theme-color" content="#0B1220">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dassh.com.br/gestao/">
+<meta property="og:title" content="DASSH Gestão — Back-office">
+<meta property="og:description" content="A gestão completa da infraestrutura da sua aplicação: monitoramento, segurança, APIs, backup e alertas em um painel só.">
+<link rel="icon" href="/marca/simbolo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/marca/apple-touch-icon.png">
+<link rel="canonical" href="https://dassh.com.br/gestao/">
+<link rel="preload" href="/raiz/fontes/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: Inter; src: url(/raiz/fontes/inter-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root { color-scheme: dark; --bg:#030509; --painel:#0b1220; --cartao:#101a2e; --linha:#22304f; --ink:#f7f9ff; --muted:#aab3c3; --azul:#80b7ff; --azul-2:#bcd7ff; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin: 0; background: radial-gradient(ellipse 60% 520px at 85% 160px, #10243f, transparent) var(--bg); color: var(--ink); font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--azul-2); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  header.topo { position: sticky; top: 0; z-index: 5; background: rgba(3,5,9,.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--linha); }
+  header.topo .wrap { display: flex; align-items: center; gap: 14px; min-height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: .06em; font-size: 1.05rem; }
+  .brand img { width: 30px; height: 30px; }
+  .brand small { color: var(--azul); font-weight: 700; letter-spacing: .14em; font-size: .72rem; text-transform: uppercase; margin-left: 2px; }
+  .topo nav { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+  .topo nav a.txt { color: var(--muted); text-decoration: none; font-size: .95rem; }
+  .topo nav a.txt:hover { color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--azul); color: #06101f; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; }
+  .btn:hover { background: var(--azul-2); }
+  .btn.grande { min-height: 52px; padding: 0 28px; font-size: 1.02rem; }
+  main { padding: 56px 0 24px; }
+  .selo { display: inline-block; color: var(--azul); border: 1px solid var(--linha); background: var(--painel); border-radius: 999px; padding: 4px 14px; font-size: .78rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  h1 { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.12; margin: 18px 0 14px; max-width: 16em; }
+  h1 em { font-style: normal; color: var(--azul); }
+  .sub { color: var(--muted); font-size: 1.08rem; max-width: 44em; margin: 0 0 28px; }
+  .cartao { background: linear-gradient(160deg, #12203c, var(--cartao)); border: 1px solid var(--linha); border-radius: 24px; padding: 30px; margin: 38px 0; }
+  .cartao h2 { margin: 0 0 10px; font-size: 1.45rem; line-height: 1.25; }
+  .cartao p { color: var(--muted); margin: 0 0 14px; }
+  .cartao p:last-child { margin-bottom: 0; }
+  .cartao strong { color: var(--ink); }
+  .grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 38px; }
+  .mini { background: var(--painel); border: 1px solid var(--linha); border-radius: 18px; padding: 20px; }
+  .mini h3 { margin: 0 0 6px; font-size: 1rem; color: var(--azul-2); }
+  .mini p { margin: 0; color: var(--muted); font-size: .93rem; }
+  .cta { text-align: center; background: var(--painel); border: 1px solid var(--linha); border-radius: 24px; padding: 36px 24px; margin: 0 0 48px; }
+  .cta h2 { margin: 0 0 8px; font-size: 1.5rem; }
+  .cta p { color: var(--muted); margin: 0 0 22px; }
+  footer { border-top: 1px solid var(--linha); padding: 26px 0 40px; color: var(--muted); font-size: .9rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--ink); }
+  @media (max-width: 760px) { .grade { grid-template-columns: 1fr; } .cartao { padding: 22px; } .topo nav a.txt { display: none; } main { padding-top: 38px; } }
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="DASSH, página inicial"><img src="/marca/simbolo.svg" alt="">DASSH<small>Gestão</small></a>
+    <nav>
+      <a class="txt" href="/">Início</a>
+      <a class="txt" href="/loja/">Loja</a>
+      <a class="btn" href="/gestao/backoffice/">Entrar no Back-office</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <span class="selo">DASSH Gestão · Back-office</span>
+    <h1>A infraestrutura da sua aplicação, <em>sob controle</em>.</h1>
+    <p class="sub">O Back-office é o painel onde a DASSH enxerga a operação inteira de uma vez: o que está no ar, o que está lento, o que quebrou e quem está cuidando — antes de virar problema pra quem usa.</p>
+    <a class="btn grande" href="/gestao/backoffice/">Entrar no Back-office →</a>
+
+    <section class="cartao">
+      <h2>O que é o Back-office</h2>
+      <p>É a <strong>gestão completa da infraestrutura da sua aplicação</strong> em um lugar só. Servidores na nuvem ou on-premise, banco de dados, APIs e as conexões entre eles: tudo medido o tempo todo, projeto por projeto, com histórico do que aconteceu e do que foi feito.</p>
+      <p>Ele acompanha <strong>monitoramento de APIs, segurança, conexões e DNS, chaves de API, MCPs, replicação, backup, testes, monitoramento contínuo, alertas e alarmes</strong>. Quando algo sai do esperado, o painel não só avisa: mostra o impacto, as causas prováveis e o roteiro do que fazer — e registra cada incidente até o encerramento.</p>
+      <p>Nasceu cuidando da nossa própria casa, onde roda a operação da DASSH inteira. A gente acredita que toda operação merece um painel assim — <strong>e está construindo o nosso pra ser exatamente esse painel</strong>.</p>
+    </section>
+
+    <div class="grade">
+      <div class="mini"><h3>Monitoramento</h3><p>Front-end, APIs e banco medidos sem parar, com faixa das últimas 48 horas e disponibilidade dos últimos 30 dias.</p></div>
+      <div class="mini"><h3>Alertas e incidentes</h3><p>Quebrou, o painel abre o incidente, indica o roteiro de correção e acompanha quem assumiu até resolver.</p></div>
+      <div class="mini"><h3>Segurança</h3><p>Quem entra, com que nível e em quais projetos. Travas, administradores e acessos sob auditoria.</p></div>
+      <div class="mini"><h3>Conexões e chaves</h3><p>DNS, chaves de API, MCPs e serviços de terceiros dos quais a operação depende — tudo inventariado.</p></div>
+      <div class="mini"><h3>Banco, réplica e backup</h3><p>Espaço, conexões, rotinas, replicação e cópias de segurança acompanhados como item de infraestrutura.</p></div>
+      <div class="mini"><h3>Multi-projeto</h3><p>Vários produtos no mesmo painel, cada um com a sua infraestrutura medida separadamente.</p></div>
+    </div>
+
+    <section class="cta">
+      <h2>Já usa o Back-office?</h2>
+      <p>O acesso é restrito à equipe autorizada, com login e segundo fator.</p>
+      <a class="btn grande" href="/gestao/backoffice/">Entrar no Back-office →</a>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 DASSH</span>
+    <a href="/">Início</a>
+    <a href="/sobre/">A DASSH</a>
+    <a href="/loja/">Loja</a>
+    <a href="mailto:suporte@dassh.com.br">suporte@dassh.com.br</a>
+  </div>
+</footer>
+</body>
+</html>
