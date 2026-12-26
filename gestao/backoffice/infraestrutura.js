@@ -1,0 +1,66 @@
+// O monitor entrega apenas a telemetria autorizada. Nenhum dado de publicação ou cliente.
+const doEstudio=()=> (proj==='todos'||proj==='estudio')&&!!mon?.itens.some(x=>x.projeto==='Estúdio');
+function dadosInfra(c){
+ const foto=mon?.estudio;
+ if(!doEstudio()||!foto?.infra||!foto.em||idadeMin(foto.em)>10){
+  bloco(c,'Estúdio · telemetria indisponível').append(n('p','Última coleta '+ha(foto?.em)+'. Confira a comunicação entre os bancos em Back-office.','txt'));
+  return null;
+ }
+ return foto.infra;
+}
+function resumoInfra(c){
+ if(!doEstudio())return;
+ const i=dadosInfra(c);if(!i)return;
+ const b=bloco(c,'Estúdio · infraestrutura',button('Ver máquinas',()=>irPara('maquinas','estudio')));
+ const fixas=i.etapas.reduce((v,x)=>v+x.total-x.moveis,0),grupos=i.grupos;
+ pares(b,[['Agentes com sinal recente',i.maquinas.filter(x=>x.recente&&!x.pausado).length+' de '+i.maquinas.length],
+  ['Grupos com capacidade de reserva',grupos.filter(x=>x.folga_ok).length+' de '+grupos.length],
+  ['Rotinas fixas',fixas],['Supervisão',button(i.problemas.length+' com alerta',()=>irPara('esteiras','estudio'))]]);
+}
+function vMaquinas(c){
+ const i=dadosInfra(c);
+ if(i){
+  const total=k=>i.grupos.reduce((n,x)=>n+Number(x[k]),0);
+  medidas(c,[['Agentes elegíveis',total('vivos'),'Mínimo somado de '+total('replicas_min'),i.grupos.some(x=>!x.folga_ok)?'atencao':''],['Carteiras ativas',total('carteiras'),'Unidades de trabalho móveis'],['Sem executor',total('orfas'),'Atribuição ausente ou vencida',total('orfas')?'falha':''],['Comandos na fila',i.comandos.fila,'Última confirmação '+ha(i.comandos.ultimo)]]);
+  const b=bloco(c,'Capacidade e contingência',ha(mon.estudio.em));
+  tabela(b,[['Grupo','larga'],['Disponíveis / mínimo','curta'],['Limite por agente','num sec'],['Reserva','curta']],i.grupos.map(x=>({cel:[x.nome+' · '+x.regiao,x.vivos+' / '+x.replicas_min,x.max_carteiras_por_agente,estado(x.folga_ok?'ok':'atencao',x.folga_ok?'Suficiente':'Insuficiente')]})));
+  if(i.grupos.some(x=>!x.folga_ok))b.append(n('p','A queda de uma máquina pode interromper o serviço. Confira a capacidade do destino antes de iniciar manutenção.','txt'));
+  for(const x of i.maquinas){
+   const rec=x.recente&&!x.pausado;
+   pares(bloco(c,x.nome,estado(x.pausado?'atencao':rec?'ok':'falha',x.pausado?'Pausado':rec?'Sinal recente':'Sem sinal recente')),[
+    ['Ambiente',({pc_proprio:'Computador próprio',vps:'VPS',dedicado:'Servidor dedicado'})[x.tipo]||'Sem servidor associado'],['Grupo',x.grupo],['Último sinal',dt(x.visto_em)],['Versão do agente',x.versao],['Modo informado',x.modo],
+    ['Serviço do Estúdio',rec?(x.servico||'Sem informação'):'Sem leitura atual'],['RAM livre',rec&&x.ram!=null?num(x.ram)+' MiB':'—'],['Disco livre',rec&&x.disco!=null?num(x.disco)+' GB':'—'],['Reinício pendente',!rec||x.reinicio==null?'Sem leitura':x.reinicio?'Sim':'Não'],['Rotinas fixas',x.fixas],['Carteiras com atribuição válida',x.alocadas]]);
+  }
+  if(['proprietario','administrador'].includes(session.papel)){
+   const a=n('a','Administrar capacidade','botao');a.href='/gestao/backoffice/controle.html';a.target='_blank';a.rel='noopener';
+   bloco(c,'Manutenção',a).append(n('p','Pausas, retomadas e movimentação de carteiras exigem autorização do Estúdio e segundo fator.','txt'));
+  }
+ }
+ tabelaItens(c,'maquinas');
+}
+function vEsteiras(c){
+ const i=dadosInfra(c);
+ if(i){
+  situacaoMeta(c,i);
+  const total=k=>i.etapas.reduce((n,x)=>n+x[k],0);
+  medidas(c,[['Rotinas ativas',total('total'),'Inclui pausas temporárias'],['Fixas',total('total')-total('moveis'),'Dependem do agente de origem'],['Com carteira',total('moveis'),'Elegíveis para redistribuição'],['Em pausa',total('pausas'),'Pausas registradas']]);
+  tabela(bloco(c,'Etapas com alerta',ha(mon.estudio.em)),[['Etapa','larga'],['Situação','curta'],['Máquina','larga sec'],['Último sucesso','curta']],i.problemas.map(x=>({cel:[x.etapa,estado('atencao',x.estado||'Sem leitura'),x.maquina||'Sem vínculo',ha(x.ultimo)]})),'Nenhuma anomalia de supervisão registrada.');
+  const b=bloco(c,'Processamento pelos agentes','Sinal da supervisão');
+  tabela(b,[['Função','larga'],['Rotinas','num'],['Pausas','num sec'],['Alertas','num'],['Último sucesso','curta sec'],['Próxima execução','larga sec']],i.etapas.map(x=>({cel:[estado(x.alertas?'atencao':x.pausas===x.total?'neutro':'ok',x.etapa),x.total,x.pausas,x.alertas,ha(x.ultimo),x.proxima?dt(x.proxima):'Sem horário']})));
+  b.append(n('p','Cada linha reúne rotinas da mesma função. O último sucesso é o mais recente do grupo. A confirmação de uma postagem ou de acesso à Meta exige evidência da própria API.','txt'));
+  tabela(bloco(c,'Agendamentos na nuvem','Últimas 26 horas'),[['Rotina','larga'],['Agenda UTC','curta sec'],['Último sucesso','curta'],['Falhas','num']],i.jobs.map(x=>({cel:[estado(!x.active||x.falhas||!x.sucesso?'atencao':'ok',x.jobname.replace(/^dassh-/,'')),x.active?x.schedule:'Desativada',ha(x.sucesso),x.falhas]})));
+ }
+ tabelaItens(c,'esteiras');
+}
+function situacaoMeta(c,i){
+ const m=i.meta;if(!m)return;
+ const recente=m.valido&&idadeMin(m.medido)<=30;
+ const b=bloco(c,'Meta · recuperação dos envios',estado(!recente?'atencao':m.bloqueadas?'falha':'ok',!recente?'Avisos antigos':m.bloqueadas?'Bloqueio informado':'Sem aviso de bloqueio'));
+ const teste=m.teste;
+ pares(b,[['Último aviso do agente',dt(m.medido)],['Retidas por bloqueio',recente?num(m.bloqueadas):'Sem leitura atual'],['Problemas de mídia',recente?num(m.midia):'Sem leitura atual'],['Agentes que aceitam o teste',m.aptos],['Pedido de leitura',teste?teste.estado+' · '+ha(teste.criado_em):'Nenhum pedido'],['Acesso às contas',teste?.confirmado&&m.aptos===1?'Leitura confirmada pelo agente':'Sem confirmação recente'],['Retomada dos envios','Exige confirmação de publicação pela rede']]);
+ b.append(n('p',m.aptos?'O teste consulta a autorização sem publicar. A fila precisa respeitar as pausas, os horários e os comprovantes de cada envio.':'O agente ainda não informou suporte ao teste remoto. Confira o serviço local e aguarde a próxima leitura. A ausência de alerta não comprova que houve postagem.','txt'));
+ if(['proprietario','administrador'].includes(session.papel)){
+  const a=n('a','Revalidar acesso à Meta','botao');a.href='/gestao/backoffice/controle.html?meta=1';a.target='_blank';a.rel='noopener';
+  const p=n('p',null,'txt');if(m.aptos&&recente)p.append(a);else{const d=button('Revalidação indisponível',()=>{});d.disabled=true;p.append(d)}b.append(p)
+ }
+}

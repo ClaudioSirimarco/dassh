@@ -159,7 +159,7 @@ async function codigoDialogo(){
 // ====== o console ======
 // A tela nasce uma vez; cada atualização compara o que mudou e mexe só nisso (morph). As páginas estão em telas.js.
 const BATIDA=1600; // ms — igual a --batida (1,6 s) em admin.css
-const ICONE={painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',equipe:'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-4 3-5 6-5s6 1 6 5M18 8v6M15 11h6',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
+const ICONE={maquinas:'M3 3h18v7H3zM3 14h18v7H3zM6 6h2M6 17h2',esteiras:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9',painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',equipe:'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-4 3-5 6-5s6 1 6 5M18 8v6M15 11h6',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
 function icone(id){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const [k,v] of [['d',ICONE[id]],['fill','none'],['stroke','currentColor'],['stroke-width','1.7'],['stroke-linecap','round'],['stroke-linejoin','round']])p.setAttribute(k,v);s.append(p);return s}
 // endereço de cada página: /gestao/backoffice/#/<projeto ou todos>/<página>; os endereços antigos continuam valendo
 const hashDe=(id,p=proj)=>'#/'+p+'/'+id;
@@ -237,7 +237,7 @@ function garantirShell(){
  const nav=n('nav',null,'nav');nav.setAttribute('aria-label','Páginas do Back-office');
  const links={};let grupo='',caixa;
  for(const [id,rot,g] of SECOES){if(!podeVer(id))continue;if(g!==grupo){grupo=g;caixa=n('div');caixa.dataset.g=g;caixa.append(n('p',g,'nav-g'));nav.append(caixa)}const a=n('a'),c=n('b');a.append(icone(id),n('span',rot),c);caixa.append(a);links[id]=a}
- const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Gestão do Estúdio','/gestao/estudio/'],['Estúdio','/estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
+ const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Estúdio','/estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
  const conta=n('div',null,'conta'),quem=n('div');quem.append(n('strong',session?.email||'Conta DASSH'),n('span',PAPEL[session?.papel]||''));conta.append(quem,button('Sair',confirmarSair));
  lateral.append(marca,esc,nav,conta);
  const principal=n('main',null,'principal'),topo=n('div',null,'topo'),menu=button(null,()=>document.body.classList.toggle('menu'),'menu-b'),tit=n('div'),h1=n('h1'),sub=n('p'),dir=n('div',null,'topo-d'),snap=n('span'),atualizar=button('Atualizar',()=>load(true));
@@ -248,13 +248,22 @@ function garantirShell(){
  shell={h1,sub,snap,aviso,conteudo,links,atualizar,sel,nav,fundo,gaveta,atual:null};pintarCasca();
 }
 function pintarCasca(){
- if(!shell)return;const s=SECOES.find(x=>x[0]===tab),ps=projetos();
+ if(!shell)return;
+ const ps=projetos();
+ if(mon){
+  if(proj!=='todos'&&!ps.some(p=>slug(p)===proj))proj='todos';
+  const grupo=SECOES.find(x=>x[0]===tab)?.[2];
+  if((grupo==='Estúdio'&&!doEstudio())||(grupo==='Talent'&&!doTalent()))tab='painel';
+  if(location.hash!==hashDe(tab))history.replaceState(null,'',location.pathname+hashDe(tab));
+ }
+ const s=SECOES.find(x=>x[0]===tab);
  shell.h1.textContent=s[1];shell.sub.textContent=DESC[tab];document.title=s[1]+' · DASSH Back-office';
- const op=[['todos',session?.projetos?.includes('*')?'Todos os projetos':'Meus projetos'],...ps.map(p=>[slug(p),p])];if(!op.some(o=>o[0]===proj))op.push([proj,proj]);
+ const op=[['todos',session?.projetos?.includes('*')?'Todos os projetos':'Meus projetos'],...ps.map(p=>[slug(p),p])];
  if(shell.sel.dataset.op!==op.join()){shell.sel.dataset.op=op.join();shell.sel.replaceChildren(...op.map(([v,t])=>{const o=n('option',t);o.value=v;return o}))}shell.sel.value=proj;
  for(const [id,a] of Object.entries(shell.links)){a.href=hashDe(id);id===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   const q=!mon?0:id==='incidentes'?incDoProjeto().filter(x=>!x.resolvido_em).length:id==='painel'?0:itensDe(id).filter(i=>i.nivel&&i.nivel!=='ok').length,b=a.lastChild;b.textContent=q||'';b.className=id!=='incidentes'&&q?pior(itensDe(id)):'';if(q)b.title=q+(id==='incidentes'?' em aberto':' com problema')}
  const t=shell.nav.querySelector('[data-g=Talent]');if(t)t.hidden=!doTalent();
+ const u=shell.nav.querySelector('[data-g=Estúdio]');if(u)u.hidden=!doEstudio();
 }
 function entrarNoConsole(){
  const e=lerEndereco();tab=e.id;proj=e.p;if(location.hash!==hashDe(tab))history.replaceState(null,'',location.pathname+hashDe(tab));

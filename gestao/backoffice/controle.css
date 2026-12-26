@@ -1,0 +1,6 @@
+body{height:auto;overflow:auto}main{max-width:750px;margin:auto;padding:clamp(16px,5vw,44px)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:2em}
+a{color:var(--ouro)}h1{font-size:clamp(22px,5vw,32px)}p{margin:1rem 0;color:var(--t2);line-height:1.6}
+form,section{display:grid;gap:14px;min-width:0}form{padding:18px;border:1px solid var(--l2);border-radius:12px;background:var(--f1)}
+label{display:grid;gap:7px;min-width:0}input,select{width:100%;min-width:0;padding:10px;background:var(--f2);border:1px solid var(--l2);border-radius:6px}
+button{width:fit-content;max-width:100%;white-space:normal;height:auto;min-height:40px}button[hidden]{display:none}

@@ -1,0 +1,101 @@
+import {createClient} from './supabase.js'
+const base="https://dmtcsbxfamrzszpccolz.supabase.co", publica="sb_publishable_uFkxxNyV6WCKcyAsoZ5E7w_Dj1ive6J"
+const mem=new Map(), store=k=>k.endsWith('-code-verifier')
+const storage={getItem:k=>store(k)?sessionStorage.getItem(k):mem.get(k)??null,
+ setItem:(k,v)=>store(k)?sessionStorage.setItem(k,v):mem.set(k,v),
+ removeItem:k=>store(k)?sessionStorage.removeItem(k):mem.delete(k)}
+const c=createClient(base,publica,{auth:{flowType:'pkce',storage,storageKey:'dassh-infra',persistSession:true,detectSessionInUrl:false,autoRefreshToken:false}})
+const ag=c.schema('agente'),pl=c.schema('plataforma'),area=document.querySelector('#acoes'),status=document.querySelector('#status'),exit=document.querySelector('#sair')
+const el=(tag,t)=>{const e=document.createElement(tag);e.textContent=t||'';return e}
+const get=async x=>{const {data,error}=await x;if(error)throw error;return data}
+function botao(t,fn){const b=el('button',t);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch{status.textContent='A operação não foi confirmada. Verifique sua autorização e atualize a leitura antes de tentar de novo.'}finally{b.disabled=false}};return b}
+async function sair(){
+ area.replaceChildren();exit.hidden=true
+ try{await pl.rpc('sessao_encerrar');await c.auth.signOut({scope:'local'})}finally{mem.clear();location.replace('controle.html')}
+}
+exit.onclick=sair
+function campo(form,nome,lista){
+ const l=el('label',nome),v=el(lista?'select':'input');v.required=true;l.append(v);form.append(l)
+ if(lista)for(const [k,t] of [['','Selecione…'],...lista])v.add(new Option(t,k))
+ return v
+}
+async function carregar(){
+ area.replaceChildren()
+ const [agentes,grupos,servidores,rotinas,pausas,carteiras]=await Promise.all([
+  get(ag.from('v_agentes').select('id,nome,servidor_id,pool_id,visto_em')),
+  get(ag.from('v_pools').select('id,folga_ok,vivos')),
+  get(ag.from('servidores').select('id,nome,estado,pool_id')),
+  get(ag.from('rotinas').select('id,motor,agente_id,carteira_id').eq('ativa',true).order('motor')),
+  get(ag.from('pausas').select('id,rotina_id,ate').eq('origem','backoffice').eq('escopo','rotina').eq('motivo','operador').is('removida_em',null)),
+  get(ag.from('v_carteiras').select('id,nome,pool_id,dono,estado').eq('estado','ativa'))])
+ const acoes=[]
+ const sinais=await get(ag.from('batimentos').select('agente_id,visto_em,suporta:dados->capacidades->>meta_revalidar'))
+ for(const sinal of sinais){
+  const a=agentes.find(x=>x.id===sinal.agente_id)
+  if(a&&sinal.suporta==='true'&&Date.now()-Date.parse(sinal.visto_em)<180000){
+   acoes.push(['Meta · testar acesso sem publicar · '+a.nome,()=>ag.rpc('comando_enviar',{p_agente:a.id,p_acao:'meta.revalidar',p_parametros:{},p_origem:'backoffice'})])
+  }
+ }
+ const meta= sessionStorage.getItem('infra-somente-meta')==='1'
+ if(meta&&!acoes.length){status.textContent='Nenhum agente disponível para revalidar a Meta. Nenhum comando enviado.';return}
+ if(!meta){
+ for(const r of rotinas){
+  const p=pausas.find(p=>p.rotina_id===r.id&&(!p.ate||Date.parse(p.ate)>Date.now()))
+  if(p)acoes.push(['Retomar rotina · '+r.motor,nota=>ag.rpc('retomar',{p_pausa:p.id,p_nota:nota})])
+  else acoes.push(['Pausar por 30 min · '+r.motor,nota=>ag.rpc('pausar',{p_escopo:'rotina',p_alvo:r.id,p_motivo:'operador',p_ate:new Date(Date.now()+1800000).toISOString(),p_nota:nota,p_origem:'backoffice'})])
+ }
+ for(const s of servidores){
+  const g=grupos.find(g=>g.id===s.pool_id)
+  const fixa=rotinas.some(r=>!r.carteira_id&&agentes.some(a=>a.id===r.agente_id&&a.servidor_id===s.id))
+  if(s.estado==='ativo'&&g?.folga_ok&&g.vivos>1&&!fixa)acoes.push(['Drenar sem forçar · '+s.nome,m=>ag.rpc('servidor_drenar',{p_servidor:s.id,p_motivo:m,p_forcar:false})])
+  if(['manutencao','drenando'].includes(s.estado))acoes.push(['Reativar servidor · '+s.nome,m=>ag.rpc('servidor_estado',{p_id:s.id,p_estado:'ativo',p_motivo:m})])
+ }
+ for(const k of carteiras)for(const a of agentes){
+  if(a.pool_id!==k.pool_id||k.dono===a.id||!(Date.now()-Date.parse(a.visto_em)<180000))continue
+  acoes.push(['Transferir '+k.nome+' para '+a.nome,m=>ag.rpc('carteira_mover',{p_carteira:k.id,p_agente:a.id,p_motivo:m})])
+ }
+ }
+ status.textContent='Controle administrativo do Estúdio. Cada alteração exige um motivo e confirmação. A leitura do monitor pode levar até cinco minutos para refletir a mudança.'
+ const f=el('form'),op=campo(f,'Operação e destino',acoes.map(([t],i)=>[String(i),t])),nota=campo(f,'Motivo para auditoria')
+ nota.maxLength=280;nota.minLength=5
+ f.append(el('p',meta?'Só será solicitada uma leitura da conta. Nenhum envio será liberado.':'A drenagem fica indisponível sem reserva ou com rotinas fixas. Só carteiras ativas com outro agente no mesmo grupo oferecem transferência.'))
+ const b=el('button','Revisar alteração');f.append(b)
+ f.onsubmit=async ev=>{
+  ev.preventDefault();if(b.disabled||op.value===''||nota.value.trim().length<5)return
+  const [nome,fn]=acoes[Number(op.value)]
+  if(!confirm(nome+'?\nMotivo: '+nota.value.trim()+'\nConfirme o destino selecionado.'))return
+  b.disabled=true
+  try{await get(fn(nota.value.trim()));area.replaceChildren();status.textContent='Solicitação aceita pelo Estúdio. Confira o resultado na supervisão.'}
+  catch{area.replaceChildren();status.textContent='Sem confirmação. Confira o estado antes de repetir. A autorização pode ter expirado.'}
+  area.append(botao('Atualizar estado',carregar))
+ }
+ area.append(f,botao('Atualizar estado',carregar))
+}
+async function iniciar(){
+ const qs=new URL(location.href).searchParams,code=qs.get('code')
+ if(!code)sessionStorage.setItem('infra-somente-meta',qs.get('meta')==='1'?'1':'0')
+ history.replaceState(null,'','controle.html')
+ if(!code){
+  status.textContent='Confirme sua conta administrativa do Estúdio e o segundo fator para gerenciar as máquinas e rotinas.'
+  area.append(botao('Entrar com Google',async()=>{
+   sessionStorage.setItem('dassh-infra-volta',String(Date.now()))
+   await get(c.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/gestao/backoffice/'}}))
+  }));return
+ }
+ await get(c.auth.exchangeCodeForSession(code));exit.hidden=false
+ const fator=(await get(c.auth.mfa.listFactors())).totp.find(x=>x.status==='verified')
+ if(!fator){status.textContent='É necessário um autenticador verificado no Estúdio.';return}
+ const f=el('form'),v=campo(f,'Código do autenticador do Estúdio')
+ v.inputMode='numeric';v.autocomplete='one-time-code';v.pattern='[0-9]{6}';v.maxLength=6
+ const b=el('button','Confirmar acesso');f.append(b);area.append(f);status.textContent='Confirme o segundo fator.'
+ f.onsubmit=async ev=>{
+  ev.preventDefault();if(b.disabled)return;b.disabled=true
+  try{
+   await get(c.auth.mfa.challengeAndVerify({factorId:fator.id,code:v.value}));v.value=''
+   const s=await get(pl.rpc('sessao_iniciar',{p_navegador:'DASSH Back-office · infraestrutura'}))
+   if(!['dono','admin'].includes(s?.papel))throw Error()
+   setTimeout(sair,9*60000);await carregar()
+  }catch{v.value='';status.textContent='Acesso não confirmado. Verifique o código e o papel administrativo no Estúdio.';b.disabled=false}
+ }
+}
+iniciar().catch(()=>{status.textContent='Não foi possível validar a sessão. Volte ao Back-office e inicie uma nova autorização.'})
