@@ -33,7 +33,7 @@ export function iniciar(api){
  const root=$("#portal"),modal=$("#janela")
  const nav=Object.keys(areas).filter(k=>k!=="plataforma"||api.plataforma).map(k=>`<button data-aba="${k}">${icon(k)}${areas[k]}</button>`)
  root.innerHTML=`<div class="layout"><aside>${marca}<nav>${nav.join("")}</nav>
- <div class="rodape"><a href="/estudio/app/" target="_blank" rel="noopener">${icon("canais")}Abrir Estúdio ↗</a><a href="/backoffice/#/talent/visao">${icon("integrar")}Back-office Talent ↗</a>
+ <div class="rodape"><a href="/estudio/app/" target="_blank" rel="noopener">${icon("canais")}Abrir Estúdio ↗</a><a href="/gestao/backoffice/#/talent/visao">${icon("integrar")}Back-office Talent ↗</a>
  ${api.offline?"":`<button id="seguranca">${icon("integrar")}Segurança</button><button id="sair">${icon("sair")}Encerrar sessão</button>`}</div></aside>
  <main><header><div><span class="eyebrow">DASSH / NEGÓCIOS</span><h1 id="titulo"></h1></div><div class="direita"><span id="conexao"></span><button id="atualizar" class="botao" aria-label="Atualizar">${icon("rotinas")}Atualizar</button></div></header>
  <div class="ferramentas"><label>${icon("referencias")}<input id="buscar" type="search" aria-label="Busca" placeholder="Buscar produtos, canais, marcas…"></label><select id="linha" aria-label="Linha de produto"></select><select id="etapa" aria-label="Etapa"></select><select id="fila" aria-label="Estado da tarefa"></select><button class="botao" id="limpar">Limpar</button></div>
