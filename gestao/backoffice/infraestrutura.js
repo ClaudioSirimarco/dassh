@@ -33,6 +33,8 @@ function vMaquinas(c){
   }
   if(['proprietario','administrador'].includes(session.papel)){
    const a=n('a','Administrar capacidade','botao');a.href='/gestao/backoffice/controle.html';a.target='_blank';a.rel='noopener';
+   const v=n('a','Atualizações dos agentes','botao');v.href='/gestao/backoffice/controle.html?versoes=1';v.target='_blank';v.rel='noopener';
+   bloco(c,'Versões e pacotes',v).append(n('p','Consulte a versão em execução e solicite a preparação de um pacote assinado quando a máquina estiver livre.','txt'));
    bloco(c,'Manutenção',a).append(n('p','Pausas, retomadas e movimentação de carteiras exigem autorização do Estúdio e segundo fator.','txt'));
   }
  }

@@ -19,8 +19,42 @@ function campo(form,nome,lista){
  if(lista)for(const [k,t] of [['','Selecione…'],...lista])v.add(new Option(t,k))
  return v
 }
+async function versoes(){
+ document.querySelector('h1').textContent='Atualizações dos agentes'
+ status.textContent='Consultando os agentes…'
+ const agentes=await get(ag.from('v_agentes').select('id,nome'))
+ const resultado={pendente:'Na fila',recebido:'Recebido pela máquina',expirado:'Expirado sem confirmação',verificado:'Assinatura verificada',preparado:'Pacote preparado, instalação não confirmada',sem_pacote:'Nenhum pacote disponível',recusado:'Recusado pelo agente',falha:'Falha na preparação'}
+ status.textContent='Verificar consulta a versão e valida a assinatura. Forçar preparação prioriza o pacote no próximo contato em que a máquina estiver livre. O pedido expira em 30 minutos. A troca do programa depende do instalador local.'
+ if(!agentes.length)area.append(el('p','Nenhuma máquina disponível.'))
+ for(const a of agentes){
+  const f=el('form');area.append(f);f.append(el('h2',a.nome))
+  const v=await get(ag.rpc('controle_versao',{p_agente:a.id}))
+  f.append(el('p','Em execução · '+(v.versao||'desconhecida')+' • Canal '+v.canal+' • '+(v.online?'Online':'Sem sinal recente')),
+   el('p',v.alvo?'Pacote candidato · '+v.alvo:'Sem pacote mais novo elegível no canal.'))
+  if(v.pedido)f.append(el('p','Último pedido · '+v.pedido+' · '+new Date(v.hora).toLocaleString('pt-BR')+' · '+(resultado[v.estado]||'Não confirmado')))
+  if(!v.habilitado){f.append(el('p',!v.suporte?'Esta versão ainda não informou suporte aos pedidos remotos.':'Verifique a conexão, o modo de execução, as pausas e os pedidos em andamento.'));continue}
+  const nota=campo(f,'Motivo para auditoria');nota.minLength=5;nota.maxLength=280
+  const adicionar=(titulo,op)=>{
+   const b=el('button',titulo);b.type='submit';b.value=op;f.append(b)
+  }
+  adicionar('Verificar agora','verificar')
+  if(v.alvo)adicionar('Forçar preparação de '+v.alvo+' quando livre','preparar')
+  f.onsubmit=async ev=>{
+   ev.preventDefault()
+   const b=ev.submitter
+   if(!b||b.disabled||nota.value.trim().length<5||!confirm(b.textContent+' · '+a.nome+'?'))return
+   for(const x of f.querySelectorAll('button'))x.disabled=true
+   try{
+    await get(ag.rpc('controle_versao',{p_agente:a.id,p_operacao:b.value,p_pacote:b.value==='preparar'?v.pacote:null,p_motivo:nota.value.trim()}))
+    f.append(el('p','Pedido registrado. Atualize o estado para conferir o retorno da máquina.'))
+   }catch{f.append(el('p','Sem confirmação. Atualize o estado antes de repetir.'))}
+  }
+ }
+ area.append(botao('Atualizar estado',carregar))
+}
 async function carregar(){
  area.replaceChildren()
+ if(sessionStorage.getItem("infra-versoes")==="1")return versoes()
  const [agentes,grupos,servidores,rotinas,pausas,carteiras]=await Promise.all([
   get(ag.from('v_agentes').select('id,nome,servidor_id,pool_id,visto_em')),
   get(ag.from('v_pools').select('id,folga_ok,vivos')),
@@ -73,6 +107,7 @@ async function carregar(){
 }
 async function iniciar(){
  const qs=new URL(location.href).searchParams,code=qs.get('code')
+ if(!code)sessionStorage.setItem('infra-versoes',qs.get('versoes')==='1'?'1':'0')
  if(!code)sessionStorage.setItem('infra-somente-meta',qs.get('meta')==='1'?'1':'0')
  history.replaceState(null,'','controle.html')
  if(!code){
