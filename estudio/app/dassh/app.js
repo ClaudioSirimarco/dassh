@@ -934,10 +934,50 @@ function atualizarProgresso(d) {   // só mexe nas barras e números: nada pisca
     }
   }
 }
-let _assinEnvios = "";
+let _assinEnvios = "", rodadaEnvios = 0;
+function enviosValidos(d) {
+  return !!d?.resumo && Array.isArray(d.itens) && d.itens.every(i => Array.isArray(i?.destinos) &&
+    i.destinos.every(x => x?.rede && x.estado));
+}
+async function resumoPorCanal(tela, vigente) {
+  const canais = [...estado.canais];
+  tela.innerHTML = '<section class="painel pad"><h2>Envios por canal</h2><p class="mudo">Resumo geral indisponível. Abra um canal para conferir as peças e os comprovantes.</p><div data-resumo></div></section>';
+  const lista = tela.querySelector("[data-resumo]");
+  if (!canais.length) lista.textContent = "Nenhum canal disponível para consulta.";
+  const linhas = canais.map(c => {
+    const div = document.createElement("div");
+    div.className = "regra";
+    div.innerHTML = `<button class="botao peq" data-acao="escolher-canal" data-v="${esc(c.id)}">${esc(c.nome)}</button><span>Consultando…</span>`;
+    lista.append(div);
+    return div.querySelector("span");
+  });
+  let pos = 0;
+  async function ler() {
+    while (pos < canais.length && vigente() && lista.isConnected) {
+      const j = pos++;
+      try {
+        const d = await api("/api/dassh/envios/" + encodeURIComponent(canais[j].id));
+        if (!enviosValidos(d)) throw new Error("incompleto");
+        const ig = d.itens.flatMap(i => i.destinos).filter(x => x.rede === "instagram");
+        const contar = (...estados) => ig.filter(x => estados.includes(x.estado)).length;
+        linhas[j].textContent = ig.length ? `Instagram · ${contar("falhou","bloqueado")} parados · ${contar("na_fila","enviando")} em envio · ${contar("no_ar")} no ar na lista` : "Sem destinos Instagram na lista";
+      } catch { linhas[j].textContent = "Leitura indisponível"; }
+    }
+  }
+  await Promise.all([ler(), ler()]);
+}
 async function verEnvios(tela, silencioso = false) {
   if (!silencioso) tela.innerHTML = esqueleto(6, 56);
-  const d = await api(`/api/dassh/envios/${estado.escopo}`);
+  const rodada = ++rodadaEnvios, canal = estado.escopo;
+  const vigente = () => rodada === rodadaEnvios && canal === estado.escopo && tela.isConnected && rotaAtual() === "envios";
+  const d = await api(`/api/dassh/envios/${canal}`);
+  if (!vigente()) return;
+  if (!enviosValidos(d)) {
+    _assinEnvios = "";
+    if (canal === "todos") return resumoPorCanal(tela, vigente);
+    tela.innerHTML = '<p class="painel pad">Relatório incompleto. Atualize a página antes de tentar um envio.</p>';
+    return;
+  }
   if (silencioso && assinaturaEnvios(d) === _assinEnvios && tela.isConnected) { atualizarProgresso(d); agendarEnvios(tela, d); return; }
   _assinEnvios = assinaturaEnvios(d);
   const abertos = new Set([...tela.querySelectorAll("[data-dest] details[open]")].map((x) => x.closest("[data-dest]").dataset.dest));

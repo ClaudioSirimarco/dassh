@@ -57,6 +57,13 @@ function situacaoMeta(c,i){
  const vivo=idadeMin(m.consulta)<=1.5,recente=vivo&&m.valido&&idadeMin(m.medido)<=30;
  const b=bloco(c,'Meta · recuperação dos envios',estado(!recente?'atencao':m.bloqueadas?'falha':'ok',!recente?'Avisos antigos':m.bloqueadas?'Bloqueio informado':'Sem aviso de bloqueio'));
  const teste=m.teste;
+ const f=m.fluxo;
+ if(f){
+  const status={desatualizado:'Relatório vencido',lacuna:'Intervalo excessivo entre relatórios',formando:'Formando histórico de 1 h',estavel:'Total retido sem mudança há pelo menos 1 h',aumentou:'Retenção em alta',diminuiu:'Retenção em queda',oscilou:'Sem redução líquida',sem_retencao:'Sem retenção informada'};
+  const atual=recente&&Date.parse(f.fim)===Date.parse(m.medido)&&f.estado!=='desatualizado';
+  pares(b,[['Evolução da retenção',atual?status[f.estado]||'Indisponível':'Sem histórico atual'],['Relatórios distintos',num(f.amostras)],['Início da comparação',dt(f.inicio)],['Variação de peças retidas',atual&&f.saldo!=null&&f.estado!=='lacuna'?(f.saldo>0?'+':'')+num(f.saldo):'Sem comparação']]);
+  b.append(n('p','A variação compara relatórios locais. Só o comprovante da rede confirma uma postagem.','txt'));
+ }
  pares(b,[['Consulta do Back-office · 30 s',dt(m.consulta)],['Relatório local de envios',dt(m.medido)],['Retidas por bloqueio',recente?num(m.bloqueadas):'Sem leitura atual'],['Problemas de mídia',recente?num(m.midia):'Sem leitura atual'],['Agentes com verificação ativa',vivo?num(m.presentes)+' de '+num(m.esperados):'Sinal vencido'],['Último teste da API',dt(m.teste_em)],['Contas com leitura confirmada',m.contas==null||!vivo?'Sem teste':num(m.lidas)+' de '+num(m.contas)],['Pedido de leitura',teste?teste.estado+' · '+ha(teste.criado_em):'Nenhum pedido'],['Acesso às contas',vivo&&m.acesso?'Leitura confirmada pelo agente':'Sem confirmação recente'],['Retomada dos envios','Exige confirmação de publicação pela rede']]);
  b.append(n('p',vivo&&m.presentes?'O teste consulta a autorização sem publicar. A fila precisa respeitar as pausas, os horários e os comprovantes de cada envio.':'O agente ainda não informou suporte ao teste remoto. Confira o serviço local e aguarde a próxima leitura. A ausência de alerta não comprova que houve postagem.','txt'));
  if(['proprietario','administrador'].includes(session.papel)){
