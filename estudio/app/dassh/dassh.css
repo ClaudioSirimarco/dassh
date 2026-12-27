@@ -962,3 +962,18 @@ button.link-agenda { width: 100%; background: transparent; border: 0; border-top
 .causa summary, .causas-opcionais summary { cursor: pointer; }
 .causas-opcionais[open] summary { margin-bottom: 12px; }
 .item-rev .selo { justify-self: start; margin-top: 6px; }
+
+.ia-escopo { display:flex; align-items:center; gap:8px; padding:10px 14px 0; }
+.ia-escopo select { flex:1; min-width:0; }
+.ia-todos { margin:10px 0; font-size:13px; }
+.ia-todos summary { cursor:pointer; color:var(--menta); font-weight:600; }
+.ia-todos table { width:100%; font-size:12px; border-collapse:collapse; table-layout:fixed; }
+.ia-todos :is(th,td) { text-align:right; padding:7px 2px; border-bottom:1px solid var(--linha); overflow-wrap:anywhere; }
+.ia-todos :is(th,td):first-child { text-align:left; width:37%; }
+.gestao-retirar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; border-top:1px solid var(--linha); padding-top:12px; }
+.gestao-retirar small { flex:1 1 155px; }
+dialog.remocao-canal { width:min(480px,94vw); max-height:90dvh; overflow:auto; margin:auto; color:var(--marfim); background:var(--tinta-1); }
+.remocao-canal::backdrop { background:rgba(5,12,30,.65); }
+.remocao-canal [type=submit]:enabled { background:#a62932; color:white; }
+.remocao-canal [type=submit]:disabled { opacity:.5; }
+.remocao-canal [data-aviso][hidden] { display:none; }

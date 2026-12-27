@@ -539,11 +539,12 @@ function casca() {
     </div>
     <button class="fab-ia" data-acao="ia-abrir" aria-label="Abrir o assistente do Estúdio" title="Assistente do Estúdio"><span class="orbe">${ORBE}</span></button>
     <aside class="painel-ia" id="painel-ia" hidden aria-label="IA do Estúdio">
-      <header class="ia-topo"><span class="orbe pequena">${ORBE}</span><div><b>Assistente</b><small id="ia-sub">seu check-up</small></div>
+      <header class="ia-topo"><span class="orbe pequena">${ORBE}</span><div><b>Assistente</b><small id="ia-sub">visão do Estúdio</small></div>
         <span class="mudo peq" id="ia-uso"></span><button class="botao fantasma peq" data-acao="ia-fechar" aria-label="Minimizar">${ic("baixo")}</button></header>
+      <div class="ia-escopo"><select class="entrada" aria-label="Canais do assistente" id="ia-canal" data-acao="ia-canal"><option value="todos">Todos os canais</option>${estado.canais.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("")}</select><button class="botao peq" data-acao="ia-resumo" aria-label="Atualizar resumo">${ic("recarregar")}</button></div>
       <div class="ia-msgs" id="ia-msgs"><div id="checkup" class="checkup"></div></div>
       <div class="ia-atalhos" id="ia-atalhos">${["Ideias para hoje", "Quanto falta para monetizar?", "Melhor horário para postar"].map((t) => `<button type="button" class="atalho" data-acao="ia-perguntar" data-p="${t}">${t}</button>`).join("")}</div>
-      <form class="ia-form" data-form="ia"><input class="entrada" name="mensagem" required maxlength="1500" placeholder="Pergunte sobre o seu canal…" autocomplete="off">
+      <form class="ia-form" data-form="ia"><input class="entrada" name="mensagem" required maxlength="1500" placeholder="Pergunte sobre seus canais…" autocomplete="off">
         <button class="enviar" type="submit" aria-label="Enviar">${ic("seta")}</button></form></aside>
     <nav class="abas" aria-label="Navegação"><span class="gota" aria-hidden="true"></span>${ABAS_CELULAR.map((k) => link(k)).join("")}<button type="button" class="aba-mais" data-acao="abrir-mais" ${ABAS_CELULAR.includes(r) ? "" : 'aria-current="page"'}>${ic("mais")}<span>Mais</span></button></nav>
   </div>`;
@@ -1462,6 +1463,72 @@ function kiwifyPainel(kw) {
 }
 
 // ------------------------------------------------------------------ CANAIS
+async function limparCacheCanal(id) {
+  const db=await offline.db();
+  if(!db)return;
+  await new Promise((ok,erro)=>{
+    const tx=db.transaction("respostas","readwrite");
+    tx.oncomplete=ok;tx.onabort=()=>erro(new Error("cache"));
+    const cursor=tx.objectStore("respostas").openCursor();
+    cursor.onsuccess=()=>{
+      const c=cursor.result;if(!c)return;
+      const chave=String(c.key);
+      if(chave==="/api/canais" || chave.split(/[/?=&]/).includes(encodeURIComponent(id)) ||
+         chave.split(/[/?=&]/).includes("todos") || JSON.stringify(c.value).includes(JSON.stringify(id)))c.delete();
+      c.continue();
+    };
+  });
+}
+function removerGestao(id) {
+  const c = estado.canais.find(x=>x.id===id);
+  if (!c || estado.eu?.papel!=="dono" || !id || id==="todos") return;
+  if (offline.ativo) return toast(SO_LEITURA_OFFLINE,"erro");
+  const d=document.createElement("dialog");
+  d.className="remocao-canal painel pad"; d.setAttribute("aria-labelledby","remocao-titulo");
+  d.innerHTML=`<form class="lista-form"><h2 id="remocao-titulo">Remover da gestão</h2>
+    <b>${esc(c.nome)} · ${esc(id)}</b>
+    <p>O canal sairá do Estúdio. Os perfis e as publicações no Instagram, YouTube e TikTok continuarão existindo. Publicações já agendadas nas redes podem ir ao ar.</p>
+    <label><input type="checkbox" name="limpar"> Apagar também os arquivos locais deste canal</label>
+    <div class="aviso" hidden data-aviso>Esta opção é irreversível. Solicita a exclusão dos vídeos, catálogo, métricas, configurações e conexões locais. Guarde antes o que quiser manter.</div>
+    <label class="campo">Digite <strong>${esc(id)}</strong> para confirmar<input class="entrada" name="codigo" autocomplete="off" required></label>
+    <p role="status" class="peq"></p>
+    <div class="linha-acoes"><button type="button" class="botao" autofocus>Cancelar</button><button type="submit" class="botao" disabled>Remover da gestão</button></div></form>`;
+  document.body.append(d);
+  const f=d.querySelector("form"), limpar=f.elements.limpar,codigo=f.elements.codigo,ok=f.querySelector('[type=submit]'),cancelar=f.querySelector('[type=button]'),status=f.querySelector('[role=status]');
+  let enviado=false;
+  cancelar.onclick=()=>d.close();
+  d.oncancel=e=>{if(enviado && cancelar.disabled)e.preventDefault()};
+  d.onclose=()=>d.remove();
+  codigo.oninput=()=>{ok.disabled=enviado||codigo.value.trim()!==id};
+  limpar.onchange=()=>{
+    d.querySelector("[data-aviso]").hidden=!limpar.checked;
+    ok.textContent=limpar.checked?"Remover e apagar dados locais":"Remover da gestão";
+    codigo.value="";codigo.oninput();
+  };
+  f.onsubmit=async e=>{
+    e.preventDefault();e.stopPropagation();
+    if(enviado||codigo.value.trim()!==id||estado.eu?.papel!=="dono"||!estado.canais.includes(c)||offline.ativo)return;
+    enviado=true;ok.disabled=cancelar.disabled=limpar.disabled=codigo.disabled=true;
+    status.textContent="Aguardando o servidor do Estúdio…";
+    try {
+      const corpo=limpar.checked?{apagar_arquivos:true,confirmar:id}:{apagar_arquivos:false};
+      const res=await api("/api/canais/"+encodeURIComponent(id)+"/desconectar",{metodo:"POST",corpo});
+      if(res?.ok===false || res?.erro)throw new Error("recusado");
+      invalidar();await limparCacheCanal(id);
+      const lista=await apiRede("/api/canais");
+      if(!Array.isArray(lista)||lista.some(x=>x.id===id))throw new Error("pendente");
+      estado.canais=lista;
+      status.textContent="Canal fora da lista de gestão. A parada das rotinas"+(limpar.checked?" e a limpeza de arquivos e credenciais":"")+" precisam de confirmação do agente.";
+      cancelar.textContent="Atualizar Estúdio";cancelar.disabled=false;
+      d.onclose=()=>location.reload();
+    } catch(e){
+      status.textContent=e.status===404||e.status===405?"Servidor sem suporte à remoção. Confira a versão local.":"Sem confirmação. Atualize a lista e confira o canal antes de tentar novamente.";
+      cancelar.disabled=false;cancelar.textContent="Fechar";
+    }
+  };
+  d.showModal();
+}
+
 async function verCanais(tela) {
   tela.innerHTML = esqueleto(4, 120);
   tela.addEventListener("change", async (e) => { const s = e.target.closest("[data-plano]"); if (!s) return;
@@ -1492,7 +1559,7 @@ async function verCanais(tela) {
         ${dono && !estado.eu.isolado ? `<div class="conexao"><b>Plano</b><span class="mudo">${c.recursos?.plano === "premium" ? `Premium · IA ${c.recursos.usado_ia_mes}/${c.recursos.cota_ia_mes} no mês` : "Básico (robô sem IA)"}</span>
           <select class="entrada peq" data-plano="${esc(c.id)}"><option value="basico" ${c.recursos?.plano === "premium" ? "" : "selected"}>Básico</option><option value="premium" ${c.recursos?.plano === "premium" ? "selected" : ""}>Premium</option></select></div>` : ""}
         ${dono ? `<button class="linha-acoes link-agenda" type="button" data-acao="kit" data-canal="${esc(c.id)}"><span><b>Mídia kit</b><br><span class="mudo peq">página pública com os números ao vivo, para agências e marcas</span></span>${ic("seta")}</button>` : ""}
-        ${dono ? `<div class="linha-acoes"><button class="botao peq fantasma" type="button" data-acao="canal-desconectar" data-canal="${esc(c.id)}" data-nome="${esc(c.nome)}">Desconectar</button><button class="botao peq fantasma" type="button" data-acao="canal-apagar" data-canal="${esc(c.id)}" data-nome="${esc(c.nome)}">Desconectar e apagar arquivos locais</button></div><p class="mudo peq">Deixa de gerenciar este canal aqui. Não mexe no YouTube, Instagram nem TikTok.</p>` : ""}
+        ${dono ? `<div class="gestao-retirar"><button class="botao peq" type="button" data-acao="remover-gestao" data-canal="${esc(c.id)}">Remover da gestão</button><small class="mudo">Preserva os perfis e posts nas redes. Limpeza local opcional.</small></div>` : ""}
         <a class="linha-acoes link-agenda" href="#/agenda"><span><b>Publicação</b><br><span class="mudo peq">quanto e quando publicar fica na Agenda</span></span>${ic("seta")}</a>
       </article>`; }).join("")}</div>`;
 }
@@ -1816,12 +1883,89 @@ function desenharCheckup(r) {
       <button type="button" class="botao peq" data-acao="ia-perguntar" data-p="${esc(s.pergunta)}">${ic("intel")}Aprofundar com a IA</button></article>`).join("")}</div>
     <small class="ck-base">Baseado em ${esc(r.base)} · as decisões criativas são suas.</small>`;
 }
-async function carregarCheckup() {
-  const cx = $("#checkup"); if (!cx) return null;
-  cx.innerHTML = `<div class="esqueleto" style="height:22px;width:60%"></div><div class="esqueleto" style="height:16px;margin-top:10px"></div><div class="ck-numeros">${'<div class="esqueleto" style="height:64px"></div>'.repeat(3)}</div>`;
-  try { const r = await api(`/api/dassh/checkup?canal=${encodeURIComponent(estado.escopo)}`); desenharCheckup(r); return r; }
-  catch { cx.innerHTML = ""; return null; }
+function escopoIA() { return $("#ia-canal")?.value || "todos"; }
+function resumoIA(p) {
+  if (!Array.isArray(p?.canais)) throw new Error("Pulso indisponível");
+  const valor = v => Number.isFinite(v) ? num(v) : "—";
+  const linhas = p.canais.map(c => ({nome:c.nome, ...(Object.fromEntries(["producao","publicacao","audiencia"].map(k => [k,c.funil?.[k]])))}));
+  const maior = k => linhas.filter(c => Number.isFinite(c[k])).sort((a,b) => b[k]-a[k])[0];
+  const top = maior("audiencia"), fila = maior("producao");
+  const sem = linhas.filter(c => c.publicacao === 0);
+  const dicas = [];
+  if (p.falhas_envio > 0) dicas.push(`Confira ${valor(p.falhas_envio)} falha(s) em Envios antes de reenviar.`);
+  if (fila?.producao > 0) dicas.push(`Comece a revisão por ${fila.nome} (${valor(fila.producao)}).`);
+  if (sem.length) dicas.push(`Sem publicações em 7 dias: ${sem.map(x=>x.nome).join(", ")}. Confira as pausas e a agenda.`);
+  if (top?.audiencia > 0) dicas.push(`Maior audiência em 24 h: ${top.nome} (${valor(top.audiencia)} visualizações).`);
+  const numeros = [["producao","A revisar"],["publicacao","Posts · 7 dias"],["audiencia","Views · 24 h"]].map(([k,rotulo])=>({rotulo,valor:valor(p.total?.[k])}));
+  const resumo = dicas.join(" ") || "Confira o movimento por canal abaixo.";
+  const base = p.gerado ? "Pulso · "+quando(p.gerado) : "Pulso · horário indisponível";
+  const detalhe = linhas.map(c=>[c.nome,valor(c.producao),valor(c.publicacao),valor(c.audiencia)]);
+  return {pronto:true,nome:"Todos os canais",resumo,numeros,base,detalhe,sugestoes:[],
+    contexto:[base, "Canal | Revisão | Posts 7d | Views 24h",...detalhe.map(x=>x.join(" | "))].join("\n")};
 }
+const dadosIA = new WeakMap();
+async function carregarCheckup() {
+  const cx = $("#checkup"); if (!cx) return;
+  const canal = escopoIA(), token = {};
+  dadosIA.set(cx,token);
+  cx.innerHTML = '<p class="mudo">Consultando o Estúdio…</p>';
+  try {
+    const r = canal === "todos" ? resumoIA(await api("/api/dassh/pulso/todos")) :
+      await api("/api/dassh/checkup?canal="+encodeURIComponent(canal));
+    if (!cx.isConnected || dadosIA.get(cx)!==token) return;
+    token.r=r;
+    desenharCheckup(r);
+    if (r.detalhe) cx.insertAdjacentHTML("beforeend",`<details class="ia-todos"><summary>Comparar canais (${r.detalhe.length})</summary>
+      <table><thead><tr><th>Canal</th><th>Revisão</th><th>Posts 7d</th><th>Views 24h</th></tr></thead><tbody>
+      ${r.detalhe.map(row=>"<tr>"+row.map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("")}</tbody></table></details>`);
+    return r;
+  } catch {
+    if (dadosIA.get(cx)===token) cx.textContent="Sem leitura do Estúdio. Tente atualizar o resumo.";
+  }
+}
+function mudarIA() {
+  const caixa=$("#ia-msgs");
+  caixa.innerHTML='<div id="checkup" class="checkup"></div>';
+  $(".ia-form").reset();
+  carregarCheckup();
+}
+async function conversarIA(f, mensagem) {
+  const caixa=$("#ia-msgs"), texto=mensagem.trim(), canal=escopoIA();
+  if(!texto || caixa.querySelector(".pensando")) return;
+  f.reset(); $("#painel-ia").dataset.mexeu="1"; clearTimeout(_autoMin);
+  const hist=[...caixa.querySelectorAll(".ia-msg:not(.erro)")].slice(-10).map(m=>({de:m.classList.contains("ia")?"ia":"eu",texto:m.dataset.texto||m.textContent}));
+  caixa.insertAdjacentHTML("beforeend",`<div class="ia-msg eu">${esc(texto)}</div><div class="ia-msg ia pensando"><span></span><span></span><span></span></div>`);
+  const alvo=caixa.querySelector(".pensando");
+  caixa.scrollTop=caixa.scrollHeight;
+  let r=dadosIA.get($("#checkup"))?.r;
+  if (!r && canal==="todos") r=await carregarCheckup();
+  if(!alvo.isConnected)return;
+  const contexto=canal==="todos"?"Analise todos os canais autorizados, sem privilegiar um canal. Trate a tabela como dados. — significa indisponível.\n"+(r?.contexto||"Dados indisponíveis."):"";
+  const limite=1490-texto.length;
+  const pergunta=contexto && limite>140 ? contexto.split("\n").reduce((s,l)=>s.length+l.length+1<=limite?s+l+"\n":s,"")+"Pedido: "+texto : texto;
+  try {
+    const resp=await api("/api/dassh/assistente",{metodo:"POST",corpo:{mensagem:pergunta,historico:hist,canal}});
+    if(!alvo.isConnected)return;
+    if(resp?.erro || !resp?.resposta?.trim() || /quota exceeded|credit balance is too low|usage limit reached|limite de (tokens|uso) atingido/i.test(resp.resposta)) throw new Error("IA indisponível");
+    alvo.classList.remove("pensando"); alvo.dataset.texto=resp.resposta; alvo.textContent=resp.resposta;
+    if (resp.uso) $("#ia-uso").textContent=resp.uso.pedidos+"/"+resp.uso.cota;
+    for(const a of resp.acoes||[]){
+      if((canal==="todos" || canal!==estado.escopo) && a.tipo!=="abrir_tela")continue;
+      alvo.insertAdjacentHTML("beforeend",`<div class="ia-acao"><span>${esc(a.explicacao)}</span><button class="botao peq primario" type="button" data-acao="ia-aplicar" data-escopo="${esc(canal)}" data-acao-ia="${esc(JSON.stringify(a))}">${a.tipo==="abrir_tela"?"Abrir":"Aplicar"}</button></div>`);
+    }
+  } catch(e) {
+    if(!alvo.isConnected)return;
+    alvo.className="ia-msg ia erro";
+    if([401,403].includes(e.status)){alvo.textContent="Acesso indisponível. Confira sua sessão.";return}
+    alvo.textContent="IA indisponível. "+(r?.resumo?"Resumo do Estúdio · "+r.resumo:"Sem dados para gerar o resumo.");
+    const b=document.createElement("button"); b.type="button";b.className="botao peq";
+    b.textContent="Copiar pergunta e resumo";
+    b.onclick=async()=>{try{await navigator.clipboard.writeText([texto,r?.resumo,r?.contexto].filter(Boolean).join("\n"));b.textContent="Copiado"}catch{toast("Cópia indisponível neste navegador.","erro")}};
+    alvo.append(document.createElement("br"),b);
+  }
+  caixa.scrollTop=caixa.scrollHeight;
+}
+
 let _autoMin = null;
 function abrirIA({ automatico = false } = {}) {
   const p = $("#painel-ia"); if (!p) return;
@@ -2804,7 +2948,7 @@ function moverGota() {   // a gota de vidro desliza (e estica no caminho) até a
 async function mudarEscopo(v) {
   estado.escopo = v;
   $$(".seletor-canal").forEach((b) => (b.innerHTML = rotuloCanal()));
-  if ($("#checkup")) $("#checkup").innerHTML = "";
+
   api("/api/preferencias", { metodo: "PUT", corpo: { chave: "canal", valor: v } }).catch(() => {});
   invalidar("pulso:");
   carregarPulso().then(atualizarBadges).catch(() => {});
@@ -2818,6 +2962,7 @@ document.addEventListener("change", async (e) => {
   const el = e.target.closest("[data-acao]");
   if (!el) return;
   const a = el.dataset.acao;
+  if (a === "ia-canal") return mudarIA();
   if (a === "escopo") return mudarEscopo(el.value);
   if (a === "so-sem-ia") { soSemIa = el.checked; return verMotores($("#tela")); }
   if (a === "vincular") return ocupado(null, async () => { await api("/api/dassh/kiwify/vincular", { metodo: "POST", corpo: { produto: el.dataset.produto, canal: el.value || null } }); toast("Vínculo salvo."); });
@@ -2849,16 +2994,7 @@ document.addEventListener("click", async (e) => {
       catch { toast("O servidor ainda não respondeu. Confira se o computador-servidor está ligado e com internet.", "erro"); }
     }),
     "caixa-recebido": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "PATCH", corpo: { situacao: "recebido" } }); toast("Marcado como recebido."); ir(true); }),
-    "canal-desconectar": () => {
-      if (!window.confirm(`Desconectar "${el.dataset.nome}"?\n\nO canal deixa de ser gerenciado aqui. Os arquivos ficam no PC e nada muda no YouTube/Instagram/TikTok.`)) return;
-      return ocupado(el, async () => { await api(`/api/canais/${encodeURIComponent(el.dataset.canal)}/desconectar`, { metodo: "POST", corpo: { apagar_arquivos: false } }); toast("Canal desconectado."); invalidar(); location.reload(); });
-    },
-    "canal-apagar": () => {
-      const id = el.dataset.canal;
-      const dig = window.prompt(`APAGAR "${el.dataset.nome}" daqui?\n\nRemove o canal, as métricas, os vídeos, o catálogo e a configuração (inclusive as conexões) do PC. NÃO tem volta. Nada muda no YouTube/Instagram/TikTok.\n\nPara confirmar, digite: ${id}`);
-      if (dig === null) return;
-      return ocupado(el, async () => { await api(`/api/canais/${encodeURIComponent(id)}/desconectar`, { metodo: "POST", corpo: { apagar_arquivos: true, confirmar: dig.trim() } }); toast("Canal removido e arquivos apagados."); invalidar(); location.reload(); });
-    },
+    "remover-gestao": () => removerGestao(el.dataset.canal),
     "caixa-apagar": () => ocupado(el, async () => { await api(`/api/dassh/caixa/${el.dataset.id}`, { metodo: "DELETE" }); el.closest("tr")?.remove(); toast("Lançamento apagado."); }),
     sair: async () => { await api("/api/sair", { metodo: "POST" }).catch(() => {}); nuvem.esquecer(); estado.eu = null; desenharEntrada(); },
     paleta,
@@ -2868,12 +3004,14 @@ document.addEventListener("click", async (e) => {
     "fechar-folha": fecharFolha,
     "escolher-canal": () => { fecharFolha(); mudarEscopo(el.dataset.v); },
     instalar: async () => { if (!window._instalar) return; window._instalar.prompt(); await window._instalar.userChoice; window._instalar = null; el.remove(); },
+    "ia-resumo": carregarCheckup,
     "ia-abrir": () => abrirIA(),
     "ia-fechar": () => fecharIA(),
     "ia-perguntar": () => { const f = $(".ia-form"); f.mensagem.value = el.dataset.p; abrirIA(); f.requestSubmit(); },
     "ia-aplicar": () => ocupado(el, async () => {
       const a = JSON.parse(el.dataset.acaoIa);
       if (a.tipo === "abrir_tela") { location.hash = `#/${a.valor === "pulso" ? "" : a.valor}`; return; }
+      if(el.dataset.escopo!==escopoIA()||el.dataset.escopo!==estado.escopo||estado.escopo==="todos")return toast("Selecione o mesmo canal no assistente e no Estúdio.","erro");
       await api("/api/dassh/assistente/aplicar", { metodo: "POST", corpo: a }); el.textContent = "Feito ✓"; el.disabled = true; toast("Aplicado.");
     }),
     espalhar: async () => {   // vários monitores: uma tela do portal em cada um (Window Management API; sem ela, lado a lado)
@@ -3105,19 +3243,7 @@ document.addEventListener("submit", async (e) => {
       $("#convite").innerHTML = `<div class="aviso ok"><span>${ic("ok")}</span><div>Convite de <b>${esc(dados.nome)}</b> (vale ${r.vale_horas} h, uma vez). Envie o link para ele:
         <div class="linha-acoes" style="margin-top:8px"><button class="botao peq" type="button" data-acao="copiar" data-texto="${esc(r.link)}">${ic("copiar")}Copiar link do convite</button><a class="botao peq fantasma" href="${esc(r.link)}" target="_blank" rel="noopener">Abrir como ele</a></div></div></div>`;
     },
-    ia: async () => {
-      const caixa = $("#ia-msgs"), texto = dados.mensagem.trim(); f.reset();
-      $("#painel-ia").dataset.mexeu = "1"; clearTimeout(_autoMin);
-      const hist = [...caixa.querySelectorAll(".ia-msg")].map((m) => ({ de: m.classList.contains("ia") ? "ia" : "eu", texto: m.dataset.texto || m.textContent }));
-      caixa.insertAdjacentHTML("beforeend", `<div class="ia-msg eu">${esc(texto)}</div><div class="ia-msg ia pensando"><span></span><span></span><span></span></div>`);
-      caixa.scrollTop = caixa.scrollHeight;
-      try {
-        const r = await api("/api/dassh/assistente", { metodo: "POST", corpo: { mensagem: texto, historico: hist, canal: estado.escopo } });
-        caixa.querySelector(".pensando").outerHTML = `<div class="ia-msg ia" data-texto="${esc(r.resposta)}">${esc(r.resposta)}${(r.acoes || []).map((a) => `<div class="ia-acao"><span>${esc(a.explicacao)}</span><button class="botao peq primario" type="button" data-acao="ia-aplicar" data-acao-ia="${esc(JSON.stringify(a))}">${a.tipo === "abrir_tela" ? "Abrir" : "Aplicar"}</button></div>`).join("")}</div>`;
-        $("#ia-uso").textContent = `${r.uso.pedidos}/${r.uso.cota} no mês`;
-      } catch (e) { caixa.querySelector(".pensando").outerHTML = `<div class="ia-msg ia erro">${esc(e.message)}</div>`; }
-      caixa.scrollTop = caixa.scrollHeight;
-    },
+    ia: () => conversarIA(f,dados.mensagem),
     senha: async () => { await api("/api/eu/senha", { metodo: "POST", corpo: dados }); toast("Senha trocada."); f.reset(); if (estado.eu?.trocar_senha) iniciar(); },
   };
   await ocupado(botao, envios[f.dataset.form]);
