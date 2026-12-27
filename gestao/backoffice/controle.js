@@ -19,6 +19,39 @@ function campo(form,nome,lista){
  if(lista)for(const [k,t] of [['','Selecione…'],...lista])v.add(new Option(t,k))
  return v
 }
+const bytes64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+async function conferirPacote({publica,pacote:p}){
+ const c=p.conteudo
+ if(p.tipo!=='agente'||!/^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(p.versao)||c.formato!=='dassh-python-v1'||c.automatico!==true||
+    !c.arquivos||Object.keys(c.arquivos).length>200||Object.keys(c.arquivos).length<6||
+    Object.keys(c.arquivos).some(k=>!/^dassh_agente\/(?:interface\/(?:fontes\/)?)?[a-zA-Z0-9_-]+\.(py|json|html|ttf|txt)$/.test(k)||typeof c.arquivos[k]!=='string'))throw Error()
+ const chave=bytes64(publica)
+ const pub=await crypto.subtle.importKey('raw',chave,'Ed25519',false,['verify'])
+ const dados=JSON.stringify({conteudo:c,tipo:p.tipo,versao:p.versao},(k,v)=>v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v)
+ if(!await crypto.subtle.verify('Ed25519',pub,bytes64(p.assinatura),new TextEncoder().encode(dados)))throw Error()
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',chave)),x=>x.toString(16).padStart(2,'0')).join('')
+}
+function importarVersao(a,v){
+ const box=el('details'),file=el('input'),msg=el('p')
+ box.append(el('summary','Importar versão assinada · titular'))
+ file.type='file';file.accept='.json';file.setAttribute('aria-label','Pacote assinado localmente')
+ box.append(el('p','Confira a impressão digital com o assinador. A liberação vale para o canal inteiro e permite a instalação automática quando a máquina estiver livre.'),file,msg)
+ file.onchange=async()=>{
+  const arq=file.files[0];if(!arq)return
+  file.disabled=true
+  try{
+   if(arq.size>12500000)throw Error()
+   const doc=JSON.parse(await arq.text()),p=doc.pacote
+   const hash=await conferirPacote(doc)
+   if(!confirm('Confira a impressão digital no terminal do assinador.\nSHA-256: '+hash+'\n\nLiberar a versão '+p.versao+' no canal '+v.canal+' para '+a.nome+'? A instalação automática será autorizada.')){msg.textContent='Importação cancelada.';return}
+   msg.textContent='Registrando a versão…'
+   await get(ag.rpc('publicar_versao_assinada',{p_agente:a.id,p_canal:v.canal,p_publica:doc.publica,p_versao:p.versao,p_assinatura:p.assinatura,p_conteudo:p.conteudo}))
+   msg.textContent='Versão liberada. Atualize o estado e aguarde a confirmação do agente.'
+  }catch{msg.textContent='Liberação sem confirmação. Confira o arquivo, a assinatura, a versão e o acesso do titular com segundo fator.'}
+  finally{file.value='';file.disabled=false}
+ }
+ return box
+}
 async function versoes(){
  document.querySelector('h1').textContent='Atualizações dos agentes'
  status.textContent='Consultando os agentes…'
@@ -40,6 +73,7 @@ async function versoes(){
   }
   const instalador=v.supervisor && Date.now()-Date.parse(v.supervisor)<180000
   if(!instalador)f.append(el('p','Sem consulta recente do instalador. A máquina pode estar ocupada ou sem supervisor ativo.'))
+  f.append(importarVersao(a,v))
   if(!v.habilitado){f.append(el('p',!v.suporte?'Esta versão ainda não informou suporte aos pedidos remotos.':'Verifique a conexão, o modo de execução, as pausas e os pedidos em andamento.'));continue}
   const nota=campo(f,'Motivo para auditoria');nota.minLength=5;nota.maxLength=280
   const adicionar=(titulo,op)=>{
