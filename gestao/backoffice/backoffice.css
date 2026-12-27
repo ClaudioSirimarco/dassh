@@ -125,3 +125,8 @@ dialog.sair{width:min(92vw,400px);max-height:90dvh;overflow:auto;padding:20px;bo
 button.ent-bt{position:relative;height:48px;width:100%;border-radius:10px;font-weight:600}.ent-bt small{position:absolute;top:-8px;right:12px;padding:0 8px;border-radius:8px;background:var(--f2);border:1px solid var(--l2);color:var(--t2);font-weight:500}
 .ent-e{display:grid;gap:12px}.ent-e input{height:44px;font-size:16px}.ent-e button{height:48px;border-radius:10px}.ent-c .msg{min-height:20px;color:var(--erro)}.ent .porta-rodape a{margin-right:8px}
 @media(max-width:899px){.ent{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.ent-a{gap:24px;padding:calc(24px + env(safe-area-inset-top)) 24px 0}.ent-a h1{font-size:36px}.ent-a p{margin-top:4px}.ent-b{height:88px;gap:10px}.ent-f{place-items:start center}}
+dialog.perfil[open]{display:grid;gap:14px;overflow-wrap:anywhere}
+.perfil header{display:flex;align-items:center;justify-content:space-between}
+.perfil .botao{height:auto;white-space:normal;padding:10px}
+.meu-perfil{color:var(--ouro)}
+@media(max-width:560px){.topo,.topo-d{gap:6px}.topo-d button{font-size:12px;padding:6px}.topo h1{font-size:15px;overflow-wrap:anywhere}}

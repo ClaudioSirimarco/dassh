@@ -117,6 +117,20 @@ async function sair(s=session){
  try{await U().apagar()}catch(_){}
  location.replace(location.pathname);
 }
+function abrirPerfil(){
+ const d=n('dialog',null,'sair perfil'),cab=n('header');
+ cab.append(n('h2','Meu perfil'),button('Fechar',()=>d.close()));
+ d.append(cab,n('strong',session.email||'Conta DASSH'),n('p',PAPEL[session.papel]||''));
+ if(['proprietario','auditor'].includes(session.papel))d.append(button('Autenticador do Back-office',()=>{d.close();codigoDialogo()}));
+ if(['proprietario','administrador'].includes(session.papel)){
+  d.append(n('p','O Estúdio usa uma confirmação própria para administrar máquinas e pacotes.','faint small'));
+  for(const [t,q] of [['Perfil, segurança e sessões do Estúdio','perfil'],['Central de atualizações','versoes']]){
+   const a=n('a',t,'botao');a.href='controle.html?'+q+'=1';a.target='_blank';a.rel='noopener';d.append(a);
+  }
+ }
+ d.append(button('Sair desta conta',()=>{d.close();confirmarSair()}));
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+}
 function confirmarSair(){
  const d=n('dialog',null,'sair');d.append(n('h2','Sair do Back-office?'),n('p','A sessão é a mesma do app do Talent: sair aqui também sai do app neste aparelho.','faint small'));
  const a=n('div',null,'porta-acoes');a.append(button('Sair',()=>{d.close();sair()},'primary'),button('Ficar',()=>d.close()));d.append(a);
@@ -237,11 +251,15 @@ function garantirShell(){
  const nav=n('nav',null,'nav');nav.setAttribute('aria-label','Páginas do Back-office');
  const links={};let grupo='',caixa;
  for(const [id,rot,g] of SECOES){if(!podeVer(id))continue;if(g!==grupo){grupo=g;caixa=n('div');caixa.dataset.g=g;caixa.append(n('p',g,'nav-g'));nav.append(caixa)}const a=n('a'),c=n('b');a.append(icone(id),n('span',rot),c);caixa.append(a);links[id]=a}
+ if(['proprietario','administrador'].includes(session.papel)){
+  const a=n('a');a.href='controle.html?versoes=1';a.target='_blank';a.rel='noopener';a.append(icone('maquinas'),n('span','Atualizações dos agentes'));
+  nav.querySelector('[data-g="Infraestrutura"]')?.append(a);
+ }
  const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Estúdio','/estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
  const conta=n('div',null,'conta'),quem=n('div');quem.append(n('strong',session?.email||'Conta DASSH'),n('span',PAPEL[session?.papel]||''));conta.append(quem,button('Sair',confirmarSair));
  lateral.append(marca,esc,nav,conta);
  const principal=n('main',null,'principal'),topo=n('div',null,'topo'),menu=button(null,()=>document.body.classList.toggle('menu'),'menu-b'),tit=n('div'),h1=n('h1'),sub=n('p'),dir=n('div',null,'topo-d'),snap=n('span'),atualizar=button('Atualizar',()=>load(true));
- menu.append(icone('menu'));menu.setAttribute('aria-label','Abrir o menu');menu.setAttribute('aria-controls','lateral');tit.append(h1,sub);dir.append(snap,atualizar);topo.append(menu,tit,dir);
+ menu.append(icone('menu'));menu.setAttribute('aria-label','Abrir o menu');menu.setAttribute('aria-controls','lateral');tit.append(h1,sub);dir.append(snap,atualizar,button("Meu perfil",abrirPerfil,"meu-perfil"));topo.append(menu,tit,dir);
  const aviso=n('div',null,'aviso'),conteudo=n('div',null,'conteudo');aviso.hidden=true;conteudo.id='conteudo';principal.append(topo,aviso,conteudo);
  const fundo=n('div',null,'fundo'),gaveta=n('aside',null,'gaveta');fundo.onclick=()=>{gavetaFechar();document.body.classList.remove('menu')};gaveta.setAttribute('role','dialog');gaveta.setAttribute('aria-labelledby','gv-t');gaveta.inert=true;
  root.replaceChildren(lateral,principal,fundo,gaveta);

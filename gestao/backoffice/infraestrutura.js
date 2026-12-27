@@ -34,7 +34,7 @@ function vMaquinas(c){
   if(['proprietario','administrador'].includes(session.papel)){
    const a=n('a','Administrar capacidade','botao');a.href='/gestao/backoffice/controle.html';a.target='_blank';a.rel='noopener';
    const v=n('a','Atualizações dos agentes','botao');v.href='/gestao/backoffice/controle.html?versoes=1';v.target='_blank';v.rel='noopener';
-   bloco(c,'Versões e pacotes',v).append(n('p','Consulte a versão em execução e solicite a preparação de um pacote assinado quando a máquina estiver livre.','txt'));
+   bloco(c,'Versões e pacotes',v).append(n('p','Consulte o histórico, agende a instalação ou libere um pacote assinado para a próxima janela livre.','txt'));
    bloco(c,'Manutenção',a).append(n('p','Pausas, retomadas e movimentação de carteiras exigem autorização do Estúdio e segundo fator.','txt'));
   }
  }
@@ -57,7 +57,8 @@ function vEsteiras(c){
 function situacaoMeta(c,i){
  const m=i.meta;if(!m)return;
  const vivo=idadeMin(m.consulta)<=1.5,recente=vivo&&m.valido&&idadeMin(m.medido)<=30;
- const b=bloco(c,'Meta · recuperação dos envios',estado(!recente?'atencao':m.bloqueadas?'falha':'ok',!recente?'Avisos antigos':m.bloqueadas?'Bloqueio informado':'Sem aviso de bloqueio'));
+ const publicou=vivo&&m.instagram_canais_ok>0&&idadeMin(m.instagram_ultimo_ok)<=2880;
+ const b=bloco(c,'Instagram · acesso e publicações',estado(!recente?'atencao':m.bloqueadas?'falha':m.acesso?'ok':'atencao',!recente?'Relatório vencido':m.bloqueadas?'Bloqueio em canais afetados':publicou?'Publicações confirmadas':m.acesso?'Acesso confirmado':'Acesso a verificar'));
  const teste=m.teste;
  const f=m.fluxo;
  if(f){
@@ -66,7 +67,7 @@ function situacaoMeta(c,i){
   pares(b,[['Evolução da retenção',atual?status[f.estado]||'Indisponível':'Sem histórico atual'],['Relatórios distintos',num(f.amostras)],['Início da comparação',dt(f.inicio)],['Variação de peças retidas',atual&&f.saldo!=null&&f.estado!=='lacuna'?(f.saldo>0?'+':'')+num(f.saldo):'Sem comparação']]);
   b.append(n('p','A variação compara relatórios locais. Só o comprovante da rede confirma uma postagem.','txt'));
  }
- pares(b,[['Consulta do Back-office · 30 s',dt(m.consulta)],['Relatório local de envios',dt(m.medido)],['Retidas por bloqueio',recente?num(m.bloqueadas):'Sem leitura atual'],['Problemas de mídia',recente?num(m.midia):'Sem leitura atual'],['Agentes com verificação ativa',vivo?num(m.presentes)+' de '+num(m.esperados):'Sinal vencido'],['Último teste da API',dt(m.teste_em)],['Contas com leitura confirmada',m.contas==null||!vivo?'Sem teste':num(m.lidas)+' de '+num(m.contas)],['Pedido de leitura',teste?teste.estado+' · '+ha(teste.criado_em):'Nenhum pedido'],['Acesso às contas',vivo&&m.acesso?'Leitura confirmada pelo agente':'Sem confirmação recente'],['Retomada dos envios','Exige confirmação de publicação pela rede']]);
+ pares(b,[['Consulta do Back-office · 30 s',dt(m.consulta)],['Relatório local de envios',dt(m.medido)],['Retidas por bloqueio',recente?num(m.bloqueadas):'Sem leitura atual'],['Problemas de mídia',recente?num(m.midia):'Sem leitura atual'],['Agentes com verificação ativa',vivo?num(m.presentes)+' de '+num(m.esperados):'Sinal vencido'],['Último teste da API',dt(m.teste_em)],['Contas com leitura confirmada',m.contas==null||!vivo?'Sem teste':num(m.lidas)+' de '+num(m.contas)],['Pedido de leitura',teste?teste.estado+' · '+ha(teste.criado_em):'Nenhum pedido'],['Acesso às contas',vivo&&m.acesso?'Leitura confirmada pelo agente':'Sem confirmação recente'],['Última publicação confirmada',publicou?dt(m.instagram_ultimo_ok):'Sem comprovante recente'],['Canais que publicaram em 48 h',vivo?num(m.instagram_canais_ok):'Sem leitura']]);
  b.append(n('p',vivo&&m.presentes?'O teste consulta a autorização sem publicar. A fila precisa respeitar as pausas, os horários e os comprovantes de cada envio.':'O agente ainda não informou suporte ao teste remoto. Confira o serviço local e aguarde a próxima leitura. A ausência de alerta não comprova que houve postagem.','txt'));
  if(['proprietario','administrador'].includes(session.papel)){
   const a=n('a','Revalidar acesso à Meta','botao');a.href='/gestao/backoffice/controle.html?meta=1';a.target='_blank';a.rel='noopener';

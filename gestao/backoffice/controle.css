@@ -4,3 +4,13 @@ a{color:var(--ouro)}h1{font-size:clamp(22px,5vw,32px)}p{margin:1rem 0;color:var(
 form,section{display:grid;gap:14px;min-width:0}form{padding:18px;border:1px solid var(--l2);border-radius:12px;background:var(--f1)}
 label{display:grid;gap:7px;min-width:0}input,select{width:100%;min-width:0;padding:10px;background:var(--f2);border:1px solid var(--l2);border-radius:6px}
 button{width:fit-content;max-width:100%;white-space:normal;height:auto;min-height:40px}button[hidden]{display:none}
+nav,article,details{padding:14px;border:1px solid var(--l2);border-radius:10px}
+article,details[open]{display:grid;gap:12px;min-width:0;background:var(--f0)}
+nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--f1)}
+nav [aria-current],summary{color:var(--ouro)}
+summary{cursor:pointer;font-weight:600}
+article p,form p,details p{margin:0;overflow-wrap:anywhere}
+small{color:var(--t2);line-height:1.6}
+img{max-width:100%;background:white;padding:10px;border-radius:8px}
+input[type=file]{max-width:100%}
+h2{font-size:18px}
