@@ -13,7 +13,7 @@ const salaGrupos=[
 const salaNivel=i=>{
  if(!mon||idadeMin(mon.agora)>2||idadeMin(mon.agora)< -1)return 'neutro'
  const m=idadeMin(i.visto_em)
- const rapido=['estudio-meta-bloqueio','estudio-meta-midia','estudio-instagram-acesso'].includes(i.codigo)
+ const rapido=['estudio-meta-bloqueio','estudio-meta-midia','estudio-instagram-acesso','estudio-google-data','estudio-google-analytics'].includes(i.codigo)
  return m< -1||m>(rapido?2:12)||!['ok','atencao','falha'].includes(i.nivel)?'neutro':i.nivel
 }
 const salaOrdem=['falha','neutro','atencao','ok']

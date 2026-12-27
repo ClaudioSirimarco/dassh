@@ -102,7 +102,7 @@ function vBanco(c,d,bo){
  const g=lado(c);tabela(bloco(g,'Arquivos guardados'),[['Pasta','larga'],['Arquivos','num'],['Tamanho','num']],(b.armazenamento||[]).map(x=>({cel:[x.bucket+(x.publico?' (pública)':''),num(x.objetos),tam(x.bytes)]})));
  pares(bloco(g,'Quem usa as conexões'),Object.entries(b.conexoes.por_papel||{}).map(([a,v])=>[a,num(v)]));
 }
-const vConexoes=c=>tabelaItens(c,'conexoes'),vExternos=c=>tabelaItens(c,'externos');
+const vConexoes=c=>{integridadeApps(c);tabelaItens(c,'conexoes')},vExternos=c=>tabelaItens(c,'externos');
 function vSeguranca(c,d,bo){
  const dono=session?.papel==='proprietario'||session?.papel==='auditor',e=bloco(c,'Sua entrada',dono?button('Código do autenticador',codigoDialogo):'com código');e.append(n('p',dono?'Você entra com Google, GitHub ou e-mail e senha. O código é opcional para entrar; convidar pessoas, abrir o cofre e mudar assinaturas sempre pedem.':'Quem é convidado sempre entra com o código do autenticador.','txt'));
  tabelaItens(c,'seguranca');if(!doTalent()||!bo?.acessos?.admins)return;

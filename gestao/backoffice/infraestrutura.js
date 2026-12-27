@@ -54,6 +54,31 @@ function vEsteiras(c){
  }
  tabelaItens(c,'esteiras');
 }
+function integridadeApps(c){
+ if(!doEstudio())return;
+ const m=mon?.estudio?.infra?.meta;
+ if(!m||idadeMin(m.consulta)>1.5){
+  bloco(c,'APIs do Estúdio',estado('atencao','Sem sinal recente')).append(n('p','O monitor não recebeu uma leitura atual.','txt'));return;
+ }
+ const motivos={autorizacao:'Autorização expirada ou revogada',desativado:'Aplicativo ou API desativada',cota:'Limite de uso',permissao:'Permissão insuficiente',rede:'Conexão temporariamente indisponível',identidade:'Canal diferente do autorizado',nao_configurado:'Sem conexão configurada',inconclusivo:'Resposta inconclusiva',vencida:'Leitura vencida',sem_acesso:'Acesso recusado',limite:'Limite da API',sem_cota:'Sem cota de publicação',configuracao:'Configuração inválida'};
+ const ig=bloco(c,'Meta · Instagram Graph API',estado(m.acesso?'ok':'atencao',m.acesso?'Acesso ativo':'Verificar acesso'));
+ pares(ig,[['Autorizações confirmadas',m.lidas==null?'Sem teste':m.lidas+' de '+m.contas],['Teste da API',dt(m.teste_em)],['Bloqueios de envio',m.valido&&idadeMin(m.medido)<=30?num(m.bloqueadas):'Sem leitura recente'],['Último comprovante em 48 h',m.instagram_ultimo_ok?dt(m.instagram_ultimo_ok):'Nenhum']]);
+ const info=m.apps?.instagram;
+ if(idadeMin(info?.quando)<20)for(const [k,q] of Object.entries(info?.totais||{}))if(k!=='leitura_ok'&&q)ig.append(n('p',(motivos[k]||'Inconclusivo')+' · '+q,'txt'));
+ ig.append(link('Gerenciar aplicativos da Meta','https://developers.facebook.com/apps/'));
+ for(const [k,nome,api] of [['data','YouTube Data API','youtube.googleapis.com'],['analytics','YouTube Analytics API','youtubeanalytics.googleapis.com']]){
+  const x=idadeMin(m.medido)<=30?m.apps?.[k]:null;
+  const sem=x?.causas?.nao_configurado||0, parcial=x?.ok>0&&x.ok+sem===x.total;
+  const rotulo=({ok:'Ativo',falha:'Falha',parcial:parcial?'Ativo com pendências':'Acesso parcial',atencao:'Verificar conexão'})[x?.estado]||'Sem leitura recente';
+  const box=bloco(c,'Google Cloud · '+nome,estado(x?.estado==='ok'?'ok':x?.estado==='falha'?'falha':'atencao',rotulo));
+  if(x){
+   pares(box,[['Leituras válidas',x.ok+' de '+x.total],['Última verificação',dt(x.ultimo)],['Sem configuração',num(sem)]]);
+   if(x.resolvido_em)box.append(n('p','Resolvido em '+dt(x.resolvido_em),'txt'));
+   for(const erro of x.falhas||[])box.append(n('p',erro.canal+' · '+(motivos[erro.motivo]||'Resposta inconclusiva'),'txt'));
+  }
+  box.append(link('Abrir API no Google Cloud','https://console.cloud.google.com/apis/api/'+api+'/overview'));
+ }
+}
 function situacaoMeta(c,i){
  const m=i.meta;if(!m)return;
  const vivo=idadeMin(m.consulta)<=1.5,recente=vivo&&m.valido&&idadeMin(m.medido)<=30;
