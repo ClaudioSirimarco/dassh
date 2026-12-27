@@ -200,6 +200,20 @@ a.clip:hover { border-color: var(--linha-forte); background: var(--tinta-2); tra
 .clip .val { font-size: 34px; font-weight: 750; letter-spacing: -.03em; line-height: 1.05; margin-top: auto; font-variant-numeric: tabular-nums; }
 .clip .val.nulo { color: var(--cinza-2); }
 .clip .motor { font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--cinza); margin-top: 6px; }
+/* Pulso: manter a mesma linha para cada dado, mesmo sem contador. */
+.matriz > a.clip {
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 32px 19px; gap: 6px;
+  text-align: center; align-items: center; padding: 12px 8px 10px;
+  container-type: inline-size;
+}
+.matriz > a.clip .rot { font-size: clamp(11px, 14cqi, 13px); line-height: 18px; }
+.matriz > a.clip .val { margin: 0; font-size: clamp(20px, 34cqi, 34px); line-height: 36px; }
+.matriz > a.clip .motor {
+  display: grid; grid-template-columns: 1fr; place-items: center;
+  padding: 5px 0 0; margin: 0; height: 100%; line-height: 1.2; text-wrap: balance;
+}
+.matriz > a.clip .badge { grid-row: 4; justify-self: center; min-width: 38px; }
 .clip.humano { background: var(--esmeralda-fundo); border-color: var(--acento-borda); }
 .clip.humano .motor { color: var(--menta); }
 .clip.humano .val { color: var(--marfim); }
