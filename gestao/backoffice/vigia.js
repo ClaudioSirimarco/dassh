@@ -5,8 +5,9 @@ const monAberto=new Set(),NOTA_NIVEL={falha:2,atencao:1,ok:0};
 const FEITO={abriu:'Abriu',mudou:'Mudou',voltou:'Voltou ao normal','caiu de novo':'Caiu de novo',assumir:'Assumido',nota:'Anotação'};
 const dura=(a,b)=>{const m=Math.max(1,Math.round(((b?Date.parse(b):Date.now())-Date.parse(a))/60000));return m<60?m+' min':m<2880?Math.floor(m/60)+' h '+(m%60?m%60+' min':''):Math.round(m/1440)+' dias'};
 async function monCarregar(token){
- try{mon=await api('POST','/rest/v1/rpc/dassh_monitor_painel',{},token);monErro=null}
- catch(e){monErro=e.status===404?'O vigia ainda não foi ligado no banco.':motivo(e)}
+ const s=session,g=generation;
+ try{const x=await api('POST','/rest/v1/rpc/dassh_monitor_painel',{},token);if(s!==session||g!==generation)return;mon=x;monErro=null}
+ catch(e){if(s!==session||g!==generation)return;if(e.status===401||e.status===403)throw e;monErro=e.status===404?'O vigia ainda não foi ligado no banco.':motivo(e)}
 }
 const monItem=c=>mon.itens.find(i=>i.codigo===c);
 const monRoteiro=(i,causa)=>i&&(i.roteiros.find(r=>r.causa===causa)||i.roteiros.find(r=>r.causa==='inesperado'));
@@ -45,6 +46,7 @@ function gavetaCorpo(){
  const aberto=inc||mon.incidentes.find(x=>x.codigo===i.codigo&&!x.resolvido_em),r=monRoteiro(i,inc?inc.causa:i.causa),nivel=inc?(inc.resolvido_em?'ok':inc.nivel):i.nivel,cab=n('header',null,'gv-h'),t=n('div');
  t.append(n('h2',inc&&r?r.titulo:i.nome),n('p',(inc?inc.nome+' · ':'')+(i||inc).grupo+' · '+(i||inc).projeto));const x=button('Fechar',gavetaFechar);cab.append(t,x);c.append(cab);
  const b=n('div',null,'gv-c');c.append(b);
+ if(!inc&&i&&salaNivel(i)==='neutro')b.append(estado('atencao','Sem leitura atual · estado anterior abaixo'));
  b.append(estado(nivel,inc?.resolvido_em?'Resolvido':NIVEL[nivel||'neutro']),n('p',inc?inc.texto:i.texto||'Ainda não medido.','gv-t'));
  if(i?.suspeitos.length){const q=n('p',null,'susp');q.append(n('strong','Comece por aqui: '),i.suspeitos.join(' '));b.append(q)}
  if(aberto&&!aberto.resolvido_em&&podeAgir()){

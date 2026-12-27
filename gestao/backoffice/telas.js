@@ -1,7 +1,7 @@
 // Telas do Back-office. Toda página usa as mesmas peças: medidas, bloco, tabela e pares. O detalhe abre na gaveta lateral.
 // Camada nova: uma linha em SECOES. Projeto novo: aparece sozinho quando o vigia passa a medir itens dele.
 const SECOES=[
- ['painel','Painel','Operação',[]],['incidentes','Incidentes','Operação',[]],['equipe','Equipe','Operação',[]],
+ ['painel','Painel','Operação',[]],['sala','Sala técnica','Operação',[]],['incidentes','Incidentes','Operação',[]],['equipe','Equipe','Operação',[]],
  ['front','Front-end','Infraestrutura',['Site e app','Tela do cliente','Domínio e rede']],
  ['api','API e funções','Infraestrutura',['Entrada e API','Funções']],
  ['banco','Banco de dados','Infraestrutura',['Banco']],
@@ -14,14 +14,14 @@ const SECOES=[
 // Isto só esconde a página; quem barra o dado é o banco.
 const podeAgir=()=>['proprietario','administrador','gestor'].includes(session?.papel);
 const podeVer=id=>id==='equipe'?session?.papel==='proprietario':!['clientes','financeiro'].includes(id)||!['gestor','leitura'].includes(session?.papel);
-const DESC={maquinas:'Capacidade, comunicação e contingência do Estúdio',esteiras:'Supervisão das etapas e agendamentos na nuvem',equipe:'Quem entra aqui, com que nível e em quais projetos',painel:'Situação de todos os projetos',incidentes:'O que quebrou, quem cuida e o que foi feito',front:'O que a pessoa abre: páginas, app e domínio',api:'Login, dados e funções na nuvem',banco:'Espaço, conexões, rotinas e cópia',conexoes:'Login de terceiros, assistentes e homologação',externos:'Sites e fornecedores dos quais dependemos',seguranca:'Travas, administradores e entrada',backoffice:'A infraestrutura desta própria gestão',robos:'Busca, análise e envio de inscrições',vagas:'De quem é a vez e o ritmo de envio',clientes:'Contas, acessos e assinaturas',financeiro:'Pagamentos e consumo'};
+const DESC={sala:'Integridade da infraestrutura',maquinas:'Capacidade, comunicação e contingência do Estúdio',esteiras:'Supervisão das etapas e agendamentos na nuvem',equipe:'Quem entra aqui, com que nível e em quais projetos',painel:'Situação de todos os projetos',incidentes:'O que quebrou, quem cuida e o que foi feito',front:'O que a pessoa abre: páginas, app e domínio',api:'Login, dados e funções na nuvem',banco:'Espaço, conexões, rotinas e cópia',conexoes:'Login de terceiros, assistentes e homologação',externos:'Sites e fornecedores dos quais dependemos',seguranca:'Travas, administradores e entrada',backoffice:'A infraestrutura desta própria gestão',robos:'Busca, análise e envio de inscrições',vagas:'De quem é a vez e o ritmo de envio',clientes:'Contas, acessos e assinaturas',financeiro:'Pagamentos e consumo'};
 const ANTIGAS={monitoramento:'painel',visao:'painel',busca:'vagas',agentes:'robos',recursos:'robos',aplicacao:'front'};
 const slug=t=>String(t).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
 const secaoDoGrupo=g=>(SECOES.find(s=>s[3].includes(g))||SECOES.find(s=>s[0]==='backoffice'))[0];
 const projetos=()=>[...new Set((mon?.itens||[]).map(i=>i.projeto))].sort((a,b)=>(b==='Talent')-(a==='Talent')||a.localeCompare(b));
 const doProjeto=i=>proj==='todos'||slug(i.projeto)===proj;
 const itensDe=sec=>(mon?.itens||[]).filter(i=>doProjeto(i)&&secaoDoGrupo(i.grupo)===sec);
-const pior=is=>is.reduce((m,i)=>(NOTA_NIVEL[i.nivel]||0)>(NOTA_NIVEL[m]||0)?i.nivel:m,'ok');
+const pior=is=>salaPior(is);
 const doTalent=()=>(proj==='todos'||proj==='talent')&&(!session?.projetos||session.projetos.includes('*')||session.projetos.includes('Talent'));
 
 // ---- peças
@@ -49,8 +49,8 @@ function tabelaItens(c,sec,titulo){
  const is=itensDe(sec),gs=new Map();for(const i of is){gs.has(i.grupo)||gs.set(i.grupo,[]);gs.get(i.grupo).push(i)}
  if(!mon){const b=bloco(c,'Monitoramento');b.append(n('p',monErro||'Carregando…','vazio'));return}
  if(!is.length){const b=bloco(c,titulo||'Monitoramento');b.append(n('p','Este projeto ainda não tem nada medido nesta camada.','vazio'));return}
- for(const [g,l] of gs)tabela(bloco(c,g,l.filter(i=>i.nivel==='ok').length+' de '+l.length+' funcionando'),[['Item','larga'],['Situação','larga'],['Últimas 48 h','fx sec'],['30 dias','num sec'],['Medido','num sec']],
-  l.map(i=>({abre:abrirItem(i.codigo),cel:[estado(i.nivel,i.nome),i.texto||'Ainda não medido.',faixa(i),i.dispo30==null?'—':num(i.dispo30)+'%',ha(i.visto_em)]})));
+ for(const [g,l] of gs)tabela(bloco(c,g,l.filter(i=>salaNivel(i)==='ok').length+' de '+l.length+' funcionando'),[['Item','larga'],['Situação','larga'],['Últimas 48 h','fx sec'],['30 dias','num sec'],['Medido','num sec']],
+  l.map(i=>({abre:abrirItem(i.codigo),cel:[estado(salaNivel(i),i.nome),salaNivel(i)==='neutro'?'Sem medição atual.':i.texto||'Ainda não medido.',faixa(i),i.dispo30==null?'—':num(i.dispo30)+'%',ha(i.visto_em)]})));
 }
 function tabelaIncidentes(b,l,vazio){
  return tabela(b,[['Problema','larga'],['O que houve','larga sec'],['Projeto','curta sec'],['Duração','curta'],['Quem cuida','curta']],l.map(x=>{const r=monRoteiro(monItem(x.codigo),x.causa);
@@ -61,12 +61,12 @@ const incDoProjeto=()=>(mon?.incidentes||[]).filter(x=>proj==='todos'||slug(x.pr
 // ---- Operação
 function vPainel(c,d,bo){
  if(!mon){const b=bloco(c,'Monitoramento indisponível');b.append(n('p',monErro||'Carregando…','vazio'),button('Tentar de novo',()=>load(true)));return}
- const is=mon.itens.filter(doProjeto),q=k=>is.filter(i=>i.nivel===k).length,f=q('falha'),a=q('atencao'),ab=incDoProjeto().filter(x=>!x.resolvido_em),velho=idadeMin(mon.medido_em)>12;
- const s=n('div',null,'sit '+(velho||f?'falha':a?'atencao':'ok'));
- s.append(n('i'),n('strong',velho?'O vigia parou de medir: os números abaixo são antigos':f?(f===1?'1 item com falha':f+' itens com falha'):a?(a===1?'1 item pede atenção':a+' itens pedem atenção'):'Tudo funcionando'),n('span',q('ok')+' de '+is.length+' funcionando · medido '+ha(mon.medido_em)));c.append(s);
+ const is=mon.itens.filter(doProjeto),q=k=>is.filter(i=>salaNivel(i)===k).length,f=q('falha'),a=q('atencao'),ab=incDoProjeto().filter(x=>!x.resolvido_em),velho=monErro||idadeMin(mon.medido_em)>12||idadeMin(mon.agora)>2;
+ const s=n('div',null,'sit '+(velho||f?'falha':a||q('neutro')||!is.length?'atencao':'ok'));
+ s.append(n('i'),n('strong',velho?'Sem atualização do monitor. Confira a última leitura':f?(f===1?'1 item com falha':f+' itens com falha'):a?(a===1?'1 item pede atenção':a+' itens pedem atenção'):!is.length?'Sem itens monitorados':q('neutro')?'Leituras pendentes':'Tudo funcionando'),n('span',q('ok')+' de '+is.length+' funcionando · '+q('neutro')+' sem leitura · medido '+ha(mon.medido_em)),button('Sala técnica',()=>irPara('sala')));c.append(s);
  tabelaIncidentes(bloco(c,'Incidentes abertos',ab.length?ab.filter(x=>!x.assumido_em).length+' sem responsável':''),ab,'Nenhum incidente aberto.');
  const ps=projetos().filter(p=>proj==='todos'||slug(p)===proj),m=bloco(c,'Infraestrutura por projeto','funcionando / medidos');
- tabela(m,[['Camada','larga'],...ps.map(p=>[p,'cen'])],SECOES.filter(x=>x[3].length&&(x[2]!=='Talent'||doTalent())&&(x[2]!=='Estúdio'||doEstudio())).map(([id,nome])=>({cel:[nome,...ps.map(p=>{const l=mon.itens.filter(i=>i.projeto===p&&secaoDoGrupo(i.grupo)===id);if(!l.length)return n('span','—','nada');const b=button(null,()=>irPara(id,slug(p)),'cx');b.append(estado(pior(l),l.filter(i=>i.nivel==='ok').length+'/'+l.length));b.setAttribute('aria-label',nome+', '+p+': '+l.filter(i=>i.nivel==='ok').length+' de '+l.length+' funcionando');return b})]})));
+ tabela(m,[['Camada','larga'],...ps.map(p=>[p,'cen'])],SECOES.filter(x=>x[3].length&&(x[2]!=='Talent'||doTalent())&&(x[2]!=='Estúdio'||doEstudio())).map(([id,nome])=>({cel:[nome,...ps.map(p=>{const l=mon.itens.filter(i=>i.projeto===p&&secaoDoGrupo(i.grupo)===id);if(!l.length)return n('span','—','nada');const b=button(null,()=>irPara(id,slug(p)),'cx');b.append(estado(pior(l),l.filter(i=>salaNivel(i)==='ok').length+'/'+l.length));b.setAttribute('aria-label',nome+', '+p+': '+l.filter(i=>salaNivel(i)==='ok').length+' de '+l.length+' funcionando');return b})]})));
  m.querySelector('table')?.classList.add('mapa');
  resumoInfra(c);
  if(!bo||!doTalent())return;
@@ -151,4 +151,4 @@ function vFinanceiro(c,d){
  tabela(bloco(c,'Consumo medido','últimos 30 dias'),[['Componente','larga'],['Medida','larga'],['Eventos','num sec'],['Quantidade','num']],(f.medicoes||[]).map(x=>({cel:[x.componente,x.metrica,num(x.eventos),num(x.quantidade)]})),'Nada medido ainda.');
  bloco(c,'Receita').append(n('p','A receita aparece aqui quando a cobrança pelo Asaas for ligada.','vazio'));
 }
-const VISTAS={maquinas:vMaquinas,esteiras:vEsteiras,painel:vPainel,incidentes:vIncidentes,equipe:vEquipe,front:vFront,api:vApi,banco:vBanco,conexoes:vConexoes,externos:vExternos,seguranca:vSeguranca,backoffice:vBackoffice,robos:vRobos,vagas:vVagas,clientes:vClientes,financeiro:vFinanceiro};
+const VISTAS={sala:vSala,maquinas:vMaquinas,esteiras:vEsteiras,painel:vPainel,incidentes:vIncidentes,equipe:vEquipe,front:vFront,api:vApi,banco:vBanco,conexoes:vConexoes,externos:vExternos,seguranca:vSeguranca,backoffice:vBackoffice,robos:vRobos,vagas:vVagas,clientes:vClientes,financeiro:vFinanceiro};

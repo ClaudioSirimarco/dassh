@@ -109,7 +109,7 @@ async function renovar(){
  })();
  return renovando;
 }
-function sessaoTerminou(){session=null;last=null;mon=null;gav=null;generation++;shell=null;porta('Sua sessão terminou','Entre de novo para continuar. Nenhum dado ficou na tela.',[['Entrar de novo',irParaEntrada,'primary']])}
+function sessaoTerminou(){salaLimpar();monErro=null;session=null;last=null;mon=null;gav=null;generation++;shell=null;porta('Sua sessão terminou','Entre de novo para continuar. Nenhum dado ficou na tela.',[['Entrar de novo',irParaEntrada,'primary']])}
 // Sair encerra a sessão da conta neste aparelho (é a mesma do app) e apaga o acesso salvo, como o "Sair" do app.
 async function sair(s=session){
  session=null;last=null;mon=null;gav=null;generation++;shell=null;veuLigar(true,'Saindo…');
@@ -159,7 +159,7 @@ async function codigoDialogo(){
 // ====== o console ======
 // A tela nasce uma vez; cada atualização compara o que mudou e mexe só nisso (morph). As páginas estão em telas.js.
 const BATIDA=1600; // ms — igual a --batida (1,6 s) em admin.css
-const ICONE={maquinas:'M3 3h18v7H3zM3 14h18v7H3zM6 6h2M6 17h2',esteiras:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9',painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',equipe:'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-4 3-5 6-5s6 1 6 5M18 8v6M15 11h6',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
+const ICONE={sala:'M2 4h20v14H2zM8 21h8M12 18v3M4 11h4l2-4 4 8 2-4h4',maquinas:'M3 3h18v7H3zM3 14h18v7H3zM6 6h2M6 17h2',esteiras:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9',painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',equipe:'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-4 3-5 6-5s6 1 6 5M18 8v6M15 11h6',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
 function icone(id){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const [k,v] of [['d',ICONE[id]],['fill','none'],['stroke','currentColor'],['stroke-width','1.7'],['stroke-linecap','round'],['stroke-linejoin','round']])p.setAttribute(k,v);s.append(p);return s}
 // endereço de cada página: /gestao/backoffice/#/<projeto ou todos>/<página>; os endereços antigos continuam valendo
 const hashDe=(id,p=proj)=>'#/'+p+'/'+id;
@@ -224,7 +224,7 @@ async function sondar(){
  }finally{probing=false}
 }
 function irPara(id,p=proj){const h=hashDe(id,p);if(location.hash!==h)location.hash=h;else aoTrocarEndereco()}
-function aoTrocarEndereco(){if(!shell)return;const e=lerEndereco();if(e.id===tab&&e.p===proj&&shell.atual===e.p+e.id)return;tab=e.id;proj=e.p;gav=null;document.body.classList.remove('menu');pintarCasca();render();window.scrollTo({top:0})}
+function aoTrocarEndereco(){if(!shell)return;const e=lerEndereco();if(e.id===tab&&e.p===proj&&shell.atual===e.p+e.id)return;salaLimpar();tab=e.id;proj=e.p;gav=null;document.body.classList.remove('menu');pintarCasca();render();window.scrollTo({top:0})}
 addEventListener('hashchange',aoTrocarEndereco);
 const PAPEL={proprietario:'Proprietário',auditor:'Auditor',administrador:'Administrador',gestor:'Gestor',leitura:'Só leitura'};
 // ---- casca: a lateral nasce uma vez; trocar de página troca só o conteúdo
@@ -256,12 +256,13 @@ function pintarCasca(){
   if((grupo==='Estúdio'&&!doEstudio())||(grupo==='Talent'&&!doTalent()))tab='painel';
   if(location.hash!==hashDe(tab))history.replaceState(null,'',location.pathname+hashDe(tab));
  }
+ root.classList.toggle('em-sala',tab==='sala');
  const s=SECOES.find(x=>x[0]===tab);
  shell.h1.textContent=s[1];shell.sub.textContent=DESC[tab];document.title=s[1]+' · DASSH Back-office';
  const op=[['todos',session?.projetos?.includes('*')?'Todos os projetos':'Meus projetos'],...ps.map(p=>[slug(p),p])];
  if(shell.sel.dataset.op!==op.join()){shell.sel.dataset.op=op.join();shell.sel.replaceChildren(...op.map(([v,t])=>{const o=n('option',t);o.value=v;return o}))}shell.sel.value=proj;
  for(const [id,a] of Object.entries(shell.links)){a.href=hashDe(id);id===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
-  const q=!mon?0:id==='incidentes'?incDoProjeto().filter(x=>!x.resolvido_em).length:id==='painel'?0:itensDe(id).filter(i=>i.nivel&&i.nivel!=='ok').length,b=a.lastChild;b.textContent=q||'';b.className=id!=='incidentes'&&q?pior(itensDe(id)):'';if(q)b.title=q+(id==='incidentes'?' em aberto':' com problema')}
+  const q=!mon?0:id==='incidentes'?incDoProjeto().filter(x=>!x.resolvido_em).length:id==='painel'?0:itensDe(id).filter(i=>salaNivel(i)!=='ok').length,b=a.lastChild;b.textContent=q||'';b.className=id!=='incidentes'&&q?pior(itensDe(id)):'';if(q)b.title=q+(id==='incidentes'?' em aberto':' com problema')}
  const t=shell.nav.querySelector('[data-g=Talent]');if(t)t.hidden=!doTalent();
  const u=shell.nav.querySelector('[data-g=Estúdio]');if(u)u.hidden=!doEstudio();
 }
@@ -286,7 +287,7 @@ async function load(manual){
   sondar().then(()=>{if(session===s&&g===generation)render()}).catch(()=>{});
  }catch(e){
   if(session!==s||g!==generation)return;
-  if(e.status===401){sessaoTerminou();return}
+  if(e.status===401||e.status===403){sessaoTerminou();return}
   erroBg=motivo(e);
   if(last)render();else mostrarErroInicial();
  }finally{carregando=false;if(shell)shell.atualizar.disabled=false;veuLigar(false)}
@@ -316,17 +317,17 @@ function estadoRobo(ex,rb,ultima){
 }
 // o radar grava o mesmo site com grafias diferentes ("gupy" e "Gupy"): soma numa linha só, a maior primeiro
 function porPortal(o){const m=new Map();for(const [k,v] of Object.entries(o||{})){const c=k.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),a=m.get(c)||[k,0];if(k[0]!==k[0].toLowerCase())a[0]=k;a[1]+=Number(v);m.set(c,a)}return [...m.values()].sort((a,b)=>b[1]-a[1])}
-// A leitura rápida só atualiza o monitor na tela de Esteiras. A coleta geral mantém sua cadência.
+// A leitura rápida atualiza a Sala técnica e as Esteiras. A coleta geral mantém sua cadência.
 let lendoMeta=false;
 setInterval(async()=>{
- if(lendoMeta||carregando||!session||!last||document.hidden||tab!=='esteiras'||!doEstudio()||Date.now()-consultadoEm<12000)return;
+ if(lendoMeta||carregando||!session||!last||document.hidden||(tab!=='sala'&&(tab!=='esteiras'||!doEstudio()))||Date.now()-consultadoEm<12000)return;
  const s=session,g=generation;lendoMeta=true;
  try{
   const proxima=await api('POST','/rest/v1/rpc/dassh_monitor_painel',{},s.access_token);
-  if(s===session&&g===generation&&!carregando&&tab==='esteiras'&&proxima&&Date.parse(proxima.agora)>=Date.parse(mon?.agora||0)){
+  if(s===session&&g===generation&&!carregando&&['sala','esteiras'].includes(tab)&&proxima&&Date.parse(proxima.agora)>=Date.parse(mon?.agora||0)){
    mon=proxima;monErro=null;render();
   }
- }catch{if(s===session&&g===generation&&tab==='esteiras')render()}
+ }catch(e){if(s===session&&g===generation&&!carregando&&['sala','esteiras'].includes(tab)){if(e.status===401||e.status===403){sessaoTerminou();return}monErro=motivo(e);render()}}
  finally{lendoMeta=false}
 },15000);
 setInterval(()=>{if(session&&last&&!document.hidden)load()},60000);
