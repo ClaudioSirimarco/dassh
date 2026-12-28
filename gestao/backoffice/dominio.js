@@ -104,12 +104,12 @@ function vDominio(c){
  const d=mon.dominio||{},it=mon.itens.filter(doProjeto),item=k=>it.find(x=>x.codigo===k),site=item('site.inicio'),tls=item('dom.tls'),reg=item('rede.dominio')
  const rotas=d.rotas||[],pags=rotas.filter(x=>x[1]),saudavel=x=>x&&salaNivel(x)==='ok'
  const regOk=reg&&salaNivel(reg)!=='neutro'&&d.dias!=null
- medidas(c,[['dassh.com.br',saudavel(site)?'No ar':site&&salaNivel(site)==='falha'?'Falha':'—','HTTPS · página inicial'],['Renovação',regOk?d.dias+' dias':'—','Registro.br · alerta em 30 dias'],['Certificado',saudavel(tls)?'Aceito':tls&&salaNivel(tls)==='falha'?'Recusado':'—','Validação TLS · sem data de expiração'],['Páginas',pags.length?pags.filter(x=>x[2]>=200&&x[2]<400&&idadeMin(x[3])<=60).length+' / '+pags.length:'—','HTTP 2xx ou 3xx · última hora']])
+ medidas(c,[['dassh.com.br',saudavel(site)?'No ar':site&&salaNivel(site)==='falha'?'Falha':'—','HTTPS · página inicial'],['Renovação',regOk?d.dias+' dias':'—',d.rdap?.fim?'Registro.br · '+new Date(d.rdap.fim).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Registro.br · alerta em 30 dias'],['Certificado',saudavel(tls)?'Aceito':tls&&salaNivel(tls)==='falha'?'Recusado':'—','Validação TLS · sem data de expiração'],['Páginas',pags.length?pags.filter(x=>x[2]>=200&&x[2]<400&&idadeMin(x[3])<=60).length+' / '+pags.length:'—','HTTP 2xx ou 3xx · última hora']])
  const tabs=n('div',null,'dd-tabs')
  for(const t of ['Visão geral','Arquitetura','Árvore do site','Segurança'])tabs.append(domBotao(t,domAba===t,()=>{domAba=t}))
  tabs.append(button('Sala técnica',()=>irPara('sala')));c.append(tabs)
  if(domAba==='Árvore do site')return domArvore(c,d)
- if(domAba==='Arquitetura'){domMapa(c);domArvore(c,d);return}
+ if(domAba==='Arquitetura'){domMapa(c);domRegistro(c,d);domArvore(c,d);return}
  if(domAba==='Segurança'){
  const g=d.geo,par=n('div',null,'dd-pair')
  pares(bloco(par,'Cabeçalhos HTTPS · raiz'),Object.entries(d.politicas||{}).map(([k,v])=>[k,estado(v?'ok':'atencao',v?'Presente':'Não observado')]))
@@ -124,5 +124,24 @@ function vDominio(c){
  ])
  tabelaItens(c,'seguranca');return
  }
- domUso(c,d);tabelaItens(c,'front','DNS, registro e disponibilidade');tabelaItens(c,'seguranca')
+ domUso(c,d);domRegistro(c,d);tabelaItens(c,'front','DNS, registro e disponibilidade');tabelaItens(c,'seguranca')
+}
+
+function domRegistro(c,d){
+ const r=d.rdap||{},rede=d.rede||{}
+ const dia=x=>x?new Date(x).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—'
+ const par=n('div',null,'dd-pair')
+ const link=n('a','Abrir Registro.br ↗');link.href='https://registro.br/';link.rel='noopener noreferrer';link.target='_blank'
+ const reg=bloco(par,'Registro.br · WHOIS / RDAP',link)
+ pares(reg,[['Domínio','dassh.com.br'],['Situação',r.ativo==null?'Sem leitura':r.ativo?'Ativo':'Verificar registro'],['Registro',dia(r.registro)],['Última alteração',dia(r.alterado)],['Vencimento',dia(r.fim)],['DNSSEC',r.dnssec==null?'Sem leitura':r.dnssec?'Delegação assinada':'Delegação sem assinatura']])
+ reg.append(n('p','Alerta a 30 dias e crítico a 7 dias. Leitura cadastral '+(r.em?dc(r.em):'indisponível')+' BRT. Renovação automática não verificada.','dd-note'))
+ const b=bloco(par,'Conectividade HTTPS',rede.em?dc(rede.em)+' BRT':'Aguardando')
+ const rows=[['raiz','GitHub Pages · raiz'],['www','www → raiz'],['talent','Supabase · Talent e gestão'],['estudio','Supabase · Estúdio']]
+ for(const [k,t] of rows){
+ const v=rede[k],old=!rede.em||idadeMin(rede.em)>15
+ const x=n('div',null,'dd-rank')
+ x.append(n('span',t),estado(!v||old?'neutro':v.ok?'ok':'falha',!v?'Sem leitura':old?'Antiga':v.status?'HTTP '+v.status:'Sem resposta'),n('strong',v?.ms!=null?v.ms+' ms':'—'));b.append(x)
+ }
+ b.append(n('p','Teste da nuvem até cada destino. 301 indica redirecionamento. 401 confirma que a API respondeu e exigiu credenciais. O teste não verifica uma sessão autenticada.','dd-note'))
+ c.append(par)
 }
