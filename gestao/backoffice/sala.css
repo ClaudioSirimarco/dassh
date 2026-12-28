@@ -121,3 +121,4 @@
  .noc .rack i{flex:1}
  .noc .infra,.noc .hist,.noc .eventos,.noc .instrumentos{padding:2px 5px;gap:2px}
 }
+.noc .instrumentos:has(>.dial:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}

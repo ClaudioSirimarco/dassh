@@ -60,6 +60,7 @@ const incDoProjeto=()=>(mon?.incidentes||[]).filter(x=>proj==='todos'||slug(x.pr
 
 // ---- Operação
 function vPainel(c,d,bo){
+ if(proj==="dominio"&&mon&&typeof vDominio==='function')return vDominio(c)
  if(!mon){const b=bloco(c,'Monitoramento indisponível');b.append(n('p',monErro||'Carregando…','vazio'),button('Tentar de novo',()=>load(true)));return}
  const is=mon.itens.filter(doProjeto),q=k=>is.filter(i=>salaNivel(i)===k).length,f=q('falha'),a=q('atencao'),ab=incDoProjeto().filter(x=>!x.resolvido_em),velho=monErro||idadeMin(mon.medido_em)>12||idadeMin(mon.agora)>2;
  const s=n('div',null,'sit '+(velho||f?'falha':a||q('neutro')||!is.length?'atencao':'ok'));

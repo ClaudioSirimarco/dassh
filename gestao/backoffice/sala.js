@@ -173,10 +173,10 @@ function vSala(c){
  if(!itens.length){tv.append(n('p','Nenhum item disponível para este acesso.'));return}
  const med=n('div',null,'medidores')
  const dial=n('div',null,'placa instrumentos')
- const gs=ps.length===1?[[ps[0],itens],['Bancos',itens.filter(i=>i.grupo==='Banco')],['Segurança',itens.filter(i=>i.grupo==='Segurança')]]:[['Geral',itens],...ps.slice(0,2).map(p=>[p,itens.filter(i=>i.projeto===p)])]
+ const gs=ps.length===1?[[ps[0],itens],ps[0]==='Domínio'?['Web e DNS',itens.filter(i=>i.grupo!=='Segurança')]:['Bancos',itens.filter(i=>i.grupo==='Banco')],['Segurança',itens.filter(i=>i.grupo==='Segurança')]]:[['Geral',itens],...ps.slice(0,3).map(p=>[p,itens.filter(i=>i.projeto===p)])]
  for(const [j,[nome,l]] of gs.entries()){
-  const ir=()=>{if(ps.length>1&&j)irPara('sala',slug(nome));else if(ps.length===1&&j===2)irPara('seguranca');else if(ps.length===1&&j===1)irPara('banco');else{salaLimpar();render()}}
-  dial.append(medidorNoc(nome,l,['#3ce2b1','#5ec6ff','#b29aff'][j],ir))
+  const ir=()=>{if(ps.length>1&&j)irPara('sala',slug(nome));else if(ps.length===1&&j===2)irPara('seguranca');else if(ps.length===1&&j===1)irPara(ps[0]==='Domínio'?'front':'banco');else{salaLimpar();render()}}
+  dial.append(medidorNoc(nome,l,['#3ce2b1','#5ec6ff','#b29aff','#ffc268'][j],ir))
  }
  const valores=n('div',null,'valores')
  for(const [k,t] of [['ok','Normais'],['falha','Falhas'],['atencao','Em atenção'],['neutro','Sem leitura']]){

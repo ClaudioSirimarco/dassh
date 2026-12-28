@@ -247,7 +247,7 @@ function garantirShell(){
  root.className='bo';root.removeAttribute('aria-busy');
  const lateral=n('aside',null,'lateral'),marca=n('a',null,'marca-bo'),img=n('img');lateral.id='lateral';
  marca.href=hashDe('painel','todos');img.src='/gestao/backoffice/marca.svg';img.alt='';marca.append(img,n('span','DASSH Back-office'));
- const esc=n('label','Projeto','esc'),sel=n('select');sel.id='projeto';sel.onchange=()=>irPara(tab,sel.value);esc.append(sel);
+ const esc=n('label','Projeto','esc'),sel=n('select');sel.id='projeto';sel.onchange=()=>irPara(sel.value==='dominio'?'painel':tab,sel.value);esc.append(sel);
  const nav=n('nav',null,'nav');nav.setAttribute('aria-label','Páginas do Back-office');
  const links={};let grupo='',caixa;
  for(const [id,rot,g] of SECOES){if(!podeVer(id))continue;if(g!==grupo){grupo=g;caixa=n('div');caixa.dataset.g=g;caixa.append(n('p',g,'nav-g'));nav.append(caixa)}const a=n('a'),c=n('b');a.append(icone(id),n('span',rot),c);caixa.append(a);links[id]=a}
@@ -276,7 +276,7 @@ function pintarCasca(){
  }
  root.classList.toggle('em-sala',tab==='sala');
  const s=SECOES.find(x=>x[0]===tab);
- shell.h1.textContent=s[1];shell.sub.textContent=DESC[tab];document.title=s[1]+' · DASSH Back-office';
+ const dominio=proj==='dominio'&&tab==='painel';shell.h1.textContent=dominio?'Domínio':s[1];shell.sub.textContent=dominio?'dassh.com.br · infraestrutura e utilização':DESC[tab];document.title=s[1]+' · DASSH Back-office';
  const op=[['todos',session?.projetos?.includes('*')?'Todos os projetos':'Meus projetos'],...ps.map(p=>[slug(p),p])];
  if(shell.sel.dataset.op!==op.join()){shell.sel.dataset.op=op.join();shell.sel.replaceChildren(...op.map(([v,t])=>{const o=n('option',t);o.value=v;return o}))}shell.sel.value=proj;
  for(const [id,a] of Object.entries(shell.links)){a.href=hashDe(id);id===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
