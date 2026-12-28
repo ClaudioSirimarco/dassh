@@ -32,8 +32,21 @@ function domArvore(c,d){
  bar.append(domBotao('Expandir tudo',false,()=>rotas.forEach(r=>domExp.add(r[0]))),domBotao('Recolher',false,()=>{domExp.clear();domExp.add('/')}))
  b.append(bar)
  const arv=n('div',null,'dd-tree')
- const host=mon.itens.find(i=>i.codigo==='dom.www')
- arv.append(n('strong','dassh.com.br'),estado(host?salaNivel(host):'neutro','www.dassh.com.br  →  GitHub Pages  →  domínio principal'))
+ arv.append(n('strong','dassh.com.br'))
+ const dns=n('div',null,'dd-branch')
+ for(const [host,code,tipo,alvo,proxy] of [
+ ['Raiz','rede.dns','4 × A','GitHub Pages',false],
+ ['www','dom.v6','CNAME','GitHub Pages → página inicial',false],
+ ['hooks','dom.hooks','A','Serviço atrás do proxy',true],
+ ['send','dom.send','CNAME','E-mail · send.forge.rmta.net',false],
+ ['rsend','dom.rsend','CNAME','E-mail · rsend-sae1.forge.rmta.net',false]
+ ]){
+ const item=mon.itens.find(i=>i.codigo===code),row=n('div',null,'dd-row dd-dns')
+ const nome=host==='Raiz'?'dassh.com.br':host+'.dassh.com.br'
+ row.append(n('strong',nome),n('span',tipo+' · '+alvo),n('small',proxy?'Proxy ativo':'Só DNS'),estado(item?salaNivel(item):'neutro',item?NIVEL[salaNivel(item)]:'Aguardando'))
+ dns.append(row)
+ }
+ arv.append(dns,n('p','Cloudflare · zona ativa, plano Free · inventário e proxy conferidos em 28/12/2026. O indicador de cada nome acompanha a resposta DNS.','dd-note'),n('strong','Páginas e pastas · dassh.com.br'))
  const filtro=r=>domFiltro==='Tudo'||(domFiltro==='Páginas'?r[1]:domFiltro==='Sem índice'?!r[1]:bad(r))
  const vis=rotas.filter(filtro)
  function ramo(parent){
@@ -56,7 +69,7 @@ function domArvore(c,d){
  return box
  }
  arv.append(vis.length?ramo(''):n('p',rotas.length?'Nenhuma rota nessa seleção.':'Aguardando o inventário.'))
- b.append(arv,n('p','Subdomínios conhecidos pelas configurações do site. A zona DNS completa não está conectada. As pastas vêm do repositório, atualizado '+(d.git?dc(d.git):'—')+'. Uma pasta sem index.html pode conter arquivos e não representa uma queda.','dd-note'))
+ b.append(arv,n('p','As pastas vêm do repositório, atualizado '+(d.git?dc(d.git):'—')+'. Uma pasta sem index.html pode conter arquivos e não representa uma queda.','dd-note'))
 }
 function domBotao(t,on,fn){const b=button(t,()=>{fn();render()});b.setAttribute('aria-pressed',String(on));return b}
 function domRank(c,t,rows){
@@ -103,7 +116,13 @@ function vDominio(c){
  const b=bloco(par,'Supabase Auth · 24 h',g?dc(g.em):'Sem leitura')
  pares(b,(g?.auth||[]).map(a=>['HTTP '+a.codigo,num(a.n)]))
  b.append(n('p','Respostas da autenticação do projeto Talent e Back-office. Recusas e limites não comprovam ataque. Sem logs do firewall e da hospedagem para confirmar ataques ou identificar visitantes.','dd-note'))
- c.append(par);tabelaItens(c,'seguranca');return
+ c.append(par)
+ pares(bloco(c,'Cloudflare · consulta de 28/12/2026','Zona ativa · Free'),[
+ ['Proxy','Somente hooks.dassh.com.br. Raiz e www seguem direto para o GitHub Pages.'],
+ ['Universal SSL','Ativo · Let’s Encrypt · expiração informada em 10/03/2027. Certificado da Cloudflare, separado do certificado servido pelo GitHub Pages.'],
+ ['Tráfego e segurança','A Cloudflare não mede acessos à raiz e ao www nesta configuração. Eventos do firewall indisponíveis na consulta.']
+ ])
+ tabelaItens(c,'seguranca');return
  }
  domUso(c,d);tabelaItens(c,'front','DNS, registro e disponibilidade');tabelaItens(c,'seguranca')
 }

@@ -24,3 +24,4 @@
 .dd-row button{text-align:left;background:none;border:0;color:#75d3ff;padding:0}.dd-row small{color:var(--t2)}.dd-row a{color:#7ee9cc}
 @media(max-width:1040px){.dd-flow,.dd-apps{grid-template-columns:1fr 1fr}.dd-flow>div:nth-child(2):after{display:none}.dd-geo{grid-template-columns:1fr}}
 @media(max-width:720px){.dd-pair,.dd-apps,.dd-flow{grid-template-columns:1fr}.dd-flow>div:not(:last-child):after{display:block;content:'↓';left:48%;top:100%}.dd-row{grid-template-columns:1fr 110px 53px}.dd-row small{display:none}.dd-branch{min-width:290px;margin-left:0;padding-left:9px}.dd-row>*{overflow-wrap:anywhere}}
+.dd-row.dd-dns{grid-template-columns:1fr 1.6fr .6fr .8fr;overflow-wrap:anywhere}.dd-dns strong{color:#90d8ff}@media(max-width:850px){.dd-row.dd-dns{grid-template-columns:1fr 1fr}.dd-dns small{display:block}}
