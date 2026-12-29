@@ -146,7 +146,7 @@ function cartaoPorta(titulo,texto){
 function porta(titulo,texto,botoes=[]){
  const c=cartaoPorta(titulo,texto),a=n('div',null,'porta-acoes');
  for(const [rot,acao,cls] of botoes){if(typeof acao==='string'){const l=n('a',rot,'botao'+(cls?' '+cls:''));l.href=acao;a.append(l)}else a.append(button(rot,acao,cls))}
- c.append(a);const r=n('p',null,'porta-rodape'),l=n('a','Termos');l.href='/termos/';const pv=n('a','Privacidade');pv.href='/privacidade/';r.append(l,' · ',pv);c.append(r);
+ c.append(a);const r=n('p',null,'porta-rodape'),l=n('a','Termos');l.href='/code/termos/';const pv=n('a','Privacidade');pv.href='/privacidade/';r.append(l,' · ',pv);c.append(r);
 }
 function portaMfa(s){
  const c=cartaoPorta('Confirme sua identidade','O Back-office pede o código do autenticador uma vez por sessão. Depois disso o app também fica confirmado.');
@@ -226,7 +226,7 @@ async function sonda(nome,url,o={}){const t0=performance.now();try{const r=await
 async function sondar(){
  if(probing)return;probing=true;
  try{
-  const [site,app,sw,man,st,api_]=await Promise.all([sonda('Site','/',{rotulo:'dassh.com.br'}),sonda('App do Talent','/talent/app/index.html',{texto:1,rotulo:'dassh.com.br/talent/app/'}),sonda('Service worker','/talent/app/sw.js',{texto:1,rotulo:'dassh.com.br/talent/app/sw.js'}),sonda('Manifesto do app','/talent/app/manifest.webmanifest',{rotulo:'dassh.com.br/talent/app/manifest'}),sonda('Página de status','/status/',{rotulo:'dassh.com.br/status/'}),sonda('Banco e login (Supabase)',NUVEM+'/auth/v1/health',{headers:{apikey:NUVEM_CHAVE},rotulo:'hxrdhetvrejiyrfdcfjo.supabase.co'})]);
+  const [site,app,sw,man,st,api_]=await Promise.all([sonda('Site','/',{rotulo:'dassh.com.br'}),sonda('App do Talent','/talent/app/index.html',{texto:1,rotulo:'dassh.com.br/talent/app/'}),sonda('Service worker','/talent/app/sw.js',{texto:1,rotulo:'dassh.com.br/talent/app/sw.js'}),sonda('Manifesto do app','/talent/app/manifest.webmanifest',{rotulo:'dassh.com.br/talent/app/manifest'}),sonda('Status do Code','/code/status/',{rotulo:'dassh.com.br/code/status/'}),sonda('Banco e login (Supabase)',NUVEM+'/auth/v1/health',{headers:{apikey:NUVEM_CHAVE},rotulo:'hxrdhetvrejiyrfdcfjo.supabase.co'})]);
   let reg=null;try{if('serviceWorker' in navigator)reg=await navigator.serviceWorker.getRegistration('/talent/app/')}catch(_){}
   const htmlApp=app.txt||'',txtSw=sw.txt||'';
   probes={em:Date.now(),lista:[site,app,sw,man,st,api_],

@@ -2079,19 +2079,39 @@ async function compartilhar() {
   return r.codigo;
 }
 // ---------- convite pelo WhatsApp (contato/grupo escolhido na hora, pode ser outro que não o das evidências) ----------
+function prepararConvite({ codigo, texto, link }) {
+  const base = "https://dassh.com.br/code/app/";
+  const aoVivo = base + "ao-vivo/#" + encodeURIComponent(codigo);
+  const antigo = /^https?:\/\/(?:(?:www\.)?dassh\.com\.br\/(?:code\/)?(?:app\/)?baixar\/?|claudiosirimarco\.github\.io\/dassh(?:-(?:code|console)-download)?\/(?:baixar\/?)?|github\.com\/(?:claudiosirimarco|dassh-it)\/dassh-(?:console|code)(?:-download)?\/releases(?:\/latest)?\/?)$/i;
+  let mensagem = texto || "";
+  if (link && antigo.test(link)) {
+    mensagem = mensagem.split(link).join(base + "baixar/");
+    link = base + "baixar/";
+  }
+  const urlSessao = /https?:\/\/(?:(?:www\.)?dassh\.com\.br|claudiosirimarco\.github\.io\/dassh(?:-(?:console|code)-download)?)\/(?:code\/)?(?:app\/)?ao-vivo(?:\.html|\/)?#[a-z0-9-]+/gi;
+  mensagem = mensagem.replace(urlSessao, () => aoVivo);
+  if (!mensagem.includes(aoVivo)) mensagem += "\n\nAssistir pelo navegador\n" + aoVivo;
+  return { texto: mensagem, link: link || "" };
+}
+
 async function abrirConvite(a = A()) {
   if (!a || !a.conectado) return toast("Conecte a aba antes de convidar", "aviso");
   if (!a.share) { const c = await compartilhar(); if (!c) return; }
   const r = await api.convite_texto(a.id);
   if (!r.ok) return toast(r.erro, "erro");
-  $("#cv-codigo").textContent = r.codigo; $("#cv-link").value = r.link || "";
-  $("#cv-texto").value = r.texto; $("#cv-para").value = "";
+  // A prévia é também o texto copiado e enviado. Conectores instalados podem fornecer endereços antigos.
+  const convite = prepararConvite(r);
+  $("#cv-codigo").textContent = r.codigo; $("#cv-link").value = convite.link;
+  $("#cv-texto").value = convite.texto; $("#cv-para").value = "";
   $("#cv-para").placeholder = r.conversa ? `ex.: ${r.conversa}` : "Nome do contato ou grupo, como aparece no WhatsApp";
   abrirModal("#modal-convite"); setTimeout(() => $("#cv-para").focus(), 50);
   $("#cv-link").oninput = () => {   // troca a linha do link na prévia (função: "$&"/"$1" na URL não viram padrão)
     const l = $("#cv-link").value.trim(), t = $("#cv-texto").value;
-    const nova = l ? `1️⃣ Baixe o DASSH Code (Windows):\n${l}` : "1️⃣ Instale o DASSH Code (Windows) — peça o instalador a quem convidou";
-    $("#cv-texto").value = t.replace(/1️⃣[^\n]*(\n(?!2️⃣)[^\n]*)?/, () => nova);
+    const linha = /^(?:Baixe:|Download:|Instalação:)[ \t]*[^\n]*$/m;
+    const nova = l ? "Instalação: " + l : "Instalação:";
+    if (linha.test(t)) $("#cv-texto").value = t.replace(linha, () => nova);
+    else if (/^1️⃣/m.test(t)) $("#cv-texto").value = t.replace(/^1️⃣[^\n]*(\nhttps?:\/\/[^\n]*)?/m, () => "1️⃣ " + nova);
+    else if (l) $("#cv-texto").value = t + "\n" + nova;
   };
   $("#cv-copiar").onclick = () => { navigator.clipboard.writeText($("#cv-texto").value).catch(() => {}); toast("Convite copiado — cole onde quiser"); };
   $("#cv-enviar").onclick = async () => {
@@ -3729,7 +3749,7 @@ async function testeConvite() {
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   selecionarTipo("powershell"); A().tipo = "powershell"; await conectar(); await espera(2500);
   await abrirConvite(); await espera(1500);
-  $("#cv-link").value = "https://github.com/dassh-it/dassh-code/releases/latest"; $("#cv-link").oninput(); $("#cv-para").value = "Cláudio";
+  $("#cv-link").value = "https://dassh.com.br/code/app/baixar/"; $("#cv-link").oninput(); $("#cv-para").value = "Cláudio";
   api.teste_fim("CONVITE"); await espera(2500);
   $("#modal-convite").classList.add("oculto");
   await api.equip_salvar({ nome: "iDRAC R750 (simulador)", tipo: "web", destino: "https://127.0.0.1:8443", grupo: "Bancada" });

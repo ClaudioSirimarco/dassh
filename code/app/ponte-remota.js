@@ -614,7 +614,7 @@ function paginaConectar() {
   };
   cel.aoMsg = tratarPagina;
   // a interface completa (plataforma web) fica ao lado desta página: no site /code/app/, na pasta ui/ index.html
-  const URL_APP = /conectar\.html$/.test(location.pathname) ? "index.html" : "./";
+  const URL_APP = location.protocol === "file:" ? "index.html" : "./";
   $("#btn-completa").href = URL_APP + "#celular";
 
   function mostrar(nome) {

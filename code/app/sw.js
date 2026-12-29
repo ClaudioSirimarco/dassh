@@ -3,7 +3,7 @@
 // NUNCA cacheia: APIs, WebSocket/MQTT (o service worker nem os enxerga), tokens, pareamento, dados de sessão, outras origens,
 // métodos que não sejam GET, nem qualquer caminho fora da lista fechada abaixo. Atualiza sem ficar preso a versão velha:
 // skipWaiting + clients.claim, e o cache antigo é apagado ao ativar (troque VERSAO ao mudar o casco).
-const VERSAO = "dassh-casco-v2";
+const VERSAO = "dassh-casco-v3";
 const CASCO = [
   "conectar.html", "ponte-remota.js", "aparencia.js", "cores-conectado.css", "pwa-celular.js", "manifest.webmanifest",
   "vendor/xterm.css", "vendor/xterm.js", "vendor/mqtt.min.js",
