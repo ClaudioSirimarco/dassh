@@ -170,7 +170,7 @@
           '<div class="aparelho-linha"><p id="novidades-status" role="status" aria-live="polite"></p><button class="btn peq" type="button" id="novidades-ativar">Ativar contador</button><button class="btn peq" type="button" id="novidades-lidas" hidden>Marcar como vistas</button></div>' +
           '<div class="aparelho-linha"><p class="faint" id="notificacoes-status" role="status"></p><button class="btn peq" type="button" id="notificacoes-ativar" hidden>Ativar notificações</button></div>' +
           '<div class="aparelho-linha"><p id="aparelho-status"></p><button class="btn peq" type="button" id="aparelho-ajustes">Ajustar</button></div>' +
-          '<p class="faint small mesa-rodape"><a href="../../privacidade/">Privacidade</a> · <a href="../../termos/">Termos</a> · Números do banco do DASSH Talent.</p></article>' +
+          '<p class="faint small mesa-rodape"><a href="../../privacidade/">Privacidade</a> · <a href="/code/termos/">Termos</a> · Números do banco do DASSH Talent.</p></article>' +
       '</div></section>' +
       '<section class="mesa-sec" data-mesa="fazer" id="fazer" aria-label="Fazer" hidden><div class="mesa-fazer">' +
         '<article class="painel mesa-rola" id="perguntas-nuvem"></article>' +

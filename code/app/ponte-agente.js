@@ -21,7 +21,7 @@
   const LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // já estamos na janela local do Conector
   const UA = navigator.userAgent || "";
   const SAFARI = /safari/i.test(UA) && !/chrome|chromium|crios|fxios|edg|opr|android/i.test(UA);
-  const URL_CONECTOR = LOCAL ? "https://dassh.com.br/agente/" : "../../agente/";
+  const URL_CONECTOR = LOCAL ? "https://dassh.com.br/code/app/agente/" : "agente/";
   function abrirProtocolo(token, local = false) {
     if (ws_.protocolo) return;
     ws_.protocolo = token;
