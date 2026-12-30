@@ -105,6 +105,8 @@ function estadoSeguro(m) {
     agora: hora(m.agora),   // relógio do dono: a diferença até "desde"/"inicio" é o tempo de verdade
     aba: m.aba && typeof m.aba === "object" ? { inicio: hora(m.aba.inicio), gravando: m.aba.gravando === true, ativa: m.aba.ativa === true,
       tipo: limpa(m.aba.tipo, 20), alvo: limpa(m.aba.alvo, 60) } : undefined,
+    chat_modo: m.chat_modo && typeof m.chat_modo === "object" ? { agora: m.chat_modo.agora === "publico" ? "publico" : "conversa",
+      pausado: m.chat_modo.pausado === true, intervalo: Math.min(60, Math.max(0, +m.chat_modo.intervalo || 0)) } : undefined,
   };
 }
 const semZeros = (u) => u.some((x) => x !== 0);
@@ -121,6 +123,7 @@ function itemChat(m) {
   if (!txt || !idOk(m.mid) || !(m.quem === "host" || idOk(m.quem)) || typeof m.hora !== "number" || !Number.isFinite(m.hora)) return null;
   const it = { mid: m.mid, quem: m.quem, nome: (textoChat(m.nome) || "Convidado").slice(0, 40), txt, hora: Math.trunc(m.hora) };
   if (typeof m.cm === "string" && /^[A-Za-z0-9_-]{1,16}$/.test(m.cm)) it.cm = m.cm;
+  if (m.pub === 1 || m.pub === true) it.pub = 1;
   return it;
 }
 
@@ -230,6 +233,13 @@ class Convidado {
       const itens = msg.itens.slice(0, CHAT_HIST).map((m) => this.chatNovo(m)).filter(Boolean);
       if (itens.length) window.onShare(this.sid, "chat_hist", { itens });
     }
+    else if (t === "chat_ocultar" && Array.isArray(msg.mids)) {   // o dono ocultou: sai da tela e do histórico daqui
+      const mids = msg.mids.slice(0, 200).filter(idOk);
+      this.chat = this.chat.filter((x) => !mids.includes(x.mid));
+      if (mids.length) window.onShare(this.sid, "chat_ocultar", { mids });
+    }
+    else if (t === "chat_nao" && msg.para === this.id && ["ritmo", "pausado", "silenciado"].includes(msg.motivo))
+      window.onShare(this.sid, "chat_nao", { cm: typeof msg.cm === "string" ? msg.cm.slice(0, 16) : "", motivo: msg.motivo, espera: +msg.espera || 0 });
   }
   chatNovo(m) {
     const it = itemChat(m);
