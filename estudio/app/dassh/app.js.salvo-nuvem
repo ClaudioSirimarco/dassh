@@ -622,7 +622,7 @@ function alternarSelecao(chave) {
 async function enviarLote(botao) {
   const escolhidos = rev.itens.filter((x) => rev.selecao?.has(x.chave));
   if (!escolhidos.length) return;
-  // 09/12/2026 (Claudio): sem confirmação; o servidor escolhe o título mais fiel ao conteúdo de cada peça.
+  // 09/12/2026: sem confirmação; o servidor escolhe o título mais fiel ao conteúdo de cada peça.
   await ocupado(botao, async () => {
     let ok = 0; const falhas = [];
     for (const [i, x] of escolhidos.entries()) {
@@ -2147,7 +2147,7 @@ function envioVivo(cid, nomes, { modo = "gameplay", ia = false, ritmo = "normal"
     },
   };
 }
-/* Gravação guardada no computador (pedido do Claudio, 03/12): cada pedaço de 2 s vai para o disco do navegador (OPFS) enquanto grava.
+/* Gravação guardada no computador (03/12): cada pedaço de 2 s vai para o disco do navegador (OPFS) enquanto grava.
    Se o Estúdio estiver desligado, a aba fechar ou a luz cair, nada se perde: ao abrir o portal (e a cada minuto com ele aberto),
    se o Estúdio responde, tudo o que ficou guardado sobe sozinho e vai para a edição. Só apaga daqui depois que o Estúdio confirmou. */
 const guardado = {

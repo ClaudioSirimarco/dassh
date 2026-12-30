@@ -59,7 +59,7 @@ outros_caminhos:
   - nome: "Membros / Super Thanks"
     quando: "Nível de entrada do YPP."
   - nome: "Licenciar ambientes próprios (filmagem própria) para spas, clínicas e lojas"
-    quando: "Só com conteúdo 100% próprio (ex.: canal Rio com filmagem do Claudio)."
+    quando: "Só com conteúdo 100% próprio (ex.: canal Rio com filmagem própria)."
   - nome: "Streaming de áudio (Spotify etc.)"
     quando: "Só com áudio próprio ou licenciado para isso; faixas de bibliotecas gratuitas normalmente NÃO podem ser redistribuídas."
   - nome: "Shorts/cortes para atrair público aos vídeos longos"

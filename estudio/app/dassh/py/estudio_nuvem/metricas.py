@@ -351,7 +351,7 @@ def _batimento(c: dict, res: dict) -> None:
 
 
 def autorizar_metricas(c: dict) -> str:
-    """Fluxo OAuth no navegador do PC para o escopo de Analytics deste canal (feito pelo Claudio)."""
+    """Fluxo OAuth no navegador do PC para o escopo de Analytics deste canal (feito pelo proprietário)."""
     from google_auth_oauthlib.flow import InstalledAppFlow
     pasta = pipeline.pasta_canal(c)
     segredo = pasta / "config" / "client_secret.json"
