@@ -525,7 +525,6 @@ function novaAba(tipo, idFixo) {
   a.ser = new SerializeAddon.SerializeAddon(); term.loadAddon(a.ser);
   term.attachCustomKeyEventHandler((e) => !atalho(e));
   term.onData((d) => {
-    if (!VOZ.minha) VOZ.digitou(a);
     if (!/^\x1b\[[\d;?]*[Rcn]$/.test(d)) APROVA.respondeu(a);   // (resposta automática do terminal não é a pessoa respondendo)
     if (a.demo) return demoTecla(a, d);   // modo demonstração: Esc para, qualquer tecla acelera
     if (!a.conectado) { if (window.__portal) window.__portal.tecla(a, d); return; }   // portal web sem computador: shell do portal
@@ -1911,7 +1910,9 @@ async function processarCaptura(a, snap, enviar, roteiro, comando, indiceWeb, li
     atualizarEvid(r.evid);   // só mexe na lateral se a aba da evidência for a ativa (r.evid.sid)
     let st = "salva", cls = "";
     const verFila = [{ rotulo: "Ver a fila", aoClicar: () => abrirFila() }];
-    if (enviar) {
+    if (enviar && r.enviado && r.enviado.rascunho) {   // programa de e-mail: o aviso do rascunho (onRascunhoEmail) conta o resto
+      st = "no rascunho"; cls = "fila";
+    } else if (enviar) {
       if (r.enviado && r.enviado.fila) { st = "na fila"; cls = "fila"; toast(`Evidência nº ${pad2(r.num)} salva e na fila de envio (${r.enviado.posicao}º)`, "", { chave: "evidencia", acoes: verFila }); }
       else { st = "não enviada"; cls = "erro"; toast(`Nº ${pad2(r.num)} salva e copiada, mas NÃO enviada: ${(r.enviado && r.enviado.erro) || "erro"}`, "erro", { chave: "evidencia-falha", acoes: verFila }); }
     } else toast(`Evidência nº ${pad2(r.num)} salva e copiada (Ctrl+V no WhatsApp)`, "", { chave: "evidencia", acoes: [{ rotulo: "Abrir", aoClicar: () => verEvidencia(r, null) }] });
@@ -1930,6 +1931,7 @@ async function processarCaptura(a, snap, enviar, roteiro, comando, indiceWeb, li
     li.querySelector("span").textContent = r.cmd || r.host; li.title = `${a.nome} — ${r.arquivo} — clique para ampliar`;
     li.onclick = () => verEvidencia(r, li);
     if (r.enviado && r.enviado.job) { ENVIOS.set(r.enviado.job, li); li.dataset.job = r.enviado.job; }
+    if (r.enviado && RASCUNHO_SIT.has(r.enviado.job)) rascunhoMarcar(li, RASCUNHO_SIT.get(r.enviado.job));
     if (naTela) { ul.prepend(li); while (ul.children.length > 30) ul.lastChild.remove(); }
     else { a.evLis = [li, ...(a.evLis || [])].slice(0, 30); }   // aba em segundo plano: guarda na lista DELA
   } catch (e) { toast("Falha: " + e, "erro"); }
@@ -1937,21 +1939,41 @@ async function processarCaptura(a, snap, enviar, roteiro, comando, indiceWeb, li
 window.onEnvio = (job, estado, msg) => {
   const li = ENVIOS.get(job);
   const rot = { enviando: ["enviando…", "fila"], enviada: ["enviada", "ok"], "tentando de novo": ["tentando…", "fila"],
-                falhou: ["falhou ↻", "erro"], aguardando: ["aguardando WhatsApp", "fila"] }[estado] || [estado, ""];
+                falhou: ["falhou ↻", "erro"], aguardando: ["aguardando WhatsApp", "fila"], incerto: ["conferir", "erro"] }[estado] || [estado, ""];
   if (li) { const i = li.querySelector("i"); i.textContent = rot[0]; i.className = rot[1]; i.title = msg || ""; }
   if (estado === "falhou") toast(`Envio falhou após 3 tentativas: ${msg || ""} — clique na evidência para reenviar`, "erro",
     { chave: "envio-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => reenviarFalhas([job]) }, { rotulo: "Ver a fila", aoClicar: () => abrirFila() }] });
   if (estado === "aguardando") toast(msg, "aviso", { chave: "envio", acoes: [{ rotulo: "Ver a fila", aoClicar: () => abrirFila() }] });
 };
-let FALHAS = [], FILA = { pendentes: 0, jobs: [], falhas: [], atual: null }, filaTimer = null;
+// ---------- 📨 programa de e-mail deste computador: rascunho (nunca "enviado") ----------
+const RASCUNHO_SIT = new Map();   // job -> situação (o rascunho pode abrir antes de a linha da evidência existir)
+function rascunhoMarcar(li, estado) {
+  const i = li.querySelector("i"), rot = { abrindo: ["abrindo…", "fila"], aberto: ["rascunho aberto", "ok"], erro: ["sem rascunho", "erro"],
+                                          cancelado: ["salva", ""] }[estado];
+  if (i && rot) { i.textContent = rot[0]; i.className = rot[1]; }
+}
+window.onRascunhoEmail = (d) => {
+  (d.jobs || []).forEach((j) => { RASCUNHO_SIT.set(j, d.estado); const li = ENVIOS.get(j); if (li) rascunhoMarcar(li, d.estado); });
+  const chave = "rascunho-email", onde = d.programa || "programa de e-mail";
+  if (d.estado === "aguardando")
+    return toast(`${pl(d.n, "item", "itens")} para o rascunho (${onde}). Abre em ${Math.round(d.segundos)} s sem novos cliques.`, "", { chave, fixo: true,
+      acoes: [{ rotulo: "Abrir agora", aoClicar: () => api.email_rascunho_abrir() }, { rotulo: "Cancelar", aoClicar: () => api.email_rascunho_cancelar() }] });
+  if (d.estado === "abrindo") return toast("Abrindo o rascunho no seu programa de e-mail…", "", { chave, fixo: true, progresso: "indeterminado" });
+  toastFechar(chave);
+  if (d.estado === "cancelado") return toast("Rascunho cancelado. As evidências continuam salvas.", "aviso", { chave });
+  if (d.estado === "erro") return toast(d.msg || "Não foi possível abrir o rascunho.", "erro", { chave: "rascunho-email-falha" });
+  toast(d.msg, d.copiados ? "aviso" : "", { chave, fixo: true, acoes: d.copiados ? [{ rotulo: "Copiar os arquivos de novo", manter: true,
+    aoClicar: async () => { const r = await api.email_rascunho_copiar(); if (!r.ok) toast("Não foi possível copiar os arquivos.", "erro"); } }] : [] });
+};
+let FALHAS = [], INCERTOS = [], FILA = { pendentes: 0, jobs: [], falhas: [], atual: null }, filaTimer = null;
 const CANAL_ROT = { email: "📧 e-mail", telegram: "✈ Telegram" };   // WhatsApp (padrão) não ganha rótulo
 const rotuloJob = (j) => (j.tipo === "texto" ? `✉ Convite para a sessão ao vivo` : j.tipo === "doc" ? `📄 ${(j.legenda || "Relatório").slice(0, 60)}` : `🖼 Evidência nº ${pad2(j.num || 0)}`) +
   (CANAL_ROT[j.canal] ? ` · ${CANAL_ROT[j.canal]}` : "");
 window.onFila = (f) => {
-  FILA = f; FALHAS = f.falhas || [];
+  FILA = f; FALHAS = f.falhas || []; INCERTOS = f.incertos || [];
   const el = $("#wa-fila"), and = $("#wa-andamento");
-  const n = f.pendentes + FALHAS.length;
-  el.textContent = f.pendentes ? `Fila: ${f.pendentes}` : (FALHAS.length ? `Falhas: ${FALHAS.length}` : "");
+  const n = f.pendentes + FALHAS.length + INCERTOS.length;
+  el.textContent = f.pendentes ? `Fila: ${f.pendentes}` : INCERTOS.length ? `Conferir: ${INCERTOS.length}` : (FALHAS.length ? `Falhas: ${FALHAS.length}` : "");
   el.classList.toggle("oculto", !n);
   // linha de andamento: o que está acontecendo AGORA + progresso do lote
   const a = f.atual, L = f.lote || { total: 0, feitos: 0 }, pct = L.total ? Math.round((L.feitos / L.total) * 100) : 0;
@@ -1962,7 +1984,9 @@ window.onFila = (f) => {
       (L.total > 1 ? ` · ${L.feitos} de ${L.total} (${pct}%)` : "") + barra;
   } else if (a && a.estado === "aguardando") {
     and.className = "wa-andamento";
-    and.innerHTML = `⏳ ${f.pendentes} na fila — ` + (CANAL_ROT[a.canal] ? `configure o ${CANAL_ROT[a.canal]} em 📨 Canais` : "abra o WhatsApp");
+    and.innerHTML = `⏳ ${f.pendentes} na fila — ` + (CANAL_ROT[a.canal] ? `configure o ${CANAL_ROT[a.canal]} em 📨 Canais` : /^Abrindo/.test(a.motivo || "") ? "abrindo o WhatsApp…" : "abra o WhatsApp");
+  } else if (INCERTOS.length) {
+    and.className = "wa-andamento"; and.innerHTML = `❓ ${INCERTOS.length === 1 ? "Não sei se 1 envio chegou" : `Não sei se ${INCERTOS.length} envios chegaram`} — clique para decidir`;
   } else if (FALHAS.length) {
     and.className = "wa-andamento erro"; and.innerHTML = `⚠ ${FALHAS.length === 1 ? "1 envio falhou" : `${FALHAS.length} envios falharam`} — clique para reenviar`;
   } else if (f.pendentes) {
@@ -1982,21 +2006,25 @@ function desenharFila() {
     : a && a.estado === "aguardando" ? (CANAL_ROT[a.canal]
       ? `<b style="color:var(--aviso)">Agora:</b> aguardando o ${CANAL_ROT[a.canal]} — configure em <b>📨 Canais de envio</b>`
       : `<b style="color:var(--aviso)">Agora:</b> aguardando o WhatsApp — clique em <b>Abrir WhatsApp</b>`)
-    : f.pendentes ? "Preparando o próximo envio…" : `<b style="color:var(--verde-cl)">Tudo enviado.</b> Nada na fila.`) +
+    : f.pendentes ? "Preparando o próximo envio…" : INCERTOS.length ? `<b style="color:var(--aviso)">Confira na conversa:</b> ${pl(INCERTOS.length, "envio")} sem confirmação. Nada é repetido sozinho.`
+    : `<b style="color:var(--verde-cl)">Tudo enviado.</b> Nada na fila.`) +
     (L.total ? `<div style="margin-top:6px;display:flex;gap:10px;align-items:center"><span class="fila-barra" style="flex:1;height:8px">` +
       `<i style="width:${pct}%"></i></span><b>${L.feitos} de ${L.total} (${pct}%)</b></div>` : "");
   const linhas = [...f.jobs.map((j, i) => ({ ...j, pos: i + 1, sit: a && a.id === j.id && a.estado === "enviando" ? "env" : "esp" })),
-                  ...FALHAS.map((j) => ({ ...j, pos: "—", sit: "err" }))];
+                  ...INCERTOS.map((j) => ({ ...j, pos: "?", sit: "inc" })), ...FALHAS.map((j) => ({ ...j, pos: "—", sit: "err" }))];
   if (!linhas.length) tb.innerHTML = `<tr class="vazio"><td colspan="4">Fila vazia.</td></tr>`;
   const [ini, fim, p] = paginador($("#fila-pag"), linhas.length, desenharFila.pag || 0, (n) => { desenharFila.pag = n; desenharFila(); }, "envio(s)");
   desenharFila.pag = p;
   linhas.slice(ini, fim).forEach((j) => {
     const tr = document.createElement("tr");
     const sit = { env: `<span class="chip env">enviando…</span>`, esp: `<span class="chip esp">na fila${j.tentativas ? ` · ${pl(j.tentativas, "falha")}` : ""}</span>`,
-                  err: `<span class="chip err">falhou</span>` }[j.sit];
+                  err: `<span class="chip err">falhou</span>`, inc: `<span class="chip esp">não sei se chegou</span>` }[j.sit];
     tr.innerHTML = `<td>${j.pos}</td><td>${esc(rotuloJob(j))}${j.erro ? `<br><small style="color:var(--erro)">${esc(j.erro)}</small>` : ""}</td><td>${sit}</td>
-      <td style="text-align:right;white-space:nowrap">${j.sit === "err" ? `<button class="btn" data-re>↻ Reenviar</button>` : ""}
-      ${j.sit !== "env" ? `<button class="btn" data-rm>Remover</button>` : ""}</td>`;
+      <td class="fila-acoes">${j.sit === "err" ? `<button class="btn" data-re>↻ Reenviar</button>` : ""}
+      ${j.sit === "inc" ? `<button class="btn primario" data-ok>Já chegou</button> <button class="btn" data-re>Mandar de novo</button>`
+        : j.sit !== "env" ? `<button class="btn" data-rm>Remover</button>` : ""}</td>`;
+    const jc = tr.querySelector("[data-ok]");
+    if (jc) jc.onclick = async () => { await api.confirmar_envio(j.id); onFila(await api.fila_status()); };
     const re = tr.querySelector("[data-re]"), rm = tr.querySelector("[data-rm]");
     if (re) re.onclick = async () => { await api.reenviar(j.id); onFila(await api.fila_status()); };
     if (rm) rm.onclick = async () => { await api.remover_envio(j.id); onFila(await api.fila_status()); };
@@ -2114,7 +2142,8 @@ async function renomearVisita() {
 const NOME_CANAL = { whatsapp: "WhatsApp", email: "E-mail", telegram: "Telegram" };
 function atualizarWa(s) {
   if (s && s.ocupado) return;  // WhatsApp enviando: mantém o status atual
-  if (s && ("aberto" in s)) ENVIO_UI.wa = { aberto: !!s.aberto, logado: !!s.logado };   // WhatsApp do app: um só para todas as abas
+  if (s && ("aberto" in s)) ENVIO_UI.wa = { ...ENVIO_UI.wa, aberto: !!s.aberto, logado: !!s.logado };   // WhatsApp do app: um só para todas as abas
+  if (s && ("disponivel" in s)) ENVIO_UI.wa = { ...ENVIO_UI.wa, disponivel: !!s.disponivel, sessao: !!s.sessao };
   if (s && s.sid && ativa && s.sid !== ativa) return envioUIRender();   // destino de outra aba: não mostra aqui
   // destino DESTA aba: conversa do WhatsApp, chat do Telegram ou destinatário do e-mail (cartão desenhado por envioUIRender)
   const d = (s && s.destino) || { canal: "whatsapp", alvo: s && s.conversa };
@@ -2216,6 +2245,7 @@ function desenharShare(a) {
   document.body.classList.toggle("ao-vivo", !!(s && s.papel === "dono"));
   if (!s) { bar.classList.add("oculto"); bar.innerHTML = ""; return; }
   bar.classList.remove("oculto"); bar.classList.toggle("convidado", s.papel === "convidado");
+  bar.classList.toggle("muitos", (s.participantes || []).length > 6);
   const chips = (s.participantes || []).map((p) => {
     const eu = s.papel === "dono" ? p.id === "host" : p.id === s.eu;
     const acoes = s.papel === "dono" && p.id !== "host"
@@ -2296,6 +2326,7 @@ async function abrirConvite(a = A()) {
     else if (l) $("#cv-texto").value = t + "\n" + nova;
   };
   $("#cv-copiar").onclick = () => { navigator.clipboard.writeText($("#cv-texto").value).catch(() => {}); toast("Convite copiado — cole onde quiser"); };
+  $("#cv-enviar").classList.toggle("oculto", ENVIO_UI.wa.disponivel === false);
   $("#cv-enviar").onclick = async () => {
     const para = $("#cv-para").value.trim();
     if (!para) { $("#cv-para").focus(); return toast("Escolha o contato ou grupo", "aviso"); }
@@ -2952,7 +2983,7 @@ async function gerarRelatorio() {
       <span class="nome-arq"><small title="${esc(nome)}">${esc(nomeNoMeio(nome))}</small><button type="button" class="nome-copiar" data-copiar-nome="${esc(nome)}" title="Copiar o nome do arquivo">Copiar nome</button></span>`, "Ver e assinar", "Enviar no WhatsApp", (abrir) => {
       if (abrir) abrirPdf(r.pdf);
       else api.wa_enviar_arquivo(r.pdf, `Relatório de execução ${r.id}`).then((x) =>
-        x.ok ? toast(`Relatório na fila de envio para ${x.conversa} (${x.posicao}º)`) : toast(x.erro, "erro"));
+        x.ok ? !x.rascunho && toast(`Relatório na fila de envio para ${x.conversa} (${x.posicao}º)`) : toast(x.erro, "erro"));
     });
   } catch (err) { falhou(`Não foi possível gerar o relatório: ${err && err.message || err}`); }
   finally { $("#btn-relatorio").disabled = false; toastFechar(chave); }
@@ -3343,7 +3374,7 @@ function iniciarRubrica() {
   $("#pdf-fora").onclick = () => PDF && api.abrir_arquivo(PDF.caminho);
   $("#pdf-pasta").onclick = () => PDF && api.abrir_arquivo(PDF.caminho.replace(/\\[^\\]+$/, ""));
   $("#pdf-wa").onclick = () => PDF && api.wa_enviar_arquivo(PDF.caminho, `Relatório de execução — ${PDF.nome}`).then((x) =>
-    x.ok ? toast(`Relatório na fila de envio para ${x.conversa} (${x.posicao}º)`) : toast(x.erro, "erro"));
+    x.ok ? !x.rascunho && toast(`Relatório na fila de envio para ${x.conversa} (${x.posicao}º)`) : toast(x.erro, "erro"));
   $("#pdf-assinar").onclick = async () => {
     const nome = $("#pdf-nome").value.trim();
     if (!nome) { $("#pdf-nome").focus(); return toast("Informe o nome de quem assina", "aviso"); }
@@ -3428,7 +3459,8 @@ const INFO = {
     <li>Nessa janela, <b>clique na conversa ou grupo</b> que vai receber as evidências.</li>
     <li>Volte aqui e clique em <b>Conectar conversa</b> — o nome aparece com a bolinha verde.</li>
     <li>Pronto: <b>Enviar evidência</b> (<kbd>Ctrl+Alt+E</kbd>) salva, copia e envia a foto com a legenda.</li></ol>
-    <p class="nota">Deixe a janela do WhatsApp aberta: ela abre pequena e fica por trás do app, e só vem para a frente quando você precisa escolher a conversa. Antes de anexar e antes de enviar o app confere
+    <p class="nota"><b>Atenção:</b> o WhatsApp não autoriza esse envio automático e <b>pode bloquear a conta</b>.</p>
+    <p class="nota">A janela do WhatsApp abre pequena e fica por trás do app, e só vem para a frente quando você precisa escolher a conversa. Antes de anexar e antes de enviar o app confere
     o nome da conversa — se não bater, cancela. Não afeta o WhatsApp do seu Chrome/celular (é só mais um aparelho conectado).</p>
     <p class="nota"><b>Por que não usa o WhatsApp que já está aberto no meu Chrome?</b> O login do WhatsApp Web fica preso ao perfil
     do navegador e não pode ser copiado nem controlado com o Chrome aberto. Por isso o app tem o próprio “aparelho conectado”:
@@ -3658,6 +3690,7 @@ window.addEventListener("pywebviewready", async () => {
   desenharClientes(ini.clientes);
   atualizarEvid(ini.evid);
   atualizarWa({ conversa: ini.cfg.conversa });
+  api.wa_status().then((s) => s && s.ok && atualizarWa(s), () => {});   // situação real do WhatsApp logo na abertura (sem esperar)
   onFila(await api.fila_status());   // envios que ficaram pendentes da última vez
   if (typeof window.dasshGuiasDoPc === "function") await window.dasshGuiasDoPc();   // celular pareado: primeiro as guias abertas no computador
   if (!abas.size) restaurarGuiasFixadas(ini.cfg.guias_fixadas);
@@ -5037,7 +5070,8 @@ function canaisMostrar(nome) {
   $("#cn-email").classList.toggle("oculto", nome !== "email");
   $("#cn-telegram").classList.toggle("oculto", nome !== "telegram");
   const item = CANAIS.lista.find((c) => c.canal === nome), sit = $("#canais-sit");
-  sit.textContent = item && item.configurado ? "✔ configurado" : "não configurado";
+  sit.textContent = nome === "email" && canaisCfg("email").modo === "programa" ? "✔ programa deste computador (salvar aqui volta ao SMTP)"
+    : item && item.configurado ? "✔ configurado" : "não configurado";
   sit.className = "canais-sit" + (item && item.configurado ? " ok" : "");
   $("#cn-alvo-teste").placeholder = nome === "email" ? "e-mail (vazio = só confere o login)" : "chat_id (vazio = só confere o token)";
   document.querySelectorAll("#modal-canais .invalido").forEach((e) => e.classList.remove("invalido"));
@@ -5292,6 +5326,7 @@ function envioUICanal(nome) { return (ENVIO_UI.est && ENVIO_UI.est.canais && ENV
 function envioUISituacao(nome) {
   if (nome === "whatsapp") {
     const e = envioUICanal("whatsapp");
+    if (ENVIO_UI.wa.disponivel === false) return { cls: "off", txt: "indisponível aqui" };
     if (ENVIO_UI.wa.aberto && ENVIO_UI.wa.logado) return e.falhou ? { cls: "erro", txt: "erro", dica: e.erro } : { cls: "on", txt: "conectado" };
     if (ENVIO_UI.wa.aberto) return { cls: "aviso", txt: "leia o QR code" };
     return { cls: "off", txt: "fechado" };
@@ -5299,8 +5334,14 @@ function envioUISituacao(nome) {
   const c = envioUICanal(nome);
   if (!c.configurado) return { cls: "off", txt: "desconectado" };
   if (c.estado === "erro") return { cls: "erro", txt: "erro", dica: c.erro };
+  if (envioUIPrograma(nome)) {
+    if (ENVIO_UI.est.local === false) return { cls: "aviso", txt: "só no PC", dica: "O programa de e-mail só abre pela janela do DASSH no computador." };
+    return { cls: "on", txt: "rascunho", dica: `Abre um rascunho no ${envioUIProgNome()}` };
+  }
   return { cls: "on", txt: "conectado", dica: nome === "telegram" && c.bot ? `bot @${c.bot}` : c.conta || "" };
 }
+const envioUIPrograma = (nome) => nome === "email" && envioUICanal("email").modo === "programa";
+const envioUIProgNome = () => (envioUICanal("email").programa || {}).nome || "programa de e-mail";
 function envioUIRotulo(d) {
   if (!d || !d.alvo) return "";
   if (d.nome) return d.nome;
@@ -5324,7 +5365,11 @@ function envioUIRender(dPassado) {
   st.className = "status-wa " + ({ on: "ok", aviso: "aviso", erro: "erro" }[s.cls] || "");
   st.title = s.dica || `Situação do ${NOME_CANAL[canal]}`;
   const c = $("#conversa"), rot = envioUIRotulo(d);
-  if (rot) {
+  if (envioUIPrograma(canal)) {   // nada é "conectado" nem "enviado": o destino é um rascunho no programa da pessoa
+    c.innerHTML = rot ? `<span class="envio-pre">rascunho para:</span> <b>${esc(rot)}</b>`
+      : `<span class="envio-pre">rascunho no:</span> <b>${esc(envioUIProgNome())}</b>`;
+    c.classList.add("ok");
+  } else if (rot) {
     c.innerHTML = `<span class="envio-pre">conectado:</span> <b>${esc(rot)}</b>${d.canal === "telegram" && rot !== d.alvo ? ` <small>${esc(d.alvo)}</small>` : ""}`;
     c.classList.add("ok");
   } else {
@@ -5333,11 +5378,14 @@ function envioUIRender(dPassado) {
   }
   c.classList.toggle("erro", s.cls === "erro" && !!rot);
   c.title = `${NOME_CANAL[canal]} — destino das evidências DESTA aba${d.alvo ? ": " + d.alvo : ""}` + (s.dica && s.cls === "erro" ? `\nÚltimo erro: ${s.dica}` : "");
-  $("#envio-linha-wa").classList.toggle("oculto", canal !== "whatsapp");
+  const semAuto = canal === "whatsapp" && ENVIO_UI.wa.disponivel === false;
+  $("#envio-linha-wa").classList.toggle("oculto", canal !== "whatsapp" || semAuto);
+  $("#envio-sem-wa").classList.toggle("oculto", !semAuto);
+  if (semAuto) { c.textContent = "Envio automático indisponível aqui"; c.classList.remove("ok", "erro"); }
   $("#envio-linha-outro").classList.toggle("oculto", canal === "whatsapp");
   if (canal !== "whatsapp") {
     const cfg = envioUICanal(canal).configurado;
-    $("#envio-conectar").textContent = !cfg ? `Conectar ${NOME_CANAL[canal]}` : canal === "telegram" ? (d.alvo ? "Trocar chat" : "Escolher chat") : (d.alvo ? "Trocar destinatário" : "Escolher destinatário");
+    $("#envio-conectar").textContent = !cfg ? `Conectar ${NOME_CANAL[canal]}` : canal === "telegram" ? (d.alvo ? "Trocar chat" : "Escolher chat") : (d.alvo ? "Trocar destinatário" : envioUIPrograma(canal) ? "Destinatário (opcional)" : "Escolher destinatário");
     $("#envio-desconectar").classList.toggle("oculto", !d.alvo);
   }
 }
@@ -5372,7 +5420,8 @@ async function envioUIEscolher(canal) {
   if (canal === "whatsapp") {
     if (rot) toast(`Esta aba envia pelo WhatsApp: ${rot}`);
     else toast("WhatsApp: clique em Abrir, escolha a conversa e depois em Conectar conversa", "aviso");
-  } else if (!envioUICanal(canal).configurado || !rot) envioUIConectar(canal);
+  } else if (!envioUICanal(canal).configurado || (!rot && !envioUIPrograma(canal))) envioUIConectar(canal);
+  else if (envioUIPrograma(canal)) toast(`Esta aba abre rascunhos no ${envioUIProgNome()}${rot ? ` para ${rot}` : ""}`);
   else toast(`Esta aba envia pelo ${NOME_CANAL[canal]}: ${rot}`);
 }
 
@@ -5492,22 +5541,41 @@ function envioUIEmConta(prov) {
   const c = envioUICanal("email");
   prov = prov || (c.servidor ? (Object.keys(ENVIO_PROVEDORES).find((k) => ENVIO_PROVEDORES[k].servidor === c.servidor) || "outro") : "gmail");
   const P = ENVIO_PROVEDORES[prov];
+  const local = !ENVIO_UI.est || ENVIO_UI.est.local !== false, auto = c.configurado && c.modo !== "programa";
+  const prog = c.programa || {};
   envioUIJanela(`${ENVIO_SVG("email")} Conectar o e-mail <small>1/2</small>`, `
+    ${local ? `<div class="envio-prog">
+      <button type="button" class="btn primario" id="ev-em-programa">Programa de e-mail deste computador</button>
+      <p class="ajuda">${prog.nome ? `Programa padrão: <b>${esc(prog.nome)}</b>. ` : ""}Sem conta nem senha: o DASSH abre um rascunho preenchido e
+        você confere e aperta Enviar no seu programa.${prog.tipo && !prog.anexa ? " Os anexos entram com <b>Ctrl+V</b>." : ""}</p>
+      ${c.modo === "programa" && c.smtp_configurado ? `<a href="#" id="ev-em-auto">Voltar ao envio automático já configurado</a>` : ""}</div>
+    <div class="envio-lista-tit">Ou envio automático pela sua conta (SMTP)</div>` : ""}
     <div class="envio-prov" role="radiogroup" aria-label="Provedor">${Object.entries(ENVIO_PROVEDORES).map(([k, p]) =>
       `<button type="button" class="btn mini${k === prov ? " ativo" : ""}" role="radio" aria-checked="${k === prov}" data-prov="${k}">${esc(p.rot)}</button>`).join("")}</div>
     <form class="form sem-borda" id="ev-em-form" autocomplete="off" novalidate>
       <label>Seu e-mail (remetente) <input id="ev-em-email" type="email" placeholder="voce@empresa.com" spellcheck="false" value="${esc(c.conta || "")}"></label>
-      <label>Senha ${prov === "outro" ? "" : "de app"} <input id="ev-em-senha" type="password" autocomplete="off" placeholder="${c.configurado ? "•••••••• guardada no cofre (vazio = manter)" : "senha de app"}"></label>
+      <label>Senha ${prov === "outro" ? "" : "de app"} <input id="ev-em-senha" type="password" autocomplete="off" placeholder="${auto ? "•••••••• guardada no cofre (vazio = manter)" : "senha de app"}"></label>
       ${prov === "outro" ? `<div class="canais-2"><label>Servidor SMTP <input id="ev-em-servidor" placeholder="smtp.provedor.com" spellcheck="false" value="${esc(c.servidor || "")}"></label>
         <label>Porta <input id="ev-em-porta" type="number" min="1" max="65535" value="587"></label></div>
         <label>Segurança <select id="ev-em-seg"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option>
           <option value="nenhuma">Nenhuma (só rede interna)</option></select></label>` : ""}
       <label>Nome que aparece <input id="ev-em-nome" placeholder="ex.: Suporte DASSH (opcional)"></label></form>
     <p class="ajuda envio-dica">💡 ${P.dica}</p>`,
-    [["Cancelar", envioUIFechar], ...(c.configurado ? [["Voltar", () => envioUIEmDest()]] : []), ["Conectar conta", () => envioUIEmSalvar(prov), "primario"]]);
+    [["Cancelar", envioUIFechar], ...(c.configurado ? [["Voltar", () => envioUIEmDest()]] : []), ["Conectar conta", () => envioUIEmSalvar(prov), local ? "primario envio-smtp" : "primario"]]);
+  if (local) {
+    $("#ev-em-programa").onclick = () => envioUIEmModo("programa");
+    const volta = $("#ev-em-auto"); if (volta) volta.onclick = (e) => { e.preventDefault(); envioUIEmModo("smtp"); };
+    setTimeout(() => { const b = $("#ev-em-programa"); if (b && !auto) b.focus(); }, 60);
+  }
   document.querySelectorAll("#ev-corpo [data-prov]").forEach((b) => (b.onclick = () => envioUIEmConta(b.dataset.prov)));
   $("#ev-em-form").onsubmit = (e) => { e.preventDefault(); envioUIEmSalvar(prov); };
   const seg = $("#ev-em-seg"); if (seg) seg.onchange = () => { const p = $("#ev-em-porta"); if (["587", "465", ""].includes(p.value)) p.value = seg.value === "ssl" ? 465 : 587; };
+}
+async function envioUIEmModo(modo) {
+  const r = await api.envio_configurar("email", { modo });
+  if (!r.ok) return envioUIMsg(r.erro || "Não foi possível salvar.", "erro");
+  await envioUIEstado();
+  envioUIEmDest();
 }
 async function envioUIEmSalvar(prov) {
   const P = ENVIO_PROVEDORES[prov], c = envioUICanal("email");
@@ -5540,14 +5608,16 @@ function envioUIEmDest(msg) {
   const c = envioUICanal("email"), a = A(), atual = a && a.destino && a.destino.canal === "email" ? a.destino.alvo || "" : "";
   const rec = (c.recentes || []).map((x) => x.alvo);
   if (c.padrao && !rec.includes(c.padrao)) rec.push(c.padrao);
-  envioUIJanela(`${ENVIO_SVG("email")} Para quem enviar <small>2/2</small>`, `
+  const prog = envioUIPrograma("email");
+  envioUIJanela(`${ENVIO_SVG("email")} ${prog ? "Para quem (opcional)" : "Para quem enviar"} <small>2/2</small>`, `
     <form class="form sem-borda" id="ev-ed-form" autocomplete="off" novalidate>
       <label>Destinatário(s) <input id="ev-ed-para" type="text" list="ev-ed-dl" placeholder="equipe@empresa.com, gestor@empresa.com" spellcheck="false" value="${esc(atual)}"></label>
       <datalist id="ev-ed-dl">${rec.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
-      <label class="rot-opc"><input type="checkbox" id="ev-ed-teste"> Mandar um e-mail de teste agora</label></form>
+      ${prog ? "" : `<label class="rot-opc"><input type="checkbox" id="ev-ed-teste"> Mandar um e-mail de teste agora</label>`}</form>
     ${rec.length ? `<div class="envio-lista-tit">Recentes</div><ul class="envio-lista" id="ev-ed-rec"></ul>` : ""}
-    <p class="ajuda">Enviando de <b>${esc(c.conta || "?")}</b>. <a href="#" id="ev-ed-conta">Trocar a conta</a></p>`,
-    [["Cancelar", envioUIFechar], ["Usar este destinatário", envioUIEmUsar, "primario"]]);
+    <p class="ajuda">${prog ? `O <b>Enviar evidência</b> abre um rascunho no <b>${esc(envioUIProgNome())}</b>; vários cliques seguidos vão num rascunho só.
+      Você confere e envia por lá. <a href="#" id="ev-ed-conta">Trocar o modo</a>` : `Enviando de <b>${esc(c.conta || "?")}</b>. <a href="#" id="ev-ed-conta">Trocar a conta</a>`}</p>`,
+    [["Cancelar", envioUIFechar], [prog ? "Usar o programa" : "Usar este destinatário", envioUIEmUsar, "primario"]]);
   if (msg) envioUIMsg(msg, "ok");
   if ($("#ev-ed-rec")) envioUILista($("#ev-ed-rec"), rec.map((x) => ({ alvo: x, nome: x })), (alvo) => { $("#ev-ed-para").value = alvo; envioUIEmUsar(); });
   $("#ev-ed-conta").onclick = (e) => { e.preventDefault(); envioUIEmConta(); };
@@ -5556,15 +5626,18 @@ function envioUIEmDest(msg) {
 async function envioUIEmUsar() {
   const inp = $("#ev-ed-para"), lst = envioUIEmails(inp.value), ruim = lst.find((x) => !envioUIEmailOk(x));
   inp.classList.remove("invalido");
-  if (!lst.length || ruim) { inp.classList.add("invalido"); return envioUIMsg(ruim ? `E-mail inválido: ${ruim}` : "Informe o destinatário.", "erro"); }
-  const alvo = lst.join(", "), teste = $("#ev-ed-teste").checked;
+  const prog = envioUIPrograma("email");
+  if ((!lst.length && !prog) || ruim) { inp.classList.add("invalido"); return envioUIMsg(ruim ? `E-mail inválido: ${ruim}` : "Informe o destinatário.", "erro"); }
+  const alvo = lst.join(", "), teste = !prog && $("#ev-ed-teste").checked;
   if (teste) {
     envioUIMsg("Mandando o e-mail de teste…");
     const t = await api.envio_testar("email", alvo);
     if (!t.ok) { await envioUIEstado(); return envioUIMsg("✖ " + (t.erro || "Falhou."), "erro"); }
   }
   const r = await envioUIDefinir("email", alvo, ""); if (!r) return;
-  envioUIFechar(); toast(`E-mail conectado: ${alvo}${teste ? " (teste enviado)" : ""} — o Enviar evidência desta aba já vai para lá`);
+  envioUIFechar();
+  if (prog) return toast(`Pronto: o Enviar evidência desta aba abre um rascunho no ${envioUIProgNome()}${alvo ? ` para ${alvo}` : ""}`);
+  toast(`E-mail conectado: ${alvo}${teste ? " (teste enviado)" : ""} — o Enviar evidência desta aba já vai para lá`);
 }
 async function envioUIDesconectar() {
   const a = A(); if (!a || !a.destino) return;
@@ -5578,7 +5651,9 @@ INFO.whatsapp = ["Como enviar: WhatsApp, Telegram ou E-mail", `
   <b style="color:var(--erro)">vermelha</b> erro no último envio, cinza desconectado.</p>
   <ol><li><b>WhatsApp:</b> <b>Abrir WhatsApp</b> → na 1ª vez leia o QR code (celular → Aparelhos conectados) → clique na conversa → <b>Conectar conversa</b>.</li>
   <li><b>Telegram:</b> <b>Conectar</b> → cole o token do seu bot (do @BotFather, só uma vez) → mande uma mensagem ao bot → <b>escolha o chat</b> na lista.</li>
-  <li><b>E-mail:</b> <b>Conectar</b> → escolha Gmail/Outlook/Office 365/outro e use uma <b>senha de app</b> (só uma vez) → escolha ou digite o destinatário.</li></ol>
+  <li><b>E-mail no programa deste computador:</b> <b>Conectar</b> → <b>Programa de e-mail deste computador</b>. Sem conta: abre um rascunho
+  com os anexos e você aperta Enviar lá.</li>
+  <li><b>E-mail automático (SMTP):</b> <b>Conectar</b> → escolha Gmail/Outlook/Office 365/outro e use uma <b>senha de app</b> (só uma vez) → escolha ou digite o destinatário.</li></ol>
   <p>Depois disso o cartão mostra <b>conectado: …</b> e <b>Enviar evidência</b> (<kbd>Ctrl+Alt+E</kbd>) já manda para lá — pela fila, que
   tenta de novo se falhar e sobrevive a fechar o app.</p>
   <p class="nota">WhatsApp: deixe a janela do WhatsApp aberta (pode minimizar); o app confere o nome da conversa antes de enviar.
@@ -6354,12 +6429,15 @@ const CHAT_MAX = 1000, CHAT_GUARDA = 300;
 const CHAT_CORES = ["var(--tipo-ssh)", "var(--chat-laranja)", "var(--chat-lilas)", "var(--chat-rosa)", "var(--chat-amarelo)", "var(--chat-ciano)", "var(--chat-lima)", "var(--chat-orquidea)"];
 function chatCor(quem) {
   if (quem === "host") return "var(--verde-cl)";
+  if (chatPublico(A())) return CHAT_CORES[chatHash(quem) % CHAT_CORES.length];   // muita gente entrando e saindo: cor fixa por pessoa, sem varrer a lista
   // cor pela ORDEM de entrada na sessão (nunca repete entre as primeiras 8 pessoas); fora da lista, pelo hash
   const ps = ((A() || {}).share || {}).participantes || [], i = ps.filter((p) => p.id !== "host").findIndex((p) => p.id === quem);
   if (i >= 0) return CHAT_CORES[i % CHAT_CORES.length];
-  let h = 0; for (const ch of String(quem)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return CHAT_CORES[h % CHAT_CORES.length];
+  return CHAT_CORES[chatHash(quem) % CHAT_CORES.length];
 }
+function chatHash(quem) { let h = 0; for (const ch of String(quem)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+// "conversa" (parceiros de trabalho) ou "publico" (sessão ao vivo): quem decide é o dono e chega no estado; dono antigo = conversa
+const chatPublico = (a) => !!(a && a.share && a.share.chat_modo && a.share.chat_modo.agora === "publico");
 function chatEstado(a) {
   const cod = (a.share && a.share.codigo) || "";
   if (!a.chat || (cod && a.chat.codigo && a.chat.codigo !== cod))   // outra sessão na mesma aba = conversa nova
@@ -6380,13 +6458,16 @@ function chatReceber(sid, itens, doHistorico) {
     c.mids.add(m.mid);
     if (m.cm) c.pend = c.pend.filter((p) => p.cm !== m.cm);   // minha mensagem confirmada pelo dono: sai de "enviando…"
     c.itens.push({ mid: m.mid, quem: String(m.quem || ""), nome: String(m.nome || "Convidado").slice(0, 40),
-                   txt: m.txt.slice(0, CHAT_MAX), hora: +m.hora || Date.now() });
-    if (m.quem !== eu && !doHistorico) { novas++; if (a.id === ativa && c.aberto) c.digitar = m.mid; }
+                   txt: m.txt.slice(0, CHAT_MAX), hora: +m.hora || Date.now(), pub: !!m.pub || chatPublico(a) });
+    if (m.quem !== eu && !doHistorico) { novas++; if (c.pausa) c.naoVistas++; if (a.id === ativa && c.aberto && !chatPublico(a)) c.digitar = m.mid; }
   }
-  c.itens.sort((x, y) => x.hora - y.hora);
+  const n = c.itens.length;
+  if (n > 1 && (doHistorico || c.itens[n - 1].hora < c.itens[n - 2].hora)) c.itens.sort((x, y) => x.hora - y.hora);
   while (c.itens.length > CHAT_GUARDA) c.itens.shift();
+  if (c.mids.size > 4 * CHAT_GUARDA) c.mids = new Set(c.itens.map((m) => m.mid));   // horas de sessão ao vivo não acumulam memória
   const lendo = a.id === ativa && c.aberto && document.visibilityState !== "hidden";
   if (novas && !lendo) c.novas += novas;
+  if (chatPublico(a)) return a.id === ativa ? chatPubAgendar() : chatMarcaAba(a);   // ao vivo: sem som e um desenho por quadro
   if (novas) chatSom();
   if (a.id === ativa) chatDesenhar(); else chatMarcaAba(a);
 }
@@ -6397,15 +6478,19 @@ function chatDesenhar() {
   if (!el) return;
   abas.forEach((x) => chatMarcaAba(x));
   if (!chatVisivel(a)) { el.classList.add("oculto"); return; }
-  const c = chatEstado(a);
+  const c = chatEstado(a), publico = chatPublico(a);
+  if (el.classList.contains("publico") !== publico) chatPubTrocar(el, c, publico);
+  if (publico && !c.escolheu) c.aberto = c.autoAbriu = true;   // sessão ao vivo: os comentários aparecem sozinhos (até a pessoa recolher)
   if (c.aberto === null) c.aberto = chatLivre(a) >= 190;   // começa aberto só se houver faixa livre para ele
   el.classList.remove("oculto"); el.classList.toggle("aberto", c.aberto);
   $("#chat-bolha").setAttribute("aria-expanded", String(c.aberto));
   if (c.aberto) c.novas = 0;
   chatMarcaAba(a);
+  chatPubTopo(a, c);
   const cont = $("#chat-cont");
   cont.textContent = c.novas > 99 ? "99+" : String(c.novas); cont.classList.toggle("oculto", !c.novas);
   $("#chat-bolha").title = c.novas ? `💬 ${c.novas === 1 ? "1 mensagem nova" : `${c.novas} mensagens novas`} nesta sessão` : "💬 Conversa desta sessão (só quem está nela vê)";
+  if (publico) { chatPubDesenhar(a, c); chatPosicionar(); chatObservar(a); return; }
   const ps = (a.share.participantes || []);
   $("#chat-quem").innerHTML = ps.map((p) => `<i style="--cor:${chatCor(p.id)}" title="${esc(p.nome)}${p.id === chatEu(a) ? " (você)" : ""}${p.id === "host" ? " · dono" : ""}"></i>`).join("")
     + `<span>${ps.length} ${ps.length === 1 ? "pessoa" : "pessoas"}</span>`;
@@ -6417,7 +6502,7 @@ function chatDesenhar() {
     return `<div class="chat-msg${meu ? " eu" : ""}${junta ? " junta" : ""}" style="--cor:${chatCor(m.quem)}">
       ${junta ? "" : `<div class="chat-cab"><b>${esc(meu ? "Você" : m.nome)}</b>${m.quem === "host" && !meu ? "<em>dono</em>" : ""}<time>${chatHora(m.hora)}</time></div>`}
       <div class="chat-corpo chat-term"><span class="chat-ps">${esc(chatUsuario(meu ? "voce" : m.nome))}@ops:~$</span> <span class="chat-txt"${!meu && m.mid === c.digitar ? ' data-digita="1"' : ""}>${esc(m.txt)}</span></div>
-      ${!meu && chatPareceComando(m.txt) ? `<div class="chat-acoes"><button type="button" data-shell="${esc(m.mid)}" title="Coloca o comando no shell desta aba (sem Enter: você confere e aperta Enter)">▶ no shell</button><button type="button" data-copiar="${esc(m.mid)}" title="Copiar">⧉ copiar</button></div>` : ""}</div>`;
+      ${!meu && !chatDeEspectador(m) && chatPareceComando(m.txt) ? `<div class="chat-acoes"><button type="button" data-shell="${esc(m.mid)}" title="Coloca o comando no shell desta aba (sem Enter: você confere e aperta Enter)">▶ no shell</button><button type="button" data-copiar="${esc(m.mid)}" title="Copiar">⧉ copiar</button></div>` : ""}</div>`;
   }).join("") + c.pend.map((p) => `<div class="chat-msg eu pend${p.falhou ? " falhou" : ""}" style="--cor:${chatCor(eu)}">
       <div class="chat-corpo">${esc(p.txt)}</div><div class="chat-st">${p.falhou ? "não entregue — o dono usa uma versão sem chat" : "enviando…"}</div></div>`).join("");
   if (html !== lista._html || !html) lista.innerHTML = (lista._html = html) || `<div class="chat-vazio">Converse aqui com quem está nesta sessão.<br><small>Fica no histórico da sessão e nunca entra na evidência.</small></div>`;
@@ -6437,6 +6522,8 @@ function chatLivre(a) {
 function chatPosicionar() {
   const el = $("#chat"), a = A();
   if (!el || el.classList.contains("oculto") || !a) return;
+  if (el.classList.contains("publico")) return chatPubPosicionar(el, a);
+  el.classList.remove("apertado");
   const card = document.querySelector(".terminal-card").getBoundingClientRect(), box = $("#terminal").getBoundingClientRect();
   const livre = chatLivre(a), aberto = el.classList.contains("aberto"), estreito = livre < 170;
   el.classList.toggle("estreito", estreito);
@@ -6467,7 +6554,8 @@ function chatObservar(a) {
 }
 function chatAlternar(abrir) {
   const a = A(); if (!chatVisivel(a)) return;
-  const c = chatEstado(a); c.aberto = abrir === undefined ? !c.aberto : abrir; c.rolar = c.aberto;
+  const c = chatEstado(a); c.aberto = abrir === undefined ? !c.aberto : abrir; c.rolar = c.aberto; c.escolheu = true;
+  if (c.aberto) c.pausa = false, c.naoVistas = 0;
   chatDesenhar();
   if (c.aberto) setTimeout(() => $("#chat-txt").focus(), 0); else a.term.focus();
 }
@@ -6476,15 +6564,17 @@ async function chatEnviar() {
   const txt = inp.value.replace(/\s+/g, " ").trim();
   if (!txt) return;
   if (txt.length > CHAT_MAX) return toast(`Mensagem longa demais (máx. ${CHAT_MAX} caracteres)`, "aviso");
+  if (chatPubSegurar(a, txt)) return;   // ao vivo: pausado, silenciado ou cedo demais — o texto fica na caixa
   inp.value = "";
   let r;
   try { r = await api.share_chat_enviar(a.id, txt); } catch (e) { r = { ok: false, erro: String(e.message || e) }; }
   if (!r || !r.ok) { if (!inp.value) inp.value = txt; return toast((r && r.erro) || "Mensagem não enviada", "aviso"); }
   const c = chatEstado(a);
+  if (r.mid) c.pausa = false, c.naoVistas = 0;
   if (r.mid) chatReceber(a.id, [r]);                   // dono: já é a mensagem final (o evento que chega depois é ignorado pelo mid)
   else if (r.cm) {                                     // convidado: aparece "enviando…" até o dono redistribuir (eco com o mesmo cm)
     const p = { cm: r.cm, txt: r.txt || txt };
-    c.pend.push(p); c.rolar = true;
+    c.pend.push(p); c.rolar = true; c.pausa = false; c.naoVistas = 0;
     setTimeout(() => { if (c.pend.includes(p)) { p.falhou = true; if (A() === a) chatDesenhar(); } }, 12000);
     chatDesenhar();
   }
@@ -6503,6 +6593,8 @@ async function chatEnviar() {
   window.onShare = (sid, tipo, d) => {
     if (tipo === "chat") return chatReceber(sid, [d]);
     if (tipo === "chat_hist") return chatReceber(sid, (d && d.itens) || [], true);
+    if (tipo === "chat_ocultar") return chatPubOcultar(sid, (d && d.mids) || []);
+    if (tipo === "chat_nao") return chatPubRecusado(sid, d || {});
     return onShareAnt(sid, tipo, d);
   };
   const desenharShareAnt = desenharShare;
@@ -6538,7 +6630,9 @@ function chatPareceComando(t) {
   if (!t || t.length > 300 || /\n/.test(t)) return false;
   return CHAT_CMDS.mikrotik.includes(t.toLowerCase()) || /^(\$ |> |# )/.test(t) || /^[a-z][\w.-]*(\s+[-\/|\w.:@=$"'\\*]+)*$/i.test(t) && /[-|\/:.=]|\b(show|display|get-|set-|ping|ip|ls|cd|cat|grep|dir|ipconfig|netstat|systemctl|az|aws|gcloud|kubectl|docker|ssh|sudo)\b/i.test(t);
 }
-function chatTextoDe(mid) { const a = A(), c = a && chatEstado(a); const m = c && c.itens.find((x) => String(x.mid) === String(mid)); return m ? m.txt.replace(/^(\$ |> |# )/, "") : ""; }
+// comentário de quem assiste nunca vai ao shell por um clique (nem depois que a sessão volta a ser conversa)
+const chatDeEspectador = (m) => !!(m.pub && m.quem !== "host");
+function chatTextoDe(mid) { const a = A(), c = a && chatEstado(a); const m = c && c.itens.find((x) => String(x.mid) === String(mid)); return m && !chatDeEspectador(m) ? m.txt.replace(/^(\$ |> |# )/, "") : ""; }
 $("#chat-lista").addEventListener("click", (e) => {
   const b = e.target.closest("[data-shell],[data-copiar]"); if (!b) return;
   const a = A(), t = chatTextoDe(b.dataset.shell || b.dataset.copiar); if (!t) return;
@@ -6614,6 +6708,196 @@ function shareAbaInfo(s) {
     ${o.tipo ? chip(true, "🔌", esc(nomeTipo(o.tipo)) + (o.alvo ? " · " + esc(o.alvo) : ""), "Conexão") : ""}</span>`;
 }
 
+
+// ---------- chat de sessão AO VIVO (público): coluna de comentários que sobem, transparente, por cima do terminal ----------
+// Um desenho por quadro, no máximo PUB_DOM linhas no DOM e só o que mudou (nunca refaz a lista). Texto de fora entra por textContent.
+const PUB_DOM = 60;
+let chatPubQuadro = 0;
+function chatPubAgendar() {
+  if (chatPubQuadro) return;
+  chatPubQuadro = requestAnimationFrame(() => {
+    chatPubQuadro = 0;
+    const a = A(); if (!chatVisivel(a) || !chatPublico(a)) return;
+    const c = chatEstado(a), cont = $("#chat-cont");
+    if (!c.aberto) { cont.textContent = c.novas > 99 ? "99+" : String(c.novas); cont.classList.toggle("oculto", !c.novas); return chatMarcaAba(a); }
+    chatPubDesenhar(a, c);
+  });
+}
+function chatPubTrocar(el, c, publico) {
+  el.classList.toggle("publico", publico); el.classList.remove("apertado");
+  if (!publico && c.autoAbriu && !c.escolheu) c.aberto = null, c.autoAbriu = false;   // voltando à conversa: vale a regra dela
+  // o ponto "ao vivo" bate na mesma fase das outras animações do app
+  if (publico) requestAnimationFrame(() => document.getAnimations && document.getAnimations().forEach((x) => { if (x.animationName === "chat-vivo") x.startTime = 0; }));
+  const lista = $("#chat-lista"); lista.textContent = ""; lista._html = null; lista._pubDe = null;
+  c.pausa = false; c.naoVistas = 0; c.rolar = true; c.digitar = null;
+  lista.setAttribute("aria-live", publico ? "off" : "polite");   // leitor de tela não narra 20 comentários por segundo
+  if (!publico) {
+    const inp = $("#chat-txt"); inp.disabled = false; inp.placeholder = "Mensagem para a sessão…";
+    $("#chat-novas").classList.add("oculto"); $("#chat-aviso").classList.add("oculto");
+    $(".chat-tit").firstChild.textContent = "Conversa ";
+  }
+}
+function chatPubTopo(a, c) {
+  const s = a.share, m = s.chat_modo, dono = s.papel === "dono", botao = $("#chat-modo-btn"), menu = $("#chat-modo-menu");
+  if (!botao) return;
+  botao.classList.toggle("oculto", !(dono && m));
+  if (!(dono && m)) menu.classList.add("oculto");
+  else {
+    menu.querySelectorAll("[data-modo]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.modo === m.fixo)));
+    const p = menu.querySelector("[data-pausa]");
+    p.classList.toggle("oculto", !chatPublico(a)); p.textContent = m.pausado ? "▶ Retomar comentários" : "⏸ Pausar comentários";
+  }
+  if (!chatPublico(a)) return;
+  const n = Math.max(0, (s.participantes || []).length - 1);
+  $(".chat-tit").firstChild.textContent = "Ao vivo ";
+  $("#chat-quem").innerHTML = `<span>${n} assistindo${m.pausado ? " · pausado" : ""}</span>`;
+  const inp = $("#chat-txt"), travado = !dono && !!m.pausado;
+  inp.disabled = travado;
+  inp.placeholder = travado ? "Comentários pausados pelo dono" : "Comentar ao vivo…";
+}
+function chatPubLinha(a, m, pend) {
+  const dono = a.share.papel === "dono", meu = pend || m.quem === chatEu(a), el = document.createElement("div");
+  el.className = "chat-pub" + (pend ? " pend" : "") + (pend && m.falhou ? " falhou" : "") + (m.quem === "host" ? " do-dono" : "");
+  el.style.setProperty("--cor", chatCor(pend ? chatEu(a) : m.quem));
+  const nome = document.createElement("b"), txt = document.createElement("span");
+  nome.textContent = meu ? "Você" : m.nome; txt.className = "chat-pub-txt"; txt.textContent = m.txt;
+  el.append(nome);
+  if (!meu && m.quem === "host") { const d = document.createElement("em"); d.textContent = "dono"; el.append(d); }
+  el.append(txt);
+  if (pend && m.falhou) { const f = document.createElement("em"); f.textContent = "não entregue"; el.append(f); }
+  if (dono && !pend && m.quem !== "host") {
+    const ac = document.createElement("span"); ac.className = "chat-mod";
+    const calado = (a.share.silenciados || []).includes(m.quem);
+    for (const [acao, alvo, rot] of [["ocultar", m.mid, "Ocultar"], [calado ? "liberar" : "silenciar", m.quem, calado ? "Liberar" : "Silenciar"]]) {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.mod = acao; b.dataset.alvo = alvo; b.textContent = rot; ac.append(b);
+    }
+    el.append(ac); el.tabIndex = 0;
+  }
+  return el;
+}
+function chatPubDesenhar(a, c) {
+  const lista = $("#chat-lista"), novas = $("#chat-novas");
+  const primeira = lista._pubDe !== c;
+  if (primeira) { lista._pubDe = c; lista._html = null; lista.textContent = ""; c.pausa = false; c.naoVistas = 0; }
+  novas.classList.toggle("oculto", !(c.pausa && c.naoVistas));
+  novas.textContent = `↓ ${c.naoVistas > 99 ? "99+" : c.naoVistas} ${c.naoVistas === 1 ? "nova" : "novas"}`;
+  if (c.pausa && !primeira) return;   // lendo mais acima: nada se mexe até voltar ao fim
+  const calados = (a.share.silenciados || []).join();
+  const quer = c.itens.slice(-PUB_DOM).map((m) => ({ k: m.mid + (a.share.papel === "dono" && calados.includes(m.quem) ? ":s" : ""), m }))
+    .concat(c.pend.map((p) => ({ k: `p:${p.cm}:${p.falhou ? 1 : 0}`, m: p, pend: true })));
+  const chaves = new Set(quer.map((q) => q.k));
+  for (const n of [...lista.children]) if (!chaves.has(n.dataset.k)) n.remove();
+  let ref = lista.firstChild;
+  for (const q of quer) {
+    if (ref && ref.dataset.k === q.k) { ref = ref.nextSibling; continue; }
+    const n = chatPubLinha(a, q.m, q.pend); n.dataset.k = q.k;
+    if (!primeira && !ref) n.classList.add("entra");
+    lista.insertBefore(n, ref);
+  }
+  lista.scrollTop = lista.scrollHeight;
+  c.rolar = false;
+}
+// coluna no canto direito do terminal; quando passa por cima do texto, fica acima (ou abaixo) da linha em que se está digitando
+function chatPubPosicionar(el, a) {
+  const card = document.querySelector(".terminal-card").getBoundingClientRect(), box = $("#terminal").getBoundingClientRect();
+  const scr = a.pane && a.pane.querySelector(".xterm-screen"); if (!scr || !box.height) return;
+  const s = scr.getBoundingClientRect(), buf = a.term.buffer.active, linha = s.height / (a.term.rows || 1);
+  const cursor = s.top + (buf.baseY + buf.cursorY - buf.viewportY) * linha;
+  const toque = matchMedia("(pointer: coarse)").matches, larguraMax = box.width < 600 ? box.width * 0.68 : Math.min(320, box.width * 0.42);
+  const w = Math.round(Math.max(Math.min(200, box.width - 12), Math.min(320, larguraMax)));
+  const aberto = el.classList.contains("aberto"), livre = chatLivre(a);
+  // só a parte do terminal que está na tela (celular em pé: a página rola e o teclado cobre o fim)
+  const vv = window.visualViewport, teto = Math.max(box.top, vv ? vv.offsetTop : 0), piso = Math.min(box.bottom, vv ? vv.offsetTop + vv.height : innerHeight);
+  const acima = Math.min(piso, cursor - 4) - teto - 6, abaixo = piso - Math.max(teto, cursor + linha + 4) - 6;
+  let topo, h;
+  if (livre >= w) { topo = teto + 6; h = piso - teto - (toque ? 12 : 46); }   // cabe inteira fora do texto
+  else if (acima >= abaixo) { topo = teto + 6; h = acima; }
+  else { h = abaixo; topo = piso - 6 - h; }
+  const apertado = aberto && h < 110;   // sem altura para ler sem cobrir a digitação: vira a bolha
+  el.classList.toggle("apertado", apertado); el.classList.remove("estreito");
+  let ew = w, x = box.right - 6 - w, y = topo;
+  if (!aberto || apertado) {
+    ew = h = 44; x = box.right - 50;
+    y = acima >= 50 ? teto + 6 : piso - 50;
+  }
+  el.style.setProperty("--chat-b", "44px");
+  el.style.width = ew + "px"; el.style.height = Math.round(h) + "px";
+  el.style.left = Math.round(x - card.left) + "px"; el.style.top = Math.round(y - card.top) + "px";
+  const r = el.getBoundingClientRect(), dx = r.left - x, dy = r.top - y;   // em tela cheia o cartão é uma grade: corrige a origem
+  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { el.style.left = Math.round(x - card.left - dx) + "px"; el.style.top = Math.round(y - card.top - dy) + "px"; }
+  const c = chatEstado(a), lista = $("#chat-lista");
+  if (!c.pausa) lista.scrollTop = lista.scrollHeight;
+}
+function chatPubSegurar(a, txt) {
+  if (!chatPublico(a) || a.share.papel === "dono") return false;
+  const c = chatEstado(a), m = a.share.chat_modo, falta = (c.liberaEm || 0) - Date.now();
+  if (m.pausado) return true;
+  if (falta > 0) { chatPubAviso(`Aguarde ${Math.ceil(falta / 1000)} s para comentar de novo`); return true; }
+  c.liberaEm = Date.now() + (m.intervalo || 0) * 1000;
+  return false;
+}
+let chatPubAvisoT = 0;
+function chatPubAviso(texto) {
+  const el = $("#chat-aviso"); el.textContent = texto; el.classList.remove("oculto");
+  clearTimeout(chatPubAvisoT); chatPubAvisoT = setTimeout(() => el.classList.add("oculto"), 2600);
+}
+function chatPubRecusado(sid, d) {
+  const a = abas.get(sid); if (!a) return;
+  const c = chatEstado(a), p = c.pend.find((x) => x.cm === d.cm), inp = $("#chat-txt");
+  c.pend = c.pend.filter((x) => x !== p);
+  if (p && a.id === ativa && !inp.value) inp.value = p.txt;   // nada se perde: o texto volta para a caixa
+  if (d.motivo === "ritmo") c.liberaEm = Date.now() + (d.espera || 1) * 1000;
+  if (a.id !== ativa) return;
+  chatDesenhar();
+  chatPubAviso(d.motivo === "silenciado" ? "O dono silenciou você nesta sessão" : d.motivo === "pausado" ? "Comentários pausados pelo dono" : `Aguarde ${Math.ceil(d.espera || 1)} s para comentar de novo`);
+}
+function chatPubOcultar(sid, mids) {
+  const a = abas.get(sid); if (!a || !a.chat) return;
+  a.chat.itens = a.chat.itens.filter((m) => !mids.includes(m.mid));
+  const lista = $("#chat-lista");
+  if (a.id !== ativa) return;
+  if (chatPublico(a)) for (const n of [...lista.children]) { if (mids.includes(String(n.dataset.k).split(":")[0])) n.remove(); }
+  chatDesenhar();
+}
+(function chatPubIniciar() {
+  const painel = $("#chat-painel"), lista = $("#chat-lista"), form = $("#chat-form"); if (!painel || !form) return;
+  const novas = document.createElement("button"); novas.type = "button"; novas.id = "chat-novas"; novas.className = "chat-novas oculto";
+  const aviso = document.createElement("div"); aviso.id = "chat-aviso"; aviso.className = "chat-aviso oculto"; aviso.setAttribute("role", "status");
+  lista.after(novas, aviso);
+  const botao = document.createElement("button"); botao.type = "button"; botao.id = "chat-modo-btn"; botao.className = "chat-min chat-modo-btn oculto";
+  botao.textContent = "⚙"; botao.title = "Como o chat se comporta"; botao.setAttribute("aria-label", botao.title); botao.setAttribute("aria-haspopup", "menu");
+  const menu = document.createElement("div"); menu.id = "chat-modo-menu"; menu.className = "chat-modo-menu oculto"; menu.setAttribute("role", "menu");
+  menu.innerHTML = [["auto", "Automático (pela quantidade de pessoas)"], ["conversa", "Conversa"], ["publico", "Público (ao vivo)"]]
+    .map(([v, r]) => `<button type="button" role="menuitemradio" data-modo="${v}">${r}</button>`).join("") + `<button type="button" role="menuitem" data-pausa class="oculto"></button>`;
+  $("#chat-min").before(botao); painel.append(menu);
+  botao.onclick = () => menu.classList.toggle("oculto");
+  menu.onclick = async (e) => {
+    const b = e.target.closest("button"), a = A(); if (!b || !a || !a.share) return;
+    menu.classList.add("oculto");
+    const m = a.share.chat_modo || {};
+    const r = b.dataset.modo ? await api.share_chat_modo(a.id, b.dataset.modo) : await api.share_chat_moderar(a.id, m.pausado ? "retomar" : "pausar", null);
+    if (r && r.ok === false) toast(r.erro, "aviso");
+  };
+  novas.onclick = () => { const a = A(), c = a && chatEstado(a); if (!c) return; c.pausa = false; c.naoVistas = 0; chatPubDesenhar(a, c); };
+  lista.addEventListener("scroll", () => {
+    const a = A(); if (!chatVisivel(a) || !chatPublico(a)) return;
+    const c = chatEstado(a), noFim = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 24;
+    if (!noFim) c.pausa = true;
+    else if (c.pausa) { c.pausa = false; c.naoVistas = 0; chatPubAgendar(); }
+  }, { passive: true });
+  lista.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-mod]"), a = A(); if (!a) return;
+    if (b) { const r = await api.share_chat_moderar(a.id, b.dataset.mod, b.dataset.alvo); if (r && r.ok === false) toast(r.erro, "aviso"); return; }
+    const linha = e.target.closest(".chat-pub"); if (linha) linha.classList.toggle("sel");   // toque: mostra os controles do dono / o texto inteiro
+  });
+  // o cursor andou (ou a tela rolou): a coluna sai da frente da linha em que se digita
+  let q = 0; const seguir = () => { if (!q && $("#chat").classList.contains("publico")) q = requestAnimationFrame(() => { q = 0; chatPosicionar(); }); };
+  const vistos = new WeakSet();
+  const observarAnt = chatObservar;
+  chatObservar = function (a) { observarAnt(a); if (a.term && !vistos.has(a.term)) { vistos.add(a.term); a.term.onCursorMove(seguir); a.term.onScroll(seguir); a.term.onWriteParsed && a.term.onWriteParsed(seguir); } };
+  document.addEventListener("scroll", (e) => { if (e.target !== lista) seguir(); }, { passive: true, capture: true });   // terminal ou página rolando
+  if (window.visualViewport) visualViewport.addEventListener("resize", seguir);
+})();
 
 // ---------- chat inteligente: Tab completa comandos conforme o tipo da aba compartilhada (como no shell) ----------
 const CHAT_CMDS = {
@@ -6809,15 +7093,27 @@ function avisoFila(f) {
     avisoFila.msg = msg;
   } else if (avisoFila.msg) {
     avisoFila.msg = "";
-    if (falhas.length) toastFechar("envio");
+    if (falhas.length || (f.incertos || []).length) toastFechar("envio");
     else toast("Envio concluído: a fila está vazia", "", { chave: "envio", acoes: [verFila] });
   }
+  avisoIncertos(f.incertos || [], verFila);
   const ids = falhas.map((j) => j.id), assinatura = ids.join(",");
   if (assinatura === (avisoFila.falhas || "")) return;
   avisoFila.falhas = assinatura;
   if (!ids.length) return toastFechar("envio-falha");
   toast(ids.length === 1 ? `1 envio falhou: ${rotuloJob(falhas[0])}` : `${ids.length} envios falharam`, "erro",
     { chave: "envio-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => reenviarFalhas(ids) }, { rotulo: "Ver a fila", manter: true, aoClicar: () => abrirFila() }] });
+}
+// "não sei se chegou": fica na tela até a pessoa decidir (e volta ao reabrir o app)
+function avisoIncertos(inc, verFila) {
+  const assinatura = inc.map((j) => j.id).join(",");
+  if (assinatura === (avisoFila.incertos || "")) return;
+  avisoFila.incertos = assinatura;
+  if (!inc.length) return toastFechar("envio-incerto");
+  const decidir = async (metodo) => { await api[metodo](inc[0].id); onFila(await api.fila_status()); };
+  toast(inc.length === 1 ? `Não sei se chegou: ${rotuloJob(inc[0])}. Confira na conversa antes de repetir.`
+                         : `${inc.length} envios sem confirmação. Confira na conversa antes de repetir.`, "aviso", { chave: "envio-incerto", fixo: true,
+    acoes: inc.length === 1 ? [{ rotulo: "Já chegou", aoClicar: () => decidir("confirmar_envio") }, { rotulo: "Mandar de novo", aoClicar: () => decidir("reenviar") }] : [verFila] });
 }
 function avisoCelulares(con) {
   const antes = avisoCelulares.ids || new Map(), agora = new Map(con.map((c) => [c.id, c.nome]));
@@ -6839,77 +7135,100 @@ function avisoBloqueio(segundos) {
   } else { avisoBloqueio.ativo = false; toastFechar("bloqueio"); }
 }
 
-// ================= 🎤 ditar por voz: a pessoa fala e o texto entra no terminal (celular, página web e app do computador) =================
-// "direto": o reconhecimento do navegador põe cada frase no terminal assim que ela termina. "teclado": campo de texto para o microfone do
-// teclado do celular. "sistema": o mesmo campo, com o ditado do Windows/Mac. O Enter é sempre da pessoa: nada roda só por ter sido falado.
+// ================= 🎤 ditar por voz: gravar, conferir e enviar (celular, página web e app do computador) =================
+// Toca no microfone: painel "Gravando", com o tempo e o texto aparecendo. Toca de novo: para, a pessoa confere (e corrige) e toca em Enviar.
+// Nada chega ao terminal antes disso. Fases: "gravando" (reconhecimento do navegador) e "conferir". Sem esse serviço, o mesmo painel recebe a
+// voz pelo microfone do teclado do celular ("teclado") ou pelo ditado do Windows/Mac ("sistema") e já nasce em "conferir".
 const VOZ = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, barra = document.createElement("div");
   const nativo = () => !NA_WEB && !!(window.chrome?.webview || window.webkit?.messageHandlers) && !window.DASSH_CASCA;
   const movel = matchMedia("(pointer: coarse)"), ler = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   const gravar = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} };
-  let modo = "", alvo = null, rec = null, vez = 0, parcial = "", falou = false, desfazer = null, vazias = 0, relogio = 0, ultimaFala = 0, idioma = ler("dassh.voz-idioma") || "pt-BR";
+  let modo = "", fase = "", alvo = null, rec = null, vez = 0, texto = "", parcial = "", vazias = 0, relogio = 0, ultimaFala = 0, desde = 0, idioma = ler("dassh.voz-idioma") || "pt-BR";
   barra.id = "voz"; barra.className = "voz oculto"; barra.setAttribute("role", "region"); barra.setAttribute("aria-label", "Ditado por voz");
-  barra.innerHTML = `<i class="voz-luz" aria-hidden="true"></i><span class="voz-txt" role="status" aria-live="polite"></span>
-    <textarea class="voz-campo" rows="1" aria-label="Texto ditado" autocapitalize="off" autocomplete="off"></textarea>
-    <span class="voz-botoes"><button type="button" class="btn mini" data-v="idioma" title="Idioma da fala"></button>
-    <button type="button" class="btn mini" data-v="desfazer" title="Apagar do terminal a última frase ditada" hidden>↶ Desfazer</button>
-    <button type="button" class="btn mini primario" data-v="inserir">Inserir</button>
-    <button type="button" class="btn mini" data-v="parar" aria-label="Fechar o ditado">✕</button></span>`;
+  barra.innerHTML = `<div class="voz-topo"><i class="voz-luz" aria-hidden="true"></i><b class="voz-fase" role="status" aria-live="polite"></b><span class="voz-tempo" aria-hidden="true"></span>
+      <button type="button" class="btn mini" data-v="idioma" title="Idioma da fala"></button><button type="button" class="btn mini" data-v="parar" aria-label="Descartar e fechar" title="Descartar e fechar">✕</button></div>
+    <textarea class="voz-campo" rows="2" aria-label="Texto ditado" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="voz-botoes"><button type="button" class="btn voz-pronto" data-v="pronto"><i aria-hidden="true"></i>Parar e conferir</button>
+      <button type="button" class="btn" data-v="mais">Falar mais</button>
+      <button type="button" class="btn" data-v="inserir" title="Põe o texto no terminal sem apertar Enter">Só colocar</button>
+      <button type="button" class="btn primario" data-v="enviar" title="Põe o texto no terminal e aperta Enter">Enviar</button></div>`;
   $("#terminal").after(barra);
-  const txt = barra.querySelector(".voz-txt"), campo = barra.querySelector("textarea"), bt = (n) => barra.querySelector(`[data-v="${n}"]`);
-  const limpo = (t) => String(t).replace(/[\x00-\x1f\x7f-\x9f]+/g, " ").replace(/ {2,}/g, " ").trim();
-  const dizer = (t, vivo) => { txt.textContent = t; txt.classList.toggle("vivo", !!vivo); };
+  const campo = barra.querySelector("textarea"), rotulo = barra.querySelector(".voz-fase"), tempo = barra.querySelector(".voz-tempo"), bt = (n) => barra.querySelector(`[data-v="${n}"]`);
+  const limpo = (t) => String(t).replace(/[\x00-\x1f\x7f-\x9f]+/g, " ").replace(/ {2,}/g, " ").trim(), juntar = (a, b) => limpo(a + " " + b);
+  const dizer = (t) => { if (rotulo.textContent !== t) rotulo.textContent = t; };
   function botoes() {
-    document.querySelectorAll('#btn-voz, [data-tc="voz"]').forEach((b) => { b.classList.toggle("on", !!modo); b.setAttribute("aria-pressed", String(!!modo)); });
-    bt("idioma").textContent = idioma.slice(0, 2).toUpperCase(); bt("idioma").hidden = modo !== "direto"; bt("desfazer").hidden = !desfazer; bt("inserir").hidden = modo === "direto";
-    barra.dataset.modo = modo; barra.classList.toggle("oculto", !modo); ajustarFonte();
+    const g = fase === "gravando", tem = !!limpo(campo.value);
+    document.querySelectorAll('#btn-voz, [data-tc="voz"]').forEach((b) => { b.classList.toggle("on", g); b.setAttribute("aria-pressed", String(g)); });
+    bt("idioma").textContent = idioma.slice(0, 2).toUpperCase(); bt("idioma").hidden = modo !== "direto"; tempo.hidden = !g; bt("pronto").hidden = !g; campo.readOnly = g;
+    bt("mais").hidden = g || modo !== "direto"; bt("inserir").hidden = bt("enviar").hidden = g; bt("inserir").disabled = bt("enviar").disabled = !tem;
+    barra.dataset.modo = modo; barra.dataset.fase = fase;
   }
-  function inserir(t) {
-    t = limpo(t); if (!t || !alvo) return;
-    if (!abas.has(alvo.id) || !alvo.conectado) { parar(); return toast("A guia não está mais conectada: o texto ditado não foi enviado.", "aviso"); }
-    const s = (falou ? " " : "") + t; falou = true;
-    VOZ.minha = true; try { alvo.term.input(s, true); } finally { VOZ.minha = false; }
-    desfazer = { id: alvo.id, n: [...s].length }; bt("desfazer").hidden = false;
+  function crescer() { campo.style.height = "auto"; campo.style.height = Math.min(campo.scrollHeight + 2, 110) + "px"; if (fase === "gravando") campo.scrollTop = campo.scrollHeight; }
+  function mostrar() { campo.value = juntar(texto, parcial); crescer(); }
+  function painel() { const abria = barra.classList.contains("oculto"); botoes(); barra.classList.toggle("oculto", !modo); crescer(); if (abria === !!modo) ajustarFonte(); }
+  function calar() { const r = rec; vez++; rec = null; clearInterval(relogio); if (r) try { r.abort(); } catch (_) {} }
+  function fechar() { calar(); modo = fase = texto = parcial = campo.value = ""; alvo = null; painel(); }
+  function conferir(motivo) {   // para de ouvir e guarda tudo o que foi entendido, inclusive a frase pela metade
+    if (fase !== "gravando") return;
+    calar(); texto = juntar(texto, parcial); parcial = ""; fase = "conferir"; mostrar(); painel();
+    dizer(texto ? (motivo ? motivo + " " : "") + "Confira e toque em Enviar." : (motivo || "Não entendi nenhuma fala.") + " Toque em Falar mais.");
   }
-  function descarregar() { const t = parcial; parcial = ""; if (t) inserir(t); }
-  function parar() {
-    const r = rec; vez++; rec = null; clearInterval(relogio); descarregar();
-    if (r) try { r.abort(); } catch (_) {}
-    const era = modo; modo = ""; alvo = null; falou = false; desfazer = null; campo.value = ""; if (era) botoes();
+  function entregar(comEnter) {
+    const t = limpo(campo.value), a = alvo; if (!t || !a || fase === "gravando") return false;
+    if (!abas.has(a.id) || !a.conectado) { toast("A guia não está mais conectada. O texto continua aqui.", "aviso", { chave: "voz" }); return false; }
+    if (A() !== a) { toast("Volte à guia em que você ditou para enviar.", "aviso", { chave: "voz" }); return false; }
+    if (a.share && !a.share.souAtivo) { avisoControle(a); return false; }
+    if (a.celCtrl) { avisoCel(a); return false; }
+    fechar(); a.term.input(t, true);
+    // o Enter vai separado: junto do texto, os assistentes de IA o tratam como quebra de linha colada
+    if (comEnter) setTimeout(() => { if (abas.has(a.id) && a.conectado) a.term.input("\r", true); }, 150);
+    toast(comEnter ? "Enviado." : "Texto no terminal. Falta o Enter.", "", { chave: "voz" });
+    if (!movel.matches) a.term.focus();
+    return true;
   }
-  function semServico() { gravar("dassh.voz", "teclado"); const a = alvo; parar(); abrirCampo(a, true); }   // app da tela de início do iPhone, navegador sem o serviço…
+  function semServico() { gravar("dassh.voz", "teclado"); const a = alvo, t = juntar(texto, parcial); calar(); abrirCampo(a, true, t); }   // app da tela de início do iPhone, navegador sem o serviço…
   function ouvir() {
     const eu = ++vez, r = rec = new SR(), inicio = Date.now(), feitos = new Set(); let abriu = false, teve = false;
     r.lang = idioma; r.interimResults = true; r.continuous = !movel.matches;   // no celular, uma frase por vez: o modo contínuo repete ou trava
-    r.onstart = () => { abriu = true; };
+    r.onstart = () => { if (eu !== vez) return; abriu = true; if (!desde) { desde = Date.now(); marcarTempo(); } dizer("Gravando. Pode falar."); };
     r.onresult = (e) => {
       if (eu !== vez) return;
       let p = ""; teve = true; vazias = 0; ultimaFala = Date.now();
       for (let i = 0; i < e.results.length; i++) {
         const x = e.results[i]; if (feitos.has(i)) continue;
-        if (x.isFinal) { feitos.add(i); parcial = ""; inserir(x[0].transcript); } else p += x[0].transcript;
+        if (x.isFinal) { feitos.add(i); texto = juntar(texto, x[0].transcript); } else p += x[0].transcript;
       }
-      if (eu !== vez) return;
-      parcial = p; dizer(limpo(p) || "Pode continuar falando…", !!p);
+      parcial = p; mostrar();
     };
     r.onerror = (e) => {
       if (eu !== vez || /^(no-speech|aborted)$/.test(e.error)) return;
-      if (e.error === "not-allowed") { parar(); return toast("O microfone está bloqueado para o DASSH Code. Libere nas permissões do navegador e toque no microfone de novo.", "aviso", { chave: "voz", fixo: true, acoes: [{ rotulo: "Usar o ditado do teclado", aoClicar: () => { gravar("dassh.voz", "teclado"); ligar(); } }] }); }
-      if (e.error === "network") { parar(); return toast("Sem internet para entender a fala. Tente de novo.", "aviso", { chave: "voz" }); }
+      if (e.error === "not-allowed") { fechar(); return toast("O microfone está bloqueado para o DASSH Code. Libere nas permissões do navegador e toque no microfone de novo.", "aviso", { chave: "voz", fixo: true, acoes: [{ rotulo: "Usar o ditado do teclado", aoClicar: () => { gravar("dassh.voz", "teclado"); ligar(); } }] }); }
+      if (e.error === "network") return conferir("Sem internet para entender a fala.");
       semServico();
     };
     r.onend = () => {
       if (eu !== vez) return;
-      descarregar(); if (eu !== vez) return;
+      texto = juntar(texto, parcial); parcial = ""; mostrar();
       if (!teve && Date.now() - inicio < 900 && ++vazias >= 3) return semServico();
       setTimeout(() => { if (eu === vez) ouvir(); }, teve ? 60 : 250);
     };
     try { r.start(); } catch (_) { return semServico(); }
     setTimeout(() => { if (eu === vez && !abriu) semServico(); }, 8000);   // tempo para a pessoa responder ao pedido do microfone
   }
-  function abrirCampo(a, trocou) {
-    alvo = a; modo = nativo() ? "sistema" : "teclado"; botoes();
-    dizer(trocou ? "Aqui a voz vem do teclado: toque no texto e depois no microfone do teclado." : modo === "sistema" ? "Fale: o texto aparece aqui." : "Toque no microfone do teclado e fale.");
+  function marcarTempo() { const s = desde ? Math.floor((Date.now() - desde) / 1000) : 0; tempo.textContent = Math.floor(s / 60) + ":" + pad2(s % 60); }
+  function gravarFala() {
+    texto = limpo(campo.value); parcial = ""; modo = "direto"; fase = "gravando"; vazias = 0; desde = 0; ultimaFala = Date.now(); marcarTempo(); painel(); dizer("Abrindo o microfone…");
+    relogio = setInterval(() => {
+      marcarTempo();
+      if (A() !== alvo) conferir("Você trocou de guia.");
+      else if (Date.now() - ultimaFala > 60000) conferir("Parei: um minuto sem fala.");
+    }, 400);
+    ouvir();
+  }
+  function abrirCampo(a, trocou, t = "") {
+    alvo = a; modo = nativo() ? "sistema" : "teclado"; fase = "conferir"; texto = campo.value = t; painel();
+    dizer(trocou ? "Aqui a voz vem do teclado: toque no texto e no microfone do teclado." : modo === "sistema" ? "Fale: o texto aparece aqui." : "Toque no microfone do teclado e fale.");
     campo.focus();
     if (modo === "sistema" && typeof api.ditado_sistema === "function") setTimeout(async () => {
       const r = await api.ditado_sistema().catch(() => null); if (modo === "sistema" && !(r && r.ok)) dizer("Este sistema não tem ditado próprio: digite o texto aqui.");
@@ -6922,31 +7241,26 @@ const VOZ = (() => {
     if (a.celCtrl) return avisoCel(a);
     toastFechar("voz");
     if (nativo() || !SR || ler("dassh.voz") === "teclado") return abrirCampo(a);
-    alvo = a; modo = "direto"; vazias = 0; ultimaFala = Date.now(); botoes();
-    dizer("Ouvindo… fale. Quem transforma a voz em texto é o serviço do seu navegador.");
-    relogio = setInterval(() => {
-      if (A() !== alvo) parar();   // trocou de guia: a frase nunca cai na guia errada
-      else if (Date.now() - ultimaFala > 60000) { parar(); toast("Ditado desligado: um minuto sem fala.", "", { chave: "voz" }); }
-    }, 400);
-    ouvir();
+    alvo = a; gravarFala();
   }
-  const alternar = () => (modo ? parar() : ligar());
-  const usarCampo = () => { const t = campo.value; campo.value = ""; crescer(); inserir(t); campo.focus(); };
-  const crescer = () => { campo.style.height = "auto"; campo.style.height = Math.min(campo.scrollHeight + 2, 96) + "px"; };
-  campo.addEventListener("input", crescer);
+  // o mesmo botão começa, para e continua; com o texto do teclado/sistema aberto, fecha se estiver vazio
+  const alternar = () => (fase === "gravando" ? conferir() : modo === "direto" ? (alvo === A() ? gravarFala() : toast("Envie ou descarte o texto da outra guia antes.", "aviso", { chave: "voz" })) : modo ? (limpo(campo.value) ? campo.focus() : fechar()) : ligar());
+  campo.addEventListener("input", () => { crescer(); botoes(); });
   campo.addEventListener("keydown", (e) => {
     if (e.isComposing) return;
-    if (e.key === "Enter") { e.preventDefault(); usarCampo(); } else if (e.key === "Escape") { e.preventDefault(); const a = alvo; parar(); if (a) a.term.focus(); }
+    if (e.key === "Enter") { e.preventDefault(); if (fase === "gravando") conferir(); else entregar(true); } else if (e.key === "Escape") { e.preventDefault(); const a = alvo; fechar(); if (a) a.term.focus(); }
   });
   barra.addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });   // não fecha o teclado do celular
-  bt("parar").onclick = () => parar(); bt("inserir").onclick = usarCampo;
-  bt("idioma").onclick = () => { idioma = idioma === "pt-BR" ? "en-US" : "pt-BR"; gravar("dassh.voz-idioma", idioma); const a = alvo; parar(); if (a) ligar(); };
-  bt("desfazer").onclick = () => { if (desfazer && alvo && desfazer.id === alvo.id) { VOZ.minha = true; try { alvo.term.input("\x7f".repeat(desfazer.n), true); } finally { VOZ.minha = false; } } desfazer = null; bt("desfazer").hidden = true; };
+  bt("parar").onclick = fechar; bt("pronto").onclick = () => conferir(); bt("mais").onclick = alternar;
+  bt("inserir").onclick = () => entregar(false); bt("enviar").onclick = () => entregar(true);
+  bt("idioma").onclick = () => { idioma = idioma === "pt-BR" ? "en-US" : "pt-BR"; gravar("dassh.voz-idioma", idioma); if (fase === "gravando") { calar(); campo.value = juntar(texto, parcial); gravarFala(); } else botoes(); };
   $("#btn-voz").onclick = alternar;
-  document.addEventListener("visibilitychange", () => { if (document.hidden && modo === "direto") parar(); });
-  return { alternar, parar, descarregar, minha: false, ativo: () => modo, dono: (e) => barra.contains(e),
-    digitou(a) { if (alvo === a && desfazer) { desfazer = null; bt("desfazer").hidden = true; } } };   // digitou depois: desfazer apagaria a coisa errada
+  document.addEventListener("visibilitychange", () => { if (document.hidden) conferir("Você saiu do app."); });
+  return { alternar, parar: fechar, ativo: () => modo, dono: (e) => barra.contains(e),
+    // Enter da barra de teclas com o painel aberto: gravando, para e mostra o texto; conferido, envia
+    enter() { if (fase === "gravando") { conferir(); return true; } return !!modo && !!limpo(campo.value) && (entregar(true), true); } };
 })();
+
 
 // ================= 🔔 o terminal parou pedindo aprovação: avisar com som e vibração, repetindo até alguém responder =================
 // As regras são as mesmas de aprovacao.py (conferidas com tools/casos_aprovacao.json). Só lê a tela; nunca responde sozinho.
@@ -7130,7 +7444,7 @@ const APROVA = (() => {
     const id = b.dataset.tc;
     if (id === "mais") { const v = bar.classList.toggle("aberta"); b.classList.toggle("on", v); b.setAttribute("aria-expanded", v); ajustarFonte(); return requestAnimationFrame(mostrarFim); }
     if (id === "voz") return VOZ.alternar();
-    if (id === "enter") VOZ.descarregar();   // falou e já tocou em Enter: a frase entra antes
+    if (id === "enter" && VOZ.enter()) return;   // painel de voz aberto: o Enter é dele
     if (id === "teclado") { if (noTerminal()) document.activeElement.blur(); else a.term.focus(); return; }
     if (id === "cheia") { escolha = !document.body.classList.contains("term-foco"); if (!escolha && noTerminal()) document.activeElement.blur(); return arrumar(); }
     if (id === "largura") { b.classList.toggle("on", document.body.classList.toggle("cel-largura")); ajustarFonte(); return requestAnimationFrame(mostrarFim); }

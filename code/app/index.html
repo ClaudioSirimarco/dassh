@@ -152,7 +152,7 @@
         <button class="gb-btn tg" id="tg-limpar" title="🧹 Limpar a tela desta guia depois de cada evidência (Salvar/Enviar)">🧹</button>
         <button class="gb-btn" id="btn-tema" title="🎨 Tema desta guia (cores e fonte do terminal)">🎨</button>
         <button class="gb-btn" id="btn-roteiro" title="⚡ Skills: procedimentos (coleta, diagnóstico, configuração, verificação) executados NESTA guia">⚡<span class="rot"> Skills</span></button>
-        <button class="gb-btn" id="btn-voz" aria-label="Ditar por voz" title="Ditar por voz: fale e o texto entra nesta guia (Ctrl+Alt+V)"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+        <button class="gb-btn" id="btn-voz" aria-label="Ditar por voz" title="Ditar por voz: fale, confira o texto e envie (Ctrl+Alt+V)"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
         <button class="gb-btn" id="btn-avisos" aria-label="Avisos de aprovação" title="Avisar quando um terminal parar pedindo aprovação"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg></button>
         <button class="info grande" data-info="abas" title="Guias, conexões e atalhos">i</button>
       </div>
@@ -230,6 +230,9 @@
       <div class="linha-btn" id="envio-linha-wa">
         <button class="btn" id="wa-abrir" title="Abrir o WhatsApp Web do app">Abrir<span class="rot2"> WhatsApp</span></button>
         <button class="btn" id="wa-conectar" title="Usar a conversa aberta no WhatsApp para as evidências DESTA aba (cada aba pode ter a sua)">Conectar<span class="rot2"> conversa</span></button>
+      </div>
+      <div class="envio-sem-wa oculto" id="envio-sem-wa">
+        <p class="ajuda">Aqui não há envio automático pelo WhatsApp (o DASSH Conector não controla o navegador). A evidência fica salva e copiada: cole com <b>Ctrl+V</b> no seu WhatsApp, ou anexe o arquivo da pasta do projeto.</p>
       </div>
       <div class="linha-btn oculto" id="envio-linha-outro">
         <button class="btn" id="envio-conectar" title="Conectar o canal e escolher para onde esta aba envia">Conectar</button>
@@ -497,7 +500,8 @@
     <div class="jan-corpo"><div class="fila-agora" id="fila-agora"></div>
       <table class="tabela"><thead><tr><th>#</th><th>O quê</th><th>Situação</th><th></th></tr></thead><tbody id="fila-linhas"></tbody></table><div id="fila-pag"></div>
       <p class="ajuda">Os envios vão um por vez, na ordem. Com o WhatsApp fechado a fila espera (fica salva mesmo se fechar o app).
-        Falhou? Tenta de novo 3 vezes no mesmo lugar; depois fica aqui para <b>Reenviar</b>.</p></div>
+        Falhou? Tenta de novo 3 vezes no mesmo lugar; depois fica aqui para <b>Reenviar</b>.
+        <b>Não sei se chegou</b> (a falha veio depois do clique): nada se repete sozinho; confira na conversa e escolha.</p></div>
   </div>
 </div>
 
