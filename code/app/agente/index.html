@@ -52,10 +52,11 @@
       <li>Se o Windows avisar “editor desconhecido”, clique em <b>Mais informações → Executar assim mesmo</b>.</li></ol>
     <span class="tag">Já tem o app DASSH Code instalado? Ele já inclui o Conector.</span></div>
   <div class="cartao so" data-so="mac"><h3>macOS</h3><span class="tag">macOS 11 ou mais novo · Apple Silicon (M1/M2/M3/M4)</span>
-    <a class="btn prim" href="https://github.com/ClaudioSirimarco/dassh-code-download/releases/latest/download/DASSH-Conector-macOS.dmg">Baixar para macOS (.dmg)</a>
-    <a class="btn" href="https://github.com/ClaudioSirimarco/dassh-code-download/releases/latest/download/DASSH-Conector-macOS.zip">ou .zip</a>
+    <a class="btn prim" href="https://github.com/ClaudioSirimarco/dassh-code-download/releases/download/v1.0.7/DASSH-Conector-macOS.dmg">Baixar para macOS (.dmg)</a>
+    <a class="btn" href="https://github.com/ClaudioSirimarco/dassh-code-download/releases/download/v1.0.7/DASSH-Conector-macOS.zip">ou .zip</a>
     <ol><li>Arraste <b>DASSH Conector</b> para a pasta <b>Aplicativos</b>.</li>
-      <li>Na primeira vez: clique com o botão direito → <b>Abrir</b> (ou Ajustes do Sistema → Privacidade e Segurança → <b>Abrir mesmo assim</b>).</li></ol></div>
+      <li>Na primeira vez: clique com o botão direito → <b>Abrir</b> (ou Ajustes do Sistema → Privacidade e Segurança → <b>Abrir mesmo assim</b>).</li></ol>
+    <span class="tag">A versão atual para Mac é a 1.0.7. Se a página não encontrar o Conector, use “Abrir pela janela local”.</span></div>
   <div class="cartao so" data-so="linux"><h3>Linux</h3><span class="tag">x86-64 · Ubuntu 22.04+, Debian 12+, Fedora e similares</span>
     <a class="btn prim" href="https://github.com/ClaudioSirimarco/dassh-code-download/releases/latest/download/DASSH-Conector-Linux-x64.tar.gz">Baixar para Linux (.tar.gz)</a>
     <ol><li><code>tar -xzf DASSH-Conector-Linux-x64.tar.gz</code></li>
@@ -95,7 +96,7 @@
   <li>Ele <b>só aceita o site oficial</b> (ou a própria janela local) e <b>exige um segredo aleatório</b> que a página cria a cada vez; sem ele, a conexão é recusada. Outro site pode até chamar o link, mas não consegue conversar com o Conector.</li>
   <li>Senhas do cofre ficam cifradas pelo sistema: DPAPI no Windows, Keychain no macOS, chaveiro (Secret Service) no Linux.</li>
 </ul>
-<div class="aviso"><b>Aviso honesto.</b> Os pacotes ainda não têm assinatura digital: o Windows (SmartScreen / Controle Inteligente de Aplicativos) e o macOS (Gatekeeper) avisam na primeira vez. O aplicativo completo para Windows está em revisão. Consulte as <a href="/code/app/baixar/">opções de download</a>.</div>
+<div class="aviso"><b>Aviso honesto.</b> Os pacotes ainda não têm assinatura digital (a versão para Windows está sendo preparada para a Microsoft Store): o Windows (SmartScreen / Controle Inteligente de Aplicativos) e o macOS (Gatekeeper) avisam na primeira vez. O aplicativo completo para Windows está em revisão. Consulte as <a href="/code/app/baixar/">opções de download</a>.</div>
 <script>(()=>{const u=navigator.userAgent||"",p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"";const so=/Win/i.test(p+u)?"win":/Mac|iPhone|iPad/i.test(p+u)?"mac":/Linux|X11/i.test(p+u)&&!/Android/i.test(u)?"linux":"";const c=so&&document.querySelector('.so[data-so="'+so+'"]');if(c){c.classList.add("sugerido");const g=document.getElementById("sistemas");g.insertBefore(c,g.firstChild);const t=c.querySelector(".tag");if(t)t.insertAdjacentHTML("beforebegin",'<span class="tag" style="color:var(--verde-cl)">Seu sistema</span>');}})();</script>
     </article>
   </div>

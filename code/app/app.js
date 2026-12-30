@@ -104,7 +104,7 @@ const NOMES_TIPO = { serial: "Serial", powershell: "PowerShell", cmd: "CMD", ssh
   oci: "Oracle Cloud", doctl: "DigitalOcean", ibmcloud: "IBM Cloud", wrangler: "Cloudflare", cloudflared: "Cloudflare Tunnel",
   terraform: "Terraform", kubectl: "kubectl", helm: "Helm", docker: "Docker", pwsh: "PowerShell 7", ollama: "Ollama" };
 const nomeTipo = (t) => NOMES_TIPO[String(t || "").toLowerCase()] || (t ? String(t).charAt(0).toUpperCase() + String(t).slice(1) : "");
-let NOME = "";  // nome do técnico (aparece no compartilhamento)
+let NOME = "";  // nome da pessoa (aparece no compartilhamento)
 const RE_USER = /(user ?name|login|usu[aá]rio)\s*:\s*$/i;
 const RE_PASS = /(password|senha)[^:]*:\s*$/i;
 
@@ -113,13 +113,124 @@ const abas = new Map();
 const A = () => abas.get(ativa);
 
 // ================= utilidades =================
-// Avisos: há UM só toast. Um aviso novo SUBSTITUI o anterior; o de progresso ({ fixo: true }) fica até ser substituído ou fechado.
-function toast(msg, cls = "", { fixo = false } = {}) {
-  const t = $("#toast"); t.textContent = msg; t.className = "mostrar " + cls;
-  clearTimeout(toast._t); toast._fixo = fixo;
-  if (!fixo) toast._t = setTimeout(() => (t.className = cls), 3800);
+// ================= notificações (centro inferior) =================
+// Uma pilha só, no centro inferior. "chave" é o assunto: o mesmo assunto atualiza no lugar e nunca empilha (avisos soltos usam
+// "geral"). No máximo 3 à vista (erros primeiro); o resto espera a vez. Erro e progresso ficam até fechar; aviso comum some sozinho.
+// Mouse ou foco em cima pausa o tempo. A pilha nunca cobre a linha em que se está digitando nem o teclado do celular.
+const AVISOS = new Map();
+const AVISOS_MAX = 3;
+let avisoSeq = 0, avisosPausa = false, avisosVigia = 0;
+function toast(msg, cls = "", { fixo = false, chave = "", acoes = [], progresso = null, fim = 0, aoFechar = null } = {}) {
+  const erro = cls === "erro", caixa = $("#toast");
+  chave = chave || (erro ? "erro:" + msg : "geral");
+  let n = AVISOS.get(chave);
+  if (!n) {
+    const el = document.createElement("div"); el.className = "av"; el.dataset.chave = chave;
+    el.innerHTML = '<span class="av-msg"></span><span class="av-tempo" aria-hidden="true" hidden></span><span class="av-acoes"></span>' +
+      '<button type="button" class="av-x" aria-label="Fechar aviso" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>' +
+      '<span class="av-barra" role="progressbar" aria-label="Progresso" hidden><i></i></span>';
+    n = { chave, el, ordem: ++avisoSeq, t: 0, relogio: 0, resta: 0, desde: 0, rotulos: "" };
+    el.querySelector(".av-x").onclick = () => { const f = n.aoFechar; toastFechar(n.chave); if (f) f(); };
+    AVISOS.set(chave, n); caixa.appendChild(el);
+  }
+  const el = n.el, txt = el.querySelector(".av-msg");
+  if (txt.textContent !== String(msg)) txt.textContent = msg;
+  el.dataset.tom = cls || "ok"; el.setAttribute("role", erro ? "alert" : "status");
+  Object.assign(n, { erro, fixo, acoes, aoFechar });
+  const rotulos = acoes.map((a) => a.rotulo).join("|"), ba = el.querySelector(".av-acoes");
+  if (rotulos !== n.rotulos) {   // só recria os botões quando mudam (o foco não se perde a cada atualização)
+    n.rotulos = rotulos; ba.textContent = "";
+    acoes.forEach((a, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "av-acao"; b.textContent = a.rotulo;
+      b.onclick = () => { const x = n.acoes[i]; if (!x.manter) toastFechar(n.chave); x.aoClicar(); };
+      ba.appendChild(b);
+    });
+  }
+  ba.hidden = !acoes.length;
+  el.querySelector(".av-x").hidden = !(erro || fixo || progresso != null);
+  const barra = el.querySelector(".av-barra");
+  barra.hidden = progresso == null;
+  if (progresso != null) {
+    const indeterminado = progresso === "indeterminado", i = barra.firstChild;
+    barra.classList.toggle("indeterminada", indeterminado);
+    i.style.transform = indeterminado ? "" : `scaleX(${Math.max(0, Math.min(1, progresso))})`;
+    if (indeterminado) { barra.removeAttribute("aria-valuenow"); if (i.getAnimations) i.getAnimations().forEach((x) => (x.startTime = 0)); }
+    else barra.setAttribute("aria-valuenow", String(Math.round(progresso * 100)));
+  }
+  clearInterval(n.relogio); const tempo = el.querySelector(".av-tempo"); tempo.hidden = !fim;
+  if (fim) {
+    const tique = () => { const s = Math.max(0, Math.ceil((fim - Date.now()) / 1000)); tempo.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+    tique(); n.relogio = setInterval(tique, 500);
+  }
+  clearTimeout(n.t); n.t = 0;   // conteúdo novo: o tempo recomeça
+  n.resta = erro || fixo || progresso != null ? 0 : acoes.length ? 8000 : cls === "aviso" ? 6000 : 3800;
+  toast._fixo = fixo;
+  avisosArrumar();
 }
-function toastFechar() { const t = $("#toast"); clearTimeout(toast._t); toast._fixo = false; t.className = ""; }
+function toastFechar(chave) {   // sem chave: tira tudo que não é erro (usado ao bloquear a tela)
+  let saiu = false;
+  for (const n of [...AVISOS.values()]) {
+    if (chave ? n.chave !== chave : n.erro) continue;
+    clearTimeout(n.t); clearInterval(n.relogio); n.el.remove(); AVISOS.delete(n.chave); saiu = true;
+    if (n.chave === "bloqueio") avisoBloqueio.ativo = false;
+  }
+  toast._fixo = false;
+  if (!saiu) return;
+  if (!AVISOS.size) avisosPausa = false;
+  avisosArrumar();
+}
+function avisosArrumar() {
+  const ordem = [...AVISOS.values()].sort((x, y) => (y.erro - x.erro) || (y.ordem - x.ordem));
+  ordem.forEach((n, i) => {
+    n.el.hidden = i >= AVISOS_MAX;
+    const corre = n.resta && !n.el.hidden && !avisosPausa;
+    if (corre && !n.t) { n.desde = Date.now(); n.t = setTimeout(() => toastFechar(n.chave), n.resta); }
+    else if (!corre && n.t) { clearTimeout(n.t); n.t = 0; n.resta = Math.max(1200, n.resta - (Date.now() - n.desde)); }
+  });
+  $("#toast").className = AVISOS.size ? "mostrar" : "";
+  if (AVISOS.size && !avisosVigia) avisosVigia = setInterval(avisosPosicionar, 400);   // o cursor anda: só enquanto há aviso
+  else if (!AVISOS.size && avisosVigia) { clearInterval(avisosVigia); avisosVigia = 0; }
+  avisosPosicionar();
+}
+function avisosPausar(on) {
+  if (on === avisosPausa) return;
+  avisosPausa = on;
+  avisosArrumar();
+}
+// onde se está digitando agora: o campo com foco ou a linha do cursor do terminal
+function linhaDeDigitacao() {
+  const f = document.activeElement;
+  if (f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && !f.classList.contains("xterm-helper-textarea") && !f.closest("#toast")) return f.getBoundingClientRect();
+  const a = A(), tela = a && a.conectado && a.pane.querySelector(".xterm-screen");
+  if (!tela) return null;
+  const r = tela.getBoundingClientRect(), h = r.height / a.term.rows, top = r.top + a.term.buffer.active.cursorY * h;
+  return { left: r.left, right: r.right, top, bottom: top + h };
+}
+function avisosPosicionar() {
+  const caixa = $("#toast"); if (!caixa || !AVISOS.size || avisosPausa) return;
+  const vv = window.visualViewport, cel = $("#cel-ilha");
+  let sobe = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;   // teclado do celular
+  if (cel) sobe += cel.offsetHeight + 8;
+  const por = (v) => caixa.style.setProperty("--av-sobe", Math.round(v) + "px");
+  por(sobe);
+  const alvo = linhaDeDigitacao(); if (!alvo || alvo.bottom <= 0 || alvo.top >= innerHeight) return;
+  const rs = [...caixa.children].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect());
+  const bate = rs.some((r) => r.top < alvo.bottom && r.bottom > alvo.top && r.left < alvo.right && r.right > alvo.left);
+  if (!bate) return;
+  const topo = Math.min(...rs.map((r) => r.top)), base = Math.max(...rs.map((r) => r.bottom));
+  if (alvo.top - 6 - (base - topo) > 0) por(sobe + base - alvo.top + 6);
+}
+{
+  const caixa = $("#toast") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "toast" }));
+  caixa.addEventListener("pointerenter", () => avisosPausar(true), true);
+  caixa.addEventListener("pointerleave", () => avisosPausar(false));
+  caixa.addEventListener("focusin", () => avisosPausar(true));
+  caixa.addEventListener("focusout", (e) => { if (!caixa.contains(e.relatedTarget)) avisosPausar(false); });
+  addEventListener("resize", avisosPosicionar);
+  document.addEventListener("scroll", avisosPosicionar, { passive: true, capture: true });
+  document.addEventListener("focusin", avisosPosicionar);
+  if (window.visualViewport) ["resize", "scroll"].forEach((ev) => visualViewport.addEventListener(ev, avisosPosicionar));
+}
 // plural em português: pl(1, "evidência") -> "1 evidência"; pl(0, "evidência") -> "0 evidências"; pl(2, "gravação", "gravações")
 const pl = (n, sing, plur) => `${n} ${n === 1 ? sing : plur || sing + "s"}`;
 // nome de arquivo longo com reticências no MEIO (mantém o começo e a extensão); o nome inteiro vai no title e no botão "Copiar nome"
@@ -250,7 +361,7 @@ function iniciarLogo() {
   }, 120);
 }
 
-// ================= atendimento/destino POR ABA: o sid da aba ativa vai junto =================
+// ================= projeto/destino POR ABA: o sid da aba ativa vai junto =================
 // Nº de parâmetros ANTES do sid em cada função do backend. Quem já passa o sid (chamada com mais argumentos) não é alterado.
 const POR_ABA = { evid_lista: 0, evid_excluir: 1, evid_status: 0, usar_cliente: 1, novo_cliente: 2, dados_visita: 3,
   nova_visita: 1, renomear_visita: 1, relatorio_gerar: 0, pdf_ler: 1, pdf_ultimo: 0, wa_enviar_arquivo: 2, importar_arquivos: 0,
@@ -287,12 +398,18 @@ window.termWrite = (sid, d) => {
     }, 180);
   });
 };
-window.onAviso = (sid, msg) => { const a = abas.get(sid); if (a) a.term.write(`\r\n\x1b[33m[${msg}]\x1b[0m\r\n`); toast(msg, "aviso"); };
+window.onAviso = (sid, msg) => {
+  const a = abas.get(sid); if (a) a.term.write(`\r\n\x1b[33m[${msg}]\x1b[0m\r\n`);
+  // "ATENÇÃO" é falha no registro (log/gravação) ou de segurança: fica na tela até a pessoa fechar
+  const grave = String(msg).startsWith("ATENÇÃO");
+  toast(a && grave ? `${a.nome} · ${msg}` : msg, grave ? "erro" : "aviso", { chave: (grave ? "atencao:" : "aviso:") + sid });
+};
 window.onDesconectado = (sid, motivo) => {
   const a = abas.get(sid); if (!a) return;
   a.versaoFechamento = (a.versaoFechamento || 0) + 1;
-  setConectado(a, false); a.term.write(`\r\n\x1b[33m[${motivo}]\x1b[0m\r\n`); toast(`${a.nome}: ${motivo}`, "aviso");
-  if (!/^(?:Sessão (?:SSH )?encerrada\.?|Conexão cancelada\.|O dono encerrou o compartilhamento\.)$/i.test(motivo)) { estadoDaSessao(a, "falha"); ilhaQueda(a, motivo); }
+  setConectado(a, false); a.term.write(`\r\n\x1b[33m[${motivo}]\x1b[0m\r\n`);
+  if (/^(?:Sessão (?:SSH )?encerrada\.?|Conexão cancelada\.|O dono encerrou o compartilhamento\.)$/i.test(motivo)) toast(`${a.nome}: ${motivo}`, "aviso", { chave: "conexao:" + sid });
+  else { estadoDaSessao(a, "falha"); avisoQueda(a, motivo); }
   if (a.tipo === "serial" && /lixo|perdida/i.test(motivo)) diagnosticarCabo();
 };
 
@@ -372,7 +489,7 @@ function novaAba(tipo, idFixo) {
   const cabPainel = document.createElement("div");
   cabPainel.className = "term-painel-cab"; pane.append(cabPainel);
   const fsAtual = [...abas.values()].find(x => x.tipo !== "web" && !paineis.includes(x.id))?.term.options.fontSize || 15;
-  const origem = A();   // aba nova herda da ativa: tema, atendimento (cliente/visita/chamado) e destino de envio
+  const origem = A();   // aba nova herda da ativa: tema, projeto (cliente/visita/chamado) e destino de envio
   const ocupados = new Set([...abas.values()].map(aba => aba.lugar));
   const lugar = [1, 2, 3, 4, 5, 6, 7, 8].find(n => !ocupados.has(n));
   const temaIni = (origem && origem.tema) || temaAtual;
@@ -539,7 +656,7 @@ function rotuloAbaLateral(a) {
   const el = $("#lat-aba"); if (!el || !a) return;
   const n = ordemAbas().indexOf(a.id) + 1;
   el.textContent = `aba ${n || "?"}${a.conectado ? " · " + a.nome : ""}`;
-  el.title = "A lateral mostra o atendimento e o destino DESTA aba — cada aba tem os seus";
+  el.title = "A lateral mostra o projeto e o destino DESTA aba — cada aba tem os seus";
 }
 async function carregarLateral(a = A()) {
   if (!a || !api) return;
@@ -778,7 +895,7 @@ async function fecharAba(id, confirmar = false) {
   if (a.conectado) { await api.desconectar(id); if (["web", "ssh"].includes(a.tipo)) oferecerRemoverRede(); }
   const vizinha = paineis.includes(id) && paineis.find(p => p !== id);
   if (vizinha) mostrarPaineis([]);
-  a.term.dispose(); a.pane.remove(); a.btn.remove(); abas.delete(id); ilhaSync();
+  a.term.dispose(); a.pane.remove(); a.btn.remove(); abas.delete(id); toastFechar("conexao:" + id); toastFechar("rec-" + id);
   if (a.fixada) salvarFixadas();
   try { api.aba_fechar(id); } catch (_) {}
   const eraAtiva = ativa === id;
@@ -804,7 +921,6 @@ function estadoDaSessao(a, estado) {
 }
 let cotasLocais = {}, proximaCota = 0, consultandoCota = false;
 function desenharSaldo() {
-  ilhaSync();
   for (const tipo of TIPOS_IA) {
     const botao = document.querySelector(`#tipos [data-tipo="${tipo}"]`);
     const selo = botao.querySelector(".cota-ia");
@@ -906,13 +1022,16 @@ function setConectado(a, on, nome) {
   if (on && a.manterAtiva && api && !a.demo) api.manter_ativa(a.id, true).then((r) => { a.manterAtiva = !!r.ativo; desenharAtiva(a); }).catch(() => {});
   desenharAtiva(a);
   if (a.id === ativa) { atualizarBotaoConectar(); $("#aba-alvo").textContent = on ? a.nome : ""; rotuloAbaLateral(a); }
-  ilhaSync();
+  if (!on) toastFechar("rec-" + a.id);
+  else {
+    toastFechar("conexao:" + a.id);
+    if (a.gravando && a.tipo !== "web" && !a.demo) toast(`⏺ Gravando a sessão ${a.nome}`, "", { chave: "rec-" + a.id });
+  }
   arrumarAbas(); atualizarEstadosEquip();
 }
 
 // ---------- gravação por aba: REC vermelho = gravando · REC cinza riscado = sem gravar (clique para mudar) ----------
 function desenharRec(a) {
-  ilhaSync();
   const r = a.btn && a.btn.querySelector(".rec"); if (!r) return;
   const mostra = a.conectado && a.tipo !== "web";   // aba Web não grava terminal
   r.classList.toggle("on", mostra && !!a.gravando);
@@ -926,11 +1045,11 @@ function menuGravacao(a) {
   const mudar = async (ligar) => {
     a.mudandoRec = true;
     a.gravando = ligar; desenharRec(a);   // resposta NA HORA no selo REC; o Python confirma em seguida
-    toast(ligar ? "⏺ Gravando esta aba" : "⏸ Gravação parada — daqui em diante só o log em texto (leve)");
+    toast(ligar ? "⏺ Gravando esta aba" : "⏸ Gravação parada — daqui em diante só o log em texto (leve)", "", { chave: "rec-" + a.id });
     try {
       const r = await api.gravacao_ligar(a.id, ligar);
       a.gravando = !!(r.ok ? r.gravando : !ligar); desenharRec(a);
-      if (!r.ok) toast(r.erro, "erro");
+      if (!r.ok) toast(r.erro, "erro", { chave: "rec-" + a.id });
     } finally { a.mudandoRec = false; }
   };
   const chave = "rec-" + a.id;   // um aviso por aba: cliques repetidos no REC não empilham
@@ -1611,7 +1730,7 @@ function excluirSessao(r, depois) {
   });
 }
 
-// ---------- 🖼 todas as evidências do atendimento: ver, abrir, excluir (com páginas) ----------
+// ---------- 🖼 todas as evidências da etapa: ver, abrir, excluir (com páginas) ----------
 let EVS = [], evPag = 0;
 async function abrirEvidencias() {
   const r = await api.evid_lista(); if (!r.ok) return toast(r.erro, "erro");
@@ -1621,7 +1740,7 @@ function desenharEvidencias() {
   const g = $("#ev-grade");
   const [ini, fim, p] = paginador($("#ev-pag"), EVS.length, evPag, (n) => { evPag = n; desenharEvidencias(); }, "evidência(s)");
   evPag = p;
-  g.innerHTML = EVS.length ? "" : `<p class="vazio">Nenhuma evidência neste atendimento ainda.</p>`;
+  g.innerHTML = EVS.length ? "" : `<p class="vazio">Nenhuma evidência nesta etapa ainda.</p>`;
   EVS.slice(ini, fim).forEach((e) => {
     const c = document.createElement("div"); c.className = "ev-card";
     const dh = (e.data_hora || "").slice(0, 16).replace("T", " ");
@@ -1751,12 +1870,11 @@ async function processarCaptura(a, snap, enviar, roteiro, comando, indiceWeb, li
     if (a.tipo === "web") { a.ultimaWeb = r.mini; desenharWeb(a); if (r.partes > 1) toast(`🖥 Página inteira: ${r.partes} partes salvas (nº ${pad2(r.num - r.partes + 1)} a ${pad2(r.num)})`); }
     atualizarEvid(r.evid);   // só mexe na lateral se a aba da evidência for a ativa (r.evid.sid)
     let st = "salva", cls = "";
+    const verFila = [{ rotulo: "Ver a fila", aoClicar: () => abrirFila() }];
     if (enviar) {
-      if (r.enviado && r.enviado.fila) { st = "na fila"; cls = "fila"; toast(`Evidência nº ${pad2(r.num)} salva e na fila de envio (${r.enviado.posicao}º)`); }
-      else { st = "não enviada"; cls = "erro"; toast(`Nº ${pad2(r.num)} salva e copiada, mas NÃO enviada: ${(r.enviado && r.enviado.erro) || "erro"}`, "erro"); }
-    } else toast(`Evidência nº ${pad2(r.num)} salva e copiada (Ctrl+V no WhatsApp)`);
-    if (ILHA_ON()) ilha.publicar("evidencia", { tipo: "evidencia", titulo: `Evidência nº ${pad2(r.num)} salva`, dado: `Evidência nº ${pad2(r.num)}`,
-      detalhe: enviar ? "Salva e enviada para a fila de envio." : "Salva e copiada: cole no WhatsApp com Ctrl+V.", acoes: [{ id: "fila", rotulo: "Ver a fila", icone: "envio", aoClicar: () => abrirFila() }] });
+      if (r.enviado && r.enviado.fila) { st = "na fila"; cls = "fila"; toast(`Evidência nº ${pad2(r.num)} salva e na fila de envio (${r.enviado.posicao}º)`, "", { chave: "evidencia", acoes: verFila }); }
+      else { st = "não enviada"; cls = "erro"; toast(`Nº ${pad2(r.num)} salva e copiada, mas NÃO enviada: ${(r.enviado && r.enviado.erro) || "erro"}`, "erro", { chave: "evidencia-falha", acoes: verFila }); }
+    } else toast(`Evidência nº ${pad2(r.num)} salva e copiada (Ctrl+V no WhatsApp)`, "", { chave: "evidencia", acoes: [{ rotulo: "Abrir", aoClicar: () => verEvidencia(r, null) }] });
     const naTela = a.id === ativa, ul = $("#historico");
     if (naTela) { const v = ul.querySelector(".vazio"); if (v) v.remove(); }
     // tela limpa para o próximo comando (Salvar e Enviar, botão ou atalho) — não vale para Skills e aba Web
@@ -1781,8 +1899,9 @@ window.onEnvio = (job, estado, msg) => {
   const rot = { enviando: ["enviando…", "fila"], enviada: ["enviada", "ok"], "tentando de novo": ["tentando…", "fila"],
                 falhou: ["falhou ↻", "erro"], aguardando: ["aguardando WhatsApp", "fila"] }[estado] || [estado, ""];
   if (li) { const i = li.querySelector("i"); i.textContent = rot[0]; i.className = rot[1]; i.title = msg || ""; }
-  if (estado === "falhou") toast(`Envio falhou após 3 tentativas: ${msg || ""} — clique na evidência para reenviar`, "erro");
-  if (estado === "aguardando") toast(msg, "aviso");
+  if (estado === "falhou") toast(`Envio falhou após 3 tentativas: ${msg || ""} — clique na evidência para reenviar`, "erro",
+    { chave: "envio-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => reenviarFalhas([job]) }, { rotulo: "Ver a fila", aoClicar: () => abrirFila() }] });
+  if (estado === "aguardando") toast(msg, "aviso", { chave: "envio", acoes: [{ rotulo: "Ver a fila", aoClicar: () => abrirFila() }] });
 };
 let FALHAS = [], FILA = { pendentes: 0, jobs: [], falhas: [], atual: null }, filaTimer = null;
 const CANAL_ROT = { email: "📧 e-mail", telegram: "✈ Telegram" };   // WhatsApp (padrão) não ganha rótulo
@@ -1813,7 +1932,7 @@ window.onFila = (f) => {
   clearTimeout(filaTimer);
   if (f.pendentes) filaTimer = setTimeout(async () => onFila(await api.fila_status()), 1000);
   if (!$("#modal-fila").classList.contains("oculto")) desenharFila();
-  ilhaFila(f);
+  avisoFila(f);
 };
 function desenharFila() {
   const f = FILA, tb = $("#fila-linhas"); tb.innerHTML = "";
@@ -1846,7 +1965,7 @@ function desenharFila() {
 }
 async function abrirFila() { onFila(await api.fila_status()); desenharFila(); abrirModal("#modal-fila"); }
 let LB_LISTA = [], LB_IDX = -1;
-async function lbIr(delta) {   // ‹ anterior / próxima › entre as evidências do atendimento
+async function lbIr(delta) {   // ‹ anterior / próxima › entre as evidências do projeto
   const n = LB_IDX + delta; if (n < 0 || n >= LB_LISTA.length) return;
   const e = LB_LISTA[n]; await verEvidencia({ ...e, cmd: e.comando, mini: "" }, null, true);
 }
@@ -1889,8 +2008,8 @@ function atualizarEvid(e) {
   if (sel.value !== e.cliente_nome) sel.value = e.cliente_nome;
   // dados do atendimento: chamado/mudança vai no rodapé de cada evidência e no relatório
   const ch = e.info && e.info.chamado;
-  $("#renomear-visita").innerHTML = ch ? `✎ <span class="chamado-tag">Chamado ${esc(ch)}</span>`
-    : "✎ nome e nº do chamado";
+  $("#renomear-visita").innerHTML = ch ? `✎ <span class="chamado-tag">Ref. ${esc(ch)}</span>`
+    : "✎ nome e referência";
   ULTIMO_EVID = e;
 }
 let ULTIMO_EVID = null;
@@ -1906,7 +2025,7 @@ function pedir(titulo, campos, ok = "Salvar") {
   return new Promise((res) => {
     $("#fr-tit").textContent = titulo; $("#fr-ok").textContent = ok;
     $("#fr-campos").innerHTML = campos.map((c) =>
-      `<label>${esc(c.label)} <input id="fr-${c.id}" value="${esc(c.valor || "")}" placeholder="${esc(c.ph || "")}" ${c.max ? `maxlength="${c.max}"` : ""}></label>`).join("");
+      `<label>${esc(c.label)} <input id="fr-${c.id}" ${c.tipo === "password" ? `type="password" autocomplete="new-password"` : ""} value="${esc(c.valor || "")}" placeholder="${esc(c.ph || "")}" ${c.max ? `maxlength="${c.max}"` : ""}></label>`).join("");
     const m = $("#modal-form"), f = $("#form-rapido");
     const fim = (v) => { m.classList.add("oculto"); f.onsubmit = null; m.querySelectorAll("[data-fecha]").forEach((b) => (b.onclick = null)); res(v); };
     f.onsubmit = (e) => { e.preventDefault(); fim(Object.fromEntries(campos.map((c) => [c.id, $("#fr-" + c.id).value.trim()]))); };
@@ -1915,37 +2034,37 @@ function pedir(titulo, campos, ok = "Salvar") {
   });
 }
 async function novoCliente() {
-  const v = await pedir("Novo cliente", [{ id: "sigla", label: "Sigla", ph: "ex.: CEF, TRT1, PETRO", max: 12 },
-                                         { id: "nome", label: "Nome", ph: "ex.: Caixa Econômica Federal" }], "Criar pasta");
+  const v = await pedir("Novo projeto", [{ id: "sigla", label: "Sigla", ph: "ex.: APP, CLOUD, ACME", max: 12 },
+                                         { id: "nome", label: "Nome", ph: "ex.: Portal de Clientes" }], "Criar pasta");
   if (!v) return;
   const r = await api.novo_cliente(v.sigla, v.nome);
   if (!r.ok) return toast(r.erro, "erro");
-  desenharClientes(r); atualizarEvid(r.evid); toast(`Cliente criado: ${r.atual}`);
+  desenharClientes(r); atualizarEvid(r.evid); toast(`Projeto criado: ${r.atual}`);
 }
-// ＋ Nova visita: outro atendimento hoje (ex.: um por equipamento), com pasta e PDF próprios
+// ＋ Nova etapa: outro projeto hoje (ex.: um por equipamento), com pasta e PDF próprios
 async function novaVisita() {
-  const v = await pedir("Nova visita hoje (pasta e relatório próprios)", [
-    { id: "desc", label: "Nome da visita", ph: "ex.: SW4 – coleta PoE para a Huawei" },
-    { id: "chamado", label: "Nº do chamado / mudança (opcional)", ph: "ex.: INC0012345" }]);
+  const v = await pedir("Nova etapa hoje (pasta e relatório próprios)", [
+    { id: "desc", label: "Nome da etapa", ph: "ex.: Publicação em produção" },
+    { id: "chamado", label: "Referência: chamado, mudança, tarefa ou PR (opcional)", ph: "ex.: INC0012345" }]);
   if (!v || !v.desc) return;
   const r = await api.nova_visita(v.desc);
   if (!r.ok) return toast(r.erro, "erro");
   if (v.chamado) { const x = await api.dados_visita(v.desc, v.chamado, ""); if (x.ok) r.evid = x.evid; }
   atualizarEvid(r.evid);
-  if (!r.sid || r.sid === ativa) $("#historico").innerHTML = `<li class="vazio">Nenhuma ainda nesta visita</li>`;
-  toast(`📁 Nova visita: ${r.evid.visita_nome}` + (r.conectadas.length ? " — reconecte a aba para o log também ir para ela" : ""));
+  if (!r.sid || r.sid === ativa) $("#historico").innerHTML = `<li class="vazio">Nenhuma ainda nesta etapa</li>`;
+  toast(`📁 Nova etapa: ${r.evid.visita_nome}` + (r.conectadas.length ? " — reconecte a aba para o log também ir para ela" : ""));
 }
 async function renomearVisita() {
   const atual = ($("#visita-nome").textContent || "").replace(/^\d{4}-\d{2}-\d{2} - /, "");
   const info = (ULTIMO_EVID && ULTIMO_EVID.info) || {};
-  const v = await pedir("Dados do atendimento de hoje", [
-    { id: "desc", label: "Descrição (nome da pasta)", valor: atual === "Atendimento" ? "" : atual, ph: "ex.: Troca SW agência Centro" },
-    { id: "chamado", label: "Nº do chamado / mudança (vai em cada evidência)", valor: info.chamado || "", ph: "ex.: INC0012345, CHG0004567, RDM 2026/118" },
-    { id: "resp", label: "Responsável no cliente (para o aceite do relatório)", valor: info.responsavel || "", ph: "ex.: Fulano — Gerência de Redes" }]);
+  const v = await pedir("Dados da etapa de hoje", [
+    { id: "desc", label: "Descrição (nome da pasta)", valor: /^(Atendimento|Etapa)$/.test(atual) ? "" : atual, ph: "ex.: Migração do banco de dados" },
+    { id: "chamado", label: "Referência: chamado, mudança, tarefa ou PR (vai em cada evidência)", valor: info.chamado || "", ph: "ex.: INC0012345, CHG0004567, PR #42" },
+    { id: "resp", label: "Responsável pela aprovação (aceite do relatório)", valor: info.responsavel || "", ph: "ex.: Nome — Gerência de Tecnologia" }]);
   if (!v) return;
   const r = await api.dados_visita(v.desc, v.chamado, v.resp);
   if (!r.ok) return toast(r.erro, "erro");
-  atualizarEvid(r.evid); toast("Atendimento: " + r.evid.visita_nome + (v.chamado ? " · Chamado " + v.chamado : ""));
+  atualizarEvid(r.evid); toast("Etapa: " + r.evid.visita_nome + (v.chamado ? " · Ref. " + v.chamado : ""));
 }
 const NOME_CANAL = { whatsapp: "WhatsApp", email: "E-mail", telegram: "Telegram" };
 function atualizarWa(s) {
@@ -2007,11 +2126,11 @@ window.onShare = (sid, tipo, d) => {
   if (tipo === "estado") return atualizarEstadoShare(a, d);
   if (tipo === "pedido_entrada")
     return pedido(`🔗 <b>${esc(d.nome)}</b> quer entrar na sessão <b>${esc(a.nome)}</b> e ver a tela ao vivo.`, "Permitir", "Recusar",
-      async (ok) => { await api.share_responder(sid, d.id, ok); if (ok) { api.share_tela(sid, d.id, a.ser.serialize()); toast(`${d.nome} entrou (observando)`); } });
+      async (ok) => { await api.share_responder(sid, d.id, ok); if (ok) { api.share_tela(sid, d.id, a.ser.serialize()); toast(`${d.nome} entrou (observando)`, "", { chave: "share-gente:" + sid }); } });
   if (tipo === "pedido_controle")
     return pedido(`⌨️ <b>${esc(d.nome)}</b> pediu o controle de <b>${esc(a.nome)}</b>. Ele vai digitar e você fica observando (pode retomar a qualquer momento).`,
       "Passar controle", "Negar", (ok) => ok && api.share_controle(sid, d.id));
-  if (tipo === "saiu") return toast(`${d.nome} saiu da sessão (${d.motivo})`, "aviso");
+  if (tipo === "saiu") return toast(`${d.nome} saiu da sessão (${d.motivo})`, "aviso", { chave: "share-gente:" + sid });
   if (tipo === "aprovado") { a.share = { ...(a.share || {}), aguardando: false }; toast("Entrada aprovada — você está observando"); desenharShare(a); }
 };
 function atualizarEstadoShare(a, d) {
@@ -2021,7 +2140,6 @@ function atualizarEstadoShare(a, d) {
   desenharShare(a);
 }
 function desenharShare(a) {
-  ilhaSync();
   if (a.btn) {
     a.btn.classList.toggle("aba-ao-vivo", !!(a.share && a.share.papel === "dono"));   // destaque fica NA guia compartilhada
     a.btn.classList.toggle("aba-remota", !!(a.share && a.share.papel === "convidado"));
@@ -2056,7 +2174,7 @@ function desenharShare(a) {
   on("#sh-codigo", () => { navigator.clipboard.writeText(s.codigo).catch(() => {}); toast("Código copiado: " + s.codigo); });
   on("#sh-retomar", () => api.share_controle(a.id, "host"));
   on("#sh-convidar", () => abrirConvite(a));
-  on("#sh-encerrar", async () => { await api.share_encerrar(a.id); a.share = null; desenharShare(a); toast("Compartilhamento encerrado"); });
+  on("#sh-encerrar", async () => { await api.share_encerrar(a.id); a.share = null; desenharShare(a); toast("Compartilhamento encerrado", "", { chave: "share:" + a.id }); });
   on("#sh-pedir", () => { api.share_pedir(a.id); toast("Pedido de controle enviado ao dono"); });
   on("#sh-devolver", () => api.share_devolver(a.id));
   on("#sh-sair", () => fecharAba(a.id));
@@ -2070,12 +2188,13 @@ async function compartilhar() {
   if (a.tipo === "web") return toast("O compartilhamento ao vivo é para abas de terminal", "aviso");
   if (a.share) return toast("Esta aba já está ao vivo — código: " + a.share.codigo);
   if (!(await garantirNome())) return;
-  toast("Abrindo sessão ao vivo…");
+  const chave = "share:" + a.id;
+  toast("Abrindo sessão ao vivo…", "", { chave, progresso: "indeterminado" });
   const r = await api.share_iniciar(a.id);
-  if (!r.ok) return toast(r.erro, "erro");
+  if (!r.ok) { toastFechar(chave); return toast(r.erro, "erro", { chave: "share-falha:" + a.id }); }
   a.share = { ...r, papel: "dono", souAtivo: true }; desenharShare(a); shareAbaPublicar(a);
   navigator.clipboard.writeText(r.codigo).catch(() => {});
-  toast(`Ao vivo! Código ${r.codigo} copiado — use ✉ Convidar para mandar pelo WhatsApp`);
+  toast(`Ao vivo! Código ${r.codigo} copiado — use ✉ Convidar para mandar pelo WhatsApp`, "", { chave });
   return r.codigo;
 }
 // ---------- convite pelo WhatsApp (contato/grupo escolhido na hora, pode ser outro que não o das evidências) ----------
@@ -2093,7 +2212,6 @@ function prepararConvite({ codigo, texto, link }) {
   if (!mensagem.includes(aoVivo)) mensagem += "\n\nAssistir pelo navegador\n" + aoVivo;
   return { texto: mensagem, link: link || "" };
 }
-
 async function abrirConvite(a = A()) {
   if (!a || !a.conectado) return toast("Conecte a aba antes de convidar", "aviso");
   if (!a.share) { const c = await compartilhar(); if (!c) return; }
@@ -2137,8 +2255,8 @@ function avisoCel(a) {
   toast(`📱 ${a.celCtrl} está com o controle desta aba — clique em “Retomar” no indicador 📱`, "aviso");
 }
 function desenharCel() {
-  ilhaSync();
   const e = CEL || { conectados: [], aparelhos: [], controles: {} };
+  avisoCelulares(e.conectados || []);
   abas.forEach((a) => { a.celCtrl = (e.controles || {})[a.id] || null; if (a.btn) a.btn.classList.toggle("cel-ctrl", !!a.celCtrl); });
   const chip = $("#cel-chip"), con = e.conectados || [];
   chip.classList.toggle("oculto", !con.length);
@@ -2156,7 +2274,8 @@ function desenharCel() {
   $("#cel-aparelhos").innerHTML = (e.aparelhos || []).map((ap) => {
     const c = con.find((x) => x.id === ap.id);
     return `<div class="cel-ap"><span class="cel-ic">📱</span><div class="cel-ap-txt"><b>${esc(ap.nome)}</b>${c ? ` <span class="cel-on">● conectado desde ${esc(c.desde)}</span>` : ""}
-      <small>pareado em ${esc(ap.criado)} · último acesso ${esc(ap.ultimo || "nunca")} · conferência <b>${esc(ap.sas || "")}</b></small></div>
+      <small>pareado em ${esc(ap.criado)} · último acesso ${esc(ap.ultimo || "nunca")} · conferência <b>${esc(ap.sas || "")}</b></small>
+      <small>${ap.confiavel ? `✅ Confiável: entra mesmo com o PC bloqueado${ap.biometria ? ", com rosto ou digital" : ". Ligue o rosto ou a digital em Conta, no celular"}` : "Falta entrar na conta uma vez neste aparelho"}</small></div>
       ${c ? `<button class="btn" data-dx="${esc(ap.id)}">Desconectar</button>` : ""}<button class="btn perigo" data-rv="${esc(ap.id)}" data-nome="${esc(ap.nome)}">Revogar</button></div>`;
   }).join("") || `<p class="ajuda">Nenhum aparelho pareado ainda.</p>`;
   $("#cel-aparelhos").querySelectorAll("[data-dx]").forEach((b) => (b.onclick = () => api.cel_desconectar(b.dataset.dx)));
@@ -2170,7 +2289,9 @@ async function celAuditoria() {
   const lista = (await api.cel_auditoria(60)) || [];
   const ROT = { pareado: "pareou", conectado: "conectou", desconectado: "desconectou", assumir: "assumiu o controle", devolver: "devolveu o controle",
     assistir: "começou a assistir", digitou: "digitou", abrir: "pediu aba nova", aberta: "abriu a aba", abrir_falhou: "falhou ao abrir aba",
-    revogado: "foi revogado", recusado: "foi recusado", disponivel_ligado: "PC ficou disponível", disponivel_desligado: "PC ficou indisponível" };
+    revogado: "foi revogado", recusado: "foi recusado", disponivel_ligado: "PC ficou disponível", disponivel_desligado: "PC ficou indisponível",
+    suspenso: "ficou sem acesso", confiavel: "virou aparelho confiável", deixou_de_ser_confiavel: "deixou de ser confiável", conta_aberta: "abriu a conta", biometria_ligada: "ligou a biometria",
+    biometria_desligada: "desligou a biometria", biometria_recusada: "teve a biometria recusada", rele_trocado: "trocou de servidor de conexão" };
   $("#cel-aud").innerHTML = lista.map((r) => `<div><span class="q">${esc(r.quando.slice(5))}</span> <b>${esc(r.nome || "")}</b> ${esc(ROT[r.acao] || r.acao)}` +
     `${r.aba ? ` <i>${esc(r.aba)}</i>` : r.sid ? ` <i>${esc(r.sid)}</i>` : ""}${r.tipo ? ` (${esc(r.tipo)}${r.destino ? " " + esc(r.destino) : r.porta ? " " + esc(r.porta) : ""})` : ""}` +
     `${r.n ? ` <code>${esc(r.n)} caracteres${r.senha ? ", possível senha" : ""}</code>` : ""}${r.motivo ? ` — ${esc(r.motivo)}` : ""}</div>`).join("") || `<p class="ajuda">Nada registrado ainda.</p>`;
@@ -2210,7 +2331,7 @@ const CEL_ILHA = { t: 0 };
 const CEL_RPC = { evidencia: "gerou uma evidência", web_evidencia: "gerou uma evidência", java_evidencia: "gerou uma evidência",
   relatorio_gerar: "gerou o relatório", desconectar: "desconectou uma aba", aba_fechar: "fechou uma aba", roteiros: "abriu os roteiros",
   evid_excluir: "excluiu uma evidência", historico: "abriu o histórico", biblioteca_relatorios: "abriu a Biblioteca",
-  equip_listar: "abriu Equipamentos", envio_enviar: "enviou uma evidência", wa_enviar: "enviou pelo WhatsApp" };
+  equip_listar: "abriu Ambientes", envio_enviar: "enviou uma evidência", wa_enviar: "enviou pelo WhatsApp" };
 const CEL_TIPO = { serial: "Serial", ssh: "SSH", powershell: "PowerShell", cmd: "CMD", web: "Web", azure: "Azure", gcp: "GCP" };
 const celAba = (d) => d.aba || ((d.sid && abas.get(d.sid)) || {}).nome || "";
 const CEL_ACOES = {
@@ -2751,26 +2872,27 @@ function copiarScriptSkill() {
 
 // ================= relatório =================
 async function gerarRelatorio() {
-  toast("Gerando o relatório do atendimento (PDF)…", "", { fixo: true });
-  ilhaTarefa("relatorio", "Gerando o relatório", "PDF do atendimento");
+  const chave = "relatorio";
+  toast("Gerando o relatório do projeto (PDF)…", "", { chave, fixo: true, progresso: "indeterminado" });
   $("#btn-relatorio").disabled = true;
+  const falhou = (msg) => toast(msg, "erro", { chave: "relatorio-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => gerarRelatorio() }] });
+  toastFechar("relatorio-falha");
   try {
     const r = await api.relatorio_gerar();
-    if (!r.ok) return toast(r.erro, "erro");
-    toastFechar();   // o progresso termina aqui: some junto com a conclusão
-    gerarRelatorio.ok = true;
+    if (!r.ok) return falhou(r.erro);
+    toastFechar(chave);   // o progresso termina aqui: some junto com a conclusão
     const nome = r.pdf.split("\\").pop();
     pedido(`📄 <b>Relatório gerado</b> — ${pl(r.evidencias, "evidência")}, ${pl(r.logs, "log")}, ${pl(r.gravacoes, "gravação", "gravações")}.<br>
       <span class="nome-arq"><small title="${esc(nome)}">${esc(nomeNoMeio(nome))}</small><button type="button" class="nome-copiar" data-copiar-nome="${esc(nome)}" title="Copiar o nome do arquivo">Copiar nome</button></span>`, "Ver e assinar", "Enviar no WhatsApp", (abrir) => {
       if (abrir) abrirPdf(r.pdf);
-      else api.wa_enviar_arquivo(r.pdf, `Relatório de atendimento ${r.id}`).then((x) =>
+      else api.wa_enviar_arquivo(r.pdf, `Relatório de execução ${r.id}`).then((x) =>
         x.ok ? toast(`Relatório na fila de envio para ${x.conversa} (${x.posicao}º)`) : toast(x.erro, "erro"));
     });
-  } catch (err) { toast(`Não foi possível gerar o relatório: ${err && err.message || err}`, "erro"); }
-  finally { $("#btn-relatorio").disabled = false; if (toast._fixo) toastFechar(); ilhaTarefaFim("relatorio", !!gerarRelatorio.ok, "Relatório pronto", "O PDF do atendimento foi gerado."); gerarRelatorio.ok = false; }
+  } catch (err) { falhou(`Não foi possível gerar o relatório: ${err && err.message || err}`); }
+  finally { $("#btn-relatorio").disabled = false; toastFechar(chave); }
 }
 
-// ---------- equipamentos salvos ----------
+// ---------- ambientes salvos ----------
 let EQ = [], eqEdit = null;
 const TIPO_NOME = NOMES_TIPO;
 const novaSelecao = () => ({ selecionados: new Set(), recolhidos: new Set(), ancora: null, foco: null });
@@ -2799,7 +2921,7 @@ function atualizarEstadosEquip() {
 }
 async function recarregarEquip() {
   const lista = await api.equip_listar();
-  if (!Array.isArray(lista)) throw new Error("A lista de equipamentos não pôde ser atualizada");
+  if (!Array.isArray(lista)) throw new Error("A lista de ambientes não pôde ser atualizada");
   EQ = lista; desenharEquip();
 }
 function linhaEquip(e, agrupamento) {
@@ -2996,10 +3118,10 @@ async function acaoEquip(acao) {
   }
   $("#eq-form").classList.add("oculto");
   const mover = acao === "mover", desfazer = acao === "desfazer";
-  const alvo = itens.length === 1 ? `“${e.nome}”` : `${itens.length} equipamentos`;
+  const alvo = itens.length === 1 ? `“${e.nome}”` : `${itens.length} ambientes`;
   EQ_LISTA.pendente = { acao, itens };
   $("#eq-lote-msg").textContent = mover ? `Mover ${alvo}`
-    : desfazer ? `Desfazer o lote de ${ferramentaEquip(e)}? Os equipamentos editados serão mantidos.` : `Remover ${alvo}?`;
+    : desfazer ? `Desfazer o lote de ${ferramentaEquip(e)}? Os ambientes editados serão mantidos.` : `Remover ${alvo}?`;
   $("#eq-lote-ok").textContent = mover ? "Mover" : desfazer ? "Desfazer importação" : "Confirmar remoção";
   $("#eq-lote-grupo").classList.toggle("oculto", !mover);
   $("#eq-grupo-destino").value = mover && itens.every((item) => item.grupo === e.grupo) ? e.grupo || "" : "";
@@ -3087,7 +3209,7 @@ function iniciarEquip() {
       await recarregarEquip();
       if (document.activeElement === document.body) focarSelecaoEquip();
     } catch (_) {
-      toast("Não foi possível salvar o equipamento ou atualizar a lista", "erro");
+      toast("Não foi possível salvar o ambiente ou atualizar a lista", "erro");
     } finally {
       EQ_LISTA.ocupada = false; atualizaBarraEquip();
       $("#eq-f-ok").disabled = false;
@@ -3108,7 +3230,7 @@ function iniciarEquip() {
   };
   $("#eq-exportar").onclick = async () => {
     const r = await api.equip_exportar(); if (r.cancelado) return;
-    toast(r.ok ? `Exportado: ${r.total} equipamento(s) → ${r.caminho.split("\\").pop()}` : r.erro, r.ok ? "" : "erro");
+    toast(r.ok ? `Exportado: ${r.total} ambiente(s) → ${r.caminho.split("\\").pop()}` : r.erro, r.ok ? "" : "erro");
   };
 }
 
@@ -3154,7 +3276,7 @@ function iniciarRubrica() {
   $("#pdf-papel").onchange = preencherNomePdf;
   $("#pdf-fora").onclick = () => PDF && api.abrir_arquivo(PDF.caminho);
   $("#pdf-pasta").onclick = () => PDF && api.abrir_arquivo(PDF.caminho.replace(/\\[^\\]+$/, ""));
-  $("#pdf-wa").onclick = () => PDF && api.wa_enviar_arquivo(PDF.caminho, `Relatório de atendimento — ${PDF.nome}`).then((x) =>
+  $("#pdf-wa").onclick = () => PDF && api.wa_enviar_arquivo(PDF.caminho, `Relatório de execução — ${PDF.nome}`).then((x) =>
     x.ok ? toast(`Relatório na fila de envio para ${x.conversa} (${x.posicao}º)`) : toast(x.erro, "erro"));
   $("#pdf-assinar").onclick = async () => {
     const nome = $("#pdf-nome").value.trim();
@@ -3170,8 +3292,16 @@ function iniciarRubrica() {
 
 // ================= player de gravação =================
 let PL = null;
-async function tocarGravacao(caminho, titulo) {
-  const g = await api.ler_gravacao(caminho);
+async function tocarGravacao(caminho, titulo, nestaParte) {
+  let g = await api.ler_gravacao(caminho);
+  const partes = (g && g.partes) || [caminho];
+  if (!nestaParte && partes.length > 1 && partes[0] !== caminho) { caminho = partes[0]; g = await api.ler_gravacao(caminho); }   // sessão longa: começa do começo
+  const n = Math.max(0, partes.indexOf(caminho));
+  let sp = $("#pl-parte");
+  if (!sp) { sp = document.createElement("select"); sp.id = "pl-parte"; sp.title = "Parte da sessão"; sp.setAttribute("aria-label", "Parte da sessão"); $("#pl-pausa").after(sp); }
+  sp.innerHTML = partes.map((_, i) => `<option value="${i}">Parte ${i + 1} de ${partes.length}</option>`).join("");
+  sp.value = String(n); sp.classList.toggle("oculto", partes.length < 2);
+  sp.onchange = () => tocarGravacao(partes[+sp.value], titulo, true);
   if (!g.ok) return toast(g.erro, "erro");
   if (PL) { clearTimeout(PL.tm); PL.term.dispose(); }
   $("#pl-term").innerHTML = "";
@@ -3199,12 +3329,15 @@ async function tocarGravacao(caminho, titulo) {
   PL = { term, ev, i: 0, pos: 0, total: ev.length ? ev[ev.length - 1][0] : 0, tocando: true, tm: null };
   const mm = (s) => `${Math.floor(s / 60)}min ${pad2(Math.floor(s % 60))}s`;
   $("#pl-tit").textContent = `▶ ${titulo || g.titulo} — duração real ${mm(real)}${limite !== Infinity && real - PL.total > 5 ? ` (pausas encurtadas: assiste em ${mm(PL.total)})` : ""}`;
-  $("#pl-pausa").onchange = () => tocarGravacao(caminho, titulo);
+  $("#pl-pausa").onchange = () => tocarGravacao(caminho, titulo, true);
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const atual = () => { $("#pl-pos").value = PL.total ? Math.round((PL.pos / PL.total) * 1000) : 0; $("#pl-tempo").textContent = `${mmss(PL.pos)} / ${mmss(PL.total)}`; };
   const passo = () => {
     if (!PL.tocando) return;
-    if (PL.i >= PL.ev.length) { PL.tocando = false; $("#pl-play").textContent = "▶"; return; }
+    if (PL.i >= PL.ev.length) {
+      if (n + 1 < partes.length && !$("#modal-player").classList.contains("oculto")) return tocarGravacao(partes[n + 1], titulo, true);   // emenda na próxima parte
+      PL.tocando = false; $("#pl-play").textContent = "▶"; return;
+    }
     const ev = PL.ev[PL.i++], tt = ev[0]; aplicar(ev); PL.pos = tt; atual();
     const prox = PL.i < PL.ev.length ? (PL.ev[PL.i][0] - tt) * 1000 / +$("#pl-vel").value : 0;
     PL.tm = setTimeout(passo, Math.max(0, prox));
@@ -3241,22 +3374,22 @@ const INFO = {
     <p>Saída longa com <b>---- More ----</b>: capture, aperte ESPAÇO e capture de novo (vira “parte 2”, “parte 3”…).
     Rolar o terminal para cima e capturar pega a tela que está visível.</p>
     <p><b>Padrão de auditoria</b> (ISO/IEC 27037, ISO 27001 A.5.28, ITIL): cada evidência leva <b>ID único</b>
-    (ex.: BB-20261111-12), data/hora <b>com fuso</b>, <b>chamado/mudança</b>, <b>técnico</b>, <b>origem</b> da conexão e
+    (ex.: BB-20261111-12), data/hora <b>com fuso</b>, <b>referência</b>, <b>quem executou</b>, <b>origem</b> da conexão e
     <b>equipamento</b> (modelo e nº de série reconhecidos <b>sozinhos</b> na tela — ex.: display version / esn, show version,
     Service Tag do iDRAC) e o <b>SHA-256 completo</b>. Tudo também vai para o <b>manifesto de custódia</b> (Evidencias\\manifesto.jsonl).</p>
     <p><b>🧹 auto</b>: limpa a tela depois de cada evidência (pronta para o próximo comando). <b>⏱ manter ativa</b>: evita que a
     sessão caia por inatividade (SSH, serial e páginas web) — sem executar nenhum comando.</p>
-    <p><b>⚡ Skills</b>: procedimentos de coleta por fabricante. <b>📄 Relatório</b>: PDF do atendimento com capa, resumo,
+    <p><b>⚡ Skills</b>: procedimentos de coleta por fabricante. <b>📄 Relatório</b>: PDF do projeto com capa, resumo,
     evidências, logs, hashes e aceite — abre <b>dentro do app</b> para ver e <b>✍ assinar e datar</b>.</p>
-    <p class="nota">Vale sempre para a <b>aba ativa</b>. Informe o nº do chamado em <b>✎</b> no cartão Atendimento.</p>`],
-  atendimento: ["Cliente e pasta do atendimento", `
+    <p class="nota">Vale sempre para a <b>aba ativa</b>. Informe a referência (chamado, mudança, tarefa ou PR) em <b>✎</b> no cartão Projeto.</p>`],
+  atendimento: ["Projeto, etapas e pasta", `
     <p>Tudo é criado pelo app — não precisa criar pasta à mão:</p>
-    <ul><li><b>Cliente</b>: escolha na lista. Cliente novo? <b>＋</b> → sigla e nome → cria <b>[SIGLA] Nome</b> na pasta raiz.</li>
-    <li><b>Visita do dia</b>: criada sozinha no 1º print/conexão do dia (<b>AAAA-MM-DD - Atendimento</b>, com <b>Evidencias</b> e <b>Logs</b>).
-      Clique em <b>✎ dar nome à visita</b> para virar, por ex., <b>2026-11-20 - Troca SW agência Centro</b>.</li>
+    <ul><li><b>Projeto</b>: escolha na lista. Projeto novo? <b>＋</b> → sigla e nome → cria <b>[SIGLA] Nome</b> na pasta raiz.</li>
+    <li><b>Etapa do dia</b>: criada sozinha no 1º print/conexão do dia (<b>AAAA-MM-DD - Etapa</b>, com <b>Evidencias</b> e <b>Logs</b>).
+      Clique em <b>✎ dar nome à etapa</b> para virar, por ex., <b>2026-11-20 - Migração do banco de dados</b>.</li>
     <li>A data é conferida <b>na hora de cada print</b>: virou o dia, vai para a pasta do novo dia.</li>
-    <li>Numeração: continua do maior número da visita (apagou a última? o número é reaproveitado).</li></ul>
-    <p class="nota">⚙ = pasta raiz dos atendimentos (configurada uma vez; hoje: “03 - Atendimentos”).</p>`],
+    <li>Numeração: continua do maior número da etapa (apagou a última? o número é reaproveitado).</li></ul>
+    <p class="nota">⚙ = pasta raiz dos projetos (configurada uma vez; ex.: “Projetos”).</p>`],
   roteiro: ["Skills de coleta e de configuração", `
     <ul><li>Pesquise ou filtre por fabricante, escolha a Skill (Huawei, Cisco, HPE, Fortinet, Juniper, Aruba, Dell, MikroTik, ESXi, Windows, Linux) e clique em <b>Executar</b>.</li>
     <li>O app digita cada comando na aba ativa, espera a saída, <b>tira a evidência de cada tela</b> e avança o
@@ -3279,12 +3412,12 @@ const INFO = {
     <li><b>Azure</b> / <b>GCP</b>: abre o terminal da nuvem já logado — se o CLI não estiver instalado, o app instala sozinho.</li>
     <li><b>🌐 Web</b>: iDRAC, iLO, iBMC, firewalls — o navegador e o <b>console virtual</b> (HTML5 ou Java) abrem <b>dentro</b> do app,
       com <b>⤢ Tela cheia</b> e <b>↩ Voltar ao normal</b>.</li>
-    <li><b>📚 Equipamentos</b>: selecione uma conexão salva e use a barra de ações, Enter ou duplo clique para conectar. Importa CSV/JSON e sessões do PuTTY, exporta CSV.</li>
+    <li><b>📚 Ambientes</b>: selecione uma conexão salva e use a barra de ações, Enter ou duplo clique para conectar. Importa CSV/JSON e sessões do PuTTY, exporta CSV.</li>
     <li>O relógio na aba mostra há quanto tempo a sessão está aberta. <kbd>Enter</kbd> no campo de endereço já conecta.</li>
     <li><b>Barra da guia</b> (à direita das guias) — vale só para a guia ativa: <b>📡</b> compartilhar ao vivo · <b>⏺</b> gravar/parar ·
       <b>⏱</b> manter ativa · <b>🧹</b> limpar a tela após cada evidência · <b>🎨</b> tema · <b>⚡ Skills</b>.</li>
     <li><b>Barra de sistema</b> (no alto) — vale para o app inteiro: Sessões (🔗 Entrar, 📱 Celular) · Biblioteca (🗂, ⏺ Gravações) ·
-      Ferramentas (📚 Equipamentos, 🔑 Cofre) · Sistema (🪪 Licença, versão/atualização).</li>
+      Ferramentas (📚 Ambientes, 🔑 Cofre) · Sistema (🪪 Licença, versão/atualização).</li>
     <li>Selecionar texto = copiar · botão direito = colar.</li></ul>
     <p><b>📡 Compartilhar</b> (ao vivo): gera um código <b>ABCD-EFGH-JKLM</b>. O colega abre o DASSH Code dele →
       <b>🔗 Entrar</b> → digita o código → você <b>aprova</b>. Ele vê tudo ao vivo; pode <b>pedir o controle</b> para digitar.
@@ -3418,7 +3551,7 @@ function atalho(e) {
 // ================= início =================
 window.addEventListener("pywebviewready", async () => {
   if (!CONTA.liberada) return;   // a porta da conta (mais abaixo) libera e dispara de novo; no window os ouvintes rodam na ordem de registro
-  api = comAba(window.pywebview.api);   // chamadas do atendimento/destino levam o sid da aba ativa
+  api = comAba(window.pywebview.api);   // chamadas do projeto/destino levam o sid da aba ativa
   const ini = await api.inicial();
   preferenciasLimpeza = { ...ini.cfg };
   LIMPAR_APOS = ini.cfg.limpar_apos !== false;
@@ -3490,7 +3623,7 @@ window.addEventListener("pywebviewready", async () => {
   $("#btn-relatorio").onclick = async () => {   // já tem relatório? oferece ver/assinar o último ou gerar outro
     const ult = await api.pdf_ultimo();
     if (!ult) return gerarRelatorio();
-    pedido(`📄 <b>Relatório do atendimento</b><br><small>Último: ${esc(ult.split("\\").pop())}</small>`, "Gerar novo",
+    pedido(`📄 <b>Relatório do projeto</b><br><small>Último: ${esc(ult.split("\\").pop())}</small>`, "Gerar novo",
       "Ver / assinar o último", (novo) => (novo ? gerarRelatorio() : abrirPdf(ult)));
   };
   iniciarRubrica(); iniciarEquip(); iniciarLogo();
@@ -3525,10 +3658,10 @@ window.addEventListener("pywebviewready", async () => {
   $("#cliente-sel").onchange = async (e) => {
     const r = await api.usar_cliente(e.target.value);
     if (!r.ok) return toast(r.erro, "erro");
-    atualizarEvid(r.evid); toast("Cliente: " + r.atual);
+    atualizarEvid(r.evid); toast("Projeto: " + r.atual);
   };
   $("#novo-cliente").onclick = novoCliente;
-  $("#renomear-visita").onclick = renomearVisita; $("#nova-visita").onclick = novaVisita; $("#importar-arquivos").onclick = async () => { const r = await api.importar_arquivos(); if (r.cancelado) return; toast(r.ok ? `📥 ${r.arquivos} arquivo(s) importado(s) para o atendimento — entram no relatório com SHA-256` : r.erro, r.ok ? "" : "erro"); };
+  $("#renomear-visita").onclick = renomearVisita; $("#nova-visita").onclick = novaVisita; $("#importar-arquivos").onclick = async () => { const r = await api.importar_arquivos(); if (r.cancelado) return; toast(r.ok ? `📥 ${r.arquivos} arquivo(s) importado(s) para o projeto — entram no relatório com SHA-256` : r.erro, r.ok ? "" : "erro"); };
   $("#trocar-raiz").onclick = async () => { const c = await api.escolher_raiz(); desenharClientes(c); toast("Pasta raiz: " + c.raiz); };
   $("#btn-historico").onclick = () => abrirBiblioteca("gravacoes");
   $("#btn-biblioteca").onclick = () => abrirBiblioteca("sessoes");
@@ -3630,7 +3763,7 @@ window.addEventListener("pywebviewready", async () => {
   else if (ini.teste === "ssh") testeSsh();
   else if (ini.teste === "share-host") testeDono();
   else if (ini.teste === "demo-dono") demoDono();
-  else if (ini.teste === "visita") (async () => {   // ＋ nova visita: evidência cai na pasta nova; outra visita = outro PDF
+  else if (ini.teste === "visita") (async () => {   // ＋ nova etapa: evidência cai na pasta nova; outra etapa = outro PDF
     const e = (ms) => new Promise((r) => setTimeout(r, ms));
     selecionarTipo("powershell"); A().tipo = "powershell"; await conectar(); await e(1500);
     api.escrever(A().id, "hostname\r"); await e(1000); await evidencia(false); await e(1500);
@@ -3744,7 +3877,7 @@ async function testeJava() {
   await espera(2000); api.teste_fim("TEMAS");
 }
 
-// ---- autoteste: convite (sem enviar) e lista de equipamentos ----
+// ---- autoteste: convite (sem enviar) e lista de ambientes ----
 async function testeConvite() {
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   selecionarTipo("powershell"); A().tipo = "powershell"; await conectar(); await espera(2500);
@@ -3826,7 +3959,7 @@ async function testeVisual() {
   api.teste_fim("PLAYER");
 }
 
-// ---- autoteste: dados do atendimento -> roteiro completo -> relatório PDF ----
+// ---- autoteste: dados do projeto -> roteiro completo -> relatório PDF ----
 async function testeAuditoria() {
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   const d = await api.dados_visita("Teste auditoria", "CHG0004567", "Fulano de Tal — Redes");
@@ -4082,18 +4215,18 @@ const BIB_SEC = {
   evidencias: { lista: () => (BIB.filtroEv ? BIB.evs.filter((e) => BIB.filtroEv.includes(Number(e.num))) : BIB.evs),
                 campos: (e) => ({ data: e.data_hora, nome: e.comando || e.host || e.arquivo, tipo: e.modelo || "", cliente: e.host || "",
                                   busca: `${e.num} ${e.id} ${e.comando} ${e.host} ${e.serial || ""} ${e.modelo || ""}` }),
-                rot: { tipo: "Equipamento", cliente: "Host" }, unid: "evidência(s)", vazio: "Nenhuma evidência neste atendimento ainda.",
+                rot: { tipo: "Equipamento", cliente: "Host" }, unid: "evidência(s)", vazio: "Nenhuma evidência nesta etapa ainda.",
                 cartao: (e) => cartaoEvidencia(e), grade: true },
   logs: { lista: () => BIB.hist.filter((r) => r.log_existe), campos: _hist, unid: "log(s) — clique para ler aqui, com busca",
           vazio: "Nenhum log ainda.", cartao: (r) => cartaoLog(r) },
   relatorios: { lista: () => BIB.rels, campos: (r) => ({ data: r.data, nome: r.arquivo, tipo: r.assinado ? "Assinado" : "Sem assinatura",
                                                          cliente: r.visita || "", busca: `${r.arquivo} ${r.visita}` }),
-                rot: { tipo: "Assinatura", cliente: "Visita" }, unid: "relatório(s) do cliente",
+                rot: { tipo: "Assinatura", cliente: "Etapa" }, unid: "relatório(s) do projeto",
                 vazio: "Nenhum relatório gerado ainda (botão 📄 Relatório no cartão Evidência).", cartao: (r) => cartaoRelatorio(r) },
   equipamentos: { lista: () => EQ, campos: (e) => ({ data: e.ultima, nome: e.nome, tipo: nomeTipo(e.tipo), cliente: e.grupo || "",
                                                      origem: ferramentaEquip(e), busca: `${e.nome} ${e.destino} ${e.grupo} ${e.obs} ${ferramentaEquip(e)}` }),
-                  rot: { cliente: "Grupo" }, padrao: { g: "cliente" }, novosNoFim: true, unid: "equipamento(s)",
-                  vazio: "Nenhum equipamento salvo. Cadastre, salve a aba atual ou importe equipamentos." },
+                  rot: { cliente: "Grupo" }, padrao: { g: "cliente" }, novosNoFim: true, unid: "ambiente(s)",
+                  vazio: "Nenhum ambiente salvo. Cadastre, salve a aba atual ou importe ambientes." },
   cofre: { lista: () => cofre, campos: (c) => ({ data: c.atualizado || c.criado || "", nome: c.nome, tipo: "", cliente: c.alvo || "",
                                                  busca: `${c.nome} ${c.usuario} ${c.alvo} ${c.obs || ""}` }),
            rot: { cliente: "Vale para" }, novosNoFim: true, unid: "credencial(is)", vazio: "Nenhuma credencial ainda — ＋ Nova credencial.",
@@ -4104,9 +4237,10 @@ const BIB_SEC = {
             rot: { tipo: "Tipo", cliente: "Fabricante", tags: "Finalidade" }, get semData() { return !bibDesktop.matches; }, padrao: { o: "nome", g: "cliente" },
             unid: "Skill(s)", vazio: "Nenhuma Skill encontrada.", cartao: (r) => cartaoSkill(r), detalhe: (r) => detalheSkill(r) },
   importar: { especial: true },
+  ia: { especial: true, desenhar: () => retomarDesenhar() },
 };
 const BIB_TIT = { sessoes: "🕘 Sessões", gravacoes: "⏺ Gravações", evidencias: "🖼 Evidências", logs: "📜 Logs", relatorios: "📄 Relatórios",
-                  equipamentos: "📚 Equipamentos", cofre: "🔑 Cofre de credenciais", skills: "⚡ Skills", importar: "⇅ Importar e exportar" };
+                  equipamentos: "📚 Ambientes", cofre: "🔑 Cofre de credenciais", skills: "⚡ Skills", importar: "⇅ Importar e exportar", ia: "🤖 Retomar IA" };
 const BIB_DICA = { equipamentos: "Use Ctrl ou Shift para selecionar mais itens. Use as setas para navegar e Enter ou duplo clique para conectar.",
                    cofre: "As senhas nunca aparecem na tela: são digitadas direto na conexão quando o equipamento pede.",
                    logs: "Clique num log para ler aqui mesmo, com busca e destaque." };
@@ -4123,6 +4257,8 @@ async function abrirBiblioteca(sec = "sessoes", filtroEv = null) {
   $("#eq-acoes").classList.add("oculto"); fecharLoteEquip();
   $("#bib-acoes").classList.add("oculto");
   abrirModal("#modal-bib"); $("#bib-lista").innerHTML = `<p class="vazio">Carregando…</p>`;
+  $('#bib-nav [data-sec="ia"]').hidden = !temRetomada();   // sem o método no computador, a tela não existe
+  if (sec === "ia" && !temRetomada()) sec = "sessoes";
   const arr = (x) => (Array.isArray(x) ? x : []);
   const historico = gravacaoEtiquetas.then(() => api.historico());
   const [h, e, r, s, q] = await Promise.all([historico, api.evid_lista(), api.biblioteca_relatorios(), api.roteiros(), api.equip_listar()]);
@@ -4133,7 +4269,8 @@ async function abrirBiblioteca(sec = "sessoes", filtroEv = null) {
 function bibContagens() {
   const n = { sessoes: BIB.hist.length, gravacoes: BIB.hist.filter((x) => x.grav_existe).length, evidencias: BIB.evs.length,
               logs: BIB.hist.filter((x) => x.log_existe).length, relatorios: BIB.rels.length, equipamentos: EQ.length,
-              cofre: COFRE.token ? cofre.length : "🔒", skills: BIB.skills.length, importar: "" };
+              cofre: COFRE.token ? cofre.length : "🔒", skills: BIB.skills.length, importar: "",
+              ia: RETOMAR.estado === "pronto" ? RETOMAR.itens.length : "" };
   $("#bib-nav").querySelectorAll("[data-sec]").forEach((b) => (b.querySelector(".bib-n").textContent = n[b.dataset.sec]));
 }
 function irBib(sec, abrindo) {
@@ -4159,7 +4296,179 @@ function irBib(sec, abrindo) {
   bibContagens();
   if (sec === "importar") { $("#bib-info").textContent = ""; return importarUIAbrir(); }
   if (sec === "cofre") return bibCofreEntrar();
+  $("#modal-bib").classList.toggle("bib-ia", sec === "ia");
+  if (sec === "ia") return retomarCarregar();
   desenharBib();
+}
+// ---------- 🤖 Retomar IA: sessões de IA salvas, por projeto (api.ia_retomadas / ia_retomar / ia_pacote) ----------
+const RETOMAR = { itens: [], estado: "carregando", erro: "", vez: 0, espera: 0 };
+function temRetomada() { return !!api && typeof api.ia_retomadas === "function"; }
+async function retomarCarregar() {
+  const vez = ++RETOMAR.vez; RETOMAR.estado = "carregando"; retomarDesenhar();
+  let r; try { r = await api.ia_retomadas(100); } catch (e) { r = { ok: false, erro: String((e && e.message) || e) }; }
+  if (vez !== RETOMAR.vez) return;   // resposta atrasada
+  RETOMAR.estado = r && r.ok ? "pronto" : "erro";
+  RETOMAR.itens = r && Array.isArray(r.itens) ? r.itens : [];
+  RETOMAR.erro = (r && r.erro) || "O computador não respondeu.";
+  if (BIB.sec === "ia") { bibContagens(); retomarDesenhar(); }
+}
+function retomarDesenhar() {
+  if (BIB.sec !== "ia") return;
+  const L = $("#bib-lista"), info = $("#bib-info"); L.className = "bib-lista ret-lista";
+  if (RETOMAR.estado === "carregando") {
+    info.textContent = "";
+    L.innerHTML = `<div class="ret-esq" aria-hidden="true"><i></i><i></i><i></i></div>`.repeat(3) + `<span class="ret-voz" role="status">Carregando as sessões de IA…</span>`;
+    return;
+  }
+  if (RETOMAR.estado === "erro") {
+    info.textContent = "";
+    L.innerHTML = `<div class="bib-vazio" role="alert"><span>⚠️</span><b>Não foi possível ler as sessões de IA: ${esc(RETOMAR.erro)}</b><button class="btn mini" type="button">Tentar de novo</button></div>`;
+    L.querySelector("button").onclick = retomarCarregar;
+    return;
+  }
+  const q = $("#bib-busca").value.trim().toLowerCase();
+  const pastaCurta = (p) => String(p || "").split(/[\\/]+/).filter(Boolean).pop() || "";
+  const lista = RETOMAR.itens.filter((x) => !q || `${x.ia_nome} ${x.ia} ${x.projeto} ${x.pasta} ${x.branch} ${x.pedido} ${x.resposta}`.toLowerCase().includes(q));
+  info.innerHTML = `<b>${lista.length}</b> ${lista.length === 1 ? "sessão" : "sessões"}` + (lista.length !== RETOMAR.itens.length ? ` de ${RETOMAR.itens.length}` : "");
+  if (!lista.length) {
+    L.innerHTML = `<div class="bib-vazio"><span>${q ? "🔍" : "📭"}</span><b>${q ? "Nada encontrado com essa busca" : "Nenhuma sessão de IA salva ainda. Elas aparecem aqui depois de usar o Claude Code, o Codex ou outra IA numa aba."}</b></div>`;
+    return;
+  }
+  const grupos = new Map();
+  lista.forEach((x) => { const g = x.projeto || pastaCurta(x.pasta) || "Sem projeto"; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(x); });
+  L.textContent = "";
+  grupos.forEach((itens, nome) => {
+    const h = document.createElement("div"); h.className = "bib-grupo"; h.textContent = nome; L.appendChild(h);
+    itens.forEach((x) => L.appendChild(retomarCartao(x)));
+  });
+}
+function retomarCartao(x) {
+  const c = document.createElement("div"); c.className = "bib-item ret-item";
+  const motivo = x.retomavel ? "" : x.motivo || "Esta sessão não pode ser retomada.";
+  c.innerHTML = `<div class="bib-l1"><b>${esc(x.ia_nome || nomeTipo(x.ia))}</b><span class="bib-meta">${esc(_dt(x.ultimo || x.inicio))}${x.branch ? ` · ${esc(x.branch)}` : ""}</span></div>` +
+    (x.pedido ? `<p class="ret-pedido" title="Último pedido">${esc(x.pedido)}</p>` : "") +
+    (x.resposta ? `<p class="ret-resposta" title="Última resposta">${esc(x.resposta)}</p>` : "") +
+    (x.pasta ? `<div class="bib-meta ret-pasta">${esc(x.pasta)}</div>` : "") +
+    `<div class="ret-acoes"><button type="button" class="btn mini primario" data-retomar ${x.retomavel ? "" : "disabled"} title="${esc(motivo)}">▶ Retomar</button>` +
+    `<button type="button" class="btn mini" data-aula>🎓 Criar curso</button><button type="button" class="btn mini" data-pacote>Baixar pacote de auditoria</button>${motivo ? `<small>${esc(motivo)}</small>` : ""}</div>`;
+  c.querySelector("[data-retomar]").onclick = () => retomarSessao(x);
+  c.querySelector("[data-aula]").onclick = () => abrirAula(x.hist_id, x.projeto || x.ia_nome);
+  c.querySelector("[data-pacote]").onclick = (ev) => retomarPacote(x, ev.currentTarget);
+  return c;
+}
+async function retomarSessao(x) {
+  const a = novaAba(x.ia); if (!a) return;
+  a.tipo = x.ia;
+  $("#modal-bib").classList.add("oculto");
+  const chave = "retomar:" + a.id, versaoFechamento = a.versaoFechamento;
+  a.term.write("\x1bc");
+  toast(`Retomando ${x.ia_nome || nomeTipo(x.ia)}…`, "", { chave, progresso: "indeterminado" });
+  let r; try { r = await api.ia_retomar(a.id, x.hist_id, x.sessao_id); } catch (e) { r = { ok: false, erro: String((e && e.message) || e) }; }
+  toastFechar(chave);
+  if (a.versaoFechamento !== versaoFechamento || abas.get(a.id) !== a) return;
+  if (!r || !r.ok) {
+    const erro = (r && r.erro) || "Não foi possível retomar a sessão.";
+    a.term.write(`\x1b[31m${erro}\x1b[0m\r\n`); estadoDaSessao(a, "falha");
+    return toast(erro, "erro", { chave: "retomar-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => { if (abas.has(a.id)) fecharAba(a.id); retomarSessao(x); } }] });
+  }
+  a.alvo = r.alvo; a.gravando = !!r.gravando; a.histId = r.hist_id;
+  setConectado(a, true, r.nome); a.term.focus();
+}
+async function retomarPacote(x, botao) {
+  botao.disabled = true;
+  toast("Montando o pacote de auditoria…", "", { chave: "pacote", progresso: "indeterminado" });
+  let r; try { r = await api.ia_pacote(x.hist_id); } catch (e) { r = { ok: false, erro: String((e && e.message) || e) }; }
+  botao.disabled = false; toastFechar("pacote");
+  if (!r || !r.ok) return toast((r && r.erro) || "Não foi possível montar o pacote.", "erro", { chave: "pacote-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => retomarPacote(x, botao) }] });
+  toast(`Pacote de auditoria salvo: ${nomeNoMeio(String(r.caminho || "").split(/[\\/]/).pop(), 34)}`, "", { chave: "pacote", acoes: [{ rotulo: "Abrir", aoClicar: () => api.abrir_arquivo(r.caminho) }] });
+}
+// ---------- 🔒 arquivo criptografado com senha ----------
+async function exportarCifrado(r) {
+  const v = await pedir("Exportar sessão criptografada", [{ id: "senha", label: "Senha para abrir (mínimo 10 caracteres)", tipo: "password", ph: "Sem ela o arquivo não abre" }], "Exportar");
+  if (!v) return;
+  toast("Criptografando e conferindo…", "", { chave: "cifrar", progresso: "indeterminado" });
+  let x; try { x = await api.arquivo_exportar(r.id, v.senha); } catch (e) { x = { ok: false, erro: String((e && e.message) || e) }; }
+  toastFechar("cifrar");
+  toast(x && x.ok ? `Arquivo criptografado salvo: ${nomeNoMeio(String(x.caminho).split(/[\\/]/).pop(), 34)}` : (x && x.erro) || "Não foi possível exportar.", x && x.ok ? "" : "erro");
+}
+// ---------- 🎓 ensinar: a sessão vira curso, passo a passo e roteiro de videoaula (aula_ia.py) ----------
+const AULA = { id: "", vez: 0, tempo: 0 };
+const AULA_ETAPA = { preparando: "Lendo a sessão…", interpretando: "Interpretando o trabalho…", montando: "Montando o material…", pronto: "Pronto" };
+function aulaJanela() {
+  let m = $("#modal-aula"); if (m) return m;
+  m = document.createElement("div"); m.id = "modal-aula"; m.className = "modal oculto";
+  m.innerHTML = `<div class="janela aula-janela" role="dialog" aria-labelledby="aula-tit"><div class="jan-topo"><b id="aula-tit">🎓 Criar curso desta sessão</b><button class="sug-x" type="button" aria-label="Fechar">✕</button></div>
+    <div class="aula-corpo"><p class="ajuda" id="aula-nome"></p>
+      <div class="aula-campos"><label>Quem interpreta <select id="aula-motor"></select></label>
+        <label>Nível do aluno <select id="aula-nivel"><option value="iniciante">Iniciante</option><option value="intermediario" selected>Intermediário</option><option value="especialista">Especialista</option></select></label>
+        <label>Formato <select id="aula-formato"><option value="curso">Curso completo</option><option value="tutorial">Passo a passo</option><option value="videoaula">Roteiro de videoaula</option></select></label></div>
+      <p id="aula-custo" class="aula-custo" role="status"></p>
+      <div id="aula-prog" class="aula-prog oculto"><i></i></div>
+      <div class="linha-btn"><button class="btn oculto" id="aula-pasta" type="button">Abrir pasta</button><button class="btn oculto" id="aula-parar" type="button">Cancelar</button><button class="btn primario" id="aula-ir" type="button">Gerar</button></div></div></div>`;
+  document.body.appendChild(m);
+  const fechar = () => { m.classList.add("oculto"); clearTimeout(AULA.tempo); };   // fechar a janela não interrompe a geração
+  m.querySelector(".sug-x").onclick = fechar; m.addEventListener("mousedown", (e) => { if (e.target === m) fechar(); });
+  for (const s of ["motor", "nivel", "formato"]) $("#aula-" + s).onchange = aulaEstimar;
+  $("#aula-ir").onclick = aulaGerar;
+  $("#aula-parar").onclick = () => api.aula_cancelar();
+  return m;
+}
+async function abrirAula(id, nome) {
+  const m = aulaJanela(); AULA.id = id; m.classList.remove("oculto");
+  $("#aula-nome").textContent = `“${nome || "Sessão"}”: o que foi feito, por que foi feito e como repetir, com os trechos que comprovam.`;
+  const st = await api.aula_estado().catch(() => null);
+  if (st && st.fase === "rodando") return aulaAcompanhar();
+  aulaModo("");
+  $("#aula-custo").textContent = "Procurando as IAs deste computador…";
+  const r = await api.aula_motores().catch(() => null), sel = $("#aula-motor");
+  sel.innerHTML = ((r && r.motores) || []).map((x) => `<option value="${esc(x.id)}" ${x.utilizavel ? "" : "disabled"}>${esc(x.nome)}${x.utilizavel ? "" : " (indisponível)"}</option>`).join("") + `<option value="offline">Sem IA (material básico)</option>`;
+  const pode = [...sel.options].find((o) => !o.disabled); if (pode) sel.value = pode.value;
+  aulaEstimar();
+}
+function aulaModo(fase) {
+  const roda = fase === "rodando", pronto = fase === "pronto";
+  $("#aula-prog").classList.toggle("oculto", !roda); $("#aula-parar").classList.toggle("oculto", !roda);
+  $("#aula-ir").classList.toggle("oculto", roda); $("#aula-pasta").classList.toggle("oculto", !pronto);
+  for (const s of ["motor", "nivel", "formato"]) $("#aula-" + s).disabled = roda;
+  if (!pronto) $("#aula-ir").onclick = aulaGerar;
+}
+async function aulaEstimar() {
+  const vez = ++AULA.vez, motor = $("#aula-motor").value, b = $("#aula-ir"); aulaModo("");
+  b.textContent = motor === "offline" ? "Gerar" : `Enviar ao ${$("#aula-motor").selectedOptions[0].textContent} e gerar`;
+  if (motor === "offline") { b.disabled = false; $("#aula-custo").textContent = "Nada sai deste computador: linha do tempo, pedidos, comandos, erros e correções."; return; }
+  b.disabled = true; $("#aula-custo").textContent = "Calculando o que seria enviado…";
+  const r = await api.aula_estimar(AULA.id, motor, $("#aula-nivel").value, $("#aula-formato").value).catch(contaSemRede);
+  if (vez !== AULA.vez) return;
+  if (!r || !r.ok) { $("#aula-custo").textContent = (r && r.erro) || "Não foi possível calcular."; return; }
+  const n = (x) => Number(x || 0).toLocaleString("pt-BR");
+  $("#aula-custo").textContent = `Usa a sua assinatura: cerca de ${n(r.tokens_entrada)} tokens enviados e ${n(r.tokens_saida)} recebidos, em ${n(r.chamadas_novas)} chamada(s). ` +
+    (r.mascarados ? `${n(r.mascarados)} senha(s) ou chave(s) serão escondidas antes do envio. ` : "") + "Confira se a sessão não tem dados que não podem sair daqui.";
+  b.disabled = false;
+}
+async function aulaGerar() {
+  const motor = $("#aula-motor").value; $("#aula-ir").disabled = true;
+  const r = await api.aula_gerar(AULA.id, motor, $("#aula-nivel").value, $("#aula-formato").value, true).catch(contaSemRede);
+  $("#aula-ir").disabled = false;
+  if (!r || !r.ok) { $("#aula-custo").textContent = (r && r.erro) || "Não foi possível começar."; return; }
+  aulaAcompanhar();
+}
+async function aulaAcompanhar() {
+  clearTimeout(AULA.tempo);
+  const r = await api.aula_estado().catch(() => null), aberta = !$("#modal-aula").classList.contains("oculto");
+  if (!r || r.fase === "rodando") {
+    if (r) {
+      aulaModo("rodando"); const p = $("#aula-prog"); p.classList.toggle("indet", !r.total);
+      p.firstElementChild.style.transform = r.total ? `scaleX(${Math.max(.04, r.feito / r.total)})` : "";
+      $("#aula-custo").textContent = (AULA_ETAPA[r.etapa] || "Trabalhando…") + (r.total ? ` ${r.feito} de ${r.total}` : "");
+    }
+    AULA.tempo = setTimeout(aulaAcompanhar, 1000); return;
+  }
+  aulaModo(r.fase);
+  if (r.fase === "pronto") {
+    $("#aula-custo").textContent = "Curso pronto." + (r.avisos && r.avisos.length ? ` ${r.avisos.length} ponto(s) marcados para você revisar.` : "");
+    $("#aula-ir").textContent = "Abrir curso"; $("#aula-ir").onclick = () => api.abrir_arquivo(r.curso); $("#aula-pasta").onclick = () => api.abrir_arquivo(r.pasta);
+    if (!aberta) toast("🎓 Curso pronto", "", { chave: "aula", acoes: [{ rotulo: "Abrir", aoClicar: () => api.abrir_arquivo(r.curso) }] });
+  } else $("#aula-custo").textContent = r.fase === "cancelado" ? "Cancelado." : r.erro || "Não foi possível gerar.";
 }
 async function bibCofreEntrar() {
   if (COFRE.token) { const r = await cofreChamar("cofre_listar"); if (r && r.ok) { bibContagens(); return desenharBib(); } }
@@ -4212,7 +4521,7 @@ function bibBarraOrdem(ord, S, rot, tem) {
   }
   bd.title = bn.title = "Clique de novo para inverter a ordem";
   const g = $("#bib-grupo"), ops = [["", "Sem agrupar"]];
-  if (tem("cliente")) ops.push(["cliente", `Agrupar por ${(rot.cliente || "cliente").toLowerCase()}`]);
+  if (tem("cliente")) ops.push(["cliente", `Agrupar por ${(rot.cliente || "projeto").toLowerCase()}`]);
   if (tem("tipo")) ops.push(["tipo", `Agrupar por ${(rot.tipo || "tipo").toLowerCase()}`]);
   g.innerHTML = ops.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
   g.classList.toggle("oculto", ops.length < 2);
@@ -4221,7 +4530,7 @@ function bibBarraOrdem(ord, S, rot, tem) {
 }
 function desenharBib() {
   const S = BIB_SEC[BIB.sec], L = $("#bib-lista"), info = $("#bib-info"), rot = S.rot || {};
-  if (S.especial) return;
+  if (S.especial) { if (S.desenhar) S.desenhar(); return; }
   const trancado = BIB.sec === "cofre" && (!COFRE.token || BIB.pinModo);
   $("#modal-bib").classList.toggle("bib-trancado", !!trancado);
   document.querySelector('.bib-ferr[data-ferr="cofre"]').classList.toggle("oculto", BIB.sec !== "cofre" || !!trancado);
@@ -4236,7 +4545,7 @@ function desenharBib() {
   const todos = S.lista().map((raw, i) => ({ raw, i, f: S.campos(raw) }));
   const tem = (k) => todos.some((x) => x.f[k]);
   bibChips(todos, rot);
-  BIB.fc = bibFiltro($("#bib-f-cli"), todos, "cliente", rot.cliente || "Cliente", BIB.fc);
+  BIB.fc = bibFiltro($("#bib-f-cli"), todos, "cliente", rot.cliente || "Projeto", BIB.fc);
   let ocultarOrigem = "";
   if (equipamentos) {
     const sel = $("#eq-ocultar-origem"), anterior = sel.value;
@@ -4271,7 +4580,7 @@ function desenharBib() {
         L.insertBefore(cab, w);
       }
       return desenharListaSelecionavel(w, lista, ord.g, !!q, tinhaFoco, {
-        estado: EQ_LISTA, titulo: "Equipamentos salvos", id: ({ raw }) => raw.id,
+        estado: EQ_LISTA, titulo: "Ambientes salvos", id: ({ raw }) => raw.id,
         grupos: ({ raw, f }, g) => g === "cliente" ? partesGrupoEquip(raw.grupo) : [f.tipo],
         linha: ({ raw }, g) => linhaEquip(raw, g), atualizar: atualizaBarraEquip, cancelar: fecharLoteEquip,
         abrir: (id) => { if (!EQ_LISTA.ocupada) conectarEquip(EQ.find((e) => e.id === id)); }, remover: () => acaoEquip("remover")
@@ -4305,7 +4614,7 @@ function desenharBib() {
   let grupo = null;
   lista.slice(0, BIB.limite).forEach((x) => {
     if (ord.g) {
-      const g = x.f[ord.g] || (ord.g === "cliente" ? `Sem ${(rot.cliente || "cliente").toLowerCase()}` : "Outros");
+      const g = x.f[ord.g] || (ord.g === "cliente" ? `Sem ${(rot.cliente || "projeto").toLowerCase()}` : "Outros");
       if (g !== grupo) { const h = document.createElement("div"); h.className = "bib-grupo"; h.textContent = g; alvo.appendChild(h); grupo = g; }
     }
     const c = S.cartao(x.raw);
@@ -4328,14 +4637,16 @@ const VAZIO_BIB = {
   sessoes: "O histórico reúne as conexões deste PC. Abra uma conexão para registrar a primeira sessão.",
   gravacoes: "Assista aqui às sessões gravadas. Ative Gravar no cartão Evidência antes de usar o terminal.",
   logs: "Leia aqui a saída registrada do terminal. Abra uma sessão com gravação para guardar o primeiro log.",
-  evidencias: "As capturas deste atendimento aparecem aqui. Use Salvar evidência no terminal para guardar a primeira.",
-  relatorios: "Os PDFs gerados para este cliente aparecem aqui. Use Relatório no cartão Evidência para criar o primeiro.",
+  evidencias: "As capturas deste projeto aparecem aqui. Use Salvar evidência no terminal para guardar a primeira.",
+  relatorios: "Os PDFs gerados para este projeto aparecem aqui. Use Relatório no cartão Evidência para criar o primeiro.",
   skills: "As Skills reúnem comandos por finalidade. Adicione uma Skill à pasta roteiros para começar."
 };
 const BIB_ACAO = {
   assistir: { nome: "Assistir", pode: r => r.grav_existe, usar: r => tocarGravacao(r.gravacao, `${r.nome} — ${_dt(r.inicio)}`) },
   log: { nome: "Ler o log", pode: r => r.log_existe, usar: verLogBib },
   reconectar: { nome: "Reconectar", usar: r => { $("#modal-bib").classList.add("oculto"); reconectar(r); } },
+  ensinar: { nome: "🎓 Criar curso", pode: r => r.log_existe, usar: r => abrirAula(r.id, r.nome) },
+  cifrar: { nome: "🔒 Exportar com senha", pode: r => r.log_existe && !r.ativa, usar: exportarCifrado },
   capturas: { nome: "Ver evidências", pode: r => r.evidencias?.length, usar: r => {
     BIB.filtroEv = r.evidencias.map(Number); $("#bib-busca").value = ""; irBib("evidencias");
   } },
@@ -4357,8 +4668,8 @@ const BIB_ACAO = {
   } }
 };
 const ACOES_BIB = {
-  sessoes: ["reconectar", "assistir", "log", "capturas", "excluirSessao"],
-  gravacoes: ["assistir", "log", "reconectar", "capturas", "nuvemGravacao", "excluirSessao"], logs: ["log"],
+  sessoes: ["reconectar", "assistir", "log", "capturas", "ensinar", "cifrar", "excluirSessao"],
+  gravacoes: ["assistir", "log", "ensinar", "reconectar", "capturas", "nuvemGravacao", "excluirSessao"], logs: ["log"],
   evidencias: ["evidencia", "nuvemEvidencia", "excluirEvidencia"], relatorios: ["pdf", "leitor", "nuvemRelatorio"], skills: ["skill"]
 };
 function linhaAtendimento({ raw: r, f }, agrupamento) {
@@ -4554,7 +4865,10 @@ function desenharLogBib(q) {
   const p = L.querySelector(".achou"); if (p) p.scrollIntoView({ block: "center" });
 }
 $("#bib-nav").querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => { BIB.filtroEv = null; irBib(b.dataset.sec); }));
-$("#bib-busca").addEventListener("input", () => desenharBib());
+$("#bib-busca").addEventListener("input", () => {
+  clearTimeout(RETOMAR.espera);
+  if (BIB.sec === "ia") RETOMAR.espera = setTimeout(retomarDesenhar, 250); else desenharBib();
+});
 bibDesktop.addEventListener("change", () => {
   if (!$("#modal-bib").classList.contains("oculto") && BIB.sec !== "cofre" && BIB.sec !== "importar") irBib(BIB.sec);
 });
@@ -4703,7 +5017,7 @@ async function importarUIAbrir() {
   if (!r || !r.ok) { $("#importarUI-ferr").innerHTML = `<p class="importarUI-msg">${esc((r && r.erro) || "Falha ao procurar")}</p>`; return; }
   const l = [...r.ferramentas].sort((a, b) => (b.encontrado - a.encontrado) || _pt(a.nome, b.nome));
   const achadas = l.filter((f) => f.encontrado).length;
-  $("#importarUI-cont").innerHTML = `<b>${l.length}</b> ferramentas · <b>${achadas}</b> encontrada(s) neste computador · <b>${EQ.length}</b> equipamento(s) salvos`;
+  $("#importarUI-cont").innerHTML = `<b>${l.length}</b> ferramentas · <b>${achadas}</b> encontrada(s) neste computador · <b>${EQ.length}</b> ambiente(s) salvos`;
   const cor = (s) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 55% var(--importacao-luz))`; };
   const sigla = (n) => n.replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).map((p) => p[0]).join("").slice(0, 2).toUpperCase() || n.slice(0, 2).toUpperCase();
   $("#importarUI-ferr").innerHTML = l.map((f) => `<div class="importarUI-card${f.encontrado ? " achou" : ""}" data-f="${esc(f.id)}">
@@ -5075,7 +5389,7 @@ function envioUIEmDest(msg) {
   if (c.padrao && !rec.includes(c.padrao)) rec.push(c.padrao);
   envioUIJanela(`${ENVIO_SVG("email")} Para quem enviar <small>2/2</small>`, `
     <form class="form sem-borda" id="ev-ed-form" autocomplete="off" novalidate>
-      <label>Destinatário(s) <input id="ev-ed-para" type="text" list="ev-ed-dl" placeholder="cliente@empresa.com, gestor@empresa.com" spellcheck="false" value="${esc(atual)}"></label>
+      <label>Destinatário(s) <input id="ev-ed-para" type="text" list="ev-ed-dl" placeholder="equipe@empresa.com, gestor@empresa.com" spellcheck="false" value="${esc(atual)}"></label>
       <datalist id="ev-ed-dl">${rec.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
       <label class="rot-opc"><input type="checkbox" id="ev-ed-teste"> Mandar um e-mail de teste agora</label></form>
     ${rec.length ? `<div class="envio-lista-tit">Recentes</div><ul class="envio-lista" id="ev-ed-rec"></ul>` : ""}
@@ -5149,13 +5463,22 @@ window.addEventListener("pywebviewready", async (ev) => {
   let e = null;
   try { e = await contaApi().conta_estado(contaTok.ler() || null); } catch (_) { e = null; }
   if (!e || e.dispensa || !("existe" in e)) return contaLiberar();   // sem contas no backend (antigo/simulado) ou autoteste   // backend sem contas (versão antiga) ou autotestes do app
+  CONTA.aparelho = e.aparelho || null;   // só existe quando ESTA tela é um celular pareado (conectado.py)
   if (contaTok.ler()) {   // recarregou a página: a sessão desta aba ainda vale? (retomar também amarra a conexão do Conector)
     const r = await contaApi().conta_retomar(contaTok.ler()).catch(() => null);
     if (r && r.ok) { CONTA.token = contaTok.ler(); return contaLiberar(); }
     contaTok.gravar("");
   }
-  if (e.nuvem && e.nuvem.lembrado) {   // "Lembrar de mim neste computador": entra sozinho (offline se preciso)
+  if (CONTA.aparelho && CONTA.aparelho.confiavel) {   // celular confiável: a conta abre sozinha; com biometria, pede o rosto/digital
+    if (CONTA.aparelho.liberado && await contaAparelhoEntrar()) return contaLiberar();
+    return contaPedirBiometria(e, true);
+  }
+  if (e.lembrado || (e.nuvem && e.nuvem.lembrado)) {   // "Lembrar de mim neste computador": entra sozinho (offline se preciso)
     const r = await contaApi().conta_nuvem_retomar().catch(() => null);
+    if (r && r.ok && r.bloqueada) {   // lembrado + Windows Hello: a sessão existe, falta a pessoa confirmar
+      CONTA.token = r.token; contaTok.gravar(r.token); CONTA.trancada = CONTA.bloqueada = true;
+      contaMostrarTela(e, "Confirme com o Windows Hello ou digite a senha."); return $("#ct-bio").click();
+    }
     if (r && r.ok) { CONTA.token = r.token; contaTok.gravar(r.token); if (r.offline) toast("Sem internet: modo offline deste computador.", "aviso"); return contaLiberar(); }
   }
   contaMostrarTela(e);
@@ -5184,6 +5507,122 @@ function contaLiberar() {
   contaPortao();
   window.dispatchEvent(new Event("pywebviewready"));
   contaVigiar();
+  contaConfiarAparelho();
+}
+
+// ---- 🔓 celular confiável e biometria (conectado.py · biometria.py) ----
+// Celular: Face ID/digital pelo WebAuthn do aparelho; o PC confere a assinatura. Computador: Windows Hello, pedido pelo próprio Windows.
+const bioB64 = (b) => { let s = ""; new Uint8Array(b).forEach((x) => (s += String.fromCharCode(x))); return btoa(s); };
+const bioBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const bioNome = () => (!CONTA.aparelho ? "Windows Hello" : /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? "Face ID" : "biometria");
+async function bioCelularPode() {
+  try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (_) { return false; }
+}
+const contaSemRede = (err) => ({ ok: false, erro: String((err && err.message) || err) });
+
+async function contaAparelhoEntrar(prova) {
+  const r = await contaApi().conta_aparelho_entrar(prova || null).catch(contaSemRede);
+  if (r && r.aparelho) CONTA.aparelho = r.aparelho;
+  if (!r || !r.ok) { if (prova) contaMsg((r && r.erro) || "Não foi possível entrar.", "erro"); return false; }
+  CONTA.token = r.token; contaTok.gravar(r.token); if (CONTA.aparelho) CONTA.aparelho.liberado = true;
+  return true;
+}
+window.contaRenovada = (token) => {   // o celular reconectou e o PC já reabriu a conta
+  CONTA.token = token; contaTok.gravar(token);
+  if (CONTA.liberada && CONTA.trancada) contaAberta();
+};
+window.contaAparelhoTravada = (ap) => { CONTA.aparelho = ap; if (CONTA.liberada) contaTrancar("expirou"); };
+
+function contaPedirBiometria(e, tentar) {
+  contaMostrarTela(e, CONTA.aparelho.biometria ? "" : "Entre uma vez para liberar este celular.");
+  if (tentar && CONTA.aparelho.biometria) $("#ct-bio").click();   // o iPhone pode exigir um toque: o botão continua ali
+}
+(function criarBotaoBio() {
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "ct-bio"; b.className = "btn primario oculto";
+  $("#ct-form").parentNode.insertBefore(b, $("#ct-sociais"));
+  b.onclick = async () => {
+    if (b.disabled) return;
+    b.disabled = true; contaMsg("Aguardando a confirmação…");
+    try {
+      if (!CONTA.aparelho) {
+        const r = await contaApi().conta_desbloquear_hello(CONTA.token).catch(contaSemRede);
+        if (r && r.ok) { contaMsg(""); return contaAberta(); }
+        return contaMsg((r && r.erro) || "O Windows Hello não confirmou.", "erro");
+      }
+      const est = await contaApi().conta_aparelho_estado().catch(() => null);   // desafio novo, se o anterior venceu
+      if (est && est.ok) CONTA.aparelho = est;
+      let c;
+      try {
+        c = await navigator.credentials.get({ publicKey: { challenge: bioBytes(CONTA.aparelho.desafio), userVerification: "required", timeout: 60000,
+          rpId: location.hostname, allowCredentials: [{ type: "public-key", id: bioBytes(CONTA.aparelho.credencial), transports: ["internal"] }] } });
+      } catch (_) { return contaMsg(`Toque em “Entrar com ${bioNome()}” ou use a sua senha.`, "aviso"); }
+      const x = c.response;
+      if (await contaAparelhoEntrar({ id: bioB64(c.rawId), auth: bioB64(x.authenticatorData), cli: bioB64(x.clientDataJSON), sig: bioB64(x.signature) })) { contaMsg(""); contaAberta(); }
+    } finally { b.disabled = false; }
+  };
+})();
+function contaBotaoBio(e) {
+  const mostra = CONTA.aparelho ? !!(CONTA.aparelho.confiavel && CONTA.aparelho.biometria) : !!(CONTA.bloqueada && e && e.biometria);
+  $("#ct-bio").textContent = "Entrar com " + bioNome(); $("#ct-bio").classList.toggle("oculto", !mostra);
+}
+
+// Entrou no celular com "Lembrar" marcado: este aparelho passa a abrir a conta sozinho. Oferece o rosto/digital uma vez.
+async function contaConfiarAparelho() {
+  const lembrar = (() => { try { return localStorage.getItem(CT_LEMBRAR) !== "0"; } catch (_) { return true; } })();
+  if (!CONTA.aparelho || !lembrar || !CONTA.token) return;
+  if (!(CONTA.aparelho.confiavel && CONTA.aparelho.liberado)) {
+    const r = await contaApi().conta_aparelho_confiar().catch(() => null);
+    if (!r || !r.ok) return;
+    CONTA.token = r.token; contaTok.gravar(r.token); CONTA.aparelho = r.aparelho;
+  }
+  let visto = false; try { visto = localStorage.getItem("dassh.bio-oferta") === "1"; } catch (_) {}
+  if (CONTA.aparelho.biometria || visto || !(await bioCelularPode())) return;
+  try { localStorage.setItem("dassh.bio-oferta", "1"); } catch (_) {}
+  pedido(`Usar <b>${bioNome()}</b> para abrir o DASSH neste celular?<br><small>Sem senha e sem voltar ao Google ou GitHub. O rosto ou a digital nunca sai do aparelho.</small>`,
+    `Usar ${bioNome()}`, "Agora não", (ok) => { if (ok) bioCelularLigar(); }, "bio-oferta");
+}
+async function bioCelularLigar() {
+  const est = await contaApi().conta_aparelho_estado().catch(contaSemRede);
+  if (!est || !est.ok) { toast((est && est.erro) || "Não foi possível ligar agora.", "erro"); return false; }
+  let c;
+  try {
+    c = await navigator.credentials.create({ publicKey: { challenge: bioBytes(est.desafio), rp: { id: location.hostname, name: "DASSH Code" },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: CONTA.usuario || "DASSH Code", displayName: CONTA.usuario || "DASSH Code" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], timeout: 60000, attestation: "none",
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" } } });
+  } catch (_) { toast(`${bioNome()} não foi ligado. Você pode ligar depois em Conta.`, "aviso"); return false; }
+  const x = c.response, spki = x.getPublicKey && x.getPublicKey(), auth = x.getAuthenticatorData && x.getAuthenticatorData();
+  if (!spki || !auth) { toast("Este navegador não permite usar a biometria aqui.", "aviso"); return false; }
+  const r = await contaApi().conta_aparelho_biometria({ id: bioB64(c.rawId), spki: bioB64(spki), auth: bioB64(auth), cli: bioB64(x.clientDataJSON) }).catch(contaSemRede);
+  if (r && r.aparelho) CONTA.aparelho = r.aparelho;
+  toast(r && r.ok ? `${bioNome()} ligado neste celular.` : (r && r.erro) || "Não foi possível ligar.", r && r.ok ? "ok" : "erro");
+  return !!(r && r.ok);
+}
+
+// linha "Entrar com…" da janela Conta (computador: Windows Hello · celular pareado: Face ID/digital)
+async function contaLinhaBio(e) {
+  let l = $("#conta-bio");
+  if (!l) { l = document.createElement("label"); l.id = "conta-bio"; l.className = "ct-lembrar"; $("#conta-politica").before(l); }
+  l.classList.add("oculto");
+  if (!e.logado) return;
+  let ligado, pode;
+  if (CONTA.aparelho) { ligado = !!CONTA.aparelho.biometria; pode = !!CONTA.aparelho.confiavel && (ligado || await bioCelularPode()); }
+  else { const h = await contaApi().conta_hello(CONTA.token).catch(() => null); ligado = !!(h && h.ligado); pode = !!(h && h.ok && (h.ligado || h.disponivel)); }
+  if (!pode) return;
+  l.innerHTML = `<input type="checkbox"> Entrar com ${esc(bioNome())} neste ${CONTA.aparelho ? "celular" : "computador"}`;
+  const c = l.querySelector("input"); c.checked = ligado;
+  c.onchange = async () => {
+    c.disabled = true;
+    let ok, erro = "";
+    if (CONTA.aparelho) {
+      if (c.checked) ok = await bioCelularLigar();
+      else { const r = await contaApi().conta_aparelho_biometria_remover().catch(contaSemRede); ok = !!(r && r.ok); erro = (r && r.erro) || ""; if (r && r.aparelho) CONTA.aparelho = r.aparelho; }
+    } else { const r = await contaApi().conta_hello(CONTA.token, c.checked).catch(contaSemRede); ok = !!(r && r.ok); erro = (r && r.erro) || ""; }
+    if (!ok) { c.checked = !c.checked; if (erro) toast(erro, "aviso"); }
+    c.disabled = false;
+  };
+  l.classList.remove("oculto");
 }
 
 function contaMsg(t, tipo) { const m = $("#ct-msg"); m.textContent = t || ""; m.className = "ct-msg" + (tipo ? " " + tipo : ""); }
@@ -5278,6 +5717,8 @@ function contaMostrarTela(e, aviso) {
   $("#ct-oauth").innerHTML = contaOauthHtml(e); contaLigarOauth($("#ct-oauth"));
   ctRecCampos();
   contaAjustarBloqueio(!!CONTA.bloqueada, !!aviso);
+  if (e.aparelho) CONTA.aparelho = e.aparelho;
+  contaBotaoBio(e);
   $("#conta-tela").classList.remove("oculto");
   if (aviso) contaMsg(aviso, "aviso");
   if (e.travado_s > 0) contaTravar(e.travado_s);
@@ -5325,6 +5766,7 @@ async function contaEntrou(r) {
 }
 
 function contaAberta() {
+  if (CONTA.liberada) contaConfiarAparelho();   // novo login no celular depois de a tela já ter sido liberada
   $("#ct-senha").value = ""; $("#ct-senha2").value = ""; $("#ct-rec").value = ""; $("#ct-senha-local").value = "";
   if (!CONTA.liberada) return contaLiberar();
   $("#conta-tela").classList.add("oculto");   // desbloqueio: a plataforma já estava carregada por baixo
@@ -5361,8 +5803,8 @@ $("#ct-form").onsubmit = async (e) => {
     else if (modo === "recuperar") r = email ? await api.conta_nuvem_recuperar(u) : await api.conta_recuperar(u, $("#ct-rec").value, s);
     else if (email) {
       r = await api.conta_nuvem_entrar(u, s, lembrar, local);
-      if (r && !r.ok && r.sem_rede && CONTA.existe) r = await api.conta_entrar(u, s);   // sem internet: a senha vale offline neste PC
-    } else r = await api.conta_entrar(u, s);
+      if (r && !r.ok && r.sem_rede && CONTA.existe) r = await api.conta_entrar(u, s, lembrar);   // sem internet: a senha vale offline neste PC
+    } else r = await api.conta_entrar(u, s, lembrar);
   } catch (err) { r = { ok: false, erro: String(err.message || err) }; }
   b.disabled = false;
   if (CONTA.bloqueada && r && !r.ok && /expirada/i.test(r.erro || "")) { CONTA.bloqueada = false; CONTA.token = ""; contaTok.gravar(""); }   // passou da idade máxima: login completo
@@ -5376,30 +5818,31 @@ function contaVigiar() {
   if (CONTA.vigia || !CONTA.token) return;
   const tocar = () => {
     if (!CONTA.token || $("#conta-tela").classList.contains("oculto") === false) return;
-    if (Date.now() - CONTA.toque < 30000 && !ilhaBloqueio.ativo) return;   // com o aviso do bloqueio na Ilha, o primeiro gesto já renova
+    if (Date.now() - CONTA.toque < 30000 && !avisoBloqueio.ativo) return;   // com o aviso de bloqueio à vista, o primeiro gesto já renova
     CONTA.toque = Date.now();
-    contaApi().conta_tocar(CONTA.token).then((r) => { if (r && r.ok === false) contaTrancar(r.bloqueada ? "bloqueada" : "expirou"); else ilhaBloqueio(0); }).catch(() => {});
+    contaApi().conta_tocar(CONTA.token).then((r) => { if (r && r.ok === false) contaTrancar(r.bloqueada ? "bloqueada" : "expirou"); else avisoBloqueio(0); }).catch(() => {});
   };
   ["keydown", "pointerdown", "wheel"].forEach((t) => document.addEventListener(t, tocar, { capture: true, passive: true }));
   CONTA.vigia = setInterval(async () => {
     if (!CONTA.token) return;
     const e = await contaApi().conta_estado(CONTA.token).catch(() => null);
     if (e && !e.dispensa && !e.logado) contaTrancar(e.bloqueada ? "bloqueada" : "expirou", e);
-    else if (e && !e.dispensa && e.logado && e.sessao) ilhaBloqueio(e.sessao.expira_ociosa_s || 0);
+    else if (e && !e.dispensa && e.logado && e.sessao) avisoBloqueio(e.sessao.expira_ociosa_s || 0);
   }, 20000);
 }
 
 async function contaTrancar(motivo, e) {
   if (!$("#conta-tela").classList.contains("oculto")) return;
   e = e || (await contaApi().conta_estado(null).catch(() => null)) || { existe: true, usuario: CONTA.usuario };
+  if (e.aparelho) CONTA.aparelho = e.aparelho;
+  if (motivo === "expirou" && CONTA.aparelho && CONTA.aparelho.confiavel && CONTA.aparelho.liberado && await contaAparelhoEntrar()) return;   // celular confiável: reabre sem incomodar
   if (e.existe === false) return;   // sem conta não há o que trancar nem senha para pedir: a tela de bloqueio nunca vira "Criar conta"
   toastFechar();   // nenhum aviso (ex.: progresso do relatório) fica preso por cima da tela de bloqueio
-  if (ILHA_ON()) ["bloqueio", "relatorio", "nuvem", "evidencia"].forEach((i) => ilha.limpar(i));   // a Ilha também não fica por cima da tela de bloqueio
   const bloq = motivo === "bloqueada";   // inatividade: a sessão e as conexões ficam; só a senha destranca
   if (!bloq) { contaTok.gravar(""); CONTA.token = ""; }
   CONTA.trancada = true; CONTA.bloqueada = bloq;
   document.querySelectorAll(".modal:not(.oculto)").forEach((m) => m.classList.add("oculto"));
-  contaMostrarTela(e, bloq ? "Tela bloqueada por inatividade. Digite a senha para continuar: suas conexões seguem abertas." : motivo === "expirou" ? "Sessão encerrada por inatividade. Entre de novo." : motivo === "bloqueio" ? "Tela bloqueada." : "");
+  contaMostrarTela(e, bloq ? "Tela bloqueada por inatividade. Digite a senha para continuar: suas conexões seguem abertas." : motivo === "expirou" ? (CONTA.aparelho && CONTA.aparelho.biometria ? `Confirme com ${bioNome()} para continuar.` : "Sessão encerrada. Entre de novo.") : motivo === "bloqueio" ? "Tela bloqueada." : "");
 }
 window.contaBloqueada = (motivo) => contaTrancar(motivo || "expirou");   // evento do Conector (agente.py)
 
@@ -5412,7 +5855,7 @@ async function abrirConta() {
     <p class="ajuda">Sem conta não há senha para pedir: bloquear a tela, encerrar sessões, definir a inatividade e trocar a senha só aparecem depois que você criar uma.</p>
     <p><button type="button" class="btn primario" id="conta-criar">Criar conta</button></p>` : `
     <div class="conta-linha"><span>Usuário</span><b>${esc(e.usuario)}</b></div>
-    <div class="conta-linha"><span>Sessão</span><b>${e.logado ? `ativa · expira após ${min(e.sessao.expira_ociosa_s)} sem uso (máx. ${min(e.sessao.expira_idade_s)})` : e.dispensa ? "modo de teste (sem login)" : "não iniciada"}</b></div>
+    <div class="conta-linha"><span>Sessão</span><b>${e.logado ? e.sessao.expira_ociosa_s || e.sessao.expira_idade_s ? `ativa · ${e.sessao.expira_ociosa_s ? `bloqueia após ${min(e.sessao.expira_ociosa_s)} sem uso` : "não bloqueia"} · ${e.sessao.expira_idade_s ? `encerra em ${min(e.sessao.expira_idade_s)}` : "não expira"}` : "ativa · não bloqueia nem expira" : e.dispensa ? "modo de teste (sem login)" : "não iniciada"}</b></div>
     <div class="conta-linha"><span>Proteção</span><b>${esc(e.kdf)} · chave de dados AES-256-GCM só em memória</b></div>
     <div class="conta-linha"><span>Criada</span><b>${esc((e.criada || "").replace("T", " "))}</b></div>
     <div class="conta-linha"><span>Último acesso</span><b>${esc((e.ultimo_login || "—").replace("T", " "))}</b></div>
@@ -5430,6 +5873,8 @@ async function abrirConta() {
   $("#cp-ociosa").value = String(pol.ociosa_min ?? 30); $("#cp-idade").value = String(pol.idade_h ?? 12);
   $("#cp-senha").value = ""; $("#cp-msg").textContent = ""; $("#cp-senha-bloco").classList.add("oculto");
   $("#conta-politica").querySelectorAll("select, input, button").forEach((x) => { x.disabled = !e.logado; });
+  $("#cp-senha").placeholder = e.biometria && !CONTA.aparelho ? "Vazio = confirmar com o Windows Hello" : "";
+  cpTrava(); contaLinhaBio(e);
   if (e.existe) cmCarregar(e.logado);
   abrirModal("#modal-conta");
 }
@@ -5543,9 +5988,14 @@ $("#conta-politica").onsubmit = async (ev) => {
   const r = await contaApi().conta_definir_politica(CONTA.token, +$("#cp-ociosa").value, +$("#cp-idade").value, $("#cp-senha").value)
     .catch((err) => ({ ok: false, erro: String(err.message || err) }));
   $("#cp-senha").value = "";
-  m.textContent = r && r.ok ? "Salvo. Vale já para esta sessão." : ((r && r.erro) || "Não foi possível salvar.");
+  m.textContent = r && r.ok ? "Salvo. Vale já para esta sessão." : "NÃO foi salvo: " + ((r && r.erro) || "tente de novo.");
+  toast(m.textContent, r && r.ok ? "ok" : "erro");   // antes a recusa passava despercebida e a expiração continuava ligada
 };
-$("#conta-bloquear").onclick = async () => { await contaApi().conta_sair(CONTA.token).catch(() => {}); fecharModal($("#conta-bloquear")); contaTrancar("bloqueio"); };
+$("#conta-bloquear").onclick = async () => {   // só tranca a tela: conexões, celular e "lembrar" continuam. Sem como destrancar aqui -> sai da conta
+  const r = await contaApi().conta_bloquear(CONTA.token).catch(() => null);
+  if (!(r && r.ok)) await contaApi().conta_sair(CONTA.token).catch(() => {});
+  fecharModal($("#conta-bloquear")); contaTrancar(r && r.ok ? "bloqueada" : "bloqueio");
+};
 $("#conta-sair-todas").onclick = async () => { await contaApi().conta_sair(CONTA.token, true).catch(() => {}); fecharModal($("#conta-bloquear")); contaTrancar("bloqueio"); };
 $("#conta-troca").onsubmit = async (ev) => {
   ev.preventDefault();
@@ -5629,7 +6079,7 @@ function nuvCartao(p, remoto) {
   const so = remoto ? ` title="Só no computador: a autorização abre o navegador do PC."` : "";
   let bot = "";
   if (p.estado === "aguardando") bot = `<button class="btn" data-n="cancelar" data-p="${id}" aria-label="Cancelar a conexão com ${esc(nome)}"${dis(remoto)}${so}>Cancelar</button>`;
-  else if (p.estado === "conectado") bot = `<button class="btn primario" data-n="sync" data-p="${id}" aria-label="Sincronizar atendimentos com ${esc(nome)}"${dis(ocup)}>Sincronizar atendimentos</button>
+  else if (p.estado === "conectado") bot = `<button class="btn primario" data-n="sync" data-p="${id}" aria-label="Sincronizar projetos com ${esc(nome)}"${dis(ocup)}>Sincronizar projetos</button>
       <button class="btn" data-n="testar" data-p="${id}" aria-label="Testar a conexão com ${esc(nome)}"${dis(ocup || remoto)}${so}>Testar</button>
       <button class="btn" data-n="desc" data-p="${id}" aria-label="Desconectar ${esc(nome)}"${dis(ocup || remoto)}${so}>Desconectar</button>`;
   else bot = `<button class="btn primario" data-n="con" data-p="${id}" aria-label="Conectar ${esc(nome)}"${dis(ocup || remoto)}${so}>Conectar</button>`;
@@ -5682,7 +6132,7 @@ async function nuvAcao(a, id) {
     const r = await exec(() => api.testar_nuvem(id));
     nuvMsg(r && r.ok ? `✔ ${nome}: enviou e apagou um arquivo de teste em ${r.ms} ms.` : `${nome}: ${(r && r.erro) || "o teste falhou."}`);
   } else if (a === "sync") {
-    nuvMsg(`Enviando os atendimentos para o ${nome}…`);
+    nuvMsg(`Enviando os projetos para o ${nome}…`);
     const r = await exec(() => api.sincronizar_nuvem(id, ativa || null));
     nuvMsg(r && r.ok ? `✔ ${r.enviados} arquivo(s) enviado(s) ao ${nome}${r.restantes ? `; faltam ${r.restantes} (clique de novo)` : ""}${r.ignorados && r.ignorados.length ? `; ${r.ignorados.length} ignorado(s)` : ""}.`
                      : `${nome}: ${(r && r.erro) || "a sincronização falhou."}`);
@@ -5696,10 +6146,12 @@ async function nuvEnviar(caminho, tipo) {
   const alvo = e && e.destino ? e.destino : con.length === 1 ? con[0].id : "";
   if (!con.length) return toast("Nenhuma nuvem conectada: conecte em ☁ Armazenamento (no computador).", "aviso");
   if (!alvo) return toast("Mais de uma nuvem conectada: escolha o destino padrão em ☁ Armazenamento.", "aviso");
-  toast("☁ Enviando para a sua nuvem…"); ilhaTarefa("nuvem", "Enviando para a nuvem", "Arquivo do atendimento");
+  toastFechar("nuvem-falha");
+  toast("☁ Enviando para a sua nuvem…", "", { chave: "nuvem", progresso: "indeterminado" });
   const r = await api.enviar_para_nuvem(caminho, tipo, alvo).catch((x) => ({ ok: false, erro: String(x.message || x) }));
-  toast(r && r.ok ? "☁ Enviado para a sua nuvem." : (r && r.erro) || "Não foi possível enviar.", r && r.ok ? "" : "aviso");
-  ilhaTarefaFim("nuvem", !!(r && r.ok), "Enviado para a nuvem", "O arquivo já está na sua nuvem.");
+  toastFechar("nuvem");
+  if (r && r.ok) toast("☁ Enviado para a sua nuvem.", "", { chave: "nuvem" });
+  else toast((r && r.erro) || "Não foi possível enviar.", "erro", { chave: "nuvem-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => nuvEnviar(caminho, tipo) }] });
 }
 
 
@@ -5721,7 +6173,7 @@ async function armazAcao(a, s) {
     }
   } catch (x) { r = { ok: false, erro: String(x.message || x) }; }
   if (!r || !r.ok) return toast((r && r.erro) || "Falhou.", "aviso");
-  toast(a === "desc" ? "Armazenamento desconectado: volta a salvar na pasta de antes." : "☁ Conectado: os atendimentos passam a ser salvos na pasta sincronizada.");
+  toast(a === "desc" ? "Armazenamento desconectado: volta a salvar na pasta de antes." : "☁ Conectado: os projetos passam a ser salvos na pasta sincronizada.");
   desenharArmaz(r);
 }
 
@@ -5901,7 +6353,7 @@ if (document.querySelector('script[src*="ponte-agente"]')) {
     const a = document.createElement("a");
     a.id = "volta-site"; a.href = "../"; a.textContent = "← Site"; a.title = "Voltar ao site do DASSH";
     m.after(a);
-    // na barra estreita (celular) o link mora no menu ☰ e não sob a Ilha flutuante
+    // na barra estreita (celular) o link mora no menu ☰
     const itens = document.getElementById("sis-itens");
     if (itens && !document.getElementById("volta-site-menu")) {
       const g = document.createElement("div"), b = document.createElement("a");
@@ -6128,10 +6580,13 @@ const ADM = { ult: null };
 async function admAtualizar() {
   if (!api || !api.conta_nuvem_admin || !CONTA.token) return;
   const r = await api.conta_nuvem_admin().catch(() => null);
-  const antigo = document.getElementById("adm-selo"); if (antigo) antigo.remove();   // os números do dono rodam na Ilha (repouso)
-  window.__admIlha = r && r.admin ? r : null;
-  if (typeof ilhaSync === "function") ilhaSync();
-  if (!r || !r.admin) return;
+  let el = document.getElementById("adm-selo");
+  if (!r || !r.admin) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div"); el.id = "adm-selo"; el.title = "Só você vê isto (dono da plataforma)";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<b>👤 ${Number(r.contas) || 0}</b> contas <span>·</span> <b class="on">● ${Number(r.online) || 0}</b> online <span>·</span> <b>${Number(r.ativos_24h) || 0}</b> ativos 24 h <span>·</span> <b>+${Number(r.novas_hoje) || 0}</b> hoje`;
   if (ADM.ult && r.contas > ADM.ult.contas) toast(`🎉 ${r.contas - ADM.ult.contas === 1 ? "1 nova conta criada" : `${r.contas - ADM.ult.contas} novas contas criadas`} — agora são ${r.contas}`);
   if (ADM.ult && r.online > ADM.ult.online) toast(`🟢 ${pl(r.online, "pessoa")} usando a plataforma agora`);
   ADM.ult = r;
@@ -6143,7 +6598,7 @@ setInterval(admAtualizar, 60000);
 (() => {
   const b = document.createElement("button");
   b.id = "btn-painel"; b.type = "button"; b.textContent = "☰";
-  b.title = "Painel: atendimento, evidência e envio"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-expanded", "false");
+  b.title = "Painel: projeto, evidência e envio"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-expanded", "false");
   const abrir = (on) => { document.body.classList.toggle("lateral-aberta", on); b.textContent = on ? "✕" : "☰"; b.setAttribute("aria-expanded", String(on)); };
   b.onclick = () => abrir(!document.body.classList.contains("lateral-aberta"));
   document.body.appendChild(b);
@@ -6162,131 +6617,59 @@ setInterval(admAtualizar, 60000);
 })();
 
 
-// ================= 🏝 Ilha DASSH: alimentação (ui/ilha.js · docs/ILHA-DASSH.md) =================
-// A Ilha é só a vitrine: aqui os eventos que já existem (gravação, compartilhamento, IA, celular, envio, bloqueio, conexão) viram estados.
-// ilhaSync() reconstrói os estados ambiente (gravando, compartilhando, IA, celular) a partir do estado real das abas; os eventos pontuais
-// (envio, evidência, bloqueio, queda) chamam ilha.publicar direto. Nada aqui cria timer: o relógio é da própria Ilha.
-function ILHA_ON() { return typeof ilha !== "undefined" && ilha; }
-function ilhaSync() {
-  if (!ILHA_ON() || ilhaSync.p) return;
-  ilhaSync.p = true;
-  Promise.resolve().then(() => { ilhaSync.p = false; try { ilhaSyncAgora(); } catch (err) { console.error("ilha", err); } });
+// ================= acontecimentos que viram notificação (envio, queda, celular, bloqueio) =================
+function avisoQueda(a, motivo) {
+  toast(`${a.nome}: ${String(motivo || "conexão caiu").replace(/\s+/g, " ").slice(0, 160)}`, "erro", { chave: "conexao:" + a.id, acoes: [
+    ...(a.params ? [{ rotulo: "Reconectar", aoClicar: () => { ativar(a.id); reabrirGuia(a); } }] : []),
+    { rotulo: "Ver a guia", manter: true, aoClicar: () => ativar(a.id) }] });
 }
-// um único timer leve: só gira a presença quando ela é o que está na tela, a Ilha está recolhida e a janela visível
-setInterval(() => { const e = ILHA_ON() && !document.hidden && ilha.estado(); if (e && e.topo === "presenca" && !e.expandida) { (window.__ilhaPres = window.__ilhaPres || { i: 0, ult: "" }).i++; ilhaSync(); } }, 5000);
-function ilhaSyncAgora() {
-  const todas = [...abas.values()], vivas = todas.filter((a) => a.conectado);
-  // presença: a Ilha nunca some. Em repouso alterna (a cada 5 s) entre sessões ativas e os números do dono; qualquer outro estado passa por cima
-  const P = (window.__ilhaPres = window.__ilhaPres || { i: 0, ult: "" }), adm = window.__admIlha;
-  const slides = [vivas.length ? { t: "Sessões", d: pl(vivas.length, "sessão ativa", "sessões ativas"), x: "Conexões abertas neste momento." }
-    : { t: "Sessões", d: "Nenhuma sessão", x: "Escolha um tipo de conexão para começar." }];
-  // celular, IA (com saldo) e fila de envio já têm estado próprio na Ilha (prioridade maior que a presença): aparecem por cima quando existem
-  if (adm) slides.push({ t: "Plataforma", d: pl(adm.contas, "conta", "contas"), x: "Contas criadas na plataforma (só você vê)." },
-    { t: "Plataforma", d: `${adm.online} online agora`, x: "Pessoas usando a plataforma neste momento." },
-    { t: "Plataforma", d: `${adm.ativos_24h} ativos em 24 h`, x: "Contas com atividade nas últimas 24 horas." },
-    { t: "Plataforma", d: `+${adm.novas_hoje} novas hoje`, x: "Contas criadas hoje." });
-  const sl = slides[P.i % slides.length];
-  ilha.publicar("presenca", { tipo: "presenca", titulo: sl.t, dado: sl.d, detalhe: sl.x, acoes: [] });
-  if (P.ult !== sl.d) { P.ult = sl.d; const e = document.querySelector("#ilha .ilha-dado"); if (e) { e.classList.remove("troca"); void e.offsetWidth; e.classList.add("troca"); } }
-  // gravando
-  const gr = vivas.filter((a) => a.gravando && a.tipo !== "web");
-  if (gr.length) {
-    const a = gr.find((x) => x.id === ativa) || gr[0], inicio = Math.min(...gr.map((x) => x.inicio || Date.now()));
-    ilha.publicar("gravacao", { tipo: "gravando", titulo: gr.length === 1 ? "Gravando a sessão" : `Gravando ${gr.length} sessões`,
-      dado: gr.length === 1 ? "REC {t}" : `REC {t} · ${gr.length}`, inicio,
-      detalhe: gr.length === 1 ? `${a.nome}: a gravação fica na Biblioteca.` : "As gravações ficam na Biblioteca.",
-      acoes: [{ id: "parar", rotulo: "Parar gravação", icone: "parar", perigo: true, aoClicar: () => ilhaPararGravacao(a) }] });
-  } else ilha.limpar("gravacao");
-  // compartilhando (só o dono)
-  const sh = vivas.filter((a) => a.share && a.share.papel === "dono");
-  if (sh.length) {
-    const a = sh.find((x) => x.id === ativa) || sh[0];
-    const obs = (a.share.participantes || []).filter((p) => p.id !== "host").length;
-    ilha.publicar("compartilhando", { tipo: "compartilhando", titulo: "Sessão ao vivo", dado: obs ? pl(obs, "observador", "observadores") : "Ao vivo",
-      detalhe: `${a.nome} · código ${a.share.codigo || ""}`.trim(),
-      acoes: [{ id: "encerrar", rotulo: "Encerrar compartilhamento", icone: "parar", perigo: true,
-        aoClicar: async () => { await api.share_encerrar(a.id); a.share = null; desenharShare(a); toast("Compartilhamento encerrado"); } },
-        { id: "copiar", rotulo: "Copiar código", icone: "copiar", fechar: false, aoClicar: () => navigator.clipboard.writeText(String(a.share && a.share.codigo || "")).then(() => toast("Código copiado"), () => {}) },
-        { id: "ver", rotulo: "Ver a guia", icone: "olho", aoClicar: () => ativar(a.id) }] });
-  } else ilha.limpar("compartilhando");
-  // IA (nome da CLI e cota)
-  const ia = vivas.filter((a) => TIPOS_IA.includes(a.tipo));
-  if (ia.length) {
-    const a = ia.find((x) => x.id === ativa) || ia[0], nome = nomeTipo(a.tipo);
-    const fazendo = Date.now() - (a.ultimaEscrita || 0) < 4000 && a.estadoSessao !== "login";
-    const cota = a.saldoSessao ? ` · ${a.saldoSessao}` : "";
-    ilha.publicar("ia", { tipo: "ia", titulo: `${nome} ${fazendo ? "executando" : "aguardando"}`, dado: `${nome}${cota}`,
-      detalhe: `${fazendo ? "Trabalhando agora" : "Esperando você"}` + (a.saldoSessao ? ` · sessão ${a.saldoSessao} disponível` : "") + (a.saldoSemana ? ` · semana ${a.saldoSemana}` : ""),
-      progresso: fazendo ? "indeterminado" : null,
-      acoes: [{ id: "ir", rotulo: "Ir para a guia", icone: "olho", aoClicar: () => ativar(a.id) },
-        { id: "evidencia", rotulo: "Salvar evidência", icone: "evidencia", aoClicar: () => { ativar(a.id); evidencia(false); } }] });
-    if (fazendo) { clearTimeout(ilhaSync.t); ilhaSync.t = setTimeout(ilhaSync, 4200); }
-  } else ilha.limpar("ia");
-  // celular conectado
-  const cel = (CEL && CEL.conectados) || [];
-  if (cel.length) {
-    ilha.publicar("celular", { tipo: "celular", titulo: "Celular conectado", dado: cel.length === 1 ? cel[0].nome : `${cel.length} celulares`,
-      detalhe: "Este PC pode ser operado pelo celular pareado.",
-      acoes: [{ id: "abrir", rotulo: "Abrir Celular", icone: "celular", aoClicar: () => abrirCelular() },
-        { id: "desconectar", rotulo: "Desconectar", icone: "parar", perigo: true, aoClicar: () => cel.forEach((c) => api.cel_desconectar(c.id)) }] });
-  } else ilha.limpar("celular");
-  // queda de conexão: some quando a guia reconecta ou fecha
-  for (const id of ilhaSync.quedas || []) {
-    const a = abas.get(id.slice(8));
-    if (!a || a.conectado) { ilha.limpar(id); ilhaSync.quedas.delete(id); }
-  }
+async function reenviarFalhas(ids) {
+  toastFechar("envio-falha"); avisoFila.falhas = "";
+  for (const id of ids) await api.reenviar(id);
+  onFila(await api.fila_status());
 }
-async function ilhaPararGravacao(a) {
-  if (!a || !api || a.mudandoRec) return;
-  a.mudandoRec = true; a.gravando = false; desenharRec(a);
-  toast("⏸ Gravação parada — daqui em diante só o log em texto (leve)");
-  try { const r = await api.gravacao_ligar(a.id, false); a.gravando = !!(r.ok ? r.gravando : true); desenharRec(a); if (!r.ok) toast(r.erro, "erro"); }
-  finally { a.mudandoRec = false; ilhaSync(); }
-}
-function ilhaQueda(a, motivo) {
-  if (!ILHA_ON() || !a) return;
-  const id = "conexao:" + a.id; (ilhaSync.quedas = ilhaSync.quedas || new Set()).add(id);
-  ilha.publicar(id, { tipo: "conexao", titulo: `${a.nome}: conexão encerrada`, dado: "Conexão caiu", detalhe: String(motivo || "").replace(/\s+/g, " ").slice(0, 120),
-    acoes: [{ id: "ver", rotulo: "Ver a guia", icone: "olho", aoClicar: () => ativar(a.id) },
-      ...(a.params ? [{ id: "reabrir", rotulo: "Reconectar", icone: "refazer", aoClicar: () => { ativar(a.id); reabrirGuia(a); } }] : []),
-      { id: "gravacoes", rotulo: "Ver gravações", icone: "pasta", aoClicar: () => $("#btn-historico").click() }] });
-}
-function ilhaFila(f) {
-  if (!ILHA_ON()) return;
+// a fila chama a cada segundo: só mexe no aviso quando algo mudou (quem fechou o aviso não o vê voltar a cada volta)
+function avisoFila(f) {
   const a = f.atual, L = f.lote || { total: 0, feitos: 0 }, falhas = f.falhas || [];
-  const verFila = { id: "fila", rotulo: "Ver a fila", icone: "envio", aoClicar: () => abrirFila() };
+  const verFila = { rotulo: "Ver a fila", manter: true, aoClicar: () => abrirFila() };
+  let msg = "", cls = "", op = null;
   if (a && a.estado === "enviando") {
-    ilhaFila.ativo = true;
-    ilha.publicar("envio", { tipo: "envio", titulo: "Enviando", dado: L.total > 1 ? `Enviando ${Math.min(L.feitos + 1, L.total)} de ${L.total}` : "Enviando…",
-      detalhe: rotuloJob(a), progresso: L.total > 1 ? L.feitos / L.total : "indeterminado", acoes: [verFila] });
+    msg = `Enviando ${L.total > 1 ? `${Math.min(L.feitos + 1, L.total)} de ${L.total} · ` : ""}${rotuloJob(a)}`;
+    op = { progresso: L.total > 1 ? L.feitos / L.total : "indeterminado" };
   } else if (a && a.estado === "aguardando") {
-    ilhaFila.ativo = true;
-    ilha.publicar("envio", { tipo: "envio", tom: "aviso", titulo: "Envio aguardando", dado: `${f.pendentes} na fila`,
-      detalhe: CANAL_ROT[a.canal] ? `Configure o canal ${CANAL_ROT[a.canal]} para enviar.` : "Abra o WhatsApp para continuar o envio.", progresso: null, acoes: [verFila] });
-  } else if (f.pendentes) {
-    ilha.publicar("envio", { tipo: "envio", titulo: "Envio na fila", dado: `${f.pendentes} na fila`, detalhe: "Preparando o próximo envio.", progresso: "indeterminado", acoes: [verFila] });
-  } else {
-    ilha.limpar("envio");
-    if (ilhaFila.ativo && !falhas.length) ilha.publicar("conclusao", { tipo: "conclusao", titulo: "Envio concluído", dado: "Enviado", detalhe: "Tudo o que estava na fila foi enviado.", acoes: [verFila] });
-    ilhaFila.ativo = false;
+    msg = `${pl(f.pendentes, "envio")} na fila: ` + (CANAL_ROT[a.canal] ? `configure o canal ${CANAL_ROT[a.canal]}` : "abra o WhatsApp para continuar"); cls = "aviso"; op = { fixo: true };
+  } else if (f.pendentes) { msg = `${pl(f.pendentes, "envio")} na fila`; op = { progresso: "indeterminado" }; }
+  if (op) {
+    if (msg !== avisoFila.msg) toast(msg, cls, { chave: "envio", acoes: [verFila], ...op });
+    avisoFila.msg = msg;
+  } else if (avisoFila.msg) {
+    avisoFila.msg = "";
+    if (falhas.length) toastFechar("envio");
+    else toast("Envio concluído: a fila está vazia", "", { chave: "envio", acoes: [verFila] });
   }
-  if (falhas.length) ilha.publicar("envio-falha", { tipo: "envio", tom: "erro", prioridade: 75, persistente: true, dispensavel: true, titulo: "Falha no envio",
-    dado: falhas.length === 1 ? "1 envio falhou" : `${falhas.length} envios falharam`, detalhe: "Abra a fila para reenviar.", progresso: null, acoes: [verFila] });
-  else ilha.limpar("envio-falha");
+  const ids = falhas.map((j) => j.id), assinatura = ids.join(",");
+  if (assinatura === (avisoFila.falhas || "")) return;
+  avisoFila.falhas = assinatura;
+  if (!ids.length) return toastFechar("envio-falha");
+  toast(ids.length === 1 ? `1 envio falhou: ${rotuloJob(falhas[0])}` : `${ids.length} envios falharam`, "erro",
+    { chave: "envio-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => reenviarFalhas(ids) }, { rotulo: "Ver a fila", manter: true, aoClicar: () => abrirFila() }] });
 }
-// progresso sem número (relatório, nuvem): barra animada até acabar; na conclusão, aviso curto com atalho para a Biblioteca
-function ilhaTarefa(id, titulo, detalhe) { if (ILHA_ON()) ilha.publicar(id, { tipo: "envio", titulo, dado: titulo, detalhe, progresso: "indeterminado" }); }
-function ilhaTarefaFim(id, ok, titulo, detalhe, acoes) {
-  if (!ILHA_ON()) return; ilha.limpar(id);
-  if (ok) ilha.publicar("conclusao", { tipo: "conclusao", titulo, dado: titulo, detalhe: detalhe || "", acoes: acoes || [] });
+function avisoCelulares(con) {
+  const antes = avisoCelulares.ids || new Map(), agora = new Map(con.map((c) => [c.id, c.nome]));
+  avisoCelulares.ids = agora;
+  if (document.body.classList.contains("remoto-cel")) return;   // no próprio celular não se avisa
+  const novos = [...agora].filter(([id]) => !antes.has(id)).map((c) => c[1]), saiu = [...antes].filter(([id]) => !agora.has(id)).map((c) => c[1]);
+  if (novos.length) toast(`📱 ${novos.join(", ")} conectado a este computador`, "", { chave: "celular", acoes: [
+    { rotulo: "Abrir Celular", aoClicar: () => abrirCelular() },
+    { rotulo: "Desconectar", aoClicar: () => [...agora.keys()].forEach((id) => api.cel_desconectar(id)) }] });
+  else if (saiu.length) toast(`📱 ${saiu.join(", ")} desconectado`, "", { chave: "celular" });
 }
-function ilhaBloqueio(segundos) {
-  if (!ILHA_ON()) return;
+// chamado pela CONTA LOCAL com os segundos que faltam para bloquear (0 = renovou)
+function avisoBloqueio(segundos) {
   if (segundos > 0 && segundos <= 90) {
-    ilhaBloqueio.ativo = true;
-    ilha.publicar("bloqueio", { tipo: "bloqueio", titulo: "Bloqueio por inatividade", dado: "Bloqueia em {t}", fim: Date.now() + segundos * 1000,
-      detalhe: "Mexa no teclado ou no mouse para continuar com a sessão aberta.",
-      acoes: [{ id: "continuar", rotulo: "Continuar usando", icone: "check", aoClicar: () => { CONTA.toque = 0; contaApi().conta_tocar(CONTA.token).catch(() => {}); ilhaBloqueio(0); } },
-        { id: "bloquear", rotulo: "Bloquear agora", icone: "bloqueio", aoClicar: () => { const b = $("#conta-bloquear"); if (b) b.click(); } }] });
-  } else { ilhaBloqueio.ativo = false; ilha.limpar("bloqueio"); }
+    avisoBloqueio.ativo = true;
+    toast("Bloqueio por inatividade em", "aviso", { chave: "bloqueio", fixo: true, fim: Date.now() + segundos * 1000, acoes: [
+      { rotulo: "Continuar usando", aoClicar: () => { CONTA.toque = 0; contaApi().conta_tocar(CONTA.token).catch(() => {}); avisoBloqueio(0); } },
+      { rotulo: "Bloquear agora", aoClicar: () => { const b = $("#conta-bloquear"); if (b) b.click(); } }] });
+  } else { avisoBloqueio.ativo = false; toastFechar("bloqueio"); }
 }

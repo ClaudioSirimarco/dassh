@@ -379,13 +379,28 @@ export function pedir(obj, ms = 20000) {   // ação com resposta (res)
   if (!cel.sess) return Promise.resolve({ ok: false, erro: "Desconectado do PC", desconectado: true });
   const rid = ++cel.rid;
   return new Promise((ok) => {
-    const prazo = setTimeout(() => { if (cel.espera.delete(rid)) ok({ ok: false, erro: "O PC não respondeu.", e: "O PC não respondeu." }); }, ms);
+    const prazo = setTimeout(() => { if (cel.espera.delete(rid)) ok({ ok: false, semResposta: true, erro: "O PC não respondeu.", e: "O PC não respondeu." }); }, ms);
     cel.espera.set(rid, (r) => { clearTimeout(prazo); ok(r); });
     enviar({ ...obj, rid });
   });
 }
 // a MESMA chamada `api.<m>(...a)` da plataforma web, executada no Api real do PC
+// Só CONSULTAS (não mudam nada no PC) são refeitas sozinhas depois de uma queda; repetir uma ação poderia executá-la duas vezes.
+const CONSULTA = /^(inicial|portas|clientes|historico|conta_estado|conta_aparelho_estado|abas)$|(_status|_estado|_listar|_lista|_ultimo)$/;
+const comSessao = () => new Promise((ok) => {
+  if (cel.sess) return ok();
+  const v = setInterval(() => { if (cel.sess) { clearInterval(v); ok(); } }, 400);
+});
 export async function rpc(m, a) {
+  if (CONSULTA.test(m)) {   // antes a queda durante a abertura deixava a tela presa em "preparando o ambiente…"
+    for (let vez = 1; ; vez++) {
+      await comSessao();
+      const r = await pedir({ t: "rpc", m, a }, 45000);
+      if (r.ok) return r.r;
+      if (r.desconectado || (r.semResposta && vez < 4)) { await new Promise((ok) => setTimeout(ok, 400)); continue; }
+      throw new Error(r.e || r.erro || "falhou");
+    }
+  }
   if (!cel.sess) throw new Error("Desconectado do PC");
   const r = await pedir({ t: "rpc", m, a }, 180000);
   // uma chamada interrompida pela queda fica pendente enquanto a interface sinaliza a reconexão

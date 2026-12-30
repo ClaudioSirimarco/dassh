@@ -227,6 +227,8 @@
       return { ok: true };
     },
     conta_tocar: async () => ({ ok: true }),
+    conta_bloquear: async () => ({ ok: false }),   // no portal não há sessão local para trancar: a tela usa "sair"
+    conta_hello: async () => ({ ok: true, ligado: false, disponivel: false }),
     conta_trocar_senha: (_tok, atual, nova) => tentar(async () => {
       const d = await nv.valida(); if (!d) throw new Error("Entre de novo.");
       await nv.req("POST", "/auth/v1/token?grant_type=password", { email: d.email, password: atual || "" });   // confere a atual
@@ -885,7 +887,9 @@
         setTimeout(() => { rem.prontoUI = true; R.enviar({ t: "listar" }); }, 1500);   // depois que a interface montou: traz as abas do PC
       };
       const quando = () => { if (document.readyState === "complete") setTimeout(avisar, 0); else window.addEventListener("load", avisar, { once: true }); };
-      entregarConta((m, a) => R.rpc(m, a)).finally(quando);
+      // celular confiável (ou aguardando o rosto/digital): nada de trocar tokens da nuvem, o próprio pareamento identifica o dono
+      if (rem.info?.conta || rem.info?.aparelho?.confiavel) quando();
+      else entregarConta((m, a) => R.rpc(m, a)).finally(quando);
     }
   }
   function prepararCanal(R) {
@@ -894,7 +898,14 @@
     R.cel.aoEstado = () => { if (dialogoPcs.open) listaPcs.atualizar(); };
     R.cel.aoConectado = async () => {   // a cada (re)conexão: abre a interface completa no PC
       const r = await R.pedir({ t: "ui" });
-      if (r && r.ok) { rem.info = r; if (rem.ativo) { desenharBarraConectada(); R.enviar({ t: "listar" }); } }
+      if (r && r.ok) {
+        rem.info = r;
+        if (r.conta) {   // celular confiável: o PC já abriu a conta para ele (sem senha, sem Google/GitHub)
+          try { sessionStorage.setItem("dassh.conta", r.conta); } catch (_) {}
+          if (rem.ativo && typeof window.contaRenovada === "function") window.contaRenovada(r.conta);
+        } else if (rem.ativo && r.aparelho && r.aparelho.confiavel && typeof window.contaAparelhoTravada === "function") window.contaAparelhoTravada(r.aparelho);
+        if (rem.ativo) { desenharBarraConectada(); R.enviar({ t: "listar" }); }
+      }
     };
     R.cel.aviso = (t, erro) => { if (rem.ativo) desenharBarra(false, t); else cmsg(t, erro); };
     R.cel.aoFim = (motivo, revogado) => {

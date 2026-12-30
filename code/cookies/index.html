@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Política de cookies e armazenamento local (rascunho) — DASSH Code</title>
+<title>Política de cookies e armazenamento local — DASSH Code</title>
 <meta name="description" content="Rascunho: o que o DASSH Code grava no armazenamento local do navegador, para quê e como limpar.">
 
 <link rel="icon" href="/code/img/favicon.ico">
@@ -33,7 +33,7 @@
       <div class="intro">
         <div class="categoria">Documentos legais</div>
         <h1>Política de cookies e armazenamento local</h1>
-        <p class="sub">Rascunho de 25/11/2026. Não é uma versão oficial: nada aqui afirma conformidade com lei alguma.</p>
+        <p class="sub">Versão de 29/12/2026.</p>
       </div>
       <div class="arte" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12.5A9.5 9.5 0 1 1 11.5 2.5Q11 8 16 8Q16 13 21.5 12.5Z M7 10h.4M12 17h.4M14 12h.4M7.5 15h.4M17 3h.4M20 7h.4"/></svg></div>
     </div>
@@ -48,7 +48,7 @@
 <a href="/code/cancelamento/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l4 2"/></svg>Cancelamento e reembolso</a>
 <a href="/code/fornecedor/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22H21M5 22V3H15V22M15 9H20V22M8 7H8.5M11 7H11.5M8 11H8.5M11 11H11.5M9 22V16H11V22"/></svg>Fornecedor</a></nav>
     <article>
-<div class="rascunho"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 .01 0M12 11v5M12 8v.1"/></svg><div><b>EM ELABORAÇÃO</b> — texto provisório: pendente de revisão jurídica e dos dados do responsável (campos entre colchetes serão preenchidos)</div></div>
+<div class="rascunho"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 .01 0M12 11v5M12 8v.1"/></svg><div><b>Versão de 29/12/2026</b> — documento em revisão jurídica; pode receber ajustes</div></div>
 
 <h2><span class="numero">1.</span> <span>Resumo</span></h2>
 <p>O código do aplicativo e do site <b>não grava cookies</b> (não há uso de <code>document.cookie</code> nos arquivos próprios). O que existe é armazenamento local do navegador (localStorage e sessionStorage) e um cache do aplicativo instalável (PWA). O aplicativo não usa ferramentas de análise nem de publicidade. As páginas da loja (<code>/loja/</code>, <code>/stoic/</code> e <code>/breathe/</code>) carregam o Pixel da Meta, que mede visitas e pode gravar cookies próprios no seu navegador. Serviços de terceiros que você acessar (GitHub, Supabase, Google, Microsoft, Apple) podem usar os próprios cookies nos fluxos deles, regidos pelas políticas deles.</p>
@@ -63,6 +63,7 @@
     <tr><td data-rotulo="Chave"><code>dassh-nome</code></td><td data-rotulo="Tipo">localStorage</td><td data-rotulo="Para que serve">Nome mostrado aos outros participantes na versão web (<code>/code/app/</code>).</td><td data-rotulo="Duração">Até limpar</td><td data-rotulo="Categoria">Preferência</td></tr>
     <tr><td data-rotulo="Chave"><code>dassh-tema</code></td><td data-rotulo="Tipo">localStorage</td><td data-rotulo="Para que serve">Tema visual escolhido na versão web (<code>/code/app/</code>).</td><td data-rotulo="Duração">Até limpar</td><td data-rotulo="Categoria">Preferência</td></tr>
     <tr><td data-rotulo="Chave"><code>dassh.dica-gire</code></td><td data-rotulo="Tipo">localStorage</td><td data-rotulo="Para que serve">Marca que a dica de girar a tela foi dispensada.</td><td data-rotulo="Duração">Até limpar</td><td data-rotulo="Categoria">Preferência</td></tr>
+    <tr><td data-rotulo="Chave"><code>dassh.bio-oferta</code></td><td data-rotulo="Tipo">localStorage</td><td data-rotulo="Para que serve">Marca que a oferta de usar Face ID ou digital já foi mostrada.</td><td data-rotulo="Duração">Até limpar</td><td data-rotulo="Categoria">Preferência</td></tr>
     <tr><td data-rotulo="Chave"><code>dassh.chatAlfa</code></td><td data-rotulo="Tipo">localStorage</td><td data-rotulo="Para que serve">Transparência do painel de chat.</td><td data-rotulo="Duração">Até limpar</td><td data-rotulo="Categoria">Preferência</td></tr>
     <tr><td data-rotulo="Chave"><code>dassh.dica-instalar.dispensada</code></td><td data-rotulo="Tipo">localStorage</td><td data-rotulo="Para que serve">Marca que a dica de instalar o aplicativo no celular foi dispensada.</td><td data-rotulo="Duração">Até limpar</td><td data-rotulo="Categoria">Preferência</td></tr>
     <tr><td data-rotulo="Chave"><code>dassh.agente.navegador</code></td><td data-rotulo="Tipo">localStorage</td><td data-rotulo="Para que serve">Credencial que permite a este navegador falar com o DASSH Conector no próprio computador, guardada quando a pessoa escolhe lembrar. <b>Sensível.</b></td><td data-rotulo="Duração">Até limpar ou revogar</td><td data-rotulo="Categoria">Necessário ao recurso</td></tr>
@@ -76,15 +77,15 @@
   </tbody>
 </table>
 <h2><span class="numero">3.</span> <span>Cache do aplicativo instalável</span></h2>
-<p>O aplicativo instalável (PWA) guarda, no cache do navegador (<code>dassh-casco-v1</code>), os arquivos da interface para abrir mais rápido e funcionar sem rede. Não guarda dados dos seus atendimentos.</p>
+<p>O aplicativo instalável (PWA) guarda, no cache do navegador (<code>dassh-casco-v1</code>), os arquivos da interface para abrir mais rápido e funcionar sem rede. Não guarda dados dos seus projetos.</p>
 <h2><span class="numero">4.</span> <span>Aba Web do aplicativo</span></h2>
 <p>A aba Web (para interfaces de equipamentos) usa um perfil de navegador no computador, dentro da pasta de dados do aplicativo. Cookies dos equipamentos que você acessar ficam nesse perfil, no seu computador, e não são enviados ao fornecedor.</p>
 <h2><span class="numero">5.</span> <span>Como limpar ou recusar</span></h2>
 <ul>
   <li>No navegador: configurações de privacidade, “limpar dados do site”, escolhendo este endereço. Isso apaga todas as chaves acima e encerra a sessão.</li>
-  <li>No aplicativo: sair da conta apaga a sessão guardada. <span class="pend">[A PREENCHER PELO CLAUDIO: confirmar o que cada botão Sair apaga, depois de teste]</span></li>
+  <li>No aplicativo: sair da conta apaga a sessão guardada. Em “Conta”, sair esquece o acesso guardado; “Bloquear agora” só tranca a tela e mantém o acesso lembrado.</li>
   <li>Recusar: as chaves de preferência podem ser apagadas sem perder funções. As chaves sensíveis são necessárias para o recurso; sem elas, é preciso entrar ou parear de novo.</li>
-  <li>Consentimento: como o código atual só grava itens necessários ou de preferência, não há faixa de consentimento. <span class="pend">[A PREENCHER PELO CLAUDIO: decisão e validação jurídica sobre a necessidade de aviso ou consentimento]</span></li>
+  <li>Consentimento: como o código atual só grava itens necessários ou de preferência, não há faixa de consentimento. Se passarmos a usar algo além disso, pediremos a sua escolha antes.</li>
 </ul>
 <p>Veja também a <a href="/code/privacidade/">política de privacidade</a>.</p>
     </article>
