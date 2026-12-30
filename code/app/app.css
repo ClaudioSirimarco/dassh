@@ -2307,3 +2307,8 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 .ag-prontos button { flex: none; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 10px; border: 1px solid var(--borda); border-radius: 999px; background: var(--painel2); color: var(--suave); font: inherit; font-size: 12px; cursor: pointer; }
 .ag-prontos button[data-estado="pronto"]::before { content: "✓ "; color: var(--verde-cl); } .ag-prontos button:is(:hover, :focus-visible) { border-color: var(--verde); color: var(--texto); }
 @media (prefers-reduced-motion: reduce) { #btn-agentes.vivo svg, .ag-tela .ag-cab i, .ag-tela { animation: none !important; } }
+
+/* ================= 🛡 conferência dos selos (app.js, conferirSelos) ================= */
+.selo-geral { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--borda); border-left: 4px solid var(--verde); border-radius: 10px; background: var(--painel2); line-height: 1.45; }
+.selo-geral b { font-size: 16px; } .selo-geral[data-cor="aviso"] { border-left-color: var(--aviso); } .selo-geral[data-cor="erro"] { border-left-color: var(--erro); }
+.selo-tab td { overflow-wrap: anywhere; } .selo-tab tr[data-cor="erro"] td:nth-child(2) { color: var(--erro); font-weight: 600; } .selo-tab tr[data-cor="aviso"] td:nth-child(2) { color: var(--aviso); } .selo-tab tr[data-cor="ok"] td:nth-child(2) { color: var(--verde-cl); }

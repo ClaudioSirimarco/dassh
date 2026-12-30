@@ -1738,15 +1738,43 @@ function desenharHist() {
       <td style="text-align:right;white-space:nowrap"><button class="btn" data-rc>Reconectar</button>
         <button class="btn" data-grav ${r.grav_existe ? "" : "disabled"}>▶ Gravação</button>
         <button class="btn" data-log ${r.log_existe ? "" : "disabled"}>Log</button>
+        <button class="btn" data-selo title="Conferir se a gravação e as evidências mudaram depois de registradas" ${r.grav_existe ? "" : "disabled"}>🛡 Conferir</button>
         <button class="btn" data-x title="${r.ativa ? "Sessão aberta agora — desconecte antes" : "Excluir gravação e logs (vão para a Lixeira)"}" ${r.ativa ? "disabled" : ""}>🗑</button></td>`;
     tr.querySelector("[data-rc]").onclick = () => reconectar(r);
     tr.querySelector("[data-grav]").onclick = () => tocarGravacao(r.gravacao, `${r.nome} — ${dd}/${m} ${t.slice(0, 5)}`);
     tr.querySelector("[data-log]").onclick = () => api.abrir_arquivo(r.log);
+    tr.querySelector("[data-selo]").onclick = (e) => conferirSelos(r, e.currentTarget);
     tr.querySelector("[data-x]").onclick = () => excluirSessao(r, async () => {
       HIST = await api.historico(); desenharHist();
     });
     tb.appendChild(tr);
   });
+}
+// 🛡 selos de auditoria (selos.py): resultado em linguagem simples, sem afirmar mais do que a conferência prova
+const SELOS = {
+  integro: ["ok", "Íntegro", "Nada mudou desde o registro. O servidor confirma."],
+  atraso: ["aviso", "Íntegro, com selo atrasado", "Nada mudou desde o selo, mas ele chegou ao servidor bem depois do registro. É comum quando falta internet."],
+  so_local: ["aviso", "Confere só neste computador", "Os arquivos batem com os selos daqui, mas o servidor não confirmou. Entre na conta DASSH e confira de novo."],
+  parcial: ["aviso", "Parte final sem selo", "O que foi selado não mudou. O trecho final entrou depois do último selo."],
+  sem_selo: ["aviso", "Sem selo", "Registro anterior aos selos, ou feito sem eles. Não dá para afirmar que está íntegro."],
+  alterado: ["erro", "Alterado", "Algo mudou, sumiu ou foi refeito depois do registro."],
+};
+async function conferirSelos(r, botao) {
+  if (botao) { botao.disabled = true; botao.textContent = "Conferindo…"; }
+  let x; try { x = await api.selos_conferir(r.id); } catch (e) { x = { ok: false, erro: /inexistente/.test(String(e?.message || e)) ? "O Conector deste computador ainda não faz esta conferência. Ela chega na próxima versão dele." : String(e?.message || e) }; }
+  if (botao?.isConnected) { botao.disabled = false; botao.textContent = "🛡 Conferir"; }
+  if (!x?.ok || !SELOS[x.situacao]) return toast(x?.erro || "Não foi possível conferir.", "erro");
+  $("#modal-selos")?.remove();
+  const m = document.createElement("div"), [cor, titulo, texto] = SELOS[x.situacao], hora = (t) => t ? new Date(t * 1000).toLocaleString("pt-BR") : "—";
+  m.className = "modal"; m.id = "modal-selos"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Conferência dos selos");
+  m.innerHTML = `<div class="janela estreita"><div class="jan-topo"><b>🛡 Conferência da sessão</b><button class="sug-x" aria-label="Fechar">✕</button></div>
+    <div class="jan-corpo"><div class="selo-geral" data-cor="${cor}"><b>${titulo}</b><span>${texto}</span></div>
+    <table class="tabela selo-tab"><thead><tr><th>Arquivo</th><th>Situação</th><th>Recebido pelo servidor</th></tr></thead><tbody>${x.arquivos.map((a) => `<tr data-cor="${SELOS[a.situacao][0]}"><td>${a.arquivo === "manifesto.jsonl" ? "Histórico das evidências" : esc(a.arquivo)}</td><td>${SELOS[a.situacao][1]}</td><td>${hora(a.recebido)}</td></tr>`).join("")}</tbody></table>
+    <p class="ajuda">Os selos mostram mudanças feitas depois do registro. O conteúdo não sai do computador: o servidor guarda só um código de conferência e a hora.</p></div></div>`;
+  const fechar = () => { m.remove(); botao?.isConnected && botao.focus(); };
+  m.onclick = (e) => { if (e.target === m || e.target.closest(".sug-x")) fechar(); };
+  m.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } };
+  document.body.append(m); m.querySelector(".sug-x").focus();
 }
 function excluirSessoes(rs, depois) {
   confirmarExclusao(`${rs.length} sessões (gravações e logs)`, async () => {
@@ -1801,14 +1829,14 @@ function excluirEvidencias(es) {
     if (ultima) atualizarEvid(ultima);
     BIB.evs = BIB.evs.filter((item) => !feitas.includes(item.caminho)); bibContagens(); desenharBib();
     document.querySelectorAll("#historico li.ev-item").forEach((li) => { if (feitas.includes(li.dataset.arq)) li.classList.add("excluida"); });
-    if (feitas.length) toast(`🗑 ${pl(feitas.length, "evidência")} na Lixeira — exclusões registradas no manifesto de custódia`);
+    if (feitas.length) toast(`🗑 ${pl(feitas.length, "evidência")} na Lixeira — exclusões registradas no histórico das evidências`);
   });
 }
 function excluirEvidencia(e, depois) {
   confirmarExclusao(`a evidência Nº ${pad2(e.num || 0)} (${esc(e.arquivo)})`, async () => {
     const x = await api.evid_excluir(e.caminho);
     if (!x.ok) return toast(x.erro, "erro");
-    toast(`🗑 Evidência Nº ${pad2(e.num || 0)} na Lixeira — exclusão registrada no manifesto de custódia`);
+    toast(`🗑 Evidência Nº ${pad2(e.num || 0)} na Lixeira — exclusão registrada no histórico das evidências`);
     if (x.evid) atualizarEvid(x.evid);
     if (bibDesktop.matches && BIB.sec === "evidencias" && !$("#modal-bib").classList.contains("oculto")) {
       BIB.evs = BIB.evs.filter((item) => item.caminho !== e.caminho);
@@ -3484,7 +3512,7 @@ const INFO = {
     <p><b>Padrão de auditoria</b> (ISO/IEC 27037, ISO 27001 A.5.28, ITIL): cada evidência leva <b>ID único</b>
     (ex.: BB-20261111-12), data/hora <b>com fuso</b>, <b>referência</b>, <b>quem executou</b>, <b>origem</b> da conexão e
     <b>equipamento</b> (modelo e nº de série reconhecidos <b>sozinhos</b> na tela — ex.: display version / esn, show version,
-    Service Tag do iDRAC) e o <b>SHA-256 completo</b>. Tudo também vai para o <b>manifesto de custódia</b> (Evidencias\\manifesto.jsonl).</p>
+    Service Tag do iDRAC) e o <b>SHA-256 completo</b>. Tudo também vai para o <b>histórico das evidências</b> (Evidencias\\manifesto.jsonl).</p>
     <p><b>🧹 auto</b>: limpa a tela depois de cada evidência (pronta para o próximo comando). <b>⏱ manter ativa</b>: evita que a
     sessão caia por inatividade (SSH, serial e páginas web) — sem executar nenhum comando.</p>
     <p><b>⚡ Skills</b>: procedimentos de coleta por fabricante. <b>📄 Relatório</b>: PDF do projeto com capa, resumo,
@@ -7308,7 +7336,7 @@ const AGENTES = (() => {
   const maximizada = () => document.body.classList.contains("guia-max");
   const mostrarBotao = () => { botao.hidden = semApoio || !serve(A()) || !(aberto || maximizada() || achou); };
   function encaixar() { if (aberto) { el.style.top = caixa.offsetTop + "px"; el.style.height = caixa.offsetHeight + "px"; } }
-  function limpar() { grade.textContent = prontos.textContent = ""; prontos.hidden = vazio.hidden = true; telas = new Map(); ampliada = ""; pagina = virou = 0; ultimos = []; telasEl.hidden = true; grade.classList.remove("uma"); }
+  function limpar() { grade.textContent = prontos.textContent = ""; prontos.hidden = vazio.hidden = true; telas = new Map(); ampliada = ""; pagina = 0; virou = Date.now(); ultimos = []; telasEl.hidden = true; grade.classList.remove("uma"); }
   function abrir(sim) {
     if (aberto === sim || (sim && (!serve(A()) || semApoio))) return;
     aberto = sim; vez++; ocupado = false; card.classList.remove("equipe-larga");
@@ -7350,7 +7378,9 @@ const AGENTES = (() => {
   function rodizio(ordem) {
     const porTela = lotacao(), n = Math.ceil(ordem.length / porTela), agora = Date.now();
     telasEl.hidden = n < 2; if (n < 2) { pagina = 0; virou = agora; return ordem; }
-    if (pausa || ampliada || el.matches(":has(.ag-grade:hover, .ag-grade :focus-visible)")) virou = Math.max(virou, agora - GIRO / 2);
+    const alvo = ampliada ? ordem.findIndex((x) => x.id === ampliada) : -1;
+    if (alvo >= 0) { pagina = Math.floor(alvo / porTela); virou = agora; }   // a ampliada está sempre na tela da vez
+    else if (pausa || el.matches(":has(.ag-grade:hover, .ag-grade :focus-visible)")) virou = Math.max(virou, agora - GIRO / 2);
     else if (agora - virou >= GIRO) { pagina++; virou = agora; }
     pagina %= n;
     if (telasEl.children.length !== n + 1) {
@@ -7363,7 +7393,8 @@ const AGENTES = (() => {
     return ordem.slice(pagina * porTela, (pagina + 1) * porTela);
   }
   function desenhar(lista) {
-    ultimos = lista; const agora = Date.now(), n = (e) => lista.filter((x) => x.estado === e).length;
+    ultimos = lista; for (const id of saiu.keys()) if (!lista.some((x) => x.id === id)) saiu.delete(id);
+    const agora = Date.now(), n = (e) => lista.filter((x) => x.estado === e).length;
     const fora = (x) => {   // já deu lugar aos outros?
       if (x.estado === "trabalhando") { saiu.delete(x.id); return false; }
       if (x.estado === "parado") return agora / 1000 - x.fim > ESQUECIDO;
@@ -7406,7 +7437,7 @@ const AGENTES = (() => {
     if (dona !== a.id) { dona = a.id; vez++; ocupado = false; ultimo = achou = 0; if (aberto) { limpar(); resumo.textContent = "Carregando…"; } mostrarBotao(); }
     if (ocupado || document.hidden || Date.now() - ultimo < (aberto ? 1400 : 4000)) return;
     const eu = ++vez; ocupado = true; ultimo = Date.now();
-    const r = a.conectado ? await Promise.resolve(api.agentes_ver(a.id, aberto, aberto ? Object.fromEntries([...telas].map(([k, t]) => [k, t.n])) : {}))
+    const r = a.conectado ? await Promise.resolve().then(() => api.agentes_ver(a.id, aberto, aberto ? Object.fromEntries([...telas].map(([k, t]) => [k, t.n])) : {}))
       .catch((e) => ({ ok: false, sem_apoio: /inexistente/.test(String(e?.message || e)) })) : { ok: true, agentes: [] };
     if (eu !== vez) return; ocupado = false;
     if (!r?.ok || !Array.isArray(r.agentes)) { semApoio = !!r?.sem_apoio; if (aberto && !telas.size) resumo.textContent = "Não foi possível ler os agentes. Tentando de novo…"; return; }
