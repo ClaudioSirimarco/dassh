@@ -100,6 +100,7 @@ footer{background:#0d0d10;color:#b9bbc0;margin-top:54px}footer .inner{max-width:
  .deal-soon>span{font-family:Inter,sans-serif;font-weight:600;font-size:.74rem;letter-spacing:.02em;color:var(--muted);text-align:center;padding:0 16px;line-height:1.5}
  .deal-copy{font-size:.87rem;line-height:1.5;color:var(--muted);margin:0 0 12px}
 @media(min-width:900px){.deals-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}}
+@media(max-width:400px){:root{--header:88px}.header-inner{flex-direction:column;justify-content:center;gap:4px;min-height:var(--header)}}
 </style>
 <script defer src="/pulso.js" data-rota="/loja/"></script>
 </head>
@@ -650,7 +651,7 @@ document.addEventListener('click',function(e){
     <div><div class="brand">DASSH <span>LOJA</span></div><p>Suporte: <a href="mailto:suporte@dassh.com.br">suporte@dassh.com.br</a></p></div>
     <p class="small">Produtos digitais para uso pessoal/familiar. Preços em reais, pagamento único. Acesso e garantia de 7 dias pela Kiwify. © 2026 DASSH.</p>
   </div>
-</footer>
+<div style="padding:1rem;text-align:center;line-height:2"><a style="color:inherit;text-decoration:underline" href="/loja/privacidade/">Privacidade</a> · <a style="color:inherit;text-decoration:underline" href="/loja/termos/">Termos de uso</a> · <a style="color:inherit;text-decoration:underline" href="/loja/cookies/">Cookies e armazenamento</a> · <a style="color:inherit;text-decoration:underline" href="/loja/cancelamento/">Cancelamento e reembolso</a> · <a style="color:inherit;text-decoration:underline" href="/fornecedor/">Fornecedor</a></div></footer>
 
 <script>
 (() => {

@@ -165,7 +165,7 @@ window.TalentCuidar=(()=>{
   if(op.de){const par=n('div',null,'cg-par');par.setAttribute('aria-hidden','true');par.append(av(op.de,''),n('span','Você','cg-av voce'));a.append(par);}
   a.append(n('h1',titulo),n('p',texto));m.append(a,b);raiz.replaceChildren(m);scrollTo(0,0);return b;
  }
- const rodape=()=>{const r=n('div',null,'rodape');for(const [t,h] of [['Termos','/code/termos/'],['Privacidade','../../privacidade/']]){const x=n('a',t);x.href=h;r.append(x);}return r;};
+ const rodape=()=>{const r=n('div',null,'rodape');for(const [t,h] of [['Termos','/talent/termos/'],['Privacidade','/talent/privacidade/']]){const x=n('a',t);x.href=h;r.append(x);}return r;};
  /** Antes do login. op: {api, entrar(info, cadastro), desistir()} */
  async function convite(raiz,op){
   const codigo=pendente();if(!codigo)return op.desistir();

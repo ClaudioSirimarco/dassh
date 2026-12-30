@@ -146,7 +146,7 @@ function cartaoPorta(titulo,texto){
 function porta(titulo,texto,botoes=[]){
  const c=cartaoPorta(titulo,texto),a=n('div',null,'porta-acoes');
  for(const [rot,acao,cls] of botoes){if(typeof acao==='string'){const l=n('a',rot,'botao'+(cls?' '+cls:''));l.href=acao;a.append(l)}else a.append(button(rot,acao,cls))}
- c.append(a);const r=n('p',null,'porta-rodape'),l=n('a','Termos');l.href='/code/termos/';const pv=n('a','Privacidade');pv.href='/privacidade/';r.append(l,' · ',pv);c.append(r);
+ c.append(a);const r=n('p',null,'porta-rodape'),l=n('a','Termos');l.href='/gestao/termos/';const pv=n('a','Privacidade');pv.href='/gestao/privacidade/';r.append(l,' · ',pv);c.append(r);
 }
 function portaMfa(s){
  const c=cartaoPorta('Confirme sua identidade','O Back-office pede o código do autenticador uma vez por sessão. Depois disso o app também fica confirmado.');

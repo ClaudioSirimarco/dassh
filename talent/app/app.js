@@ -637,7 +637,7 @@
           ${aviso ? `<p class="aviso-login" role="status">${esc(aviso)}</p>` : ''}
           <div class="erro" id="erro" role="alert">${esc(msg)}</div>
         </div>
-        <div class="rodape">Ao entrar você concorda com os <a href="/code/termos/">Termos</a> e a <a href="../../privacidade/">Privacidade</a>. <a href="../">Conheça o Talent</a></div>
+        <div class="rodape">Ao entrar você concorda com os <a href="/talent/termos/">Termos</a> e a <a href="/talent/privacidade/">Privacidade</a>. <a href="../">Conheça o Talent</a></div>
       </div>
     </main>`;
     sincronizar(); ligarVer();
@@ -1043,7 +1043,7 @@
       <section class="card" id="ativ-sec"><h2>O que os agentes fizeram</h2><ul class="ativ" id="ativ"></ul></section>
       <section class="card portal-only" id="por-dia"><h2>Candidaturas por dia</h2><div class="barras" id="barras"></div><div class="faint small" style="margin-top:8px">inscrições nos últimos dias com envio</div></section>
       <div class="rodape fim">Números do banco do DASSH Talent; o horário da última consulta aparece no topo.<br>
-        <a href="../../privacidade/">Privacidade</a><a href="/code/termos/">Termos</a><button class="linkbtn" id="sair2">Sair deste aparelho</button></div>
+        <a href="/talent/privacidade/">Privacidade</a><a href="/talent/termos/">Termos</a><button class="linkbtn" id="sair2">Sair deste aparelho</button></div>
     </main>
     <main class="cont match-view" id="match-view" ${matchVisivel?'':'hidden'}></main>
     <main class="cont" id="perfil-view" ${perfilVisivel?'':'hidden'}></main>
