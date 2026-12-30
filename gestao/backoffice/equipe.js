@@ -15,9 +15,9 @@ function janela(titulo,texto){
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();return{d,corpo};
 }
 // Mexer na equipe pede o código do autenticador uma vez por sessão.
-function comCodigo(fazer){
+function comCodigo(fazer,porque){
  if(comCodigoOk())return fazer();
- const s=session,{d,corpo}=janela('Confirme que é você','Convidar ou mudar o acesso de alguém pede o código do autenticador.'),h=n('div',null,'porta-mfa');corpo.append(h);
+ const s=session,{d,corpo}=janela('Confirme que é você',porque||'Convidar ou mudar o acesso de alguém pede o código do autenticador.'),h=n('div',null,'porta-mfa');corpo.append(h);
  const a=n('div',null,'porta-acoes');a.append(button('Cancelar',()=>d.close()));d.append(a);
  renovar().then(()=>window.TalentMfa.mount(h,s,api,false,ok=>{if(ok&&session===s){d.close();fazer()}},{titulo:'Aplicativo autenticador',status:'Google Authenticator, Microsoft Authenticator ou Senhas da Apple.',botao:'Confirmar código'}));
 }

@@ -1,0 +1,18 @@
+/* DASSH Code no Back-office: só o que as peças comuns não têm. */
+.cd-atalhos,.cd-filtros,.cd-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.cd-acoes{margin-top:12px}.bl>.cd-acoes{margin:0;padding:0 16px 16px}
+button.cd-bt{margin:0 16px 16px}
+.cd-filtros button.on{border-color:var(--ouro);color:var(--ouro)}
+.cd-fazer>div{padding:10px 16px;border-top:1px solid var(--l1)}.cd-fazer p{margin:4px 0 0 16px;color:var(--t2);overflow-wrap:anywhere}
+.cd-livre{white-space:pre-wrap;overflow-wrap:anywhere}
+.cd-msg{min-height:18px;color:var(--erro);font-size:var(--p)}
+dialog.sair textarea{width:100%;padding:8px 10px;font:inherit;color:inherit;background:var(--f0);border:1px solid var(--l2);border-radius:6px;resize:vertical}
+@media(max-width:899px){dialog.sair input,dialog.sair textarea{font-size:16px}}
+@media(max-width:640px){.cd-filtros button{flex:1}.cd-atalhos button{flex:1 1 calc(50% - 4px)}}
+.cd-son th.num,.cd-son td.num{width:128px}.cd-son td.num{white-space:nowrap}
+@media(max-width:640px){
+  .cd-ped th.curta{width:112px}
+  .cd-ass th.curta{width:116px}.cd-ass th.curta:last-child{width:92px}
+  .cd-son th.num,.cd-son td.num{width:80px}
+  .cd-uso th:first-child{width:72px}.cd-uso th.curta{width:84px}.cd-uso th.num,.cd-uso td.num{width:52px}
+}
