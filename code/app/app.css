@@ -2312,3 +2312,4 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 .selo-geral { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--borda); border-left: 4px solid var(--verde); border-radius: 10px; background: var(--painel2); line-height: 1.45; }
 .selo-geral b { font-size: 16px; } .selo-geral[data-cor="aviso"] { border-left-color: var(--aviso); } .selo-geral[data-cor="erro"] { border-left-color: var(--erro); }
 .selo-tab td { overflow-wrap: anywhere; } .selo-tab tr[data-cor="erro"] td:nth-child(2) { color: var(--erro); font-weight: 600; } .selo-tab tr[data-cor="aviso"] td:nth-child(2) { color: var(--aviso); } .selo-tab tr[data-cor="ok"] td:nth-child(2) { color: var(--verde-cl); }
+.selo-tab td:nth-child(2) { white-space: nowrap; }
