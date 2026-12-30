@@ -5,7 +5,7 @@
 // Bibliotecas locais (sem CDN): ver app/vendor/VERSOES.md. O mqtt.js (global `mqtt`) vem de app/vendor/mqtt.min.js.
 import { x25519, scryptAsync, hkdf, sha256 } from "./vendor/noble/index.js";
 
-const SERVIDORES = ["wss://broker.emqx.io:8084/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+const SERVIDORES = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = (u) => btoa(String.fromCharCode(...u));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

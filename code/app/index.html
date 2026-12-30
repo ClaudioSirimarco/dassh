@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self' blob: data:; connect-src ws://127.0.0.1:* ws://localhost:* wss://broker.emqx.io:8084 wss://test.mosquitto.org:8081 https://hxrdhetvrejiyrfdcfjo.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self' blob: data:; connect-src ws://127.0.0.1:* ws://localhost:* wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081 https://hxrdhetvrejiyrfdcfjo.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-celular-180.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="DASSH">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -77,23 +77,23 @@
         <div class="tipos-grupo oculto" data-cat="demos"><select id="escolher-demo" aria-label="Escolher demonstração"><option value="">Escolher demonstração…</option></select></div>
         <!-- ferramentas:inicio (gerado por tools/gerar_seletor.py; não editar à mão) -->
         <div class="tipos-grupo oculto" data-cat="nuvem">
-          <button data-tipo="azure" data-ic="☁" data-direto="1" data-livre="Azure CLI — instala sozinho se faltar" title="Azure CLI (instala sozinho se faltar)"><b>Azure</b></button>
-          <button data-tipo="gcp" data-ic="☁" data-direto="1" data-livre="Google Cloud CLI, gcloud — instala sozinho se faltar" title="Google Cloud CLI, gcloud (instala sozinho se faltar)"><b>Google Cloud</b></button>
-          <button data-tipo="aws" data-ic="☁" data-direto="1" data-livre="AWS CLI — instala sozinho se faltar" title="AWS CLI (instala sozinho se faltar)"><b>AWS</b></button>
-          <button data-tipo="oci" data-ic="☁" data-direto="1" data-livre="Oracle Cloud, OCI CLI — instala sozinho se faltar" title="Oracle Cloud, OCI CLI (instala sozinho se faltar)"><b>Oracle Cloud</b></button>
+          <button data-tipo="azure" data-ic="☁" data-direto="1" data-livre="Azure CLI (oferece instalar se faltar)" title="Azure CLI (oferece instalar se faltar)"><b>Azure</b></button>
+          <button data-tipo="gcp" data-ic="☁" data-direto="1" data-livre="Google Cloud CLI, gcloud (oferece instalar se faltar)" title="Google Cloud CLI, gcloud (oferece instalar se faltar)"><b>Google Cloud</b></button>
+          <button data-tipo="aws" data-ic="☁" data-direto="1" data-livre="AWS CLI (oferece instalar se faltar)" title="AWS CLI (oferece instalar se faltar)"><b>AWS</b></button>
+          <button data-tipo="oci" data-ic="☁" data-direto="1" data-livre="Oracle Cloud, OCI CLI (oferece instalar se faltar)" title="Oracle Cloud, OCI CLI (oferece instalar se faltar)"><b>Oracle Cloud</b></button>
           <button type="button" class="mais-btn" data-mais="nuvem" aria-haspopup="menu" aria-expanded="false" aria-controls="mais-nuvem" title="Mais opções de Nuvem"><b>Mais</b><i class="mais-seta" aria-hidden="true">▾</i></button>
           <div class="mais-lista" id="mais-nuvem" role="menu" aria-label="Mais opções de Nuvem" hidden>
-            <button type="button" role="menuitem" tabindex="-1" data-tipo="doctl" data-ic="☁" data-direto="1" data-livre="DigitalOcean, doctl — instala sozinho se faltar" title="DigitalOcean, doctl (instala sozinho se faltar)"><b>DigitalOcean</b></button>
-            <button type="button" role="menuitem" tabindex="-1" data-tipo="ibmcloud" data-ic="☁" data-direto="1" data-livre="IBM Cloud CLI — instala sozinho se faltar" title="IBM Cloud CLI (instala sozinho se faltar)"><b>IBM Cloud</b></button>
-            <button type="button" role="menuitem" tabindex="-1" data-tipo="wrangler" data-ic="☁" data-direto="1" data-livre="Cloudflare Wrangler — instala via npm se faltar" title="Cloudflare Wrangler (instala via npm se faltar)"><b>Cloudflare</b></button>
-            <button type="button" role="menuitem" tabindex="-1" data-tipo="cloudflared" data-ic="☁" data-direto="1" data-livre="Cloudflare Tunnel, cloudflared — instala sozinho se faltar" title="Cloudflare Tunnel, cloudflared (instala sozinho se faltar)"><b>Cloudflare Tunnel</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="doctl" data-ic="☁" data-direto="1" data-livre="DigitalOcean, doctl (oferece instalar se faltar)" title="DigitalOcean, doctl (oferece instalar se faltar)"><b>DigitalOcean</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="ibmcloud" data-ic="☁" data-direto="1" data-livre="IBM Cloud CLI (oferece instalar se faltar)" title="IBM Cloud CLI (oferece instalar se faltar)"><b>IBM Cloud</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="wrangler" data-ic="☁" data-direto="1" data-livre="Cloudflare Wrangler (oferece instalar via npm se faltar)" title="Cloudflare Wrangler (oferece instalar via npm se faltar)"><b>Cloudflare</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="cloudflared" data-ic="☁" data-direto="1" data-livre="Cloudflare Tunnel, cloudflared (oferece instalar se faltar)" title="Cloudflare Tunnel, cloudflared (oferece instalar se faltar)"><b>Cloudflare Tunnel</b></button>
           </div></div>
         <div class="tipos-grupo oculto" data-cat="devops">
-          <button data-tipo="terraform" data-ic="🛠" data-direto="1" data-livre="Terraform, HashiCorp — instala sozinho se faltar" title="Terraform, HashiCorp (instala sozinho se faltar)"><b>Terraform</b></button>
-          <button data-tipo="kubectl" data-ic="🛠" data-direto="1" data-livre="kubectl, Kubernetes — instala sozinho se faltar" title="kubectl, Kubernetes (instala sozinho se faltar)"><b>kubectl</b></button>
-          <button data-tipo="helm" data-ic="🛠" data-direto="1" data-livre="Helm, gerenciador de pacotes do Kubernetes — instala sozinho se faltar" title="Helm, gerenciador de pacotes do Kubernetes (instala sozinho se faltar)"><b>Helm</b></button>
-          <button data-tipo="docker" data-ic="🛠" data-direto="1" data-livre="Docker CLI — instala sozinho se faltar" title="Docker CLI (instala sozinho se faltar)"><b>Docker</b></button>
-          <button data-tipo="pwsh" data-ic="🛠" data-direto="1" data-livre="PowerShell 7 — instala sozinho se faltar" title="PowerShell 7 (instala sozinho se faltar)"><b>PowerShell 7</b></button></div>
+          <button data-tipo="terraform" data-ic="🛠" data-direto="1" data-livre="Terraform, HashiCorp (oferece instalar se faltar)" title="Terraform, HashiCorp (oferece instalar se faltar)"><b>Terraform</b></button>
+          <button data-tipo="kubectl" data-ic="🛠" data-direto="1" data-livre="kubectl, Kubernetes (oferece instalar se faltar)" title="kubectl, Kubernetes (oferece instalar se faltar)"><b>kubectl</b></button>
+          <button data-tipo="helm" data-ic="🛠" data-direto="1" data-livre="Helm, gerenciador de pacotes do Kubernetes (oferece instalar se faltar)" title="Helm, gerenciador de pacotes do Kubernetes (oferece instalar se faltar)"><b>Helm</b></button>
+          <button data-tipo="docker" data-ic="🛠" data-direto="1" data-livre="Docker CLI (oferece instalar se faltar)" title="Docker CLI (oferece instalar se faltar)"><b>Docker</b></button>
+          <button data-tipo="pwsh" data-ic="🛠" data-direto="1" data-livre="PowerShell 7 (oferece instalar se faltar)" title="PowerShell 7 (oferece instalar se faltar)"><b>PowerShell 7</b></button></div>
         <div class="tipos-grupo oculto" data-cat="ia">
           <button data-tipo="claude" data-ic="🤖" data-direto="1" data-livre="Claude Code (Anthropic)" title="Claude Code (Anthropic)"><b>Claude</b><span class="cota-ia">—</span></button>
           <button data-tipo="codex" data-ic="🤖" data-direto="1" data-livre="Codex (OpenAI / ChatGPT)" title="Codex (OpenAI / ChatGPT)"><b>Codex</b><span class="cota-ia">—</span></button>
@@ -101,7 +101,7 @@
           <button data-tipo="copilot" data-ic="🤖" data-direto="1" data-livre="Copilot CLI (GitHub)" title="Copilot CLI (GitHub)"><b>Copilot</b><span class="cota-ia">—</span></button>
           <button type="button" class="mais-btn" data-mais="ia" aria-haspopup="menu" aria-expanded="false" aria-controls="mais-ia" title="Mais opções de IA"><b>Mais</b><i class="mais-seta" aria-hidden="true">▾</i></button>
           <div class="mais-lista" id="mais-ia" role="menu" aria-label="Mais opções de IA" hidden>
-            <button type="button" role="menuitem" tabindex="-1" data-tipo="ollama" data-ic="🤖" data-direto="1" data-livre="Ollama, IA local — instala sozinho se faltar" title="Ollama, IA local (instala sozinho se faltar)"><b>Ollama</b></button>
+            <button type="button" role="menuitem" tabindex="-1" data-tipo="ollama" data-ic="🤖" data-direto="1" data-livre="Ollama, IA local (oferece instalar se faltar)" title="Ollama, IA local (oferece instalar se faltar)"><b>Ollama</b></button>
             <button type="button" role="menuitem" tabindex="-1" data-tipo="opencode" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="OpenCode: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>OpenCode</b><small>a confirmar</small></button>
             <button type="button" role="menuitem" tabindex="-1" data-tipo="aider" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="Aider: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>Aider</b><small>a confirmar</small></button>
             <button type="button" role="menuitem" tabindex="-1" data-tipo="qwen" data-ic="🤖" class="a-confirmar" aria-disabled="true" title="Qwen Code: a confirmar. O comando de instalação ainda não foi conferido, então este botão fica desligado (docs/SELETOR-NUVENS-E-IAS.md)"><b>Qwen Code</b><small>a confirmar</small></button>
@@ -152,6 +152,8 @@
         <button class="gb-btn tg" id="tg-limpar" title="🧹 Limpar a tela desta guia depois de cada evidência (Salvar/Enviar)">🧹</button>
         <button class="gb-btn" id="btn-tema" title="🎨 Tema desta guia (cores e fonte do terminal)">🎨</button>
         <button class="gb-btn" id="btn-roteiro" title="⚡ Skills: procedimentos (coleta, diagnóstico, configuração, verificação) executados NESTA guia">⚡<span class="rot"> Skills</span></button>
+        <button class="gb-btn" id="btn-voz" aria-label="Ditar por voz" title="Ditar por voz: fale e o texto entra nesta guia (Ctrl+Alt+V)"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+        <button class="gb-btn" id="btn-avisos" aria-label="Avisos de aprovação" title="Avisar quando um terminal parar pedindo aprovação"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg></button>
         <button class="info grande" data-info="abas" title="Guias, conexões e atalhos">i</button>
       </div>
     </div>

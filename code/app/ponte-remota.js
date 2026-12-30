@@ -9,7 +9,7 @@ import { scryptAsync } from "./vendor/noble/hashes/scrypt.js";
 import { hkdf } from "./vendor/noble/hashes/hkdf.js";
 import { sha256 } from "./vendor/noble/hashes/sha256.js";
 
-const SERVIDORES = ["wss://broker.emqx.io:8084/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+const SERVIDORES = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
 const RECUOS = [1000, 2000, 4000, 8000, 15000, 30000];
 const CHAVE_LS = "dassh-cel-v1";
 const te = new TextEncoder(), td = new TextDecoder();
@@ -317,7 +317,9 @@ async function abrirSessao(d, tentativa) {
   const eph = x25519.utils.randomPrivateKey(), e = b64(x25519.getPublicKey(eph)), ts = Date.now(), n = b64(rnd(16));
   const ola = { t: "ola", id: dev, e, ts, n };
   ola.sig = assinar(`dassh-ola|${topico}|${dev}|${e}|${ts}|${n}`, edPriv);
-  const servidores = d.pc.srv?.length ? d.pc.srv : SERVIDORES;
+  // PC pareado com a lista antiga (reserva fora do ar): o celular também tenta os atuais, para achar o PC já atualizado
+  const antiga = d.pc.srv?.some((s) => s.includes("test.mosquitto.org"));
+  const servidores = !d.pc.srv?.length ? SERVIDORES : antiga ? [...new Set([...d.pc.srv, ...SERVIDORES])] : d.pc.srv;
   const rele = novoRele([servidores[indiceRele % servidores.length]], () => caiu("Relé desconectado."));
   const pacote = juntar([2], await cifrar(kEst, ola, aad(topico, dev, "ola")));
   rele.assinar(topico + "/h");
@@ -364,7 +366,7 @@ async function abrirSessao(d, tentativa) {
   cel.ping = setInterval(() => {
     if (Date.now() - cel.ultimoRx >= 40000) return caiu("Sem sinal do PC.");
     marcarVisto(dev);
-    enviar({ t: "ping" });
+    enviar({ t: "ping", tela: document.visibilityState === "hidden" ? 0 : 1 });
   }, 10000);
   etapa("tela");
   if (cel.aoConectado) { try { await cel.aoConectado(r); } catch {} }
@@ -531,7 +533,10 @@ function voltarAoCanal() {
   zerarRecuo();
   tentar(true).catch(() => {});
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") voltarAoCanal(); });
+document.addEventListener("visibilitychange", () => {
+  if (cel.sess) enviar({ t: "ping", tela: document.visibilityState === "hidden" ? 0 : 1 });   // em segundo plano, quem avisa é a notificação enviada pelo PC
+  if (document.visibilityState === "visible") voltarAoCanal();
+});
 for (const evento of ["pageshow", "online", "focus"]) addEventListener(evento, voltarAoCanal);
 addEventListener("offline", () => {
   if (!automatico || !pareado()) return;

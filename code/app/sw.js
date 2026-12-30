@@ -3,7 +3,7 @@
 // NUNCA cacheia: APIs, WebSocket/MQTT (o service worker nem os enxerga), tokens, pareamento, dados de sessão, outras origens,
 // métodos que não sejam GET, nem qualquer caminho fora da lista fechada abaixo. Atualiza sem ficar preso a versão velha:
 // skipWaiting + clients.claim, e o cache antigo é apagado ao ativar (troque VERSAO ao mudar o casco).
-const VERSAO = "dassh-casco-v5";
+const VERSAO = "dassh-casco-v7";
 const CASCO = [
   "conectar.html", "ponte-agente.js", "ponte-remota.js", "logo.svg", "aparencia.js", "cores-conectado.css", "pwa-celular.js", "manifest.webmanifest",
   "vendor/xterm.css", "vendor/xterm.js", "vendor/mqtt.min.js",
@@ -23,6 +23,23 @@ self.addEventListener("activate", (ev) => {
 });
 
 self.addEventListener("message", (ev) => { if (ev.data === "pular-espera") self.skipWaiting(); });
+
+// Notificação enviada pelo PC pareado (cifrada até aqui): um terminal parou pedindo aprovação. O texto da pergunta não vem na notificação.
+self.addEventListener("push", (ev) => {
+  let d = {}; try { d = ev.data.json(); } catch (e) { /* aviso genérico */ }
+  const curto = (v, n) => String(v || "").replace(/[\x00-\x1f]/g, " ").slice(0, n);
+  const aba = curto(d.aba, 40), pc = curto(d.pc, 40), teste = d.t === "teste";
+  ev.waitUntil(self.registration.showNotification(teste ? "Avisos ligados" : "Aprovação pendente", {
+    body: teste ? "É assim que o DASSH Code vai chamar você." : `${aba ? `“${aba}”` : "Um terminal"} parou e espera a sua resposta${pc ? ` em ${pc}` : ""}.`,
+    icon: "icone-celular-192.png", badge: "icone-celular-192.png", tag: "dassh-aprovacao-" + curto(d.id, 24), renotify: true, vibrate: [300, 120, 300, 120, 500], lang: "pt-BR" }));
+});
+self.addEventListener("notificationclick", (ev) => {
+  ev.notification.close();
+  ev.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((js) => {
+    const j = js.find((c) => new URL(c.url).pathname.startsWith(BASE));
+    return j ? j.focus() : self.clients.openWindow(BASE + "index.html#celular");
+  }));
+});
 
 self.addEventListener("fetch", (ev) => {
   const req = ev.request, url = new URL(req.url);

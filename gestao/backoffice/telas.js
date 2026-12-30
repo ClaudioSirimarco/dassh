@@ -11,7 +11,7 @@ const SECOES=[
  ['backoffice','Back-office','Infraestrutura',['Back-office','Vigia']],
  ['maquinas','Máquinas e agentes','Estúdio',['Máquinas e agentes']],['esteiras','Esteiras','Estúdio',['Esteiras']],
  ['robos','Robôs e radar','Talent',['Robô e radar']],['vagas','Vagas','Talent',[]],['clientes','Clientes','Talent',[]],['financeiro','Financeiro','Talent',['Pagamento']],
- ['code','Visão geral','DASSH Code',[]],['codepedidos','Pedidos de teste','DASSH Code',[]],['codeclientes','Clientes e assinaturas','DASSH Code',[]],['codeuso','Utilização','DASSH Code',[]],['codemonitor','Monitoramento','DASSH Code',[]]];
+ ['code','Visão geral','Code',[]],['codepedidos','Pedidos de teste','Code',[]],['codeclientes','Clientes e assinaturas','Code',[]],['codeuso','Utilização','Code',[]],['codemonitor','Monitoramento','Code',['Cobrança']]];
 // Isto só esconde a página; quem barra o dado é o banco.
 const podeAgir=()=>['proprietario','administrador','gestor'].includes(session?.papel);
 const podeVer=id=>CODE_PAGINAS.includes(id)&&!podeCode()?false:id==='equipe'?session?.papel==='proprietario':!['clientes','financeiro','codepedidos','codeclientes'].includes(id)||!['gestor','leitura'].includes(session?.papel);
@@ -62,14 +62,13 @@ const incDoProjeto=()=>(mon?.incidentes||[]).filter(x=>proj==='todos'||slug(x.pr
 // ---- Operação
 function vPainel(c,d,bo){
  if(proj==="dominio"&&mon&&typeof vDominio==='function')return vDominio(c)
- if(/code/.test(proj))return vCode(c)
  if(!mon){const b=bloco(c,'Monitoramento indisponível');b.append(n('p',monErro||'Carregando…','vazio'),button('Tentar de novo',()=>load(true)));return}
  const is=mon.itens.filter(doProjeto),q=k=>is.filter(i=>salaNivel(i)===k).length,f=q('falha'),a=q('atencao'),ab=incDoProjeto().filter(x=>!x.resolvido_em),velho=monErro||idadeMin(mon.medido_em)>12||idadeMin(mon.agora)>2;
  const s=n('div',null,'sit '+(velho||f?'falha':a||q('neutro')||!is.length?'atencao':'ok'));
  s.append(n('i'),n('strong',velho?'Sem atualização do monitor. Confira a última leitura':f?(f===1?'1 item com falha':f+' itens com falha'):a?(a===1?'1 item pede atenção':a+' itens pedem atenção'):!is.length?'Sem itens monitorados':q('neutro')?'Leituras pendentes':'Tudo funcionando'),n('span',q('ok')+' de '+is.length+' funcionando · '+q('neutro')+' sem leitura · medido '+ha(mon.medido_em)),button('Sala técnica',()=>irPara('sala')));c.append(s);
  tabelaIncidentes(bloco(c,'Incidentes abertos',ab.length?ab.filter(x=>!x.assumido_em).length+' sem responsável':''),ab,'Nenhum incidente aberto.');
  const ps=projetos().filter(p=>(proj==='todos'||slug(p)===proj)&&mon.itens.some(i=>i.projeto===p)),m=bloco(c,'Infraestrutura por projeto','funcionando / medidos');
- tabela(m,[['Camada','larga'],...ps.map(p=>[p,'cen'])],SECOES.filter(x=>x[3].length&&(x[2]!=='Talent'||doTalent())&&(x[2]!=='Estúdio'||doEstudio())).map(([id,nome])=>({cel:[nome,...ps.map(p=>{const l=mon.itens.filter(i=>i.projeto===p&&secaoDoGrupo(i.grupo)===id);if(!l.length)return n('span','—','nada');const b=button(null,()=>irPara(id,slug(p)),'cx');b.append(estado(pior(l),l.filter(i=>salaNivel(i)==='ok').length+'/'+l.length));b.setAttribute('aria-label',nome+', '+p+': '+l.filter(i=>salaNivel(i)==='ok').length+' de '+l.length+' funcionando');return b})]})));
+ tabela(m,[['Camada','larga'],...ps.map(p=>[p,'cen'])],SECOES.filter(x=>x[3].length&&(x[2]!=='Talent'||doTalent())&&(x[2]!=='Estúdio'||doEstudio())&&(x[2]!=='Code'||doCode())).map(([id,nome])=>({cel:[id==='codemonitor'?'Cobrança':nome,...ps.map(p=>{const l=mon.itens.filter(i=>i.projeto===p&&secaoDoGrupo(i.grupo)===id);if(!l.length)return n('span','—','nada');const b=button(null,()=>irPara(id,slug(p)),'cx');b.append(estado(pior(l),l.filter(i=>salaNivel(i)==='ok').length+'/'+l.length));b.setAttribute('aria-label',nome+', '+p+': '+l.filter(i=>salaNivel(i)==='ok').length+' de '+l.length+' funcionando');return b})]})));
  m.querySelector('table')?.classList.add('mapa');
  resumoInfra(c);codeResumoPainel(c);
  if(!bo||!doTalent())return;

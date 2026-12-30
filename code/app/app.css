@@ -2133,40 +2133,76 @@ body.ao-vivo::before { content: none; }
 @media (max-width: 620px) { .aula-campos { grid-template-columns: 1fr; } .aula-campos select { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .aula-prog.indet i { animation: none; } }
 
+/* ================= 🎤 ditado por voz e 🔔 avisos de aprovação (app.js, VOZ e APROVA) ================= */
+.voz { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; padding: 7px 10px; background: var(--painel); border-top: 1px solid var(--borda); }
+.voz.oculto { display: none; }
+.voz-luz { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--gravacao-destaque); animation: vozPulsa var(--batida, 1.6s) ease-in-out infinite; }
+@keyframes vozPulsa { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.6); opacity: .5; } }
+.voz-txt { flex: 1 1 0; min-width: 0; color: var(--suave); font-size: 13px; line-height: 1.35; max-height: 2.7em; overflow: hidden; }
+.voz-txt.vivo { color: var(--texto); }
+.voz-campo { flex: 2 1 0; min-width: 0; height: 36px; max-height: 96px; padding: 7px 10px; box-sizing: border-box; resize: none; font: 16px/1.3 inherit; font-family: inherit; color: var(--texto);
+  background: var(--painel2); border: 1px solid var(--borda); border-radius: 8px; }
+.voz[data-modo="direto"] .voz-campo, .voz:not([data-modo="direto"]) .voz-luz { display: none; }
+.voz-botoes { display: flex; flex: none; gap: 6px; } .voz-botoes [hidden] { display: none; }
+#btn-voz.on { color: var(--gravacao-destaque); background: var(--sessao-fundo); }
+#btn-avisos.pendente { color: var(--aviso); } #btn-avisos.desligado { opacity: .4; }
+.aba.aprova { border-color: var(--aviso-borda-ativa); color: var(--aviso); }
+.avisos-pop { width: 300px; max-height: calc(100dvh - 16px); overflow-y: auto; } .avisos-pop.oculto { display: none; }
+.av-op { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; } .av-op small { display: block; color: var(--suave); font-size: 11.5px; }
+.av-op input { width: 20px; height: 20px; accent-color: var(--verde); } .av-op select { min-height: 34px; padding: 0 8px; color: var(--texto); background: var(--painel2); border: 1px solid var(--borda); border-radius: 8px; font-size: 14px; }
+.av-erro { color: var(--aviso); }
+@media (max-width: 900px) { .voz { flex-wrap: wrap; } .voz:not([data-modo="direto"]) .voz-txt { flex-basis: 100%; } .voz-botoes .btn { min-height: 40px; min-width: 40px; } .voz-campo { min-height: 40px; } .av-op { min-height: 46px; } }
+@media (prefers-reduced-motion: reduce) { .voz-luz { animation: none; } }
+body.com-teclas #btn-voz { display: none; }   /* no celular o microfone fica nas teclas */
+
 /* ================= ⌨ teclas do celular e terminal em tela cheia (app.js, teclasCelular) ================= */
 #teclas-cel { display: none; }
-body.com-teclas #teclas-cel { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 6px 8px 8px; background: var(--painel); border-top: 1px solid var(--borda);
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.tc-linha { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr; gap: 6px; }
-.tc-linha.tc-mais { display: flex; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-.tc-mais::-webkit-scrollbar { display: none; }
-#teclas-cel button { min-height: 44px; min-width: 48px; padding: 0 12px; flex: none; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); color: var(--texto);
+body.com-teclas #teclas-cel { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 44px; gap: 6px; flex: none; padding: 6px 8px 8px;
+  background: var(--painel); border-top: 1px solid var(--borda); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#teclas-cel button { min-width: 0; min-height: 0; padding: 0; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); color: var(--texto);
   font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
-.tc-mais button { touch-action: pan-x !important; }
-#teclas-cel button:is([data-tc="cima"], [data-tc="baixo"], [data-tc="esq"], [data-tc="dir"], [data-tc="teclado"], [data-tc="cheia"], [data-tc="largura"]) { font-size: 20px; }
+#teclas-cel:not(.aberta) .tc-extra { display: none; }
+#teclas-cel button:is([data-tc="cima"], [data-tc="baixo"], [data-tc="esq"], [data-tc="dir"], [data-tc="teclado"], [data-tc="cheia"], [data-tc="largura"], [data-tc="mais"]) { font-size: 20px; }
+#teclas-cel button:is([data-tc="cc"], [data-tc="co"], [data-tc="stab"]) { font-size: 13px; }
+#teclas-cel button:is([data-tc="espaco"], [data-tc="apagar"], [data-tc="largura"]) { grid-column: span 2; }
+#teclas-cel button[data-tc="voz"] { display: inline-flex; align-items: center; justify-content: center; font-size: 19px; color: var(--verde-cl); }
+#teclas-cel button[data-tc="voz"].on { color: var(--gravacao-destaque); border-color: var(--gravacao-destaque); }
 #teclas-cel button:active, #teclas-cel button.on { border-color: var(--verde-cl); background: var(--barra-fundo); }
 #teclas-cel button[data-tc="enter"] { background: var(--verde); border-color: var(--verde); color: var(--sobre-acento); }
 
 body.term-foco { overflow: hidden !important; }
+/* o fundo do cartão é o da barra de guias: o recorte da tela nunca fica com a cor do tema do terminal em volta das barras */
 body.term-foco .terminal-card { position: fixed; z-index: 44; left: 0; right: 0; top: var(--foco-topo, 0); height: var(--foco-alt, 100dvh); min-height: 0 !important; margin: 0;
-  border: 0; border-radius: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; }
-body.term-foco #terminal { flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important; }
-body.term-foco :is(#barra-remoto, .sistema, .topo, .lateral, #btn-painel, #adm-selo, .guia-barra, .dica-gire, #dividir-guias) { display: none !important; }
+  border: 0; border-radius: 0; padding: env(safe-area-inset-top) 0 0; box-sizing: border-box; background: var(--barra-fundo); }
+body.term-foco .terminal-card > :is(.term-barra, .share-barra, .roteiro-barra, .sugestao) { padding-left: max(8px, env(safe-area-inset-left)); }
+body.term-foco #terminal { flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important; padding-left: max(4px, env(safe-area-inset-left)) !important; }
+body.term-foco :is(#barra-remoto, .sistema, .topo, .lateral, #btn-painel, #adm-selo, .dica-gire, #dividir-guias) { display: none !important; }
+body.term-foco .guia-barra { display: none; }
 body.term-foco #teclas-cel { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 body.term-foco.teclado-aberto #teclas-cel { padding-bottom: 6px; }
 @media (orientation: landscape) and (max-height: 520px) {
-  /* deitado sobra largura e falta altura: as teclas vão para a lateral direita, ao alcance do polegar */
-  body.term-foco.com-teclas .terminal-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  /* deitado sobra largura e falta altura: todas as teclas à vista num painel à direita; as opções da guia continuam na linha das guias */
+  body.term-foco .guia-barra { display: flex; margin-bottom: 0; } body.term-foco .gb-rot { display: none; }
+  body.term-foco.com-teclas .terminal-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; }
+  body.term-foco .terminal-card > .voz { grid-row: 6; padding-left: max(8px, env(safe-area-inset-left)); }
   body.term-foco .terminal-card > * { grid-column: 1; min-width: 0; }
-  body.term-foco .terminal-card > .term-barra { grid-row: 1; } body.term-foco .terminal-card > .share-barra { grid-row: 2; }
+  body.term-foco .terminal-card > .term-barra { grid-row: 1; height: 34px; } body.term-foco .terminal-card > .share-barra { grid-row: 2; }
   body.term-foco .terminal-card > .roteiro-barra { grid-row: 3; } body.term-foco .terminal-card > #terminal { grid-row: 4; }
   body.term-foco .terminal-card > .sugestao { grid-row: 5; }
-  body.term-foco.com-teclas .terminal-card > #teclas-cel { grid-column: 2; grid-row: 1 / -1; width: 172px; overflow-y: auto; border-top: 0; border-left: 1px solid var(--borda);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
-  body.term-foco .tc-linha, body.term-foco .tc-linha.tc-mais { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
-  body.term-foco #teclas-cel button { min-width: 0; min-height: 44px; padding: 0 4px; }
-  body.term-foco .tc-mais button { touch-action: manipulation !important; }
-  #teclas-cel button[data-tc="largura"] { display: none; }   /* deitado a largura já cabe inteira */
-  body.com-teclas:not(.term-foco) #teclas-cel { flex-direction: row; overflow-x: auto; padding: 3px 6px; scrollbar-width: none; }
-  body.com-teclas:not(.term-foco) .tc-linha { display: flex; overflow: visible; }
+  #teclas-cel .tc-extra { display: block !important; }
+  #teclas-cel button:is([data-tc="largura"], [data-tc="mais"], [data-tc="espaco"]) { display: none !important; }   /* deitado a largura já cabe e nada fica escondido */
+  body.term-foco.com-teclas .terminal-card > #teclas-cel { grid-column: 2; grid-row: 1 / -1; box-sizing: border-box; width: calc(182px + env(safe-area-inset-right)); overflow-y: auto;
+    align-content: center; grid-auto-rows: minmax(44px, 54px); border-top: 0; border-left: 1px solid var(--borda);
+    grid-template-areas: "esc esc cima cima tecl tecl" "esq esq bai bai dir dir" "ent ent voz voz che che" "n1 n1 n2 n2 n3 n3" "n4 n4 tab tab stab stab" "cc cc co co apa apa";
+    padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) 8px; }
+  body.term-foco.teclado-aberto .terminal-card > #teclas-cel { align-content: start; }
+  body.term-foco [data-tc="esc"] { grid-area: esc; } body.term-foco [data-tc="cima"] { grid-area: cima; } body.term-foco [data-tc="teclado"] { grid-area: tecl; }
+  body.term-foco [data-tc="esq"] { grid-area: esq; } body.term-foco [data-tc="baixo"] { grid-area: bai; } body.term-foco [data-tc="dir"] { grid-area: dir; }
+  body.term-foco [data-tc="enter"] { grid-area: ent; } body.term-foco [data-tc="cheia"] { grid-area: che; }
+  body.term-foco [data-tc="n1"] { grid-area: n1; } body.term-foco [data-tc="n2"] { grid-area: n2; } body.term-foco [data-tc="n3"] { grid-area: n3; } body.term-foco [data-tc="n4"] { grid-area: n4; }
+  body.term-foco [data-tc="tab"] { grid-area: tab; } body.term-foco [data-tc="stab"] { grid-area: stab; } body.term-foco [data-tc="cc"] { grid-area: cc; } body.term-foco [data-tc="co"] { grid-area: co; }
+  body.term-foco #teclas-cel [data-tc="voz"] { grid-area: voz; } body.term-foco #teclas-cel [data-tc="apagar"] { grid-area: apa; }
+  /* fora da tela cheia: uma linha só embaixo do terminal */
+  body.com-teclas:not(.term-foco) #teclas-cel { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); overflow-x: auto; gap: 4px; padding: 3px 6px; scrollbar-width: none; }
 }
+@media (orientation: landscape) and (max-height: 330px) { body.term-foco.com-teclas .terminal-card > #teclas-cel { gap: 4px; padding-top: 4px; } }

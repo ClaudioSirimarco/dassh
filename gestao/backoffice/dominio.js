@@ -18,6 +18,7 @@ function domMapa(c){
  ['Talent','/talent/app/','Supabase · hxrdhetvrejiyrfdcfjo · Conta, dados e autenticação. Photon para pesquisa de locais.'],
  ['Back-office','/gestao/backoffice/','Mesmo Supabase do Talent · dassh_admin_quem, dassh_monitor_painel e dassh_monitor_agir. O vigia consulta DNS, Registro.br e GitHub.'],
  ['Estúdio','/estudio/app/','Supabase · dmtcsbxfamrzszpccolz · Dados do Estúdio e controle dos agentes. Integrações Meta e YouTube.'],
+ ['Code','/code/app/','Mesmo Supabase do Talent para conta e plano. O celular conversa com o computador por servidores de mensagem (MQTT), com o conteúdo cifrado. Downloads nas Releases do GitHub.'],
  ['Loja','/loja/','Páginas no GitHub Pages. Links externos para checkout Kiwify e ofertas da Shopee.']
  ]){
  const x=n('div');x.append(n('strong',nome),n('code',rota),n('p',txt));apps.append(x)

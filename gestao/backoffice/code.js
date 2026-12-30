@@ -1,11 +1,11 @@
 // DASSH Code no Back-office: pedidos de teste, clientes, uso e monitoramento. Usa as mesmas peças das outras telas.
 // Todo texto vindo do banco entra por textContent (n()): nome e motivo são digitados por estranhos.
-const CODE_NOME='DASSH Code';
+const CODE_NOME='Code';
 const CODE_PAGINAS=['code','codepedidos','codeclientes','codeuso','codemonitor'];
 const podeCode=()=>!session?.projetos||session.projetos.includes('*')||session.projetos.some(p=>/code/i.test(p));
-const doCode=()=>(proj==='todos'||proj==='dassh-code'||proj==='code')&&podeCode();
+const doCode=()=>(proj==='todos'||proj==='code')&&podeCode();
 const GH_REPO='ClaudioSirimarco/dassh-code-download';
-const MQTT=['wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt']; // os mesmos de code/app/ponte-remota.js
+const MQTT=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt']; // os mesmos de code/app/ponte-remota.js
 const PLATAFORMAS=[['web','Web'],['windows','Windows'],['linux','Linux'],['mac','Mac'],['celular','Celular']];
 const ARQUIVOS=[['windows','Windows',/Conector-Windows\.exe$/i],['linux','Linux',/Conector-Linux.*\.tar\.gz$/i],['mac','Mac',/Conector-macOS\.dmg$/i]];
 const ESTADO_PEDIDO={pendente:['atencao','Pendente'],aprovado:['ok','Aprovado'],recusado:['falha','Recusado'],expirado:['neutro','Expirado']};
@@ -21,7 +21,7 @@ async function codeCarregar(token){
  c.lendo=true;const inicio=Date.now();
  try{
   const x=await api('POST','/rest/v1/rpc/code_admin_painel',{},token);if(c!==C)return;
-  if(!x||!x.clientes){c.erro='O banco não confirmou o acesso desta conta ao DASSH Code';return}
+  if(!x||!x.clientes){c.erro='O banco não confirmou o acesso desta conta ao Code';return}
   c.dados=x;c.erro=null;c.espera=false;
   // a decisão já confirmada sai do remendo quando uma leitura posterior a ela chega
   for(const [id,d] of c.decisoes)if(d.salvo&&d.salvo<inicio)c.decisoes.delete(id);
@@ -29,7 +29,7 @@ async function codeCarregar(token){
   if(c!==C)return;
   if(e.status===401)throw e;
   if(e.status===404){c.espera=true;c.erro=null}
-  else c.erro=e.status===403?'O banco recusou o acesso ao DASSH Code':motivo(e);
+  else c.erro=e.status===403?'O banco recusou o acesso ao Code':motivo(e);
  }finally{c.lendo=false}
 }
 async function codeRecarregar(){
@@ -145,7 +145,7 @@ const codeAbrirItem=id=>()=>gavetaAbrir({tipo:'codeitem',id}),codeAbrirPedido=id
 function codeBanco(c){
  codeSessao();
  if(C.dados){if(C.erro){const b=bloco(c,'Não consegui atualizar');b.append(n('p',C.erro+'. Mostrando o que já estava aqui.','txt'),button('Tentar de novo',codeRecarregar,'cd-bt'))}return true}
- if(C.espera){const b=bloco(c,'Aguardando a atualização do banco',estado('neutro','Ainda não disponível'));b.append(n('p','As funções do DASSH Code ainda não existem no banco. Clientes, pedidos e uso aparecem aqui assim que a atualização for aplicada. O monitoramento já funciona.','txt'),button('Tentar de novo',codeRecarregar,'cd-bt'))}
+ if(C.espera){const b=bloco(c,'Aguardando a atualização do banco',estado('neutro','Ainda não disponível'));b.append(n('p','As funções do Code ainda não existem no banco. Clientes, pedidos e uso aparecem aqui assim que a atualização for aplicada. O monitoramento já funciona.','txt'),button('Tentar de novo',codeRecarregar,'cd-bt'))}
  else if(C.erro){const b=bloco(c,'Consulta indisponível',estado('falha','Não carregou'));b.append(n('p',C.erro+'. Nada foi alterado.','txt'),button('Tentar de novo',codeRecarregar,'primary cd-bt'))}
  else c.append(skeleton());
  return false;
@@ -278,15 +278,16 @@ function vCodeMonitor(c){
   const x=l.filter(i=>i.grupo===grupo),b=bloco(c,grupo,x.length?x.filter(i=>i.nivel==='ok').length+' de '+x.length+' funcionando':'');
   if(x.length)codeTabelaSondas(b,x);else b.append(n('p',C.espera?'Aguardando a atualização do banco.':C.dados?'Nenhuma função registrada ainda.':C.erro||'Carregando…','vazio'));
  }
- if(C.dados)pares(bloco(c,'Cobrança'),[['Pagamentos com falha em 24 h',num(C.dados.saude?.pagamentos_falhos_24h)]]);
+ if(itensDe('codemonitor').length)tabelaItens(c,'codemonitor');
+ else if(C.dados)pares(bloco(c,'Cobrança'),[['Pagamentos com falha em 24 h',num(C.dados.saude?.pagamentos_falhos_24h)]]);
  codeAlarmes(c);
 }
 // Alarme de verdade é o do vigia da plataforma (incidentes + e-mail), o mesmo dos outros produtos.
 function codeAlarmes(c){
  const itens=(mon?.itens||[]).filter(i=>/code/i.test(i.projeto)),b=bloco(c,'Alarmes',estado(!mon?'neutro':itens.length?'ok':'atencao',!mon?'Sem leitura':itens.length?itens.length+' item(ns) no vigia':'Ainda não ligados'));
  if(!mon){b.append(n('p',monErro||'Carregando…','vazio'));return}
- if(!itens.length){b.append(n('p','O vigia da plataforma (incidentes e e-mail) ainda não mede nenhum item do DASSH Code. As sondas acima rodam só com esta tela aberta: se algo cair com ela fechada, ninguém é avisado.','txt'));return}
- tabelaIncidentes(b,(mon.incidentes||[]).filter(x=>/code/i.test(x.projeto)&&!x.resolvido_em),'Nenhum incidente aberto do DASSH Code.');
+ if(!itens.length){b.append(n('p','O vigia da plataforma (incidentes e e-mail) ainda não mede nenhum item do Code. As sondas acima rodam só com esta tela aberta: se algo cair com ela fechada, ninguém é avisado.','txt'));return}
+ tabelaIncidentes(b,(mon.incidentes||[]).filter(x=>/code/i.test(x.projeto)&&!x.resolvido_em),'Nenhum incidente aberto do Code.');
 }
 // ---- gaveta
 function codeGaveta(g){
@@ -318,7 +319,7 @@ function codeSelo(id){
 function codeResumoPainel(c){
  if(!doCode())return;
  const r=codeTodos().filter(i=>i.nivel==='falha'||i.nivel==='atencao').length;
- pares(bloco(c,CODE_NOME,button('Abrir',()=>irPara('code','dassh-code'))),[['Sondas',!C.sondas?'Testando…':r?r+' com problema':'Tudo funcionando'],['Pedidos de teste pendentes',C.dados?num(codePendentes().length):C.espera?'Aguardando o banco':'—'],...(C.dados?.clientes.total==null?[]:[['Clientes',num(C.dados.clientes.total)]])]);
+ pares(bloco(c,CODE_NOME,button('Abrir',()=>irPara('code','code'))),[['Sondas',!C.sondas?'Testando…':r?r+' com problema':'Tudo funcionando'],['Pedidos de teste pendentes',C.dados?num(codePendentes().length):C.espera?'Aguardando o banco':'—'],...(C.dados?.clientes.total==null?[]:[['Clientes',num(C.dados.clientes.total)]])]);
 }
 // pedido novo aparece sem esperar o ciclo geral de 60 s
 setInterval(()=>{if(session&&last&&!document.hidden&&(tab==='code'||tab==='codepedidos')&&C.s===session&&!C.espera)codeRecarregar()},20000);
