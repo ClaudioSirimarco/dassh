@@ -46,7 +46,7 @@
       const b = ev.currentTarget; ocupado(b, true); msg(m, "Gerando a cópia dos seus dados…");
       const r = await chamar("conta_exportar_dados"); ocupado(b, false);
       if (!r.ok) return msg(m, r.erro || "Não foi possível exportar.", "erro");
-      msg(m, `Pronto: ${r.resumo.equipamentos} equipamento(s), ${r.resumo.sessoes} sessão(ões), ${r.resumo.aparelhos} aparelho(s) pareado(s).`, "ok");
+      msg(m, `Pronto: ${r.resumo.equipamentos} ambiente(s), ${r.resumo.sessoes} sessão(ões), ${r.resumo.aparelhos} aparelho(s) pareado(s).`, "ok");
       res.classList.remove("oculto");
       res.innerHTML = `<p><b>Arquivo gerado</b><br><code>${esc(r.caminho)}</code></p><p class="ajuda"><b>O que não entra, e por quê</b></p>${lista(r.nao_inclui)}
         <button type="button" class="btn" id="ti-abrir-pasta">Abrir a pasta</button>`;
@@ -114,7 +114,7 @@
       if (!r.ok) return msg(m, r.erro || "Não foi possível fazer o backup.", "erro");
       msg(m, `Backup pronto (${r.arquivos} arquivo(s), ${bytes(r.bytes)}).`, "ok");
       area.innerHTML = `<p class="ti-aviso"><b>Atenção:</b> ${esc(r.aviso)}</p><p><code>${esc(r.caminho)}</code></p>${lista(r.nao_inclui)}
-        <button type="button" class="btn" id="bk-abrir">Abrir a pasta</button>${r.atendimentos_truncado ? '<p class="ajuda">Havia mais evidências do que o limite do backup: as mais antigas ficaram de fora. Copie a pasta de atendimentos para guardá-las.</p>' : ""}`;
+        <button type="button" class="btn" id="bk-abrir">Abrir a pasta</button>${r.atendimentos_truncado ? '<p class="ajuda">Havia mais evidências do que o limite do backup: as mais antigas ficaram de fora. Copie a pasta de projetos para guardá-las.</p>' : ""}`;
       document.getElementById("bk-abrir").onclick = () => abrirPasta(r.pasta);
     };
     const mostrarPrevia = (p) => {

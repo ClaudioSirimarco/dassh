@@ -26,7 +26,6 @@
       <circle cx="73" cy="27" r="13" fill="var(--papel)"/>
       <polyline points="66.5,27.5 71.5,32.5 80,21.5" fill="none" stroke="var(--marca-fim)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg><span class="marca-nome" id="marca-nome" data-texto="DASSH Code" aria-hidden="true"><span class="mn-fantasma">DASSH Code</span><span class="mn-vivo"><span id="mn-digitado">DASSH Code</span><i class="mn-cursor"></i></span></span></div>
-  <div class="ilha-slot" id="ilha-slot" aria-hidden="true"></div><!-- lugar fixo da Ilha DASSH (ui/ilha.js): a pílula mora aqui, a expandida flutua sem mexer no layout -->
   <button class="sis-menu" id="sis-menu" aria-expanded="false" aria-controls="sis-itens" title="Menu da plataforma: sessões, biblioteca, ferramentas, conta e versão">☰<span class="rot"> Menu</span></button>
   <div class="sis-itens" id="sis-itens">
     <div class="sis-grupo" role="group" aria-label="Sessões" title="Sessões: entrar na sessão ao vivo de alguém e o celular conectado">
@@ -40,15 +39,15 @@
       <button class="sis-btn" id="btn-biblioteca" title="🗂 Biblioteca: sessões, gravações, evidências, logs, relatórios e Skills num só lugar">🗂<span class="rot"> Biblioteca</span></button>
       <button class="sis-btn" id="btn-historico" title="⏺ Gravações: assistir as sessões gravadas (▶), ver o log e reconectar">⏺<span class="rot"> Gravações</span></button>
     </div>
-    <div class="sis-grupo" role="group" aria-label="Ferramentas" title="Ferramentas: equipamentos salvos e cofre de senhas">
+    <div class="sis-grupo" role="group" aria-label="Ferramentas" title="Ferramentas: ambientes salvos e cofre de senhas">
       <span class="sis-rot">Ferramentas</span>
-      <button class="sis-btn" id="btn-equip" title="📚 Selecionar, conectar, importar ou exportar equipamentos salvos">📚<span class="rot"> Equipamentos</span></button>
+      <button class="sis-btn" id="btn-equip" title="📚 Selecionar, conectar, importar ou exportar ambientes salvos">📚<span class="rot"> Ambientes</span></button>
       <button class="sis-btn" id="btn-cofre" title="🔑 Cofre de usuários e senhas (sugere o login na hora)">🔑<span class="rot"> Cofre</span></button>
     </div>
     <div class="sis-grupo" role="group" aria-label="Conta e sistema" title="Conta e sistema: conta, armazenamento, licença e versão">
       <span class="sis-rot">Sistema</span>
       <button class="sis-btn oculto" id="btn-conta" title="👤 Conta: entrar, sair e dados do usuário da plataforma">👤<span class="rot"> Conta</span></button>
-      <button class="sis-btn oculto" id="btn-armazenamento" title="☁ Armazenamento: onde os atendimentos e evidências são salvos (Google Drive, OneDrive, Dropbox, iCloud)">☁<span class="rot"> Armazenamento</span></button>
+      <button class="sis-btn oculto" id="btn-armazenamento" title="☁ Armazenamento: onde os projetos e evidências são salvos (Google Drive, OneDrive, Dropbox, iCloud)">☁<span class="rot"> Armazenamento</span></button>
       <button class="sis-btn" id="btn-licenca" title="🪪 Licença: ver o plano e ativar um convite">🪪<span class="rot"> Licença</span></button>
       <button class="sis-btn versao" id="btn-versao" title="Versão do DASSH Code — clique para verificar se há atualização">ⓥ<span class="rot" id="versao-txt"> versão</span></button>
     </div>
@@ -60,7 +59,7 @@
     <div class="abas" id="abas">
       <!-- seletor de conexão: categorias sempre à vista (barra segmentada) e, ao lado, os tipos da categoria escolhida -->
       <div class="cats" role="tablist" aria-label="Categorias de conexão">
-        <div class="cat sel tem-ativo" role="tab" tabindex="0" aria-selected="true" data-cat="equip" title="Serial e Web: conectar direto a uma porta serial ou a um endereço web (os equipamentos salvos ficam em 📚 Equipamentos, no topo)"><span class="ci">🔌</span><span class="cn">Serial/Web</span></div>
+        <div class="cat sel tem-ativo" role="tab" tabindex="0" aria-selected="true" data-cat="equip" title="Serial e Web: conectar direto a uma porta serial ou a um endereço web (os ambientes salvos ficam em 📚 Ambientes, no topo)"><span class="ci">🔌</span><span class="cn">Serial/Web</span></div>
         <div class="cat" role="tab" tabindex="0" data-cat="shell" title="Shell: PowerShell, CMD e SSH"><span class="ci">💻</span><span class="cn">Shell</span></div>
         <div class="cat" role="tab" tabindex="0" data-cat="nuvem" title="Nuvem: CLIs de nuvem, instalam sozinhas se faltarem"><span class="ci">☁</span><span class="cn">Nuvem</span></div>
         <div class="cat" role="tab" tabindex="0" data-cat="devops" title="DevOps: Terraform, kubectl, Helm, Docker e PowerShell 7 (instalam sozinhos se faltarem)"><span class="ci">🛠</span><span class="cn">DevOps</span></div>
@@ -152,7 +151,7 @@
         <button class="gb-btn tg" id="tg-ativa" title="⏱ Manter ESTA guia ativa (evita desconexão por inatividade)">⏱</button>
         <button class="gb-btn tg" id="tg-limpar" title="🧹 Limpar a tela desta guia depois de cada evidência (Salvar/Enviar)">🧹</button>
         <button class="gb-btn" id="btn-tema" title="🎨 Tema desta guia (cores e fonte do terminal)">🎨</button>
-        <button class="gb-btn" id="btn-roteiro" title="⚡ Skills: procedimentos técnicos (coleta, diagnóstico, configuração, verificação) executados NESTA guia">⚡<span class="rot"> Skills</span></button>
+        <button class="gb-btn" id="btn-roteiro" title="⚡ Skills: procedimentos (coleta, diagnóstico, configuração, verificação) executados NESTA guia">⚡<span class="rot"> Skills</span></button>
         <button class="info grande" data-info="abas" title="Guias, conexões e atalhos">i</button>
       </div>
     </div>
@@ -184,18 +183,18 @@
 
   <aside class="lateral">
     <div class="card">
-      <div class="card-tit"><span>Atendimento <button class="info" data-info="atendimento" title="Como funciona">i</button> <span class="lat-aba" id="lat-aba"></span></span>
+      <div class="card-tit"><span>Projeto <button class="info" data-info="atendimento" title="Como funciona">i</button> <span class="lat-aba" id="lat-aba"></span></span>
         <button class="engrenagem" id="trocar-raiz" title="Pasta raiz dos atendimentos">⚙</button></div>
       <div class="linha-cli">
-        <select id="cliente-sel" title="Cliente"></select>
-        <button class="btn mais" id="novo-cliente" title="Novo cliente">＋</button>
+        <select id="cliente-sel" title="Projeto" aria-label="Projeto"></select>
+        <button class="btn mais" id="novo-cliente" title="Novo projeto">＋</button>
       </div>
       <div class="atend">
         <div class="atend-txt"><div class="visita"><span id="visita-nome">—</span></div>
-          <button class="lapis" id="renomear-visita" title="Dar nome à visita de hoje">✎ dar nome à visita</button><button class="lapis" id="importar-arquivos" title="Traz arquivos do equipamento (ex.: logs do pendrive) para o atendimento; entram no PDF com SHA-256">📥 importar arquivos</button><button class="lapis" id="nova-visita" title="Outro atendimento hoje (ex.: um por equipamento), com pasta e PDF próprios">＋ nova visita</button></div>
+          <button class="lapis" id="renomear-visita" title="Dar nome à etapa de hoje e informar a referência">✎ dar nome à etapa</button><button class="lapis" id="importar-arquivos" title="Traz arquivos de fora (logs, exportações, documentos) para o projeto; entram no PDF com SHA-256">📥 importar arquivos</button><button class="lapis" id="nova-visita" title="Outra etapa hoje (ex.: uma por entrega ou ambiente), com pasta e PDF próprios">＋ nova etapa</button></div>
         <div class="proximo"><span>Próxima</span><b id="proximo">Nº --</b></div>
       </div>
-      <button class="btn largo" id="abrir-pasta">📂 Abrir pasta do atendimento</button>
+      <button class="btn largo" id="abrir-pasta">📂 Abrir pasta do projeto</button>
     </div>
 
     <div class="card">
@@ -206,7 +205,7 @@
         <button class="acao" id="salvar" title="Salvar a evidência (PNG) e copiar para colar"><span>Salvar</span><kbd>Ctrl+Alt+P</kbd></button>
       </div>
       <button class="acao enviar" id="enviar" title="Salvar e enviar a evidência para o destino desta guia"><span>Enviar evidência</span><kbd>Ctrl+Alt+E</kbd></button>
-      <button class="acao relatorio" id="btn-relatorio" title="📄 Relatório PDF do atendimento: gerar, ver, assinar e enviar (evidências, logs, hashes e assinaturas)"><span>📄 Relatório</span><small>gerar · enviar</small></button>
+      <button class="acao relatorio" id="btn-relatorio" title="📄 Relatório PDF da etapa: gerar, ver, assinar e enviar (evidências, logs, hashes e assinaturas)"><span>📄 Relatório</span><small>gerar · enviar</small></button>
     </div>
 
     <div class="card envio-card" id="card-envio">
@@ -238,7 +237,7 @@
 
     <div class="card historico">
       <div class="card-tit"><span>Últimas evidências <button class="info" data-info="ultimas" title="Sobre">i</button></span>
-        <button class="btn mini" id="btn-todas-ev" title="Todas as evidências do atendimento: ver, abrir e excluir">🖼 Todas</button></div>
+        <button class="btn mini" id="btn-todas-ev" title="Todas as evidências da etapa: ver, abrir e excluir">🖼 Todas</button></div>
       <ul id="historico"><li class="vazio">Nenhuma ainda nesta sessão</li></ul>
     </div>
   </aside>
@@ -267,7 +266,7 @@
   </form>
 </div>
 
-<!-- Formulário rápido (novo cliente / nome da visita) -->
+<!-- Formulário rápido (novo projeto / nome da etapa) -->
 <div class="modal oculto" id="modal-form">
   <form class="janela pequena" id="form-rapido" autocomplete="off">
     <div class="jan-topo"><b id="fr-tit"></b><button type="button" class="sug-x" data-fecha>✕</button></div>
@@ -323,10 +322,10 @@
 </div>
 
 <!-- Fila de envio -->
-<!-- Todas as evidências do atendimento -->
+<!-- Todas as evidências do projeto -->
 <div class="modal oculto" id="modal-evid">
   <div class="janela larga">
-    <div class="jan-topo"><b>🖼 Evidências do atendimento</b><button class="sug-x" data-fecha>✕</button></div>
+    <div class="jan-topo"><b>🖼 Evidências do projeto</b><button class="sug-x" data-fecha>✕</button></div>
     <div class="jan-corpo ev-corpo"><div class="ev-grade" id="ev-grade"></div><div id="ev-pag"></div>
       <p class="ajuda">Excluir manda a imagem para a <b>Lixeira</b> e registra no manifesto de custódia (o quê, quando, quem e o hash) —
         o relatório PDF lista as exclusões. A numeração continua de onde parou.</p></div>
@@ -370,33 +369,34 @@
   </div>
 </div>
 
-<!-- 🗂 Biblioteca: tudo do atendimento num só lugar -->
+<!-- 🗂 Biblioteca: tudo do projeto num só lugar -->
 <div class="modal oculto" id="modal-bib">
   <div class="janela bib-janela">
     <div class="jan-topo"><b>🗂 Biblioteca <small id="bib-sub" style="font-weight:400;color:var(--suave)"></small></b><button class="sug-x" data-fecha>✕</button></div>
     <div class="bib-corpo">
       <nav class="bib-nav" id="bib-nav" aria-label="Seções da biblioteca">
-        <span class="bib-nav-sec">Atendimento</span>
+        <span class="bib-nav-sec">Projeto</span>
         <button data-sec="evidencias">🖼 Evidências <span class="bib-n"></span></button>
         <button data-sec="gravacoes">⏺ Gravações <span class="bib-n"></span></button>
         <button data-sec="logs">📜 Logs <span class="bib-n"></span></button>
         <button data-sec="relatorios">📄 Relatórios <span class="bib-n"></span></button>
         <button data-sec="sessoes">🕘 Sessões <span class="bib-n"></span></button>
+        <button data-sec="ia">🤖 Retomar IA <span class="bib-n"></span></button>
         <span class="bib-nav-sec">Cadastros</span>
         <button data-sec="cofre">🔑 Cofre <span class="bib-n"></span></button>
-        <button data-sec="equipamentos">📚 Equipamentos <span class="bib-n"></span></button>
+        <button data-sec="equipamentos">📚 Ambientes <span class="bib-n"></span></button>
         <button data-sec="importar">⇅ Importar e exportar <span class="bib-n"></span></button>
         <button data-sec="skills">⚡ Skills <span class="bib-n"></span></button>
       </nav>
       <section class="bib-conteudo">
-        <!-- MESMO padrão em todas as seções: busca · filtros (tipo / cliente) · "Ordenar por" (lembrado por seção) · ações da seção -->
+        <!-- MESMO padrão em todas as seções: busca · filtros (tipo / projeto) · "Ordenar por" (lembrado por seção) · ações da seção -->
         <div class="bib-cab">
           <div class="bib-cab-tit"><h2 id="bib-tit">Sessões</h2><span id="bib-info" class="bib-info"></span></div>
           <div class="bib-ferr oculto" data-ferr="equipamentos">
-            <button class="btn mini primario" id="eq-novo">＋ Novo equipamento</button>
+            <button class="btn mini primario" id="eq-novo">＋ Novo ambiente</button>
             <button class="btn mini" id="eq-salvar-aba" title="Guarda a conexão da aba atual na lista">＋ Salvar a aba atual</button>
             <button class="btn mini" id="importarUI-abrir" title="PuTTY, KiTTY, MobaXterm, SecureCRT, mRemoteNG, Termius, WinSCP, Windows Terminal, OpenSSH, Royal TS, RDM · CSV/JSON">⇅ Importar e exportar</button>
-            <select class="btn mini oculto" id="eq-ocultar-origem" aria-label="Ocultar equipamentos por origem"></select></div>
+            <select class="btn mini oculto" id="eq-ocultar-origem" aria-label="Ocultar ambientes por origem"></select></div>
           <div class="bib-ferr oculto" data-ferr="cofre">
             <button class="btn mini primario" id="cf-nova">＋ Nova credencial</button>
             <button class="btn mini" id="cf-trocar-pin" title="Trocar o PIN do cofre">🔢 Trocar PIN</button>
@@ -407,12 +407,12 @@
           <div class="bib-ord" role="group" aria-label="Ordenar">
             <button type="button" data-o="data" id="bib-o-data">🕘 Alterados por último</button><button type="button" data-o="nome" id="bib-o-nome">A→Z Ordem alfabética</button></div>
           <select id="bib-grupo" class="bib-sel oculto" aria-label="Agrupar"></select>
-          <select id="bib-f-cli" class="bib-sel oculto" aria-label="Filtrar por cliente"></select></div>
+          <select id="bib-f-cli" class="bib-sel oculto" aria-label="Filtrar por projeto"></select></div>
         <div class="bib-chips oculto" id="bib-chips"></div>
         <small class="bib-dica-sec" id="bib-dica"></small>
         <div class="bib-painel" id="bib-painel">
           <div class="eq-barra oculto" id="bib-acoes" role="group" aria-label="Ações da seleção"></div>
-          <div class="eq-barra oculto" id="eq-acoes" role="group" aria-label="Ações da seleção de equipamentos">
+          <div class="eq-barra oculto" id="eq-acoes" role="group" aria-label="Ações da seleção de ambientes">
             <button type="button" class="btn mini primario" data-eq-acao="conectar" disabled>▶ Conectar</button>
             <button type="button" class="btn mini" data-eq-acao="editar" disabled>Editar</button>
             <button type="button" class="btn mini" data-eq-acao="duplicar" disabled>Duplicar</button>
@@ -434,13 +434,13 @@
             <input id="eq-f-nome" placeholder="Nome (ex.: SW Core andar 3)" aria-label="Nome">
             <select id="eq-f-tipo" aria-label="Tipo"><option value="ssh">SSH</option><option value="web">Web</option><option value="serial">Serial</option><option value="powershell">PowerShell</option><option value="cmd">CMD</option></select>
             <input id="eq-f-destino" placeholder="admin@10.0.0.1 · https://10.0.0.20 · COM3:9600" aria-label="Destino">
-            <input id="eq-f-grupo" placeholder="Grupo / cliente" aria-label="Grupo"><input id="eq-f-obs" placeholder="Observação" aria-label="Observação">
+            <input id="eq-f-grupo" placeholder="Grupo / projeto" aria-label="Grupo"><input id="eq-f-obs" placeholder="Observação" aria-label="Observação">
             <button class="btn primario" id="eq-f-ok">Salvar</button><button class="btn" id="eq-f-cancelar">Cancelar</button></div>
           <div class="importarUI oculto" id="importarUI">
             <div class="importarUI-topo"><b id="importarUI-titulo">📥 Importar de outra ferramenta</b>
               <span id="importarUI-cont" class="importarUI-cont"></span>
               <button class="btn mini" id="importarUI-voltar" title="Voltar à lista de ferramentas">← Ferramentas</button>
-              <button class="btn mini" id="importarUI-fechar" title="Voltar aos equipamentos">✕ Fechar</button></div>
+              <button class="btn mini" id="importarUI-fechar" title="Voltar aos ambientes">✕ Fechar</button></div>
             <div class="importarUI-fase-ferr" id="importarUI-fase-ferr">
               <div class="importarUI-sec">Arquivos do DASSH</div>
               <div class="importarUI-dassh">
@@ -448,10 +448,10 @@
                   <div class="importarUI-txt"><b>Planilha CSV ou backup JSON</b><small>Colunas nome, tipo, destino, grupo, obs (Excel, Google Planilhas…)</small></div>
                   <span class="importarUI-botoes"><button class="btn mini primario" id="eq-importar">Escolher arquivo…</button></span></div>
                 <div class="importarUI-card achou-dassh"><span class="importarUI-ic" style="--c:var(--importacao-azul)">⬆</span>
-                  <div class="importarUI-txt"><b>Exportar equipamentos</b><small>Planilha CSV (abre no Excel) ou backup JSON — sem senhas</small></div>
+                  <div class="importarUI-txt"><b>Exportar ambientes</b><small>Planilha CSV (abre no Excel) ou backup JSON — sem senhas</small></div>
                   <span class="importarUI-botoes"><button class="btn mini primario" id="eq-exportar">Exportar…</button></span></div>
                 <div class="importarUI-card achou-dassh bk-card"><span class="importarUI-ic" style="--c:var(--verde)">🗄</span>
-                  <div class="importarUI-txt"><b>Fazer backup dos meus dados</b><small>Equipamentos, preferências, histórico e canais de envio em um ZIP com hash. NÃO leva as senhas do cofre, os tokens das nuvens nem as chaves da conta e do celular: elas dependem do Windows deste computador.</small>
+                  <div class="importarUI-txt"><b>Fazer backup dos meus dados</b><small>Ambientes, preferências, histórico e canais de envio em um ZIP com hash. NÃO leva as senhas do cofre, os tokens das nuvens nem as chaves da conta e do celular: elas dependem do Windows deste computador.</small>
                     <label class="ti-check"><input type="checkbox" id="bk-atend"> Levar também evidências e logs (pode ser grande)</label></div>
                   <span class="importarUI-botoes"><button class="btn mini primario" id="bk-fazer">Fazer backup</button></span></div>
                 <div class="importarUI-card achou-dassh bk-card"><span class="importarUI-ic" style="--c:var(--importacao-azul)">♻</span>
@@ -546,7 +546,7 @@
   </div>
 </div>
 
-<!-- Equipamentos salvos: agora é a seção 📚 Equipamentos da 🗂 Biblioteca (busca, filtros, ordenar, importar/exportar) -->
+<!-- Ambientes salvos: agora é a seção 📚 Ambientes da 🗂 Biblioteca (busca, filtros, ordenar, importar/exportar) -->
 
 <!-- Relatório PDF: visualizar e assinar dentro do app -->
 <div class="modal oculto" id="modal-pdf">
@@ -560,8 +560,8 @@
       <div class="pdf-lado">
         <h4>✍ Assinar e datar</h4>
         <div id="pdf-quadros"></div>
-        <label>Quem assina <select id="pdf-papel"><option value="tecnico">Engenheiro de campo</option>
-          <option value="cliente">Engenheiro remoto (Zoom)</option></select></label>
+        <label>Quem assina <select id="pdf-papel"><option value="tecnico">Responsável pela execução</option>
+          <option value="cliente">Responsável pela aprovação</option></select></label>
         <label>Nome completo <input id="pdf-nome" autocomplete="off" placeholder="Nome de quem assina"></label>
         <label>Local <input id="pdf-local" autocomplete="off" placeholder="Cidade / unidade (opcional)"></label>
         <div class="pdf-rub-tit">Rubrica <small>(opcional — desenhe com o mouse ou o dedo)</small>
@@ -603,12 +603,12 @@
           <label>Porta <input id="cn-em-porta" type="number" min="1" max="65535" placeholder="587"></label></div>
         <label>Segurança <select id="cn-em-seguranca"><option value="starttls">STARTTLS (porta 587)</option>
           <option value="ssl">SSL/TLS direto (porta 465)</option><option value="nenhuma">Nenhuma (só rede interna)</option></select></label>
-        <div class="canais-2"><label>Usuário <input id="cn-em-usuario" placeholder="ex.: tecnico@empresa.com" spellcheck="false"></label>
+        <div class="canais-2"><label>Usuário <input id="cn-em-usuario" placeholder="ex.: voce@empresa.com" spellcheck="false"></label>
           <label>Senha <input id="cn-em-senha" type="password" placeholder="•••••••• (vazio = manter)"></label></div>
         <div class="canais-2"><label>Remetente <input id="cn-em-remetente" placeholder="vazio = o usuário" spellcheck="false"></label>
           <label>Nome do remetente <input id="cn-em-nome" placeholder="ex.: DASSH · Suporte"></label></div>
-        <label>Destinatário padrão <input id="cn-em-padrao" placeholder="ex.: cliente@empresa.com, gestor@empresa.com" spellcheck="false"></label>
-        <p class="ajuda">Gmail/Outlook: use uma <b>senha de app</b>. O assunto leva o nº da evidência e o atendimento; o PNG/PDF vai anexo.</p>
+        <label>Destinatário padrão <input id="cn-em-padrao" placeholder="ex.: equipe@empresa.com, gestor@empresa.com" spellcheck="false"></label>
+        <p class="ajuda">Gmail/Outlook: use uma <b>senha de app</b>. O assunto leva o nº da evidência e o projeto; o PNG/PDF vai anexo.</p>
       </form>
       <form class="form oculto" id="cn-telegram" autocomplete="off" novalidate>
         <label>Token do bot <input id="cn-tg-token" type="password" placeholder="123456789:AA… (vazio = manter)" spellcheck="false"></label>
@@ -743,18 +743,17 @@
       </section>
       <h3 style="font-size:14px;margin:6px 0">Pasta sincronizada (aplicativo instalado)</h3>
       <div id="armaz-lista" class="armaz-lista"></div>
-      <p class="ajuda">Usa o aplicativo de sincronização que já está no computador: o DASSH salva os atendimentos e evidências na pasta
+      <p class="ajuda">Usa o aplicativo de sincronização que já está no computador: o DASSH salva os projetos e evidências na pasta
         escolhida e o próprio Drive/OneDrive/Dropbox/iCloud envia para a nuvem. Nenhuma senha passa pelo DASSH.
         Para conectar direto pelo login da conta (sem o aplicativo instalado), use o bloco acima.</p>
     </div>
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" aria-live="polite"></div>
 <script src="vendor/xterm.js"></script>
 <script src="vendor/addon-serialize.js"></script>
 <script src="pwa-celular.js" defer></script>
-<script src="ilha.js"></script>
 <script src="ponte-agente.js"></script>
 <script src="app.js"></script>
 <script src="demo.js"></script>
