@@ -42,6 +42,7 @@ function linhaDoTempo(inc){
 function gavetaAbrir(g){gavFoco=document.activeElement;gav=g;render();shell.gaveta.querySelector('button')?.focus()}
 function gavetaFechar(){if(!gav)return;gav=null;render();if(gavFoco?.isConnected)gavFoco.focus();gavFoco=null}
 function gavetaCorpo(){
+ if(gav.tipo.startsWith('code'))return codeGaveta(gav);
  const c=n('div'),inc=gav.tipo==='inc'?mon?.incidentes.find(x=>x.id===gav.id):null,i=monItem(inc?inc.codigo:gav.id);if(!i&&!inc)return null;
  const aberto=inc||mon.incidentes.find(x=>x.codigo===i.codigo&&!x.resolvido_em),r=monRoteiro(i,inc?inc.causa:i.causa),nivel=inc?(inc.resolvido_em?'ok':inc.nivel):i.nivel,cab=n('header',null,'gv-h'),t=n('div');
  t.append(n('h2',inc&&r?r.titulo:i.nome),n('p',(inc?inc.nome+' · ':'')+(i||inc).grupo+' · '+(i||inc).projeto));const x=button('Fechar',gavetaFechar);cab.append(t,x);c.append(cab);

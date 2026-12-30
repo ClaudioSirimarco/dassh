@@ -173,7 +173,7 @@ async function codigoDialogo(){
 // ====== o console ======
 // A tela nasce uma vez; cada atualização compara o que mudou e mexe só nisso (morph). As páginas estão em telas.js.
 const BATIDA=1600; // ms — igual a --batida (1,6 s) em admin.css
-const ICONE={sala:'M2 4h20v14H2zM8 21h8M12 18v3M4 11h4l2-4 4 8 2-4h4',maquinas:'M3 3h18v7H3zM3 14h18v7H3zM6 6h2M6 17h2',esteiras:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9',painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',equipe:'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-4 3-5 6-5s6 1 6 5M18 8v6M15 11h6',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
+const ICONE={code:'M4 5h16v14H4zM9 10l-2 2 2 2M15 10l2 2-2 2',codepedidos:'M5 4h14v16H5zM9 12l2 2 4-4',codeclientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',codeuso:'M4 20h16M7 17v-5M12 17V6M17 17v-8',codemonitor:'M3 12h4l2.5-6 4 12 2.5-6h5',sala:'M2 4h20v14H2zM8 21h8M12 18v3M4 11h4l2-4 4 8 2-4h4',maquinas:'M3 3h18v7H3zM3 14h18v7H3zM6 6h2M6 17h2',esteiras:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9',painel:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',incidentes:'M12 4l9 16H3zM12 10v4M12 17h.01',equipe:'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-4 3-5 6-5s6 1 6 5M18 8v6M15 11h6',front:'M3 5h18v14H3zM3 9h18',api:'M8 7l-5 5 5 5M16 7l5 5-5 5',banco:'M5 6c0-3 14-3 14 0s-14 3-14 0v12c0 3 14 3 14 0V6M5 12c0 3 14 3 14 0',conexoes:'M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M9 12h6',externos:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',seguranca:'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',backoffice:'M4 5h16v11H4zM9 20h6M12 16v4',robos:'M6 9h12v9H6zM12 5v4M10 13h.01M14 13h.01',vagas:'M4 8h16v11H4zM9 8V5h6v3',clientes:'M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 20c0-4 3-6 7-6s7 2 7 6',financeiro:'M3 6h18v12H3zM3 10h18M7 15h3',menu:'M4 7h16M4 12h16M4 17h16'};
 function icone(id){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');for(const [k,v] of [['d',ICONE[id]],['fill','none'],['stroke','currentColor'],['stroke-width','1.7'],['stroke-linecap','round'],['stroke-linejoin','round']])p.setAttribute(k,v);s.append(p);return s}
 // endereço de cada página: /gestao/backoffice/#/<projeto ou todos>/<página>; os endereços antigos continuam valendo
 const hashDe=(id,p=proj)=>'#/'+p+'/'+id;
@@ -271,7 +271,7 @@ function pintarCasca(){
  if(mon){
   if(proj!=='todos'&&!ps.some(p=>slug(p)===proj))proj='todos';
   const grupo=SECOES.find(x=>x[0]===tab)?.[2];
-  if((grupo==='Estúdio'&&!doEstudio())||(grupo==='Talent'&&!doTalent()))tab='painel';
+  if((grupo==='Estúdio'&&!doEstudio())||(grupo==='Talent'&&!doTalent())||(grupo==='DASSH Code'&&!doCode()))tab='painel';
   if(location.hash!==hashDe(tab))history.replaceState(null,'',location.pathname+hashDe(tab));
  }
  root.classList.toggle('em-sala',tab==='sala');
@@ -279,9 +279,11 @@ function pintarCasca(){
  const dominio=proj==='dominio'&&tab==='painel';shell.h1.textContent=dominio?'Domínio':s[1];shell.sub.textContent=dominio?'dassh.com.br · infraestrutura e utilização':DESC[tab];document.title=s[1]+' · DASSH Back-office';
  const op=[['todos',session?.projetos?.includes('*')?'Todos os projetos':'Meus projetos'],...ps.map(p=>[slug(p),p])];
  if(shell.sel.dataset.op!==op.join()){shell.sel.dataset.op=op.join();shell.sel.replaceChildren(...op.map(([v,t])=>{const o=n('option',t);o.value=v;return o}))}shell.sel.value=proj;
- for(const [id,a] of Object.entries(shell.links)){a.href=hashDe(id);id===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
-  const q=!mon?0:id==='incidentes'?incDoProjeto().filter(x=>!x.resolvido_em).length:id==='painel'?0:itensDe(id).filter(i=>salaNivel(i)!=='ok').length,b=a.lastChild;b.textContent=q||'';b.className=id!=='incidentes'&&q?pior(itensDe(id)):'';if(q)b.title=q+(id==='incidentes'?' em aberto':' com problema')}
+ for(const [id,a] of Object.entries(shell.links)){a.href=hashDe(id);id===tab?a.hasAttribute('aria-current')||(a.setAttribute('aria-current','page'),requestAnimationFrame(()=>a.scrollIntoView({block:'nearest'}))):a.removeAttribute('aria-current');
+  const q=!mon?0:id==='incidentes'?incDoProjeto().filter(x=>!x.resolvido_em).length:id==='painel'?0:itensDe(id).filter(i=>salaNivel(i)!=='ok').length,b=a.lastChild;b.textContent=q||'';b.className=id!=='incidentes'&&q?pior(itensDe(id)):'';if(q)b.title=q+(id==='incidentes'?' em aberto':' com problema');
+  if(CODE_PAGINAS.includes(id)){const s=codeSelo(id);b.textContent=s?s[0]:'';b.className=s?s[1]:'';b.title=s?s[2]:''}}
  const t=shell.nav.querySelector('[data-g=Talent]');if(t)t.hidden=!doTalent();
+ const k=shell.nav.querySelector('[data-g="DASSH Code"]');if(k)k.hidden=!doCode();
  const u=shell.nav.querySelector('[data-g=Estúdio]');if(u)u.hidden=!doEstudio();
 }
 function entrarNoConsole(){
@@ -298,7 +300,7 @@ async function load(manual){
  if(manual)shell.atualizar.disabled=true;
  if(!last){shell.conteudo.replaceChildren(skeleton());sincronizar();veuLigar(false)} // o véu sai logo: quem espera vê o esqueleto
  try{
-  const [foto]=await Promise.all([api('POST','/rest/v1/rpc/dassh_admin_retrato',{},s.access_token),monCarregar(s.access_token),equipeCarregar(s)]);
+  const [foto]=await Promise.all([api('POST','/rest/v1/rpc/dassh_admin_retrato',{},s.access_token),monCarregar(s.access_token),equipeCarregar(s),codeCarregar(s.access_token)]);
   if(session!==s||g!==generation)return;
   if(!foto){session=null;porta('Acesso não confirmado','O banco não confirmou o seu papel ou o segundo fator nesta sessão. Entre de novo.',[['Entrar de novo',irParaEntrada,'primary']]);return}
   consultadoEm=Date.now();erroBg=null;last=foto;render();
