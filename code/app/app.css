@@ -2209,6 +2209,7 @@ body.ao-vivo::before { content: none; }
 @media (max-width: 900px) { .voz-botoes .btn { min-height: 46px; } .voz-topo .btn { min-height: 40px; min-width: 40px; } .av-op { min-height: 46px; } }
 @media (prefers-reduced-motion: reduce) { .voz-luz { animation: none; } }
 body.com-teclas #btn-voz { display: none; }   /* no celular o microfone fica nas teclas */
+body.com-teclas #toast { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; }   /* embaixo, o aviso cobria as setas e o Enter */
 
 /* ================= ⌨ teclas do celular e terminal em tela cheia (app.js, teclasCelular) ================= */
 #teclas-cel { display: none; }
