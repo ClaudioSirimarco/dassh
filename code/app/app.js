@@ -863,6 +863,7 @@ function menuAba(a, x, y) {
   if (paineis.length) item(organizacao, "◫", "Desfazer divisão", () => mostrarPaineis([]), "Ctrl+Alt+D", false);
   else if (a.tipo !== "web")
     item(organizacao, "◫", "Dividir lado a lado", () => dividirGuias(a, antes !== a && antes?.tipo !== "web" ? antes : null), "Ctrl+Alt+D", false);
+  if (!document.body.classList.contains("com-teclas")) item(organizacao, "⛶", document.body.classList.contains("guia-max") ? "Restaurar a tela" : "Maximizar a guia", () => { if (a.id !== ativa) ativar(a.id); maximizarGuia(); }, "Ctrl+Alt+M", false);
   const etiqueta = document.createElement("label"); etiqueta.className = "ctx-etiqueta";
   etiqueta.innerHTML = '<span class="ctx-icone" aria-hidden="true">⬡</span><span>Etiqueta da guia</span>';
   const cor = document.createElement("select");
@@ -3645,6 +3646,7 @@ function atalho(e) {
   if (k === "e") { evidencia(true); return true; }
   if (k === "t") { novaAba(); return true; }
   if (k === "v") { VOZ.alternar(); return true; }
+  if (k === "m") { maximizarGuia(); return true; }
   if (/^[1-8]$/.test(k)) { const id = ordemAbas()[+k - 1]; if (id) ativar(id); return true; }
   return false;
 }
@@ -7259,6 +7261,94 @@ const VOZ = (() => {
   return { alternar, parar: fechar, ativo: () => modo, dono: (e) => barra.contains(e),
     // Enter da barra de teclas com o painel aberto: gravando, para e mostra o texto; conferido, envia
     enter() { if (fase === "gravando") { conferir(); return true; } return !!modo && !!limpo(campo.value) && (entregar(true), true); } };
+})();
+
+// ================= ⛶ maximizar a guia: só guias e terminal na janela (Ctrl+Alt+M vai e volta) =================
+function maximizarGuia(sim = !document.body.classList.contains("guia-max")) {
+  document.body.classList.toggle("guia-max", sim);
+  const b = $("#maximizar-guia"), t = sim ? "Restaurar a tela" : "Maximizar a guia";
+  b.setAttribute("aria-pressed", String(sim)); b.setAttribute("aria-label", t); b.title = t + " (Ctrl+Alt+M)";
+  ajustarDepois();
+}
+$("#maximizar-guia").onclick = () => maximizarGuia();
+
+// ================= ▦ telas dos agentes: uma telinha por agente que a IA desta guia chamou (só leitura; agentes_ia.py) =================
+// O botão só aparece quando há agentes. Atualiza no lugar: linha nova entra no fim da telinha dela, nada é redesenhado.
+const AGENTES = (() => {
+  const card = $(".terminal-card"), caixa = $("#terminal"), botao = $("#btn-agentes"), el = document.createElement("aside");
+  const NOMES = { trabalhando: "Trabalhando", parado: "Sem atividade", pronto: "Concluído" };
+  let aberto = false, dona = "", telas = new Map(), ampliada = "", vez = 0, ocupado = false, ultimo = 0, antes = new Map(), semApoio = false, auto = false;
+  try { auto = localStorage.getItem("dassh.agentes-auto") === "1"; } catch (_) {}
+  el.id = "agentes"; el.className = "agentes oculto"; el.setAttribute("aria-label", "Telas dos agentes");
+  el.innerHTML = `<div class="ag-topo"><b>Agentes</b><span class="ag-resumo" role="status"></span>
+      <label class="ag-auto" title="Abrir as telas sozinho quando a IA chamar um agente"><input type="checkbox"> Abrir sozinho</label>
+      <button type="button" class="btn mini" data-ag="fechar" aria-label="Fechar as telas dos agentes" title="Fechar">✕</button></div><div class="ag-grade"></div>`;
+  caixa.after(el);
+  const grade = el.querySelector(".ag-grade"), resumo = el.querySelector(".ag-resumo"), marca = el.querySelector("input"); marca.checked = auto;
+  const tempo = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${pad2(m)}:${pad2(s % 60)}` : `${m}:${pad2(s % 60)}`; };
+  const local = (a) => a && a.conectado && !a.demo && !a.share?.sala && !["web", "ssh", "serial"].includes(a.tipo);
+  function encaixar() { if (aberto) { el.style.top = caixa.offsetTop + "px"; el.style.height = caixa.offsetHeight + "px"; } }
+  function limpar() { grade.textContent = ""; telas = new Map(); ampliada = ""; }
+  function abrir(sim) {
+    if (aberto === sim) return;
+    aberto = sim; vez++; ocupado = false; el.classList.toggle("oculto", !sim); card.classList.toggle("com-agentes", sim);
+    botao.classList.toggle("on", sim); botao.setAttribute("aria-pressed", String(sim));
+    if (sim) { limpar(); resumo.textContent = "Carregando…"; encaixar(); ultimo = 0; volta(); } else limpar();
+    ajustarDepois();
+  }
+  function ampliar(id) {
+    ampliada = ampliada === id ? "" : id;
+    grade.classList.toggle("uma", !!ampliada);
+    telas.forEach((t, k) => { const eu = k === ampliada; t.el.classList.toggle("ampliada", eu); t.cab.setAttribute("aria-expanded", String(eu)); if (eu) t.log.scrollTop = t.log.scrollHeight; });
+  }
+  function criar(id) {
+    const s = document.createElement("section"); s.className = "ag-tela"; s.dataset.id = id;
+    s.innerHTML = `<button type="button" class="ag-cab" aria-expanded="false" title="Ampliar ou voltar à grade"><i aria-hidden="true"></i><b></b><span class="ag-meta"></span><span class="ag-t"></span></button><div class="ag-log" tabindex="0" role="log" aria-live="off"></div>`;
+    const t = { el: s, cab: s.firstChild, log: s.lastChild, nome: s.querySelector("b"), meta: s.querySelector(".ag-meta"), t: s.querySelector(".ag-t"), n: 0 };
+    t.cab.onclick = () => ampliar(id); t.log.setAttribute("aria-label", "Trabalho do agente"); telas.set(id, t); return t;
+  }
+  function desenhar(lista) {
+    const ordem = [...lista].sort((x, y) => (x.estado === "pronto") - (y.estado === "pronto") || x.inicio - y.inicio || (x.id < y.id ? -1 : 1))   /* lugar fixo: não troca a cada linha */, agora = Date.now() / 1000;
+    const n = (e) => lista.filter((x) => x.estado === e).length;
+    resumo.textContent = lista.length ? [n("trabalhando") && `${n("trabalhando")} trabalhando`, n("parado") && `${n("parado")} sem atividade`, n("pronto") && pl(n("pronto"), "concluído")].filter(Boolean).join(" · ") : "Nenhum agente nesta sessão";
+    for (const [id, t] of telas) if (!lista.some((x) => x.id === id)) { t.el.remove(); telas.delete(id); if (ampliada === id) ampliar(id); }
+    ordem.forEach((x, i) => {
+      const t = telas.get(x.id) || criar(x.id);
+      if (grade.children[i] !== t.el) grade.insertBefore(t.el, grade.children[i] || null);
+      t.el.dataset.estado = x.estado;
+      const nome = x.titulo, meta = [x.tipo && x.tipo !== "general-purpose" ? x.tipo : "", x.modelo, pl(x.passos || 0, "passo")].filter(Boolean).join(" · ");
+      if (t.nome.textContent !== nome) t.nome.textContent = nome;
+      if (t.meta.textContent !== meta) t.meta.textContent = meta;
+      t.cab.setAttribute("aria-label", `${nome}: ${NOMES[x.estado]}. Ampliar ou voltar à grade`);
+      t.t.textContent = x.inicio ? tempo((x.estado === "trabalhando" ? agora : x.fim) - x.inicio) : ""; t.t.title = NOMES[x.estado];
+      const noFim = t.log.scrollHeight - t.log.scrollTop - t.log.clientHeight < 30, novas = (x.linhas || []).filter((l) => l[0] > t.n);
+      for (const [k, tipo, texto] of novas) { const p = document.createElement("p"); p.className = "ag-" + tipo; p.textContent = texto; t.log.append(p); t.n = k; }
+      while (t.log.childElementCount > 80) t.log.firstChild.remove();
+      if (novas.length && noFim) t.log.scrollTop = t.log.scrollHeight;
+    });
+  }
+  async function volta() {
+    const a = A(), pode = local(a) && !semApoio && typeof api?.agentes_ver === "function";
+    if (!pode) { botao.hidden = true; if (aberto) abrir(false); return; }
+    if (dona !== a.id) { dona = a.id; vez++; ocupado = false; ultimo = 0; if (aberto) { limpar(); resumo.textContent = "Carregando…"; } }
+    const longe = matchMedia("(pointer: coarse)").matches;   // celular: cada consulta passa pelo servidor de conexão
+    if (ocupado || document.hidden || Date.now() - ultimo < (aberto ? (longe ? 3000 : 1400) : longe ? 15000 : 4000)) return;
+    const eu = ++vez; ocupado = true; ultimo = Date.now();
+    const r = await Promise.resolve(api.agentes_ver(a.id, aberto, aberto ? Object.fromEntries([...telas].map(([k, t]) => [k, t.n])) : {})).catch((e) => ({ ok: false, sem_apoio: /inexistente/.test(String(e?.message || e)) }));   // Conector antigo: não insiste
+    if (eu !== vez) return; ocupado = false;
+    if (!r || !r.ok) { if (r && r.sem_apoio) semApoio = true; if (aberto && !telas.size) resumo.textContent = "Não foi possível ler os agentes. Tentando de novo…"; return; }
+    const ativos = r.agentes.filter((x) => x.estado === "trabalhando").length, tinha = antes.get(a.id);
+    botao.hidden = !r.agentes.length && !aberto; botao.classList.toggle("vivo", ativos > 0);
+    botao.querySelector("b").textContent = ativos || r.agentes.length; botao.title = `Telas dos agentes: ${ativos ? ativos + " trabalhando" : pl(r.agentes.length, "concluído")}`;
+    antes.set(a.id, ativos);
+    if (aberto) desenhar(r.agentes); else if (auto && ativos && !tinha) abrir(true);
+  }
+  botao.onclick = () => abrir(!aberto); el.querySelector('[data-ag="fechar"]').onclick = () => { abrir(false); botao.focus(); };
+  marca.onchange = () => { auto = marca.checked; try { localStorage.setItem("dassh.agentes-auto", auto ? "1" : "0"); } catch (_) {} };
+  el.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; e.stopPropagation(); if (ampliada) ampliar(ampliada); else { abrir(false); botao.focus(); } });
+  new ResizeObserver(encaixar).observe(caixa);
+  setInterval(volta, 700);
+  return { abrir, volta };
 })();
 
 
