@@ -16,7 +16,7 @@ function irParaEntrada(){
    try{localStorage.setItem('dassh-talent:metodo','email');localStorage.setItem('dassh-talent:ultimo',new Date().toISOString());const e=await U().estado();if(e?.userId===s.user_id&&e.modo!=='aparelho')await U().regravar(s.user_id,s.refresh_token);else await U().guardar({userId:s.user_id,refreshToken:s.refresh_token,email:s.email,metodo:'email'})}catch(_){}
    return adotar(s);
   }catch(e){msg.textContent=e.status===400?'E-mail ou senha não conferem.':motivo(e)+'.';vai.disabled=false}};
- c.append(abre,f,msg);const r=n('p',null,'porta-rodape');for(const [t2,u] of [['Termos','/code/termos/'],['Privacidade','/privacidade/']]){const l=n('a',t2);l.href=u;r.append(l,' ')}c.append(r);lado.append(c);
+ c.append(abre,f,msg);const r=n('p',null,'porta-rodape');for(const [t2,u] of [['Termos','/gestao/termos/'],['Privacidade','/gestao/privacidade/']]){const l=n('a',t2);l.href=u;r.append(l,' ')}c.append(r);lado.append(c);
  tela.append(arte,lado);root.replaceChildren(tela);veuLigar(false);document.title='Entrar · DASSH Back-office';
  U().estado().then(e=>{if(e&&e.modo!=='aparelho'&&tela.isConnected)c.insertBefore(bt('Entrar com '+U().nomeBiometria(),'x',irParaApp),abre)}).catch(()=>{});
 }

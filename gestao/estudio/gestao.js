@@ -79,6 +79,7 @@ function entrada(passo=0){
  ${passo===1?'<details><summary>Recebi um código numérico</summary>':""}
  <label>${!passo?"E-mail":"Código"}<input id="valor" required ${!passo?'type="email" autocomplete="email" placeholder="nome@empresa.com"':'type="text" inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code" placeholder="Código de verificação"'}></label>
  <button type="submit" class="botao ouro">${["Receber link de acesso","Verificar código","Entrar na Gestão"][passo]} →</button>
+ <p><a href="/gestao/privacidade/">Privacidade</a> · <a href="/gestao/termos/">Termos</a></p>
  ${passo===2?"":"</details>"}
  <div id="erro" role="alert"></div>
  ${passo?'<button type="button" id="voltar">Voltar ao login</button>':""}
