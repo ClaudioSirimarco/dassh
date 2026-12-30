@@ -1,10 +1,9 @@
 // 📱 DASSH Conectado — canal do CELULAR com o PC do dono (pareamento, aperto de mão e sessão E2E pelo relé MQTT/WebSocket).
 // Protocolo: conectado.py e docs/CONECTADO-CELULAR.md. Bibliotecas locais (sem CDN): vendor/noble (x25519, ed25519, scrypt, hkdf,
 // sha256) e vendor/mqtt.min.js (carregado antes deste módulo).
-// Dois usos:
-//  1) MÓDULO do canal (exporta parear/conectar/pedir/rpc…): a plataforma web (index.html + ponte-agente.js) importa este arquivo
-//     e passa a operar o PC pareado com a interface COMPLETA — a mesma ponte RPC + eventos do Conector, só que pelo canal cifrado.
-//  2) Página conectar.html (passo de pareamento + modo simples: lista de abas, assistir/assumir, abrir aba).
+// MÓDULO do canal (exporta parear/conectar/pedir/rpc…): a plataforma web (index.html + ponte-agente.js) importa este arquivo
+// e opera o PC pareado com a interface COMPLETA — a mesma ponte RPC + eventos do Conector, só que pelo canal cifrado.
+// As etapas reais da conexão saem por cel.aoEtapa (servidor, pc, chave, tela); quem desenha é a ponte-agente.js.
 import { x25519, ed25519 } from "./vendor/noble/curves/ed25519.js";
 import { scryptAsync } from "./vendor/noble/hashes/scrypt.js";
 import { hkdf } from "./vendor/noble/hashes/hkdf.js";
@@ -178,8 +177,9 @@ class Rele {
 export const cel = {
   rele: null, sess: null, seq: 0, rastro: null, vistos: new Set(), rid: 0, espera: new Map(), partes: new Map(),
   rx: [], estado: "desconectado", ultimoRx: 0, filaTx: Promise.resolve(), filaRx: Promise.resolve(),
-  aoMsg: null, aoEstado: null, aoFim: null, aoConectado: null, aviso: null,
+  aoMsg: null, aoEstado: null, aoFim: null, aoConectado: null, aviso: null, aoEtapa: null,
 };
+const etapa = (id) => { try { cel.aoEtapa?.(id); } catch {} };
 window.__cel = cel;   // estado inspecionado pelos testes de navegador
 const setEstado = (cls, t) => { cel.estado = t; if (cel.aoEstado) cel.aoEstado(cls, t); };
 let automatico = false, emCurso = null, retomada = null, releEmSaida = null;
@@ -213,10 +213,12 @@ async function parearNovo(codigo, nome) {
   const pacote = juntar([0], await cifrar(P, msg, aad(topico, "-", "c")));
   const rele = novoRele(SERVIDORES);
   let prazo;
+  etapa("servidor");
   try {
     cel.topicoPar = topico + "/h";
     rele.assinar(cel.topicoPar);
     await rele.abrir();
+    etapa("pc");
     const resposta = new Promise((ok, falha) => {
       cel.aoParear = async (blob) => {
         try {
@@ -233,6 +235,7 @@ async function parearNovo(codigo, nome) {
     });
     rele.publicar(topico + "/c", pacote);
     const r = await resposta;
+    etapa("chave");
     const srv = Array.isArray(r.srv) ? r.srv.filter((s) => typeof s === "string" && /^wss?:\/\//.test(s)).slice(0, 4) : [];
     const d = { dev, nome, ed: b64(edPriv), x: b64(xPriv), pc: { nome: String(r.pc_nome || "PC").slice(0, 40), ed: r.pc_ed, x: r.pc_x, topico: r.topico, srv },
                 sas: await sas(unb64(r.pc_ed), unb64(ed), unb64(x)), criado: Date.now() };
@@ -318,8 +321,10 @@ async function abrirSessao(d, tentativa) {
   const rele = novoRele([servidores[indiceRele % servidores.length]], () => caiu("Relé desconectado."));
   const pacote = juntar([2], await cifrar(kEst, ola, aad(topico, dev, "ola")));
   rele.assinar(topico + "/h");
+  etapa("servidor");
   await rele.abrir();
   if (emCurso !== tentativa) throw new Error("Conexão cancelada.");
+  etapa("pc");
   let prazo;
   const bemvindo = new Promise((ok, falha) => {
     tentativa.cancelar = falha;
@@ -327,6 +332,7 @@ async function abrirSessao(d, tentativa) {
       try {
         const r = await decifrar(kEst, blob.slice(1), aad(topico, "pc", "bemvindo"));
         if (r.t !== "bemvindo" || r.para !== dev || r.n !== n || !/^[0-9a-f]{8}$/.test(r.s) || !tsOk(r.ts)) return;
+        etapa("chave");
         if (!confere(r.sig, `dassh-bemvindo|${topico}|${dev}|${e}|${r.e}|${r.s}|${n}`, pcEd)) return;
         ok(r);
       } catch {}
@@ -336,12 +342,14 @@ async function abrirSessao(d, tentativa) {
       falha(new Error("O PC não respondeu. Ele precisa estar ligado, com o DASSH Code aberto e “disponível para meus aparelhos”."));
     }, 15000);
   });
-  let r;
+  let r, repetir;
   try {
     rele.publicar(topico + "/c", pacote);
+    // depois de uma queda o PC pode voltar ao servidor um instante DEPOIS do celular: repete o mesmo pedido (cópia já recebida é descartada lá)
+    repetir = setInterval(() => rele.publicar(topico + "/c", pacote), 2500);
     r = await bemvindo;
   } finally {
-    clearTimeout(prazo); tentativa.cancelar = null;
+    clearTimeout(prazo); clearInterval(repetir); tentativa.cancelar = null;
     if (cel.rele === rele) cel.aoOla = null;
   }
   if (emCurso !== tentativa) throw new Error("Conexão cancelada.");
@@ -358,6 +366,7 @@ async function abrirSessao(d, tentativa) {
     marcarVisto(dev);
     enviar({ t: "ping" });
   }, 10000);
+  etapa("tela");
   if (cel.aoConectado) { try { await cel.aoConectado(r); } catch {} }
   if (cel.sess !== s) throw new Error("Conexão interrompida.");
   return r;
@@ -386,7 +395,9 @@ export function pedir(obj, ms = 20000) {   // ação com resposta (res)
 }
 // a MESMA chamada `api.<m>(...a)` da plataforma web, executada no Api real do PC
 // Só CONSULTAS (não mudam nada no PC) são refeitas sozinhas depois de uma queda; repetir uma ação poderia executá-la duas vezes.
-const CONSULTA = /^(inicial|portas|clientes|historico|conta_estado|conta_aparelho_estado|abas)$|(_status|_estado|_listar|_lista|_ultimo)$/;
+// conta_retomar e as ia_* desta lista só CONFEREM ou LEEM. Fora daqui, uma chamada perdida na queda fica pendente: na abertura isso
+// deixava o celular em "preparando o ambiente…" para sempre.
+const CONSULTA = /^(inicial|portas|portas_situacao|clientes|historico|conta_estado|conta_retomar|conta_aparelho_estado|abas|ia_retomadas|ia_da_aba|ia_interrompidas|cotas_assistentes)$|(_status|_estado|_listar|_lista|_ultimo)$/;
 const comSessao = () => new Promise((ok) => {
   if (cel.sess) return ok();
   const v = setInterval(() => { if (cel.sess) { clearInterval(v); ok(); } }, 400);
@@ -395,8 +406,13 @@ export async function rpc(m, a) {
   if (CONSULTA.test(m)) {   // antes a queda durante a abertura deixava a tela presa em "preparando o ambiente…"
     for (let vez = 1; ; vez++) {
       await comSessao();
-      const r = await pedir({ t: "rpc", m, a }, 45000);
+      const r = await pedir({ t: "rpc", m, a }, [8000, 15000, 30000, 45000][Math.min(vez, 4) - 1]);
       if (r.ok) return r.r;
+      if (r.semResposta && cel.sess) {   // PC lento ou ligação morta? pergunta uma vez; sem sinal, reconecta já (antes: 40 s parado)
+        const antes = cel.ultimoRx; enviar({ t: "ping" });
+        await new Promise((ok) => setTimeout(ok, 3000));
+        if (cel.sess && cel.ultimoRx === antes && Date.now() - antes > 10000) caiu("Sem sinal do PC.");
+      }
       if (r.desconectado || (r.semResposta && vez < 4)) { await new Promise((ok) => setTimeout(ok, 400)); continue; }
       throw new Error(r.e || r.erro || "falhou");
     }
@@ -603,245 +619,4 @@ export function criarListaPcs(lista, { conectarPc, aposAlterar, aoErro, focoVazi
     atualizar() { if (!renomeando && !ocupada) desenhar(); },
     get ocupada() { return ocupada; },
   };
-}
-
-// =====================================================================================================================
-// Página conectar.html (pareamento + modo simples). Só roda se a página tiver a tela de pareamento.
-// =====================================================================================================================
-if (document.getElementById("tela-parear")) paginaConectar();
-
-function paginaConectar() {
-  const $ = (s) => document.querySelector(s);
-  const msg = (sel, t, erro) => { const el = $(sel); el.textContent = t || ""; el.className = "msg" + (t ? (erro ? " erro" : " ok") : ""); };
-  function toast(t, cls = "") { const el = $("#toast"); el.textContent = t; el.className = "toast on " + cls; clearTimeout(toast.t); toast.t = setTimeout(() => (el.className = "toast " + cls), 3200); }
-  const pag = { abas: [], portas: [], atual: null, meu: false, abrindo: false };
-  cel.aoEstado = (cls, t) => { $("#estado").className = "pilula " + cls; $("#estado-txt").textContent = t; desenharPc(); if ($("#tela-pcs").classList.contains("ativa")) listaPcs.atualizar(); };
-  cel.aoFim = (motivo) => {   // revogado: se sobrou outro PC valido, volta para a lista; senao, para o pareamento
-    if (listar().some((p) => !p.revogado)) { mostrar("pcs"); toast(limpa(motivo, 200), "erro"); }
-    else { mostrar("parear"); msg("#par-msg", motivo, true); }
-  };
-  cel.aoConectado = () => {
-    enviar({ t: "listar" });
-    if (pag.atual) {
-      pag.meu = false; desenharPapel();
-      enviar({ t: "assistir", sid: pag.atual });
-    }
-  };
-  cel.aoMsg = tratarPagina;
-  // a interface completa (plataforma web) fica ao lado desta página: no site /code/app/, na pasta ui/ index.html
-  const URL_APP = location.protocol === "file:" ? "index.html" : "./";
-  $("#btn-completa").href = URL_APP + "#celular";
-
-  function mostrar(nome) {
-    document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === "tela-" + nome));
-    if (nome !== "term") pag.atual = null;
-    if (nome === "pcs") {
-      $("#btn-pcs-voltar").hidden = !pareado();
-      listaPcs.abrir();
-    }
-    if (nome === "parear") {   // "Parear outro PC" acrescenta; com PCs na lista, dá para cancelar
-      const n = listar().length;
-      $("#par-titulo").textContent = n ? "📱 Parear outro PC" : "📱 Parear este celular";
-      $("#par-cancelar").hidden = !n;
-    }
-  }
-  function tratarPagina(m) {
-    if (m.t === "abas") {
-      pag.abas = (Array.isArray(m.lista) ? m.lista : []).slice(0, 16).filter((a) => a && /^[A-Za-z0-9_-]{1,32}$/.test(a.sid))
-        .map((a) => ({ sid: a.sid, nome: limpa(a.nome, 60), tipo: limpa(a.tipo, 20), alvo: limpa(a.alvo, 80), meu: a.meu === true, cel: a.cel ? limpa(a.cel, 40) : null, ao_vivo: !!a.ao_vivo }));
-      pag.portas = (Array.isArray(m.portas) ? m.portas : []).slice(0, 32).map((p) => ({ porta: limpa(p.porta, 20), descricao: limpa(p.descricao, 60) }));
-      desenharAbas();
-      if (pag.atual) { const a = pag.abas.find((x) => x.sid === pag.atual); if (a) { pag.meu = a.meu; desenharPapel(); } }
-      return;
-    }
-    const texto = typeof m.d === "string" ? m.d : "";
-    if (m.t === "tela" && m.sid === pag.atual) { term.reset(); escreverTerm(texto); pag.meu = m.meu === true; desenharPapel(); return; }
-    if (m.t === "out" && m.sid === pag.atual) return escreverTerm(texto);
-    if (m.t === "controle") { if (m.sid === pag.atual) { pag.meu = m.meu === true; desenharPapel(); } if (m.meu === false) toast("O controle voltou para o PC — você está assistindo"); return; }
-    if (m.t === "aviso") return toast(limpa(m.msg, 200), "erro");
-  }
-
-  const ICONES = { serial: "🔌", powershell: "⚡", cmd: "⌨️", ssh: "🔐" };
-  function desenharPc() {
-    const d = ler(), on = !!cel.sess, valido = !!d?.pc && !d.revogado;
-    $("#pc-nome").textContent = "🖥 " + nomeDe(d);
-    $("#btn-meus").textContent = "🖥 Meus PCs" + (listar().length > 1 ? ` (${listar().length})` : "");
-    $("#pc-info").textContent = d ? (d.revogado ? "Este aparelho foi revogado no PC." : `Pareado como “${d.nome}”`) : "";
-    $("#btn-conectar").hidden = !valido || automatico;
-    $("#btn-desconectar").hidden = !valido || !automatico;
-    $("#cartao-abas").hidden = !valido || !automatico;
-    document.querySelectorAll("#lista-abas button").forEach((b) => { b.disabled = !on; });
-    $("#cartao-nova").style.display = valido && automatico ? "" : "none";
-    $("#nova-btn").disabled = !on || pag.abrindo;
-    $("#btn-completa").style.display = valido ? "" : "none";
-  }
-  function desenharAbas() {
-    const l = $("#lista-abas");
-    if (!pag.abas.length) { l.innerHTML = `<div class="vazio">Nenhuma aba de terminal aberta no PC.<br>Abra uma nova abaixo.</div>`; }
-    else l.innerHTML = pag.abas.map((a) => `<div class="aba-card" data-sid="${esc(a.sid)}"><span class="ic">${ICONES[a.tipo] || "▣"}</span>
-      <div class="txt"><b>${esc(a.nome)}${a.meu ? '<span class="selo">você controla</span>' : a.cel ? `<span class="selo pc">${esc(a.cel)}</span>` : ""}</b>
-      <small>${esc(a.tipo)}${a.alvo && a.alvo !== a.tipo ? " · " + esc(a.alvo) : ""}${a.ao_vivo ? " · 📡 ao vivo" : ""}</small></div>
-      <div class="acoes"><button data-acao="assistir">Assistir</button><button class="primario" data-acao="assumir">Assumir</button></div></div>`).join("");
-    l.querySelectorAll(".aba-card").forEach((c) => c.querySelectorAll("button").forEach((b) => (b.onclick = () => abrirAba(c.dataset.sid, b.dataset.acao === "assumir"))));
-    const sel = $("#nova-porta"), atual = sel.value;
-    sel.innerHTML = pag.portas.length ? pag.portas.map((p) => `<option value="${esc(p.porta)}">${esc(p.porta)} — ${esc(p.descricao)}</option>`).join("")
-      : `<option value="">nenhuma porta COM no PC</option>`;
-    if (atual && pag.portas.some((p) => p.porta === atual)) sel.value = atual;
-    desenharPc();
-  }
-  async function abrirAba(sid, assumir) {
-    const a = pag.abas.find((x) => x.sid === sid); if (!a || !cel.sess) return;
-    pag.meu = a.meu;
-    mostrar("term"); pag.atual = sid; $("#term-nome").textContent = a.nome; term.reset(); desenharPapel(); ajustarTerm();
-    const r = await pedir({ t: assumir ? "assumir" : "assistir", sid });
-    if (r.desconectado) return;
-    if (!r.ok) { toast(r.erro || "Falhou", "erro"); return mostrar("sessoes"); }
-    if (assumir) { pag.meu = true; desenharPapel(); toast("Você está com o controle desta aba"); }
-  }
-  function desenharPapel() {
-    const p = $("#term-papel"); p.textContent = pag.meu ? "você controla" : "assistindo"; p.classList.toggle("ativo", pag.meu);
-    const b = $("#btn-controle"); b.textContent = pag.meu ? "Devolver" : "Assumir"; b.classList.toggle("primario", !pag.meu);
-    $("#cmd-linha").placeholder = pag.meu ? "digite o comando…" : "toque em Assumir para digitar";
-  }
-
-  // ---- Meus PCs ----
-  const listaPcs = criarListaPcs($("#lista-pcs"), {
-    conectarPc(dev) {
-      try { sessionStorage.removeItem(chavePausa); } catch {}
-      if (cel.sess?.dev === dev) return mostrar("sessoes");
-      pag.abas = []; desenharAbas(); $("#sas-caixa").style.display = "none";
-      mostrar("sessoes");
-      trocar(dev).catch(() => {});
-    },
-    aposAlterar(eraAtivo) {
-      if (eraAtivo) { pag.abas = []; desenharAbas(); }
-      desenharPc();
-      $("#btn-pcs-voltar").hidden = !pareado();
-      if (!listar().length) { msg("#par-msg", ""); mostrar("parear"); }
-    },
-    aoErro: () => toast("Não foi possível atualizar a lista de PCs.", "erro"),
-    focoVazio: $("#btn-parear-outro"),
-  });
-  $("#btn-meus").onclick = () => mostrar("pcs");
-  $("#btn-pcs-voltar").onclick = () => mostrar("sessoes");
-  $("#btn-parear-outro").onclick = () => { msg("#par-msg", ""); $("#par-codigo").value = ""; mostrar("parear"); };
-  $("#par-cancelar").onclick = () => { msg("#par-msg", ""); mostrar(pareado() ? "sessoes" : "pcs"); };
-
-  // terminal (xterm): mesmo tamanho do PC (100x30); a fonte encolhe para caber na largura e "A±" alterna o zoom
-  const cores = getComputedStyle(document.documentElement);
-  const term = new Terminal({ cols: 100, rows: 30, fontSize: 7, fontFamily: "Consolas, 'Courier New', monospace", scrollback: 3000, cursorBlink: true,
-    theme: { background: cores.getPropertyValue("--midia-fundo").trim(), foreground: cores.getPropertyValue("--terminal-remoto-texto").trim(),
-      cursor: cores.getPropertyValue("--terminal-remoto-cursor").trim() } });
-  term.open($("#term"));
-  let zoom = false;
-  function ajustarTerm() {
-    const w = $("#term-caixa").clientWidth - 10;
-    term.options.fontSize = zoom ? 13 : Math.max(5, Math.min(14, Math.floor((w / 100 / 0.6) * 2) / 2));
-  }
-  addEventListener("resize", ajustarTerm);
-  function escreverTerm(t) { if (!t) return; cel.rx.push(t); if (cel.rx.length > 2000) cel.rx.splice(0, 1000); term.write(t); }
-  function digitar(d) {
-    if (!cel.sess || !pag.atual) return;
-    if (!pag.meu) return toast("Você está assistindo — toque em Assumir para digitar", "erro");
-    enviar({ t: "in", sid: pag.atual, d });
-  }
-  term.onData((d) => digitar(d));
-  const TECLAS = { ctrlc: "\x03", tab: "\t", esc: "\x1b", cima: "\x1b[A", baixo: "\x1b[B", dir: "\x1b[C", esq: "\x1b[D", enter: "\r",
-                   ctrld: "\x04", ctrlz: "\x1a", ctrll: "\x0c", espaco: " ", q: "q" };
-  document.querySelectorAll("[data-tecla]").forEach((b) => (b.onclick = () => {
-    if (b.dataset.tecla === "zoom") { zoom = !zoom; return ajustarTerm(); }
-    digitar(TECLAS[b.dataset.tecla]);
-  }));
-  const enviarLinha = () => { const i = $("#cmd-linha"); if (!cel.sess || !pag.meu) return digitar(""); digitar(i.value + "\r"); i.value = ""; };
-  $("#cmd-enviar").onclick = enviarLinha;
-  $("#cmd-linha").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); enviarLinha(); } });
-  $("#btn-voltar").onclick = () => { mostrar("sessoes"); enviar({ t: "listar" }); };
-  $("#btn-controle").onclick = async () => {
-    if (!pag.atual || !cel.sess) return;
-    if (pag.meu) { enviar({ t: "devolver", sid: pag.atual }); pag.meu = false; desenharPapel(); return; }
-    const r = await pedir({ t: "assumir", sid: pag.atual });
-    if (r.ok) { pag.meu = true; desenharPapel(); } else if (!r.desconectado) toast(r.erro || "Falhou", "erro");
-  };
-
-  // abrir aba nova
-  let tipoNovo = "serial";
-  document.querySelectorAll("#nova-tipo button").forEach((b) => (b.onclick = () => {
-    tipoNovo = b.dataset.tipo;
-    document.querySelectorAll("#nova-tipo button").forEach((x) => x.classList.toggle("sel", x === b));
-    $("#nova-serial").style.display = tipoNovo === "serial" ? "" : "none";
-    $("#nova-ssh").style.display = tipoNovo === "ssh" ? "" : "none";
-  }));
-  $("#nova-btn").onclick = async () => {
-    if (!cel.sess || pag.abrindo) return;
-    const p = { t: "abrir", tipo: tipoNovo };
-    if (tipoNovo === "serial") { p.porta = $("#nova-porta").value; p.baud = +$("#nova-baud").value; if (!p.porta) return msg("#nova-msg", "Nenhuma porta COM no PC.", true); }
-    if (tipoNovo === "ssh") { p.destino = $("#nova-destino").value.trim(); if (!p.destino) return msg("#nova-msg", "Informe usuario@ip.", true); }
-    pag.abrindo = $("#nova-btn").disabled = true; msg("#nova-msg", "Abrindo no PC…");
-    const r = await pedir(p);
-    pag.abrindo = false;
-    $("#nova-btn").disabled = !cel.sess;
-    if (r.desconectado) return msg("#nova-msg", "");
-    if (!r.ok) return msg("#nova-msg", r.erro || "Falhou", true);
-    msg("#nova-msg", "");
-    const sid = limpa(r.sid, 32);
-    pag.abas = pag.abas.filter((a) => a.sid !== sid).concat([{ sid, nome: limpa(r.nome, 60) || "Nova aba", tipo: tipoNovo, alvo: "", meu: true }]);
-    pag.meu = true;
-    mostrar("term"); pag.atual = sid; $("#term-nome").textContent = limpa(r.nome, 60) || "Nova aba"; desenharPapel(); ajustarTerm();
-    toast("Aba aberta no PC — você está com o controle");
-  };
-
-  // pareamento / conexão
-  const chavePausa = "dassh-cel-pausa";
-  function iniciarConexao() {
-    try { sessionStorage.removeItem(chavePausa); } catch {}
-    conectar().catch(() => {});
-  }
-  $("#par-btn").onclick = async () => {
-    const nome = $("#par-nome").value.trim().slice(0, 40) || "Celular";
-    $("#par-btn").disabled = true; msg("#par-msg", "Pareando com segurança…");
-    try {
-      const d = await parear($("#par-codigo").value, nome);
-      msg("#par-msg", "");
-      pag.abas = []; desenharAbas();
-      mostrar("sessoes");
-      $("#sas").textContent = d.sas; $("#sas-caixa").style.display = "";
-      iniciarConexao();
-    } catch (e) { msg("#par-msg", e.message, true); }
-    $("#par-btn").disabled = false;
-  };
-  $("#btn-conectar").onclick = iniciarConexao;
-  $("#btn-desconectar").onclick = () => {
-    try { sessionStorage.setItem(chavePausa, ler()?.dev); } catch {}
-    desconectar(); mostrar("sessoes");
-  };
-  $("#btn-esquecer").onclick = async () => {
-    const d = ler(); if (!d) return;
-    if (!confirm("Esquecer este PC? Para voltar a usar, será preciso parear de novo (e revogar o antigo no PC).")) return;
-    await esquecer(d.dev); pag.abas = []; desenharAbas(); msg("#par-msg", "");
-    mostrar(listar().length ? "pcs" : "parear");
-  };
-
-  // início: código do #fragmento (nunca vai a servidor) é lido e apagado da barra de endereços e do histórico
-  let cod = "";
-  const m = /(?:^|[#&])par=([A-Za-z0-9-]{1,20})/.exec(location.hash);
-  if (m) cod = m[1];
-  if (location.hash) try { history.replaceState(null, "", location.pathname + location.search); } catch {}
-  $("#par-codigo").value = cod;
-  $("#par-nome").value = /iPhone/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "Celular";
-  const d = ler();
-  if (d?.pc && !d.revogado && !cod) {
-    mostrar("sessoes");
-    let pausado = false;
-    try { pausado = sessionStorage.getItem(chavePausa) === d.dev; } catch {}
-    if (pausado) desenharPc(); else iniciarConexao();
-  } else if (!cod && listar().some((p) => !p.revogado)) {
-    mostrar("pcs");   // sem PC ativo valido, mas ha outros pareados: escolher onde conectar
-  } else {
-    mostrar("parear");
-    if (d?.revogado) {
-      setEstado("", "Revogado");
-      msg("#par-msg", "Este aparelho foi revogado no PC.", true);
-    }
-  }
-  cel.pronto = true;
 }
