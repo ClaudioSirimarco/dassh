@@ -1,4 +1,4 @@
-// Página de planos do DASSH Code. Planos em config.js; preço e venda vêm do servidor. Nenhum valor desta página define o que é cobrado.
+// Página de planos do DASSH Code. Planos em config.js; na venda, preço e cobrança vêm do servidor. Nenhum valor desta página define o que é cobrado.
 (() => {
   "use strict";
   const C = window.DASSH_PLANOS, $ = (s) => document.querySelector(s), NS = "http://www.w3.org/2000/svg";
@@ -25,8 +25,11 @@
     h.append(icone(p.icone), p.nome); for (const i of p.inclui) ul.append(el("li", i));
     const ofertas = (p.ofertas || []).map((k) => (vendas.planos || []).find((x) => x.codigo === k)).filter(Boolean);
     let escolhida = ofertas[0]?.codigo;
-    if (!p.ofertas) pr.append(el("b", p.preco));
+    if (!p.ofertas) pr.append(...(p.prefixo ? [el("small", p.prefixo)] : []), el("b", p.preco), ...(p.detalhe ? [el("small", p.detalhe)] : []));
     else if (vendas.ligada && !vendas.planos) pr.append(el("span", null, "osso"));
+    else if (!vendas.ligada && p.previsto) for (const o of p.previsto) {
+      const l = el("div", null, "oferta anunciada"); l.append(el("b", reais(o.centavos)), el("small", PERIODO[o.periodo] + (o.nota ? " · " + o.nota : ""))); pr.append(l);
+    }
     else if (!ofertas.length) pr.append(el("b", "Preço em definição"), el("small", "Será mostrado aqui antes de qualquer venda"));
     else if (ofertas.length === 1) pr.append(el("b", reais(ofertas[0].preco_centavos)), el("small", PERIODO[ofertas[0].periodicidade]));
     else for (const o of ofertas) {
@@ -182,7 +185,7 @@
 
   if (!C.teste.aberto) { $("#teste").hidden = true; document.querySelectorAll('a[href="#teste"]').forEach((a) => a.hidden = true);
     document.querySelector('.botoes a[href="#planos"]').classList.add("prim");
-    $("#situacao div").replaceChildren(el("b", "A venda ainda não abriu."), " O preço do Pro está em definição e nada é cobrado hoje. Os pedidos de teste também ainda não abriram."); }
+    $("#situacao div").replaceChildren(el("b", "A venda ainda não abriu."), " Os preços abaixo são os anunciados para a abertura e nada é cobrado hoje. Os pedidos de teste também ainda não abriram."); }
   desenhar();
   if (vendas.ligada) lerVendas().then(retomar);
 })();
