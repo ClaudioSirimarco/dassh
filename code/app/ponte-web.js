@@ -94,13 +94,17 @@ async function decifrar(chave, blob, aad) {
 // Dados que vêm do dono/colegas nunca entram na página sem passar por aqui (o app.js monta HTML com ids/nomes).
 const idOk = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(s);
 const limpa = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g, "").slice(0, n);
+const hora = (n) => typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
 function estadoSeguro(m) {
   const lista = Array.isArray(m.participantes) ? m.participantes.slice(0, 64) : [];
   return {
     t: "estado", codigo: limpa(m.codigo, 20), servidor: limpa(m.servidor, 100),
     controle: m.controle === "host" || idOk(m.controle) ? m.controle : "host",
     participantes: lista.filter((p) => p && (p.id === "host" || idOk(p.id))).map((p) => ({
-      id: p.id, nome: limpa(p.nome, 40), papel: p.papel === "dono" ? "dono" : "convidado", ativo: p.ativo === true })),
+      id: p.id, nome: limpa(p.nome, 40), papel: p.papel === "dono" ? "dono" : "convidado", ativo: p.ativo === true, desde: hora(p.desde) })),
+    agora: hora(m.agora),   // relógio do dono: a diferença até "desde"/"inicio" é o tempo de verdade
+    aba: m.aba && typeof m.aba === "object" ? { inicio: hora(m.aba.inicio), gravando: m.aba.gravando === true, ativa: m.aba.ativa === true,
+      tipo: limpa(m.aba.tipo, 20), alvo: limpa(m.aba.alvo, 60) } : undefined,
   };
 }
 const semZeros = (u) => u.some((x) => x !== 0);
@@ -120,6 +124,7 @@ function itemChat(m) {
   return it;
 }
 
+const SEM_SINAL_FIM = 40000;   // o dono dá sinal a cada 8 s; sem nenhum por 40 s a sessão acabou e a tela dela não pode continuar aberta
 class Convidado {
   constructor(sid, codigo, nome) {
     Object.assign(this, { sid, codigo, nome, k: null, wrap: null, geracao: -1, ver: null, seq: 0, clientes: [], todos: [], vistos: new Set(),
@@ -138,7 +143,8 @@ class Convidado {
         c.subscribe(this.topico2 + "/h", { qos: 1 }); if (this.v1ativo) c.subscribe(this.topico + "/h", { qos: 1 });
         if (!this.clientes.includes(c)) this.clientes.push(c); ok();
       });
-      c.on("message", (t, m) => { this.receber(new Uint8Array(m), t).catch(() => {}); });
+      // uma de cada vez, na ordem em que chegam: a primeira tela vem colada na aprovação e só abre com a chave que veio nela
+      c.on("message", (t, m) => { const b = new Uint8Array(m); this.vez = (this.vez || Promise.resolve()).then(() => this.receber(b, t)).catch(() => {}); });
       c.on("error", falha); setTimeout(() => falha(new Error("tempo")), 13000);
     }))).catch(() => { throw new Error("Sem acesso ao servidor de compartilhamento (internet/firewall)."); });
     // tenta o protocolo v2 primeiro; se o dono não confirmar o recebimento (anfitrião 1.0.5), cai para o v1
@@ -146,10 +152,14 @@ class Convidado {
     const blob = await cifrar(this.portaria, ent, aadDe(this.topico2, "-", "c"), true);
     this.publicar(this.topico2 + "/c", Uint8Array.from([0, ...blob]));
     this.tv1 = setTimeout(() => this.cairV1().catch(() => {}), TEMPO_V2);
-    const inicio = Date.now();
+    const inicio = Date.now(); let antes = inicio;
     this.timer = setInterval(() => {
       if (!this.vivo) return;
-      if (this.k) this.enviar({ t: "ping" });
+      const agora = Date.now();
+      if (agora - antes > 15000 && !this.tolerou) { this.tolerou = true; this.sinal = Math.max(this.sinal, agora - SEM_SINAL_FIM + 20000); }   // o aparelho dormiu: uma vez, dá tempo de o sinal voltar
+      antes = agora;
+      if (this.k && agora - this.sinal > SEM_SINAL_FIM) this.fim("A sessão terminou ou quem compartilhou ficou sem conexão.");
+      else if (this.k) this.enviar({ t: "ping" });
       else if (Date.now() - inicio > 90000) this.fim("O dono da sessão não respondeu ao pedido de entrada.");
     }, 5000);
   }
@@ -194,7 +204,7 @@ class Convidado {
         const dentro = await decifrar(wrap, unb64(String(msg.k)));
         const k = unb64(String(dentro.k));
         if (k.length !== 32) return;
-        this.wrap = wrap; this.k = k; this.ver = via; clearTimeout(this.tv1);
+        this.wrap = wrap; this.k = k; this.ver = via; this.sinal = Date.now(); clearTimeout(this.tv1);
         this.geracao = Number.isSafeInteger(dentro.g) ? dentro.g : 0;
         window.onShare(this.sid, "aprovado", {});
       } else if (t === "rechave" && this.wrap && this.k) {
@@ -209,11 +219,12 @@ class Convidado {
     if (msg.para !== undefined && msg.para !== this.id) return;
     if ("de" in msg && msg.de !== "host") return;
     if (!this.rastro.validar("host", msg, false)) return;      // seq/ts: replay, fora da janela ou relógio muito diferente
+    this.sinal = Date.now(); this.tolerou = false;
     const texto = typeof msg.d === "string" && msg.d.length <= MAX_TXT ? msg.d : "";
     if (t === "out") window.termWrite(this.sid, texto);
     else if (t === "snap") window.termWrite(this.sid, "\x1bc" + texto);
     else if (t === "estado") { const e = estadoSeguro(msg); this.controle = e.controle === this.id; window.onShare(this.sid, "estado", { ...e, eu: this.id }); }
-    else if (t === "fim") this.fim("O dono encerrou o compartilhamento.");
+    else if (t === "fim") this.fim(msg.motivo === "removido" ? "Quem compartilhou removeu você da sessão." : "Quem compartilhou encerrou a sessão.");
     else if (t === "chat") { const it = this.chatNovo(msg); if (it) window.onShare(this.sid, "chat", it); }
     else if (t === "chat_hist" && msg.para === this.id && Array.isArray(msg.itens)) {
       const itens = msg.itens.slice(0, CHAT_HIST).map((m) => this.chatNovo(m)).filter(Boolean);
@@ -296,6 +307,7 @@ window.onDesconectado = (sid, motivo) => {
   onDescApp(sid, motivo);
   if (abaRemota && sid === abaRemota.id) {
     abaRemota = null; vidro.classList.remove("aberto"); $v("#v-btn").disabled = false;
+    if (!/recusou|não respondeu/.test(motivo)) { $v("#v-tit").textContent = "Você foi desconectado"; $v("#v-cod").value = ""; document.title = "Sessão encerrada — DASSH Code"; }   // o código morreu com a sessão
     msgV(/recusou/.test(motivo) ? "Quem compartilhou recusou a entrada." :
          /não respondeu/.test(motivo) ? "Sem resposta: confira o código ou peça a quem compartilhou para aprovar." : motivo, true);
   }

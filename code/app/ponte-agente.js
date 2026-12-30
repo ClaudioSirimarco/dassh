@@ -346,6 +346,14 @@
     }),
     conta_oauth_estado: async () => ({}),
     conta_nuvem_admin: async () => ({ admin: false }),
+    conta_nuvem_plano: () => tentar(async () => {
+      const d = await nv.valida(), p = d && await nv.req("POST", "/rest/v1/rpc/code_meu_plano", {}, d.access_token);
+      return p && p.plano ? { ...p, ok: true } : { ok: false };
+    }),
+    conta_nuvem_uso: (_tok, plataforma, versao) => tentar(async () => {
+      const d = await nv.valida();
+      return { ok: !!d && (await nv.req("POST", "/rest/v1/rpc/code_uso_registrar", { p_plataforma: plataforma, p_versao: versao }, d.access_token)) === true };
+    }),
     conta_entrar: async () => ({ ok: false, erro: "No portal, entre com o e-mail da sua conta DASSH (ou Google/GitHub)." }),
     conta_criar: async () => ({ ok: false, erro: "Use o seu e-mail para criar a conta DASSH." }),
     conta_recuperar: async () => ({ ok: false, erro: "Use o e-mail da sua conta DASSH para recuperar o acesso." }),
@@ -928,7 +936,7 @@
         const fn = Array.isArray(it) ? it[0] : "", args = Array.isArray(it) && Array.isArray(it[1]) ? it[1] : [];
         if (/^[A-Za-z_$][\w$]*$/.test(fn || "") && typeof window[fn] === "function") { try { window[fn](...args); } catch (e) { console.error("evento", fn, e); } }
       }
-    } else if (m.t === "abas" && Array.isArray(m.lista) && !m.bloqueado) anexarAbasDoPc(m.lista);
+    } else if (m.t === "abas" && Array.isArray(m.lista) && !m.bloqueado) { anexarAbasDoPc(m.lista); tempoDasGuias(m); }
     else if (m.t === "tela" && typeof m.sid === "string") {   // tela atual de uma aba do PC: a aba aparece aqui já com o conteúdo
       const id = idCel(m.sid);
       if (!id || !rem.pend || !rem.pend.delete(m.sid)) return;
@@ -939,6 +947,24 @@
     const p = rem.info && rem.info.prefixo;
     if (p && sidPc.startsWith(p)) { const meu = sidPc.slice(p.length); return rem.minhas.has(meu) ? null : "pc_" + sidPc; }
     return "pc_" + sidPc;
+  }
+  // O relógio da guia é o do computador: conta desde que ela abriu lá, não desde que o celular entrou.
+  function tempoDasGuias(m) {
+    const semHora = [];
+    for (const x of m.lista) {
+      const a = x && window.dasshGuia && window.dasshGuia(idCel(String(x.sid)) || String(x.sid).slice(((rem.info && rem.info.prefixo) || "").length));
+      if (!a) continue;
+      if (x.inicio && m.agora) a.inicio = window.inicioLocal(x.inicio, m.agora); else semHora.push([a, x]);
+    }
+    if (!semHora.length || rem.buscouHora) return;
+    rem.buscouHora = true;   // PC com versão anterior, que não manda a hora: vale a do histórico, se não houver dúvida de qual é a guia
+    window.pywebview.api.historico().then((h) => {
+      for (const [a, x] of semHora) {
+        const r = (Array.isArray(h) ? h : []).filter((y) => y && y.ativa && y.nome === x.nome && y.tipo === x.tipo && String(y.alvo || "").slice(0, 80) === String(x.alvo || ""));
+        const t = r.length === 1 ? Date.parse(String(r[0].inicio).replace(" ", "T")) : NaN;
+        if (t <= Date.now()) a.inicio = t;
+      }
+    }).catch(() => { rem.buscouHora = false; });
   }
   function anexarAbasDoPc(lista) {   // abas já abertas no PC aparecem no celular (marcadas "pc_"): operar o PC é ver as abas dele
     if (!rem.prontoUI) return;
@@ -955,7 +981,7 @@
       try {
         const ab = window.novaAba(tipo, id);
         if (!ab) continue;
-        ab.tipo = tipo; ab.alvo = alvo; ab.term.write("\x1bc"); window.setConectado(ab, true, nome);
+        ab.tipo = tipo; ab.alvo = alvo; ab.term.write("\x1bc"); window.setConectado(ab, true, nome); ab.inicio = null;   // sem hora até o PC informar: melhor vazio do que errado
       } catch (e) { console.error("guia do PC", e); continue; }
       rem.anexadas.add(id); rem.pend.add(a.sid); novas.push(id); pedirTela(a.sid);
     }

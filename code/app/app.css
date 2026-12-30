@@ -2132,3 +2132,41 @@ body.ao-vivo::before { content: none; }
 .aula-prog.indet i { animation: aula-pulso var(--batida, 1.6s) ease-in-out infinite; } @keyframes aula-pulso { 50% { opacity: .35; } }
 @media (max-width: 620px) { .aula-campos { grid-template-columns: 1fr; } .aula-campos select { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .aula-prog.indet i { animation: none; } }
+
+/* ================= ⌨ teclas do celular e terminal em tela cheia (app.js, teclasCelular) ================= */
+#teclas-cel { display: none; }
+body.com-teclas #teclas-cel { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 6px 8px 8px; background: var(--painel); border-top: 1px solid var(--borda);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tc-linha { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr; gap: 6px; }
+.tc-linha.tc-mais { display: flex; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.tc-mais::-webkit-scrollbar { display: none; }
+#teclas-cel button { min-height: 44px; min-width: 48px; padding: 0 12px; flex: none; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); color: var(--texto);
+  font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.tc-mais button { touch-action: pan-x !important; }
+#teclas-cel button:is([data-tc="cima"], [data-tc="baixo"], [data-tc="esq"], [data-tc="dir"], [data-tc="teclado"], [data-tc="cheia"], [data-tc="largura"]) { font-size: 20px; }
+#teclas-cel button:active, #teclas-cel button.on { border-color: var(--verde-cl); background: var(--barra-fundo); }
+#teclas-cel button[data-tc="enter"] { background: var(--verde); border-color: var(--verde); color: var(--sobre-acento); }
+
+body.term-foco { overflow: hidden !important; }
+body.term-foco .terminal-card { position: fixed; z-index: 44; left: 0; right: 0; top: var(--foco-topo, 0); height: var(--foco-alt, 100dvh); min-height: 0 !important; margin: 0;
+  border: 0; border-radius: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; }
+body.term-foco #terminal { flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important; }
+body.term-foco :is(#barra-remoto, .sistema, .topo, .lateral, #btn-painel, #adm-selo, .guia-barra, .dica-gire, #dividir-guias) { display: none !important; }
+body.term-foco #teclas-cel { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+body.term-foco.teclado-aberto #teclas-cel { padding-bottom: 6px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  /* deitado sobra largura e falta altura: as teclas vão para a lateral direita, ao alcance do polegar */
+  body.term-foco.com-teclas .terminal-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  body.term-foco .terminal-card > * { grid-column: 1; min-width: 0; }
+  body.term-foco .terminal-card > .term-barra { grid-row: 1; } body.term-foco .terminal-card > .share-barra { grid-row: 2; }
+  body.term-foco .terminal-card > .roteiro-barra { grid-row: 3; } body.term-foco .terminal-card > #terminal { grid-row: 4; }
+  body.term-foco .terminal-card > .sugestao { grid-row: 5; }
+  body.term-foco.com-teclas .terminal-card > #teclas-cel { grid-column: 2; grid-row: 1 / -1; width: 172px; overflow-y: auto; border-top: 0; border-left: 1px solid var(--borda);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  body.term-foco .tc-linha, body.term-foco .tc-linha.tc-mais { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
+  body.term-foco #teclas-cel button { min-width: 0; min-height: 44px; padding: 0 4px; }
+  body.term-foco .tc-mais button { touch-action: manipulation !important; }
+  #teclas-cel button[data-tc="largura"] { display: none; }   /* deitado a largura já cabe inteira */
+  body.com-teclas:not(.term-foco) #teclas-cel { flex-direction: row; overflow-x: auto; padding: 3px 6px; scrollbar-width: none; }
+  body.com-teclas:not(.term-foco) .tc-linha { display: flex; overflow: visible; }
+}
