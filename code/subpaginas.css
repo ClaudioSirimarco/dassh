@@ -31,7 +31,7 @@ article a:hover { text-decoration-color: currentColor }
 .topo { position: sticky; top: 0; z-index: 10; background: #070b0eeb; backdrop-filter: blur(18px); border-bottom: 1px solid #ffffff14 }
 .topo .cont,.marca,.menu,.menu a,.abrir,.btn,.botoes,.categoria,.indice a,.cenarios a,.grade h3 { display: flex; align-items: center }
 .topo .cont { justify-content: space-between; min-height: var(--topo); gap: 16px }
-.marca { color: var(--texto); font-size: 21px; letter-spacing: -.045em; gap: 9px; font-weight: 480; white-space: nowrap; margin-left: -2px }
+.marca { color: var(--texto); font-size: 21px; letter-spacing: -.045em; gap: 9px; font-weight: 770; white-space: nowrap; margin-left: -2px }
 .marca b { font-weight: 770 }
 .menu { gap: clamp(20px, 2.3vw, 38px) }
 .menu a,.abrir { gap: 8px; font-size: 14px; font-weight: 510; letter-spacing: -.02em; min-height: 40px }
