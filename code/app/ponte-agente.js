@@ -6,7 +6,91 @@
 // NO CELULAR (ou com #par= / #celular no link): "📱 Conectar ao meu computador" — a mesma `api` vai pelo canal cifrado do
 // pareamento até o PC (ponte-remota.js + conectado.py), e a interface inteira passa a operar o PC pareado.
 (function () {
+  // ATALHO ANTIGO (conectar.html salvo na tela inicial): não é mais uma tela à parte. Leva direto à plataforma, que conecta
+  // sozinha com o pareamento já guardado neste aparelho; o código do QR (#par=) segue junto e nunca vai a servidor.
+  if (document.documentElement.dataset.atalho === "conectar") {
+    const par = /(?:^|[#&])par=[A-Za-z0-9-]{1,20}/.exec(location.hash);
+    return location.replace("index.html" + location.search + (par ? "#" + par[0].replace(/^[#&]/, "") : "#celular"));
+  }
   if (window.pywebview) return;   // app local: nada a fazer
+
+  // =================================================================================================================
+  // TELA DE CONEXÃO: um componente só, no computador e no celular (estilo em cores-conectado.css). A barra e o percentual
+  // contam ETAPAS CONCLUÍDAS (nunca o tempo); a falha aparece na etapa em que ocorreu, com o que fazer.
+  // =================================================================================================================
+  function criarConexao(passos, aoRepetir) {
+    const el = document.createElement("section");
+    el.className = "cx"; el.setAttribute("aria-label", "Andamento da conexão");
+    el.innerHTML = `<div class="cx-topo"><b class="cx-titulo"></b><span class="cx-tempo" aria-hidden="true"></span><span class="cx-pct">0%</span></div>
+      <div class="cx-barra" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <ol class="cx-passos">${passos.map((p) => `<li data-estado="fila"><span class="cx-marca" aria-hidden="true"></span><span class="cx-nome">${p.nome}</span><small></small><span class="cx-sr"></span></li>`).join("")}</ol>
+      <div class="cx-msg" role="status" aria-live="polite"></div><div class="cx-acoes"></div><div class="cx-sr cx-anuncio" role="status"></div>`;
+    const $ = (s) => el.querySelector(s), itens = [...el.querySelectorAll("li")];
+    let atual = 0, estado = "", inicio = 0, desde = 0, relogio = 0, fixa = false, demora = false;
+    const texto = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+    function pintar() {
+      const feitos = estado === "ok" ? passos.length : atual, pct = Math.round((feitos * 100) / passos.length);
+      itens.forEach((li, i) => {
+        const e = i < feitos ? "ok" : i === atual ? (estado === "falha" ? "falha" : "agora") : "fila";
+        if (li.dataset.estado !== e) {
+          li.dataset.estado = e;
+          texto(li.lastElementChild, { ok: "concluído", agora: "em andamento", falha: "falhou", fila: "aguardando" }[e]);
+          if (e === "agora") { li.setAttribute("aria-current", "step"); texto($(".cx-anuncio"), passos[i].nome); }
+          else li.removeAttribute("aria-current");
+        }
+      });
+      el.dataset.estado = estado;
+      texto($(".cx-pct"), pct + "%");
+      $(".cx-barra").setAttribute("aria-valuenow", pct); $(".cx-barra i").style.width = pct + "%";
+      // tudo pulsa na mesma fase (relógio comum do documento)
+      if (el.getAnimations) requestAnimationFrame(() => el.getAnimations({ subtree: true }).forEach((a) => { if (a.animationName) a.startTime = 0; }));
+    }
+    function acoes(lista) {
+      $(".cx-acoes").replaceChildren(...(lista || []).map((a) => {
+        const b = document.createElement(a.href ? "a" : "button");
+        if (a.href) { b.href = a.href; b.target = a.alvo || "_self"; b.rel = "noopener"; }
+        else { b.type = "button"; b.onclick = a.ao || a.aoClicar; }
+        if (a.id) b.id = a.id;
+        b.textContent = a.rotulo;
+        if (a.primaria || lista.length === 1) b.className = "cx-primaria";
+        return b;
+      }));
+    }
+    function avisar(t) { fixa = !!t; texto($(".cx-msg"), t || ""); }
+    function parar() { clearInterval(relogio); relogio = 0; }
+    function tic() {
+      texto($(".cx-tempo"), ((performance.now() - inicio) / 1000).toFixed(1).replace(".", ",") + " s");
+      if (estado !== "andando") return;
+      const parado = performance.now() - desde, p = passos[atual];
+      if (parado > 10000 && !demora) {
+        demora = true; fixa = false;
+        texto($(".cx-msg"), "Está demorando mais que o normal. " + (p.espera || ""));
+        if (!$(".cx-acoes").childElementCount && aoRepetir) acoes([{ rotulo: "Tentar de novo", primaria: true, ao: aoRepetir }]);
+      } else if (parado > 3000 && !fixa && !demora) texto($(".cx-msg"), p.espera || "");
+    }
+    function andar() { if (!relogio) relogio = setInterval(tic, 100); }
+    function iniciar(titulo, desdeQuando) {
+      atual = 0; estado = "andando"; demora = false;
+      inicio = desdeQuando === undefined ? performance.now() : desdeQuando; desde = performance.now();
+      el.hidden = false; texto($(".cx-titulo"), titulo); itens.forEach((li) => { texto(li.querySelector("small"), ""); });
+      avisar(""); acoes(); andar(); tic(); pintar();
+    }
+    function ir(id, detalhe) {
+      let i = passos.findIndex((p) => p.id === id);
+      if (i < 0) return;
+      if (estado === "andando" && i < atual) return;   // nunca anda para trás
+      if (i !== atual || estado !== "andando") { atual = i; desde = performance.now(); demora = false; avisar(""); acoes(); }
+      estado = "andando"; andar(); if (detalhe) detalhar(id, detalhe); pintar();
+    }
+    function detalhar(id, t) { const i = passos.findIndex((p) => p.id === id); if (i >= 0 && t !== passos[i].nome) texto(itens[i].querySelector("small"), t); }
+    function falhar(motivo, lista, id) {
+      const i = passos.findIndex((p) => p.id === id);
+      if (i >= 0) atual = i;
+      estado = "falha"; demora = false; parar(); avisar(motivo); acoes(lista); pintar();
+    }
+    function concluir(t) { estado = "ok"; parar(); avisar(t || ""); acoes(); pintar(); }
+    return { el, iniciar, ir, detalhar, falhar, concluir, avisar, acoes, parar, get estado() { return estado; }, get passo() { return passos[atual].id; } };
+  }
   const ws_ = { sock: null, id: 0, pend: new Map(), pronto: false, tentativas: 0, busca: null, protocolo: "" };
   const CHAVE_NAVEGADOR = "dassh.agente.navegador";
   const RE_SEGREDO = /^[A-Za-z0-9_-]{16,128}$/;
@@ -22,8 +106,8 @@
   const UA = navigator.userAgent || "";
   const SAFARI = /safari/i.test(UA) && !/chrome|chromium|crios|fxios|edg|opr|android/i.test(UA);
   const URL_CONECTOR = LOCAL ? "https://dassh.com.br/code/app/agente/" : "agente/";
-  function abrirProtocolo(token, local = false) {
-    if (ws_.protocolo) return;
+  function abrirProtocolo(token, local = false, deNovo = false) {
+    if (ws_.protocolo && !deNovo) return;
     ws_.protocolo = token;
     const a = document.createElement("a");
     a.href = "dassh-conector://iniciar?s=" + encodeURIComponent(token) + (local ? "&local=1" : "");
@@ -39,38 +123,56 @@
   if (m) { cred = m[1] + "." + m[2]; gravarSessao(cred); history.replaceState(null, "", location.pathname + location.search); }
   else cred = lerSessao();
 
-  // ---- tela de conexão ----
+  // ---- tela de conexão no computador ----
+  const painelPc = criarConexao([
+    { id: "procurando", nome: "Procurando o Conector", espera: "Aguardando o Conector responder neste computador. Se o navegador perguntar \"Abrir DASSH Conector?\", clique em Abrir." },
+    { id: "encontrado", nome: "Conector encontrado" },
+    { id: "autorizando", nome: "Autorizando este navegador", espera: "O Conector respondeu e ainda não autorizou este navegador. Se o navegador perguntar \"Abrir DASSH Conector?\", clique em Abrir." },
+    { id: "abrindo", nome: "Abrindo a plataforma", espera: "Esperando o computador abrir a sua conta e a plataforma." },
+    { id: "conectado", nome: "Conectado" },
+  ], () => (ws_.pronto ? location.reload() : acionar(true)));
   const tela = document.createElement("div");
   tela.id = "pareamento";
   tela.setAttribute("role", "dialog"); tela.setAttribute("aria-modal", "true"); tela.setAttribute("aria-labelledby", "par-tit");
-  tela.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--fundo);color:var(--texto);font:14px/1.45 'Segoe UI',system-ui,sans-serif;padding:16px";
-  tela.innerHTML = `<div style="width:min(460px,100%);background:var(--conector-painel);border:1px solid var(--borda-neutra);border-radius:14px;padding:22px;box-shadow:0 20px 60px var(--sombreado-50)">
-      <h2 id="par-tit" style="margin:0 0 6px;font-size:18px">DASSH Code na web</h2>
-      <p style="margin:0 0 12px;color:var(--conector-suave)">Para usar serial, SSH, PowerShell e o resto direto do navegador, a página usa o <b>DASSH Conector</b>:
-        um programa leve que roda só neste computador. Ele é chamado sozinho.</p>
-      <div id="par-msg" role="status" aria-live="polite" style="min-height:22px;margin-bottom:12px;color:var(--conector-texto)"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <button id="par-abrir" style="background:var(--verde);color:var(--sobre-acento-conta);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer">Abrir o DASSH Conector</button>
-        <button id="par-local" hidden style="background:var(--conector-botao);color:var(--texto);border:1px solid var(--link);border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer"
-          title="O Conector abre esta mesma plataforma em http://127.0.0.1 (necessário no Safari)">Abrir pela janela local</button>
-        <a href="${URL_CONECTOR}" style="color:var(--link);align-self:center">Ainda não tenho o Conector</a></div>
-      <div id="par-local-dica" hidden style="margin:-4px 0 12px;font-size:12.5px;color:var(--conector-suave)"></div>
-      <details style="color:var(--conector-suave)"><summary style="cursor:pointer">Conectar com código (avançado)</summary>
+  tela.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--fundo);color:var(--texto);font:14px/1.45 'Segoe UI',system-ui,sans-serif;padding:16px;overflow:auto";
+  tela.innerHTML = `<div style="width:min(460px,100%);margin:auto;background:var(--conector-painel);border:1px solid var(--borda-neutra);border-radius:14px;padding:22px;box-shadow:0 20px 60px var(--sombreado-50)">
+      <h2 id="par-tit" style="margin:0 0 6px;font-size:18px">Conectar este computador</h2>
+      <p style="margin:0 0 14px;color:var(--conector-suave)">Serial, SSH, PowerShell e o resto rodam aqui pelo <b>DASSH Conector</b>.
+        Ele só escuta em 127.0.0.1 e só aceita este site.</p>
+      <div id="par-andamento"></div>
+      <div id="par-local-dica" hidden style="margin:10px 0 0;font-size:12.5px;color:var(--conector-suave)"></div>
+      <details style="color:var(--conector-suave);margin-top:12px"><summary style="cursor:pointer">Conectar com código (avançado)</summary>
         <div style="display:flex;gap:8px;margin-top:8px">
           <input id="par-cred" placeholder="8977.código" autocomplete="off" spellcheck="false" aria-label="Porta e código do Conector"
-            style="flex:1;background:var(--fundo);color:var(--texto);border:1px solid var(--borda-neutra);border-radius:8px;padding:9px 11px;font:13px Consolas,monospace">
-          <button id="par-ir" style="background:var(--conector-botao);color:var(--texto);border:1px solid var(--borda-neutra);border-radius:8px;padding:0 14px;cursor:pointer">Conectar</button></div></details>
-      <p style="margin:12px 0 0;font-size:12px;color:var(--conector-ajuda)">Se o navegador perguntar "Abrir DASSH Conector?", clique em <b>Abrir</b> (marque "sempre permitir" para não perguntar de novo).
-        Se perguntar sobre <b>acesso à rede local</b>, clique em <b>Permitir</b>. O Conector só escuta em 127.0.0.1 e só aceita este site.</p></div>`;
-  const msg = (t, erro) => { const e = tela.querySelector("#par-msg"); e.textContent = t; e.style.color = erro ? "var(--erro-detalhe)" : "var(--conector-texto)"; };
-  const mostrar = () => { if (!tela.isConnected) document.body.appendChild(tela); };
-  tela.querySelector("#par-abrir").onclick = () => acionar(true);
-  tela.querySelector("#par-local").onclick = () => abrirLocal();
-  const mostrarLocal = () => { if (!LOCAL) { mostrar(); tela.querySelector("#par-local").hidden = false; } };
+            style="flex:1;min-width:0;background:var(--fundo);color:var(--texto);border:1px solid var(--borda-neutra);border-radius:8px;padding:9px 11px;font:13px Consolas,monospace">
+          <button id="par-ir" style="background:var(--conector-botao);color:var(--texto);border:1px solid var(--borda-neutra);border-radius:8px;padding:0 14px;cursor:pointer">Conectar</button></div></details></div>`;
+  const msg = (t) => painelPc.avisar(t);
+  const mostrar = () => {
+    if (!tela.isConnected) document.body.appendChild(tela);
+    painelPc.el.classList.remove("cx-dock"); tela.querySelector("#par-andamento").appendChild(painelPc.el);
+  };
+  let pedeLocal = SAFARI && !LOCAL;
+  const mostrarLocal = () => { if (!LOCAL) pedeLocal = true; };
+  // o que resolve cada falha do computador; `onde` = prefixo dos ids ("par" tela, "pc" convite, "cx" canto)
+  function acoesPc(tipo, onde) {
+    const atualizar = { id: onde + "-atualizar", rotulo: "Atualizar o Conector", href: URL_CONECTOR, alvo: "_blank", primaria: true };
+    const abrir = { id: onde + "-abrir", rotulo: "Abrir o Conector", primaria: true, ao: () => acionar(true, true) };
+    const lista = tipo === "antigo" ? [atualizar] : [abrir];
+    if (tipo === "ausente") lista.push({ id: onde + "-baixar", rotulo: "Baixar o Conector", href: URL_CONECTOR, alvo: "_blank" });
+    if (onde !== "pc") lista.push({ id: onde + "-tentar", rotulo: "Tentar de novo", ao: () => acionar(true) });
+    if (pedeLocal && tipo !== "antigo") lista.push({ id: onde + "-local", rotulo: "Abrir pela janela local", ao: () => abrirLocal() });
+    if (onde === "cx") lista.push({ id: "cx-fechar", rotulo: "Fechar", ao: () => painelPc.el.remove() });
+    return lista;
+  }
+  const MOTIVOS = {
+    ausente: ["procurando", "O Conector não respondeu. Ele está fechado ou ainda não foi instalado neste computador."],
+    recusado: ["autorizando", "O Conector está aberto, mas não autorizou este navegador. Toque em Abrir o Conector para autorizar."],
+    antigo: ["encontrado", "Este Conector é antigo e não entende a autorização deste site. Atualize para continuar."],
+  };
   function abrirLocal() {   // plano B: a mesma interface, servida pelo Conector em http://127.0.0.1 (segredo no #fragmento)
     const alvo = lerCredencial(cred);
     if (alvo) { location.href = "http://127.0.0.1:" + alvo.porta + "/app/#agente=" + cred; return; }
-    if (ws_.protocolo) return msg("Abra o DASSH Conector para usar a janela local.", true);
+    if (ws_.protocolo) return msg("Abra o DASSH Conector para usar a janela local.");
     const S = segredoNovo();
     abrirProtocolo(S, true);
     msg("O DASSH Conector vai abrir a plataforma numa janela local (http://127.0.0.1)…");
@@ -83,11 +185,12 @@
   tela.querySelector("#par-ir").onclick = async () => {
     const v = tela.querySelector("#par-cred").value.trim();
     const alvo = lerCredencial(v);
-    if (!alvo) return msg("Confira o código do Conector.", true);
+    painelPc.iniciar("Conectando com o código");
+    if (!alvo) return painelPc.falhar("Confira o código do Conector (porta.código).", [], "autorizando");
     ws_.manual = true;
-    const achou = await sondar(alvo.token, false, [alvo.porta]);
+    const achou = await sondar(alvo.token, false, [alvo.porta], 2000);
     if (achou) aceitarConector(achou);
-    else msg("O Conector não aceitou o código.", true);
+    else painelPc.falhar("O Conector não aceitou o código.", acoesPc("ausente", "par"), "autorizando");
   };
   tela.querySelector("#par-cred").onkeydown = (e) => { if (e.key === "Enter") tela.querySelector("#par-ir").click(); };
 
@@ -308,15 +411,29 @@
       else if (r && r.erro && typeof window.toast === "function") window.toast("O computador não abriu a sua conta: " + r.erro, "aviso");
     } catch (_) {}   // Conector antigo (sem o método) ou sem rede: segue para a tela de conta de sempre
   }
-  // ---- acionamento automático do Conector ----
-  const statusConector = document.createElement("div");
-  statusConector.id = "status-conector";
-  statusConector.setAttribute("role", "status");
-  statusConector.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99997;pointer-events:none;background:var(--conector-painel);color:var(--texto);border:1px solid var(--borda-neutra);border-radius:8px;padding:8px 12px;font:14px 'Segoe UI',system-ui,sans-serif";
-  function mostrarBusca(texto) {
-    if (!texto) return statusConector.remove();
-    statusConector.textContent = texto;
-    if (!statusConector.isConnected) document.body.appendChild(statusConector);
+  // ---- onde a conexão aparece: véu (já autorizado), canto (procura automática), convite ou tela ----
+  const CHAVE_PORTA = "dassh.agente.porta";
+  const lerPorta = () => { try { return Number(localStorage.getItem(CHAVE_PORTA)) || 0; } catch (_) { return 0; } };
+  const veu = document.createElement("div");
+  veu.id = "cx-veu";
+  veu.innerHTML = '<img class="cx-logo" src="logo.svg" alt=""><span role="status">Conectando…</span>';
+  let timerCx = 0;
+  const marcarBusca = (ativa) => { if (ativa) painelPc.el.id = "status-conector"; else painelPc.el.removeAttribute("id"); };
+  function noCanto() {
+    if (tela.isConnected || portal.card?.isConnected) return;
+    veu.remove(); painelPc.el.classList.add("cx-dock"); document.body.appendChild(painelPc.el);
+  }
+  function aparecerDepois() {   // quem já está autorizado entra antes disto e não vê etapa nenhuma
+    clearTimeout(timerCx);
+    timerCx = setTimeout(() => {
+      if (painelPc.estado !== "andando" || tela.isConnected || portal.card?.isConnected) return;
+      if (veu.isConnected) { painelPc.el.classList.remove("cx-dock"); veu.appendChild(painelPc.el); }
+      else if (JANELA_CONECTOR || MODO_CEL) mostrar();
+      else noCanto();
+    }, 700);
+  }
+  function fecharConexaoPc() {
+    clearTimeout(timerCx); marcarBusca(false); painelPc.parar(); veu.remove(); tela.remove(); painelPc.el.remove();
   }
 
   function lerCredencial(v) {
@@ -328,13 +445,16 @@
   const codificador = new TextEncoder();
   const paraHex = (v) => Array.from(new Uint8Array(v), (b) => b.toString(16).padStart(2, "0")).join("");
 
+  // A última porta que deu certo é tentada primeiro; as outras entram 250 ms depois (ou na hora, se ela recusar).
+  // `ms` é o prazo para NÃO ter ninguém: quando um Conector responde, ganha até 4 s para concluir (máquina carregada).
   async function sondar(token, persistente, portas = portasSondagem(), ms = 300) {
     if (!RE_SEGREDO.test(token) || !crypto.subtle || ms <= 0) return null;
     const hash = await crypto.subtle.digest("SHA-256", codificador.encode(token));
     const chave = await crypto.subtle.importKey("raw", hash, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
     return new Promise((ok) => {
       const abertos = new Set();
-      let faltam = portas.length, concluido = false;
+      let faltam = portas.length, concluido = false, espera = 0, estendido = false;
+      const preferida = lerPorta(), primeiro = portas.length > 1 && portas.includes(preferida) ? preferida : 0;
       const fechar = (s) => {
         s.onopen = s.onmessage = s.onerror = s.onclose = null;
         if (s.readyState < 2) s.close();
@@ -342,7 +462,7 @@
       const concluir = (resultado) => {
         if (concluido) return;
         concluido = true;
-        clearTimeout(limite);
+        clearTimeout(limite); clearTimeout(espera);
         for (const s of abertos) {
           if (resultado && s === resultado.sock) s.onopen = s.onmessage = s.onerror = s.onclose = null;
           else fechar(s);
@@ -350,27 +470,34 @@
         abertos.clear();
         ok(resultado);
       };
-      const limite = setTimeout(() => concluir(null), ms);
+      let limite = setTimeout(() => concluir(null), ms + (primeiro ? 250 : 0));
+      const respondeu = () => {
+        if (espera) clearTimeout(espera);   // a porta preferida respondeu: as outras só entram se ela recusar
+        if (estendido || concluido) return;
+        estendido = true; clearTimeout(limite); limite = setTimeout(() => concluir(null), 4000);
+      };
       const recusar = (s) => {
         if (s) {
           if (!abertos.delete(s)) return;
           fechar(s);
         }
         if (--faltam === 0) concluir(null);
+        else if (espera) abrirResto();
       };
-      for (const porta of portas) {
+      const abrirPorta = (porta) => {
         let sock;
         try { sock = new WebSocket("ws://127.0.0.1:" + porta + "/ws"); }
-        catch (_) { recusar(); continue; }
+        catch (_) { return recusar(); }
         abertos.add(sock);
         let contexto = "";
-        sock.onopen = () => sock.send(JSON.stringify({ t: "desafio", persistente }));
+        sock.onopen = () => { respondeu(); sock.send(JSON.stringify({ t: "desafio", persistente })); };
         sock.onerror = sock.onclose = () => recusar(sock);
         sock.onmessage = async (ev) => {
           try {
             const d = JSON.parse(ev.data);
             if (d.t === "desafio" && !contexto && RE_SEGREDO.test(d.nonce || "")) {
               contexto = d.nonce + "|" + location.origin + "|" + porta;
+              if (painelPc.estado === "andando") painelPc.ir("autorizando");
               const prova = paraHex(await crypto.subtle.sign("HMAC", chave, codificador.encode("navegador|" + contexto)));
               if (abertos.has(sock)) sock.send(JSON.stringify({ t: "prova", prova }));
               return;
@@ -379,28 +506,46 @@
               const prova = Uint8Array.from(d.prova.match(/../g), (v) => parseInt(v, 16));
               const valido = await crypto.subtle.verify("HMAC", chave, prova, codificador.encode("conector|" + contexto));
               if (valido && abertos.has(sock) && sock.readyState === 1)
-                return concluir({ sock, porta, token, persistente, navegador: d.navegador });
+                return concluir({ sock, porta, token, persistente, navegador: d.navegador, versao: String(d.versao || "").slice(0, 20) });
             }
+            // recusa do próprio Conector: depois do desafio = não autorizou; sem desafio = versão que não conhece a prova
+            if (d.t === "erro") { if (contexto) ws_.recusado = true; else ws_.antigo = true; }
           } catch (_) {}
           recusar(sock);
         };
-      }
+      };
+      const abrirResto = () => {
+        clearTimeout(espera); espera = 0;
+        if (!concluido) portas.forEach((porta) => { if (porta !== primeiro) abrirPorta(porta); });
+      };
+      if (primeiro) { espera = setTimeout(abrirResto, 250); abrirPorta(primeiro); }
+      else portas.forEach(abrirPorta);
     });
   }
 
-  function acionar(peloBotao) {
+  // `abrir` = a pessoa pediu "Abrir o Conector": chama o protocolo de novo, dentro do próprio toque
+  function acionar(peloBotao, abrir) {
     if (ws_.pronto || portal.conector) return Promise.resolve(true);
+    if (peloBotao) ws_.peloBotao = true;
+    if (abrir && ws_.protocolo) abrirProtocolo(ws_.protocolo, SAFARI && !LOCAL, true);
     if (ws_.busca) return ws_.busca;
-    ws_.manual = false;
-    mostrarBusca("Procurando o Conector…");
-    ws_.busca = procurarConector(peloBotao).finally(() => {
-      ws_.busca = null;
-      mostrarBusca("");
-    });
+    ws_.manual = false; ws_.recusado = ws_.antigo = false; ws_.peloBotao = !!peloBotao;
+    painelPc.iniciar("Conectando ao Conector"); marcarBusca(true); painelPc.ir("procurando");
+    if (portal.card?.isConnected) portal.card.querySelector("#pc-andamento")?.appendChild(painelPc.el);
+    else if (tela.isConnected) mostrar();
+    else aparecerDepois();
+    ws_.busca = procurarConector(peloBotao, abrir).finally(() => { ws_.busca = null; });
     return ws_.busca;
   }
+  function falhaDaBusca(peloBotao) {
+    const tipo = ws_.antigo ? "antigo" : ws_.recusado ? "recusado" : "ausente", [passo, motivo] = MOTIVOS[tipo];
+    clearTimeout(timerCx); marcarBusca(false); veu.remove();
+    if (JANELA_CONECTOR || MODO_CEL || (peloBotao && !portal.ativo)) { mostrarLocal(); mostrar(); painelPc.falhar(motivo, acoesPc(tipo, "par"), passo); }
+    else if (portal.card?.isConnected) painelPc.falhar(motivo, acoesPc(tipo, "pc"), passo);
+    else { noCanto(); painelPc.falhar(motivo, acoesPc(tipo, "cx"), passo); }
+  }
 
-  async function procurarConector(peloBotao) {
+  async function procurarConector(peloBotao, abrir) {
     const inicioBusca = performance.now();
     const cache = lerPersistente(), anterior = lerCredencial(cred);
     const lancamento = ws_.protocolo || window.__segredoConector || segredoNovo();
@@ -414,10 +559,10 @@
     if (!achou && !pararBusca() && cache && ws_.protocolo) achou = await sondar(lancamento, false);
     if (!achou && !pararBusca()) {
       if (!JANELA_CONECTOR && !MODO_CEL) entrarPortal();
-      if (!ws_.protocolo && !JANELA_CONECTOR) {
+      if ((abrir || !ws_.protocolo) && !JANELA_CONECTOR) {
         await dormir(Math.max(0, 300 - (performance.now() - inicioBusca)));
         if (!pararBusca()) abrirProtocolo(lancamento, SAFARI && !LOCAL);
-        const ate = performance.now() + 30000;
+        const ate = performance.now() + (ws_.antigo ? 5000 : 30000);
         let pausa = 200;
         while (performance.now() < ate && !pararBusca() && !achou) {
           const inicio = performance.now();
@@ -426,27 +571,26 @@
           if (!achou && !pararBusca()) achou = await sondar(lancamento, false, portasSondagem(), Math.min(300, ate - performance.now()));
           if (!achou && !pararBusca()) {
             await dormir(Math.max(0, Math.min(ate - performance.now(), pausa - (performance.now() - inicio))));
-            pausa = Math.min(pausa + 50, 1000);
+            pausa = Math.min(pausa + 50, 500);
           }
         }
       }
     }
-    if (pararBusca()) { achou?.sock.close(); return ws_.pronto || !!portal.conector; }
+    if (pararBusca()) { achou?.sock.close(); marcarBusca(false); return ws_.pronto || !!portal.conector; }
     if (achou) { aceitarConector(achou); return true; }
-    if (JANELA_CONECTOR || MODO_CEL || (peloBotao && !portal.ativo)) {
-      mostrarLocal();
-      mostrar();
-      msg("O Conector não respondeu.", true);
-    }
+    falhaDaBusca(peloBotao || ws_.peloBotao);
     return false;
   }
 
   function aceitarConector(achou) {
-    const { sock, porta, token, persistente, navegador } = achou;
+    const { sock, porta, token, persistente, navegador, versao } = achou;
     if (RE_SEGREDO.test(navegador || "")) gravarPersistente(navegador);
+    if (!JANELA_CONECTOR) try { localStorage.setItem(CHAVE_PORTA, String(porta)); } catch (_) {}
     if (!persistente) { cred = porta + "." + token; gravarSessao(cred); }
     else { cred = ""; gravarSessao(""); }
-    mostrarBusca("");
+    clearTimeout(timerCx); marcarBusca(false);
+    if (painelPc.estado !== "andando") painelPc.iniciar("Conectando ao Conector");
+    painelPc.ir("abrindo"); if (versao) painelPc.detalhar("encontrado", "versão " + versao);
     if (portal.avisado) {
       sock.close();
       const persistido = persistente || (!!navegador && lerPersistente() === navegador);
@@ -454,7 +598,13 @@
         return location.reload();
       portal.conector = location.pathname + location.search + (!persistido && cred ? "#agente=" + cred : "");
       portal.card?.remove();
-      tela.remove();
+      fecharConexaoPc();
+      // a pessoa mandou conectar: entra na plataforma conectada nesta mesma aba, sem pedir outro clique
+      if (ws_.peloBotao && (persistido || (cred && lerSessao() === cred))) {
+        veu.lastElementChild.textContent = "Abrindo a plataforma conectada…";
+        document.body.appendChild(veu);
+        return location.reload();
+      }
       barraPortal();
       return;
     }
@@ -462,7 +612,7 @@
     ws_.sock = sock;
     ws_.alvo = { porta, token: navegador || token, persistente: !!navegador || persistente };
     ws_.tentativas = 0;
-    tela.remove();
+    clearTimeout(ws_.retomada);
     sock.onmessage = (ev) => {
       let d; try { d = JSON.parse(ev.data); } catch (_) { return; }
       if (d.t === "res") {
@@ -486,8 +636,13 @@
         barra.remove();
       }
       window.pywebview = { api };
-      entregarConta(rpc).finally(() => window.dispatchEvent(new Event("pywebviewready")));
+      entregarConta(rpc).finally(() => {
+        window.dispatchEvent(new Event("pywebviewready"));
+        if (!document.getElementById("splash")) fecharConexaoPc();   // com abertura na tela, quem fecha é o fim dela
+        else conferirAbertura();
+      });
     } else {
+      painelPc.concluir(); fecharConexaoPc();
       let tok = "";
       try { tok = sessionStorage.getItem("dassh.conta") || ""; } catch (_) {}
       if (tok) rpc("conta_retomar", [tok]).then((r) => {
@@ -496,17 +651,34 @@
     }
   }
 
-  function agendarReconexao() {
-    if (ws_.tentativas >= 40) return mostrarBusca("Conector desconectado.");
-    mostrarBusca("Reconectando ao Conector…");
-    const primeira = ws_.tentativas === 0;
-    setTimeout(async () => {
-      const { porta, token, persistente } = ws_.alvo;
-      const achou = await sondar(token, persistente, primeira && persistente ? portasSondagem() : [porta]);
-      if (achou) aceitarConector(achou);
-      else agendarReconexao();
-    }, Math.min(1000 * ++ws_.tentativas, 5000));
+  const RETOMADAS = [150, 500, 1000, 2000, 4000, 5000];
+  async function retomarAgora() {   // um toque vale na hora, mesmo com uma tentativa ainda no ar
+    if (!ws_.aguardando) return;
+    clearTimeout(ws_.retomada);
+    const vez = ws_.vez = (ws_.vez || 0) + 1;
+    const { porta, token, persistente } = ws_.alvo;
+    painelPc.ir("procurando"); painelPc.avisar("Tentativa " + ws_.tentativas + "…");
+    const achou = await sondar(token, persistente, persistente && ws_.tentativas < 3 ? portasSondagem() : [porta], 1000);
+    if (vez !== ws_.vez || !ws_.aguardando) return achou?.sock.close();
+    ws_.aguardando = false;
+    if (achou) aceitarConector(achou);
+    else agendarReconexao();
   }
+  function agendarReconexao() {
+    if (ws_.tentativas >= 40) {
+      marcarBusca(false);
+      return painelPc.falhar("O Conector foi fechado ou parou de responder.", [
+        { rotulo: "Abrir o Conector", primaria: true, ao: () => abrirProtocolo(ws_.protocolo || segredoNovo(), false, true) },
+        { rotulo: "Tentar de novo", ao: () => { ws_.tentativas = 0; agendarReconexao(); retomarAgora(); } }], "procurando");
+    }
+    if (ws_.tentativas === 0 || painelPc.estado !== "andando") painelPc.iniciar("Reconectando ao Conector");
+    marcarBusca(true); noCanto();
+    painelPc.acoes([{ rotulo: "Tentar agora", primaria: true, ao: retomarAgora }]);
+    ws_.aguardando = true;
+    ws_.retomada = setTimeout(retomarAgora, RETOMADAS[Math.min(ws_.tentativas++, RETOMADAS.length - 1)]);
+  }
+  addEventListener("online", () => retomarAgora());
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") retomarAgora(); });
 
   // =================================================================================================================
   // 📱 CELULAR: "Conectar ao meu computador" — a MESMA interface operando o PC pareado, com a mesma ponte (RPC api.* + eventos
@@ -528,7 +700,12 @@
   const mPar = /(?:^|[#&])par=([A-Za-z0-9-]{1,20})/.exec(location.hash);
   const codPar = mPar ? mPar[1].toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
   const pedeCel = /(?:^|[#&])celular(?:$|&)/.test(location.hash);
-  if (codPar || pedeCel) try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}   // código fora do histórico
+  // código fora do histórico; só depois dos scripts adiados (pwa-celular.js lê o #fragmento para registrar o casco no iPhone)
+  const limparEndereco = () => { try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {} };
+  if (codPar || pedeCel) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", limparEndereco, { once: true });
+    else limparEndereco();
+  }
   const JANELA_CONECTOR = LOCAL && /^\/app(\/|$)/.test(location.pathname);   // a janela local servida pelo próprio Conector
   const MODO_CEL = !JANELA_CONECTOR && !m && (CELULAR || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) || !!codPar || pedeCel || lerRem());
   const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -548,16 +725,27 @@
     return canalCarregando;
   }
 
+  const painelCel = criarConexao([
+    { id: "servidor", nome: "Falando com o servidor", espera: "Aguardando o servidor de retransmissão. Confira a internet do celular." },
+    { id: "pc", nome: "PC encontrado", espera: "Aguardando o PC responder. Ele precisa estar ligado, com o DASSH Code aberto e “Disponível para meus aparelhos”." },
+    { id: "chave", nome: "Conferindo a chave", espera: "Conferindo a chave deste aparelho com o PC." },
+    { id: "tela", nome: "Abrindo a plataforma no PC", espera: "Esperando o PC abrir a plataforma." },
+    { id: "conta", nome: "Entrando na sua conta", espera: "Esperando o PC abrir a sua conta." },
+    { id: "ambiente", nome: "Carregando o ambiente", espera: "O PC está enviando as suas preferências e portas." },
+    { id: "sessoes", nome: "Trazendo as sessões abertas", espera: "O PC está enviando as sessões abertas." },
+  ], () => tentarDeNovoCel());
   const telaCel = document.createElement("div");
   telaCel.id = "tela-celular";
   telaCel.setAttribute("role", "dialog"); telaCel.setAttribute("aria-modal", "true"); telaCel.setAttribute("aria-labelledby", "rc-tit");
-  telaCel.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--superficie-recuada);color:var(--texto);font:15px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif;padding:16px;padding-top:calc(16px + env(safe-area-inset-top))";
+  telaCel.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--superficie-recuada);color:var(--texto);font:15px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif;overflow:auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))";
   const BTN = "border:0;border-radius:14px;padding:16px;font:700 17px inherit;cursor:pointer;width:100%";
   const CAMPO = "width:100%;box-sizing:border-box;background:var(--cel-campo);color:var(--texto);border:1px solid var(--cel-borda);border-radius:10px;padding:12px;font-size:16px";
-  telaCel.innerHTML = `<div style="width:min(440px,100%);text-align:center">
+  telaCel.innerHTML = `<div style="width:min(440px,100%);margin:auto;text-align:center">
+      <img class="cx-logo" src="logo.svg" alt="">
       <div style="font-weight:800;font-size:22px;letter-spacing:.5px;margin-bottom:4px">D<span style="color:var(--cel-acento)">A</span>SSH Code</div>
       <p id="rc-tit" style="margin:0 0 22px;color:var(--cel-suave)">Use o seu computador daqui: abas, shell, serial no cabo console, evidências e Biblioteca.</p>
       <button id="rc-conectar" style="${BTN};background:var(--cel-acento);color:var(--cel-sobre-acento)">📱 Conectar ao meu computador</button>
+      <div id="rc-andamento"></div>
       <div id="rc-msg" role="status" aria-live="polite" style="min-height:24px;margin:14px 0 0;color:var(--conector-texto)"></div>
       <div id="rc-sas" hidden style="margin:10px 0 0;color:var(--cel-suave)">Número de conferência (confira no PC):
         <div id="rc-sas-n" style="font:700 26px Consolas,monospace;letter-spacing:4px;color:var(--verde-cl);margin-top:4px"></div></div>
@@ -578,6 +766,24 @@
   const cmsg = (t, erro) => { const e = telaCel.querySelector("#rc-msg"); e.textContent = t || ""; e.style.color = erro ? "var(--erro-detalhe)" : "var(--conector-texto)"; };
   const formularioPar = telaCel.querySelector("#rc-par");
   const q = (s) => telaCel.querySelector(s) || formularioPar.querySelector(s);
+  q("#rc-andamento").appendChild(painelCel.el);
+  painelCel.el.hidden = true;
+  // A abertura é UMA tela: do toque no atalho até a plataforma pronta. `desde` 0 conta a partir da abertura da página.
+  function mostrarAbertura(d, desde) {
+    tela.remove(); if (!telaCel.isConnected) document.body.appendChild(telaCel);
+    telaCel.classList.add("abrindo"); formularioPar.hidden = formularioPar.hidden || !dialogoPcs.contains(formularioPar);
+    if (painelCel.estado !== "andando") painelCel.iniciar("Abrindo o DASSH Code", desde);
+    if (d?.pc) painelCel.detalhar("pc", rem.R?.nomeDe(d) || d.pc.nome);
+    cmsg("");
+  }
+  function tentarDeNovoCel() {
+    if (rem.acordar) return rem.acordar();
+    if (rem.ativo) return location.reload();
+    conectarCel(true);
+  }
+  const falhaCel = (motivo, comRepetir) => painelCel.falhar(motivo, [
+    { rotulo: "Tentar de novo", primaria: true, ao: comRepetir || tentarDeNovoCel },
+    { rotulo: "Parear de novo", ao: () => mostrarCel(true) }]);
   const atualizarAtalhoCel = () => {
     const R = rem.R, dados = R ? { pcs: R.listar(), ativo: R.ler()?.dev } : lerParesGuardados();
     const temOutro = Array.isArray(dados?.pcs) && dados.pcs.some((p) => p?.pc && p.dev !== dados.ativo);
@@ -588,6 +794,7 @@
   };
   function mostrarCel(paraParear) {
     tela.remove(); if (!telaCel.isConnected) document.body.appendChild(telaCel);
+    telaCel.classList.remove("abrindo"); painelCel.parar(); painelCel.el.hidden = true;
     const d = lerPar(), par = !!paraParear || !d || d.revogado;
     if (!dialogoPcs.contains(formularioPar)) formularioPar.hidden = !par;
     q("#rc-conectar").hidden = par;
@@ -633,16 +840,21 @@
       q("#rc-codigo").disabled = q("#rc-nome").disabled = true;
       fecharPcs.disabled = true;
     }
+    const nomeCel = (q("#rc-nome").value || "").trim().slice(0, 40) || "Celular";
     q("#rc-parear").disabled = true; mensagem("Pareando com segurança…");
+    if (!outroPc) { mostrarAbertura(); painelCel.ir("servidor"); }
     try {
       const R = await carregarCanal();
-      const d = await R.parear(cod, (q("#rc-nome").value || "").trim().slice(0, 40) || "Celular");
+      const d = await R.parear(cod, nomeCel);
       if (outroPc) return reabrirParaPc();
-      q("#rc-sas-n").textContent = d.sas; q("#rc-sas").hidden = false;
+      q("#rc-sas-n").textContent = rem.sas = d.sas; q("#rc-sas").hidden = false;
       formularioPar.hidden = true; q("#rc-conectar").hidden = false; q("#rc-conectar").textContent = "📱 Conectar a " + d.pc.nome;
       q("#rc-esquecer").hidden = false;
       await conectarCel(true);
-    } catch (e) { mensagem(e.message || String(e), true); }
+    } catch (e) {
+      if (outroPc) mensagem(e.message || String(e), true);
+      else { cmsg(""); falhaCel(e.message || String(e), () => { mostrarCel(true); q("#rc-codigo").value = cod; parearCel(cod); }); }
+    }
     finally {
       q("#rc-parear").disabled = false;
       if (outroPc) {
@@ -659,23 +871,25 @@
     if (rem.conectando) return;
     rem.conectando = true; q("#rc-conectar").disabled = true;
     const ate = Date.now() + (insistir ? 180000 : 0);
+    mostrarAbertura(d); painelCel.ir("servidor");
     try {
       const R = await carregarCanal();
       atualizarAtalhoCel();
       for (;;) {
         if (rem.mudandoPc || listaPcs?.ocupada) { await dormir(4000); continue; }
         if (R.ler()?.dev !== d.dev) return;
-        cmsg("Conectando a " + R.nomeDe(d) + "…");
+        painelCel.ir("servidor"); painelCel.detalhar("pc", R.nomeDe(d));
         try { await Promise.race([R.conectar(), dormir(30000).then(() => { throw new Error("O PC não respondeu a tempo."); })]); break; }
         catch (e) {
           if (Date.now() > ate) throw e;
-          cmsg("Aguardando o PC… No computador, ligue 📱 Celular → “Disponível para meus aparelhos”.");
-          await dormir(4000);
+          falhaCel((e.message || String(e)) + " Tentando de novo em instantes.");
+          await Promise.race([dormir(4000), new Promise((ok) => { rem.acordar = ok; })]);
+          rem.acordar = null;
         }
       }
       if (!rem.info) throw new Error("O PC não abriu a interface (atualize o DASSH Code no PC).");
       gravarRem(true); entrarRemoto();
-    } catch (e) { cmsg(e.message || String(e), true); }
+    } catch (e) { falhaCel(e.message || String(e)); }
     finally { rem.conectando = false; q("#rc-conectar").disabled = false; }
   }
 
@@ -708,15 +922,8 @@
     } else if (m.t === "abas" && Array.isArray(m.lista)) anexarAbasDoPc(m.lista);
     else if (m.t === "tela" && typeof m.sid === "string") {   // tela atual de uma aba do PC: a aba aparece aqui já com o conteúdo
       const id = idCel(m.sid);
-      if (!id || rem.anexadas.has(id) || rem.soltas.has(id) || typeof window.onCelAba !== "function") return;
-      const a = rem.pend && rem.pend.get(m.sid); if (!a) return;
-      rem.pend.delete(m.sid); rem.anexadas.add(id);
-      const nome = "🖥 " + (a.nome || "Aba do PC"), tipo = a.tipo || "powershell";
-      if (typeof window.novaAba === "function" && typeof window.setConectado === "function") {   // como o onCelAba, sem o aviso "aberta pelo celular"
-        const ab = window.novaAba(tipo, id);
-        if (ab) { ab.tipo = tipo; ab.alvo = a.alvo || ""; ab.term.write("\x1bc"); window.setConectado(ab, true, nome); }
-      } else window.onCelAba(id, nome, tipo, a.alvo || "", false);
-      if (m.d && typeof window.termWrite === "function") window.termWrite(id, m.d);
+      if (!id || !rem.pend || !rem.pend.delete(m.sid)) return;
+      if (rem.anexadas.has(id) && m.d && typeof window.termWrite === "function") window.termWrite(id, "\x1bc" + m.d);
     } else if (m.t === "aviso" && m.msg) cmsg(String(m.msg).slice(0, 200), true);
   }
   function idCel(sidPc) {   // id da aba do PC visto do celular (as abertas por ESTE celular voltam ao id original)
@@ -726,14 +933,40 @@
   }
   function anexarAbasDoPc(lista) {   // abas já abertas no PC aparecem no celular (marcadas "pc_"): operar o PC é ver as abas dele
     if (!rem.prontoUI) return;
-    rem.pend = rem.pend || new Map();
+    rem.pend = rem.pend || new Set();
+    const novas = [];
     for (const a of lista.slice(0, 8)) {
       if (!a || typeof a.sid !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(a.sid)) continue;
       const id = idCel(a.sid);
       if (!id || rem.anexadas.has(id) || rem.soltas.has(id) || rem.pend.has(a.sid)) continue;
-      rem.pend.set(a.sid, { nome: String(a.nome || "").slice(0, 60), tipo: String(a.tipo || "").slice(0, 20), alvo: String(a.alvo || "").slice(0, 80) });
-      rem.R.pedir({ t: "assistir", sid: a.sid }).then((r) => { if (!r.ok) rem.pend.delete(a.sid); });
+      // a guia aparece JÁ; o conteúdo chega em seguida e é pedido de novo se a mensagem se perder (antes a perda de uma única
+      // mensagem deixava o celular pareado só com uma "Nova aba" vazia)
+      const nome = "🖥 " + (String(a.nome || "").slice(0, 60) || "Aba do PC"), tipo = String(a.tipo || "").slice(0, 20) || "powershell", alvo = String(a.alvo || "").slice(0, 80);
+      try {
+        const ab = window.novaAba(tipo, id);
+        if (!ab) continue;
+        ab.tipo = tipo; ab.alvo = alvo; ab.term.write("\x1bc"); window.setConectado(ab, true, nome);
+      } catch (e) { console.error("guia do PC", e); continue; }
+      rem.anexadas.add(id); rem.pend.add(a.sid); novas.push(id); pedirTela(a.sid);
     }
+    if (novas.length && typeof window.ativar === "function") window.ativar(novas[0]);
+    if (rem.chegouLista) { rem.chegouLista(); rem.chegouLista = null; }
+  }
+  async function pedirTela(sid) {
+    for (let vez = 0; vez < 5 && rem.pend.has(sid); vez++) {
+      const r = await rem.R.pedir({ t: "assistir", sid }, 6000);
+      if (!r.ok && !r.desconectado && !r.semResposta) return rem.pend.delete(sid);   // a guia foi fechada no PC
+      await new Promise((ok) => setTimeout(ok, 2500));
+    }
+  }
+  // Pareado = ver o computador: a abertura (app.js) espera as guias dele antes de criar uma guia vazia.
+  function trazerGuiasDoPc() {
+    rem.prontoUI = true;
+    return new Promise((ok) => {
+      rem.chegouLista = ok; rem.R.enviar({ t: "listar" });
+      setTimeout(() => { if (rem.chegouLista) rem.R.enviar({ t: "listar" }); }, 2000);
+      setTimeout(ok, 5000);
+    });
   }
 
   const dialogoPcs = document.createElement("dialog");
@@ -874,7 +1107,8 @@
   function entrarRemoto() {
     if (portal.ativo) { gravarRem(true); return location.reload(); }   // pareou/conectou a partir do portal: recarrega já pelo túnel
     const R = rem.R;
-    telaCel.remove(); tela.remove();
+    tela.remove();
+    if (rem.ativo) telaCel.remove();   // reconexão pedida de dentro da plataforma: ela já está montada
     desenharBarraConectada();
     if (!rem.ativo) {
       rem.ativo = true;
@@ -882,19 +1116,23 @@
       est.textContent = "body.remoto-cel #btn-celular{display:none!important}";
       document.head.appendChild(est); document.body.classList.add("remoto-cel");
       window.pywebview = { api: apiRemota };
+      window.dasshGuiasDoPc = trazerGuiasDoPc;
       const avisar = () => {
         window.dispatchEvent(new Event("pywebviewready"));
+        if (!document.getElementById("splash")) prontoAbertura();   // sem tela de abertura do app, já está pronto
+        else conferirAbertura();
         setTimeout(() => { rem.prontoUI = true; R.enviar({ t: "listar" }); }, 1500);   // depois que a interface montou: traz as abas do PC
       };
       const quando = () => { if (document.readyState === "complete") setTimeout(avisar, 0); else window.addEventListener("load", avisar, { once: true }); };
       // celular confiável (ou aguardando o rosto/digital): nada de trocar tokens da nuvem, o próprio pareamento identifica o dono
       if (rem.info?.conta || rem.info?.aparelho?.confiavel) quando();
-      else entregarConta((m, a) => R.rpc(m, a)).finally(quando);
+      else { painelCel.ir("conta"); entregarConta((m, a) => R.rpc(m, a)).finally(quando); }
     }
   }
   function prepararCanal(R) {
     if (MODO_CEL && !dialogoPcs.isConnected) document.body.appendChild(dialogoPcs);
     R.cel.aoMsg = aoMsgRemota;
+    R.cel.aoEtapa = (id) => { if (!rem.ativo && telaCel.classList.contains("abrindo")) painelCel.ir(id); };
     R.cel.aoEstado = () => { if (dialogoPcs.open) listaPcs.atualizar(); };
     R.cel.aoConectado = async () => {   // a cada (re)conexão: abre a interface completa no PC
       const r = await R.pedir({ t: "ui" });
@@ -907,7 +1145,7 @@
         if (rem.ativo) { desenharBarraConectada(); R.enviar({ t: "listar" }); }
       }
     };
-    R.cel.aviso = (t, erro) => { if (rem.ativo) desenharBarra(false, t); else cmsg(t, erro); };
+    R.cel.aviso = (t, erro) => { if (rem.ativo) desenharBarra(false, t); else if (painelCel.estado === "andando") painelCel.avisar(t); else cmsg(t, erro); };
     R.cel.aoFim = (motivo, revogado) => {
       if (!rem.ativo) return cmsg(motivo, true);
       desenharBarra(false, revogado ? "Revogado no PC" : "Desconectado do PC");
@@ -954,6 +1192,7 @@
   function oferecer(motivo) {
     if (portal.conector) motivo = "Conector pronto";
     if (portal.card && portal.card.isConnected) return;
+    if (painelPc.el.classList.contains("cx-dock") && !ws_.busca) painelPc.el.remove();
     const parOk = lerPar();
     if (MOVEL && parOk && !parOk.revogado) { gravarRem(true); return location.reload(); }   // já aprovado: usa o túnel na hora
     const c = document.createElement("div");
@@ -969,15 +1208,13 @@
          <button id="pc-ir" style="${BT};background:var(--cel-acento);color:var(--cel-sobre-acento);width:100%">📱 Parear com meu computador</button>`;
     else corpo = `<p style="margin:0 0 14px;color:var(--conector-suave)">Serial, SSH, PowerShell e o resto rodam neste computador pelo <b>DASSH Conector</b>,
          um programa leve que só escuta em 127.0.0.1 e só aceita este site.</p>
-       <div id="pc-msg" role="status" aria-live="polite" style="min-height:20px;margin-bottom:10px;color:var(--conector-texto)"></div>
-       <div style="display:flex;gap:8px;flex-wrap:wrap">
-         <button id="pc-ir" style="${BT};background:var(--verde);color:var(--sobre-acento-conta)">Conectar este computador</button>
-         <a id="pc-baixar" href="${URL_CONECTOR}" target="_blank" rel="noopener" hidden style="${BT};background:var(--conector-botao);color:var(--texto);border:1px solid var(--link);text-decoration:none">Baixar o Conector</a></div>`;
-    c.innerHTML = `<div style="width:min(440px,100%);background:var(--conector-painel);border:1px solid var(--borda-neutra);border-radius:14px;padding:20px;box-shadow:0 20px 60px var(--sombreado-50)">
+       <div id="pc-andamento"></div>
+       <div style="margin-top:12px"><button id="pc-ir" style="${BT};background:var(--verde);color:var(--sobre-acento-conta);width:100%">Conectar este computador</button></div>`;
+    c.innerHTML = `<div style="width:min(440px,100%);max-height:100%;overflow:auto;background:var(--conector-painel);border:1px solid var(--borda-neutra);border-radius:14px;padding:20px;box-shadow:0 20px 60px var(--sombreado-50)">
         <h2 id="pc-tit" style="margin:0 0 6px;font-size:17px">${escH(motivo || "Conectar para continuar")}</h2>${corpo}
         <div style="margin-top:12px;text-align:right"><a id="pc-fechar" href="#" style="color:var(--conector-suave);font-size:13px">Continuar navegando</a></div></div>`;
     document.body.appendChild(c); portal.card = c;
-    const fechar = () => c.remove();
+    const fechar = () => { const buscando = ws_.busca; c.remove(); if (buscando) noCanto(); };
     c.querySelector("#pc-fechar").onclick = (e) => { e.preventDefault(); fechar(); };
     c.onclick = (e) => { if (e.target === c) fechar(); };
     c.onkeydown = (e) => { if (e.key === "Escape") fechar(); };
@@ -990,15 +1227,17 @@
     else if (portal.conector) {
       ir.textContent = "Abrir plataforma conectada";
       ir.onclick = () => window.open(portal.conector, "_blank", "noopener");
-    } else ir.onclick = () => conectarPeloPortal(c);
+    } else {
+      ir.onclick = () => conectarPeloPortal(c);
+      if (ws_.busca) { c.querySelector("#pc-andamento").appendChild(painelPc.el); painelPc.el.classList.remove("cx-dock"); ir.textContent = "Procurando…"; }
+    }
   }
   async function conectarPeloPortal(c) {
-    const m = c.querySelector("#pc-msg");
-    m.textContent = "Procurando o Conector…";
+    const botao = c.querySelector("#pc-ir");
+    botao.textContent = "Procurando…";
+    painelPc.el.classList.remove("cx-dock"); c.querySelector("#pc-andamento").appendChild(painelPc.el);
     if (await acionar(true) || !c.isConnected) return;
-    c.querySelector("#pc-baixar").hidden = false;
-    c.querySelector("#pc-ir").textContent = "Tentar novamente";
-    m.textContent = SAFARI ? "Abra o Conector para usar a janela local." : "O Conector não respondeu.";
+    botao.textContent = "Tentar novamente";
   }
 
   // ---- shell próprio do portal (dentro das abas que já existem: mesmo visual, só para não ficar vazio) ----
@@ -1054,12 +1293,13 @@
       link.rel = "noopener";
       link.textContent = "Abrir plataforma conectada";
       botao.replaceWith(link);
-    } else botao.onclick = () => oferecer();
+    } else botao.onclick = () => { oferecer(); if (!MOVEL && portal.card?.isConnected) conectarPeloPortal(portal.card); };
   }
 
   function entrarPortal() {
     if (portal.ativo) return;
-    portal.ativo = true; tela.remove(); telaCel.remove();
+    portal.ativo = true; tela.remove(); telaCel.remove(); veu.remove();
+    if (painelPc.estado === "andando") { clearTimeout(timerCx); timerCx = setTimeout(() => { if (painelPc.estado === "andando" && !portal.conector) noCanto(); }, 700); }
     window.__portal = { tecla, boasVindas, oferecer };
     window.pywebview = { api: apiPortal };
     barraPortal();
@@ -1097,21 +1337,73 @@
   };
   voltar(tela.firstElementChild); voltar(telaCel.firstElementChild);
 
+  // ---- fim da abertura: a plataforma avisa (app.js -> window.dasshAbertura) ou o #splash dela sai ----
+  const painelAtivo = () => (telaCel.isConnected && telaCel.classList.contains("abrindo") ? painelCel : painelPc.el.isConnected || veu.isConnected ? painelPc : null);
+  function prontoAbertura() {
+    const p = painelAtivo();
+    if (!p) return;
+    p.concluir();
+    if (p === painelCel) {
+      telaCel.classList.add("sai");
+      setTimeout(() => { telaCel.remove(); telaCel.classList.remove("abrindo", "sai"); }, 200);
+      if (rem.sas && typeof window.toast === "function") window.toast("Número de conferência deste pareamento: " + rem.sas + ". Confira na lista de aparelhos do PC.");
+      rem.sas = "";
+    } else fecharConexaoPc();
+  }
+  function conferirAbertura() {
+    const sp = document.getElementById("splash");
+    if (window.pywebview && !window.__portal && (!sp || sp.classList.contains("sai"))) prontoAbertura();
+  }
+  window.dasshAbertura = {
+    etapa(id, texto) {
+      const p = painelAtivo();
+      if (!p) return;
+      if (p === painelCel) p.ir(id, texto);
+      else if (["conta", "ambiente", "sessoes"].includes(id)) p.ir("abrindo", texto || { conta: "sua conta", ambiente: "ambiente", sessoes: "sessões abertas" }[id]);
+      else p.ir(id, texto);
+    },
+    pronto: prontoAbertura,
+    falha(id, motivo, acoes) {
+      const p = painelAtivo();
+      if (!p) return;
+      const lista = Array.isArray(acoes) && acoes.length ? acoes : [{ rotulo: "Tentar de novo", primaria: true, ao: () => location.reload() }];
+      p.falhar(motivo, lista, p === painelPc ? "abrindo" : id);
+    },
+  };
+  const splash = document.getElementById("splash");
+  if (splash) {
+    const vigia = new MutationObserver(conferirAbertura);
+    vigia.observe(splash, { attributes: true, attributeFilter: ["class"] });
+    vigia.observe(document.body, { childList: true });
+  }
+  // a tela de conta do app pede a pessoa: a abertura sai da frente e volta quando ela entrar
+  const conta = document.getElementById("conta-tela");
+  if (conta) new MutationObserver(() => {
+    const aberta = !conta.classList.contains("oculto");
+    [telaCel, veu].forEach((e) => e.classList.toggle("cx-atras", aberta));
+  }).observe(conta, { attributes: true, attributeFilter: ["class"] });
+  // celular já pareado: a tela única aparece já, antes do resto da página
+  if (MODO_CEL && !codPar && (pedeCel || lerRem()) && lerPar() && !lerPar().revogado) mostrarAbertura(lerPar(), 0);
+
   // Depois de app.js registrar os ouvintes, procura o Conector sem esperar imagens ou fontes.
   const iniciar = () => {
     if (MODO_CEL) {   // celular/tablet: com conexão pedida nesta sessão usa o túnel aprovado; senão abre o portal
       if (codPar) { mostrarCel(true); q("#rc-codigo").value = codPar; return cmsg("Toque em “Parear e conectar” para ligar este celular ao computador."); }
-      if ((pedeCel || lerRem()) && lerPar()) { mostrarCel(false); return conectarCel(true); }
-      if (pedeCel) return mostrarCel(true);
+      if ((pedeCel || lerRem()) && lerPar()) return conectarCel(true);
+      if (pedeCel) {
+        mostrarCel(true);
+        if (lerParesGuardados()?.pcs?.some((p) => p?.pc && !p.revogado)) carregarCanal().then(() => abrirMeusPcs()).catch(() => {});
+        return;
+      }
       return entrarPortal();
     }
-    if (SAFARI && !LOCAL) tela.querySelector("#par-local").hidden = false;
     if (!LOCAL && lerPar()) {   // computador com um PC pareado (raro): oferece também operar o outro computador
       const b = document.createElement("button"); b.textContent = "📱 Conectar ao computador pareado";
       b.style.cssText = "background:var(--conector-botao);color:var(--texto);border:1px solid var(--link);border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;margin-top:10px";
       b.onclick = () => { ws_.manual = true; gravarRem(true); mostrarCel(false); conectarCel(); };
-      tela.querySelector("#par-msg").after(b);
+      tela.querySelector("#par-andamento").after(b);
     }
+    if (lerPersistente() || cred) document.body.appendChild(veu);   // já autorizado: só o véu, e entra
     acionar(false);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar, { once: true });

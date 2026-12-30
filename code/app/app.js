@@ -746,7 +746,7 @@ function salvarFixadas() {
         if (["http:", "https:"].includes(u.protocol)) params.destino = u.origin + u.pathname;
       } catch (_) {}
     }
-    return { tipo, params, etiqueta: a.etiqueta || "" };
+    return { tipo, params, etiqueta: a.etiqueta || "", ...(IAS_RETOMA.includes(tipo) && (a.histId || a.ultimoHist) ? { hist: a.histId || a.ultimoHist } : {}) };
   });
   gravacaoFixadas = gravacaoFixadas.then(async () => {
     if (await api.salvar_pref("guias_fixadas", guias) === false) throw new Error();
@@ -772,6 +772,7 @@ function restaurarGuiasFixadas(guias) {
     const a = novaAba(g.tipo);
     if (!a) break;
     a.params = g.params || {};
+    a.ultimoHist = typeof g.hist === "string" ? g.hist : null;   // guia de IA fixada: Reconectar volta para a mesma conversa
     a.nome = a.params.destino || a.params.porta || g.tipo;
     a.btn.querySelector(".nome").textContent = a.nome;
     a.fixada = true; a.btn.classList.add("fixada");
@@ -793,14 +794,15 @@ async function reabrirGuia(a) {
   if (a.reabrindo || a.roteiro) return;
   a.reabrindo = true;
   try {
-    const params = a.params && { ...a.params };
+    const params = a.params && { ...a.params }, hist = a.histId || a.ultimoHist;
     if (a.conectado) {
-      if (!(await perguntarGuia(`Encerrar a sessão de <b>${esc(a.nome)}</b> e abrir outra na mesma guia? Os processos e o compartilhamento desta sessão serão encerrados.`, "Reiniciar sessão"))) return;
+      if (!(await perguntarGuia(`Encerrar a sessão de <b>${esc(a.nome)}</b> e abrir outra na mesma guia? Os processos e o compartilhamento desta sessão serão encerrados.` +
+        (podeRetomar(a.tipo) ? " A conversa continua de onde parou." : ""), "Reiniciar sessão"))) return;
       if (!abas.has(a.id)) return;
       await api.desconectar(a.id);
       setConectado(a, false);
     }
-    if (abas.has(a.id)) { ativar(a.id); await conectar(a, false, params); }
+    if (abas.has(a.id)) { ativar(a.id); if (!(await voltarConversa(a, a.tipo, hist))) await conectar(a, false, params); }
   } finally { a.reabrindo = false; }
 }
 function menuAba(a, x, y) {
@@ -1004,6 +1006,7 @@ setInterval(() => abas.forEach(a => {
 }), 5000);
 function setConectado(a, on, nome) {
   a.conectado = on;
+  if (a.histId) a.ultimoHist = a.histId;
   a.inicio = on ? (a.inicio && a.conectado ? a.inicio : Date.now()) : null;
   if (nome) a.nome = nome;
   if (!on) {
@@ -1160,7 +1163,7 @@ async function conectar(a = A(), pularRede = false, parametros = null) {
       if (abas.get(a.id) === a && !a.conectado && a.tipo === tipo) conectar(a, true, { porta, baud, destino });
     }, av);
   }
-  if (tipo === "serial" && !porta) return toast("Conecte o cabo console e clique em ⟳", "aviso");
+  if (tipo === "serial" && !porta) return explicarPortas(await carregarPortas());
   if (tipo === "serial" && [...abas.values()].some((x) => x !== a && x.conectado && x.tipo === "serial" && x.alvo === porta))
     return toast(`A ${porta} já está aberta em outra aba`, "aviso");
   if (tipo === "ssh" && !destino) return toast("Informe usuario@ip", "aviso");
@@ -1371,12 +1374,26 @@ async function desenharWeb(a) {
 }
 
 async function carregarPortas(lista) {
+  let falhou = false;
+  if (!lista) { try { lista = await api.portas(); } catch (_) { falhou = true; } }
+  if (!Array.isArray(lista)) { lista = []; falhou = true; }
   const sel = $("#porta"), atual = sel.value; sel.innerHTML = "";
-  (lista || (await api.portas())).forEach((p) => {
+  lista.forEach((p) => {
     const o = document.createElement("option"); o.value = p.porta; o.textContent = `${p.porta} — ${p.descricao}`; sel.appendChild(o);
   });
-  if (!sel.options.length) { const o = document.createElement("option"); o.textContent = "Nenhuma porta COM"; o.value = ""; sel.appendChild(o); }
+  if (!sel.options.length) { const o = document.createElement("option"); o.value = ""; sel.appendChild(o);
+    o.textContent = falhou ? "Não foi possível ler as portas" : window.__portal ? "Conecte o computador" : "Nenhum cabo ligado"; }
   if ([...sel.options].some((o) => o.value === atual)) sel.value = atual;
+  return lista;
+}
+// ⟳ e Conectar sem porta: diz o que o computador está vendo e o que fazer (antes ficava em silêncio)
+async function explicarPortas(lista) {
+  const chave = "portas", diag = { rotulo: "Diagnosticar o cabo", aoClicar: diagnosticarCabo };
+  if (lista && lista.length) return toast(lista.length === 1 ? `Porta encontrada: ${lista[0].porta}` : `${lista.length} portas encontradas: ${lista.map((p) => p.porta).join(", ")}`, "", { chave });
+  if (window.__portal) return window.__portal.oferecer();   // no navegador, quem enxerga o cabo é o Conector
+  let s = null; try { s = typeof api.portas_situacao === "function" ? await api.portas_situacao() : null; } catch (_) {}
+  const ja = ((s && s.conhecidas) || []).map((c) => `${c.descricao} (${c.porta})`).slice(0, 3).join(", ");
+  toast(`O computador não está vendo nenhum cabo console. Ligue o cabo na USB: a porta aparece aqui sozinha em até 3 segundos.${ja ? ` Já usados neste computador: ${ja}.` : ""}`, "aviso", { chave, fixo: true, acoes: [diag] });
 }
 
 // ================= cofre: detectar login e sugerir =================
@@ -1783,12 +1800,22 @@ function excluirEvidencia(e, depois) {
 }
 async function reconectar(r) {
   $("#modal-hist").classList.add("oculto");
+  if (r.tipo === "remoto") return entrarSessao(r.alvo);
   let a = A();
-  if (!a || a.conectado) a = novaAba(r.tipo); else { a.tipo = r.tipo; selecionarTipo(r.tipo); }
+  if (!a || a.conectado || a.reabrindo) { a = novaAba(r.tipo); if (!a) return; a.tipo = r.tipo; } else { a.tipo = r.tipo; selecionarTipo(r.tipo); }
+  if (podeRetomar(r.tipo)) {
+    a.reabrindo = true;
+    try { if (await voltarConversa(a, r.tipo, r.id)) return; } finally { a.reabrindo = false; }
+    if (abas.get(a.id) !== a || a.conectado) return;
+  }
   if (r.tipo === "serial") { await carregarPortas(); $("#porta").value = r.alvo; $("#baud").value = String(r.baud || 9600); }
   if (r.tipo === "ssh") $("#ssh-destino").value = r.alvo;
   if (r.tipo === "web") $("#web-url").value = r.alvo;
-  conectar(a);
+  await conectar(a);
+  if (["powershell", "cmd"].includes(r.tipo) && a.conectado && typeof api.ia_da_aba === "function") {   // havia uma IA aberta dentro deste terminal?
+    const x = await api.ia_da_aba(r.id).catch(() => null);
+    if (x && x.item && x.item.retomavel) toast(`Nesta sessão havia uma conversa com ${x.item.ia_nome}.`, "", { chave: "volta-ia", fixo: true, acoes: [{ rotulo: "Voltar à conversa", aoClicar: () => retomarSessao(x.item) }] });
+  }
 }
 
 // ================= evidências =================
@@ -2381,6 +2408,7 @@ window.onCelAba = (sid, nome, tipo, alvo, gravando, histId) => {   // aba aberta
   if (abas.has(sid)) return;
   const a = novaAba(tipo, sid); if (!a) return;
   a.tipo = tipo; a.alvo = alvo; a.gravando = !!gravando; a.histId = histId; a.term.write("\x1bc");
+  if (DIRETOS.includes(tipo)) a.params = {};   // sem destino a guardar: Reconectar já funciona se ela cair
   setConectado(a, true, nome); desenharCel();
   toast(`📱 Aba “${nome}” aberta pelo celular`);
 };
@@ -3548,11 +3576,35 @@ function atalho(e) {
   return false;
 }
 
+// ================= abertura: o que está acontecendo, quanto falta e o que fazer se parar =================
+// O percentual só anda quando uma etapa TERMINA. No celular/web a tela única de conexão (ponte-agente.js) recebe as mesmas etapas.
+const ABERTURA = { conta: [35, "Entrando na sua conta"], ambiente: [60, "Carregando o ambiente"], sessoes: [85, "Trazendo as sessões abertas"], vigia: 0, atual: "" };
+function abertura(id) {
+  const s = $("#splash"); if (!s) return;
+  const [p, texto] = ABERTURA[id]; ABERTURA.atual = id;
+  window.dasshAbertura?.etapa(id, texto);
+  s.classList.remove("falha"); s.style.setProperty("--ab", p + "%"); s.querySelector("i").setAttribute("aria-valuenow", p);
+  s.querySelector("span").textContent = `${texto}… ${p}%`; s.querySelector(".ab-acoes").textContent = "";
+  clearTimeout(ABERTURA.vigia);
+  ABERTURA.vigia = setTimeout(() => aberturaParada(`${texto} está demorando mais que o normal. O computador pode estar ocupado ou a conexão, fraca.`), 10000);
+}
+function aberturaParada(motivo, falhou) {
+  const s = $("#splash"); if (!s) return;
+  const ct = $("#conta-tela"); if (ct && !ct.classList.contains("oculto")) return;   // esperando a pessoa entrar: não é demora
+  clearTimeout(ABERTURA.vigia);
+  const refazer = { rotulo: "Tentar de novo", aoClicar: () => location.reload() };
+  if (falhou) { s.classList.add("falha"); window.dasshAbertura?.falha(ABERTURA.atual, motivo); }
+  s.querySelector("span").textContent = motivo;
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn primario"; b.textContent = refazer.rotulo; b.onclick = refazer.aoClicar;
+  s.querySelector(".ab-acoes").replaceChildren(b);
+}
 // ================= início =================
 window.addEventListener("pywebviewready", async () => {
   if (!CONTA.liberada) return;   // a porta da conta (mais abaixo) libera e dispara de novo; no window os ouvintes rodam na ordem de registro
   api = comAba(window.pywebview.api);   // chamadas do projeto/destino levam o sid da aba ativa
-  const ini = await api.inicial();
+  abertura("ambiente");
+  const ini = await api.inicial().catch((e) => { aberturaParada(`Não foi possível carregar o ambiente: ${String((e && e.message) || e).slice(0, 160)}`, true); throw e; });
+  abertura("sessoes");
   preferenciasLimpeza = { ...ini.cfg };
   LIMPAR_APOS = ini.cfg.limpar_apos !== false;
   NOME = ini.cfg.nome || ""; MODO_TESTE = ini.teste || "";
@@ -3566,8 +3618,10 @@ window.addEventListener("pywebviewready", async () => {
   atualizarEvid(ini.evid);
   atualizarWa({ conversa: ini.cfg.conversa });
   onFila(await api.fila_status());   // envios que ficaram pendentes da última vez
-  restaurarGuiasFixadas(ini.cfg.guias_fixadas);
+  if (typeof window.dasshGuiasDoPc === "function") await window.dasshGuiasDoPc();   // celular pareado: primeiro as guias abertas no computador
+  if (!abas.size) restaurarGuiasFixadas(ini.cfg.guias_fixadas);
   if (!abas.size) novaAba("serial");
+  oferecerInterrompidas();
   setTimeout(async () => {   // versão nova publicada? (GET anônimo ao GitHub; nada do usuário é enviado) — app E web
     const v = await verificarVersao();
     if (v && v.ok && v.tem) avisarVersao(v);
@@ -3584,7 +3638,7 @@ window.addEventListener("pywebviewready", async () => {
   // tipos em menus por assunto: Equipamentos (precisam de destino) · Shell · Nuvem · IA. Os que não têm destino abrem NA HORA ao clicar.
   // (clique nos tipos de conexão: ligado no carregamento, ver o fim do arquivo)
   $("#porta").addEventListener("mousedown", () => carregarPortas());
-  $("#atualizar-portas").onclick = () => carregarPortas();
+  $("#atualizar-portas").onclick = async () => explicarPortas(await carregarPortas());
   $("#diag-cabo").onclick = diagnosticarCabo;
   $("#liberar-porta").onclick = () => liberarPorta();
   // barra DA GUIA: tudo age só na guia ativa (⏱ e REC também ficam no botão de cada guia)
@@ -3697,18 +3751,21 @@ window.addEventListener("pywebviewready", async () => {
   // vigia as portas COM: cabo conectado/desconectado aparece sozinho (e o cabo console novo já fica selecionado)
   let assinaturaPortas = JSON.stringify(ini.portas.map((p) => p.porta));
   setInterval(async () => {
-    const lista = await api.portas(), sig = JSON.stringify(lista.map((p) => p.porta));
+    const lista = await api.portas().catch(() => null); if (!Array.isArray(lista)) return;
+    const sig = JSON.stringify(lista.map((p) => p.porta));
     if (sig === assinaturaPortas) return;
     const antes = JSON.parse(assinaturaPortas); assinaturaPortas = sig;
     const nova = lista.find((p) => !antes.includes(p.porta));
     await carregarPortas(lista);
+    toastFechar("portas");
     if (nova) {
       const a = A();
       if (a && !a.conectado && a.tipo === "serial") $("#porta").value = nova.porta;
       toast(`Porta detectada: ${nova.porta} — ${nova.descricao}`);
     } else toast("Uma porta COM foi desconectada", "aviso");
   }, 3000);
-  const sp = $("#splash"); sp.classList.add("sai"); setTimeout(() => sp.remove(), 300);   // pronto: some a abertura
+  clearTimeout(ABERTURA.vigia); window.dasshAbertura?.pronto();
+  const sp = $("#splash"); sp.style.setProperty("--ab", "100%"); sp.classList.add("sai"); setTimeout(() => sp.remove(), 300);   // pronto: some a abertura
   digitarMarca();
   if (!ini.teste) setTimeout(async () => {   // WhatsApp já logado antes: abre sozinho, minimizado (fila funciona sem cliques)
     const w = await api.wa_auto();
@@ -4301,6 +4358,7 @@ function irBib(sec, abrindo) {
   desenharBib();
 }
 // ---------- 🤖 Retomar IA: sessões de IA salvas, por projeto (api.ia_retomadas / ia_retomar / ia_pacote) ----------
+const IAS_RETOMA = ["claude", "codex", "copilot", "gemini"];
 const RETOMAR = { itens: [], estado: "carregando", erro: "", vez: 0, espera: 0 };
 function temRetomada() { return !!api && typeof api.ia_retomadas === "function"; }
 async function retomarCarregar() {
@@ -4350,15 +4408,45 @@ function retomarCartao(x) {
     (x.resposta ? `<p class="ret-resposta" title="Última resposta">${esc(x.resposta)}</p>` : "") +
     (x.pasta ? `<div class="bib-meta ret-pasta">${esc(x.pasta)}</div>` : "") +
     `<div class="ret-acoes"><button type="button" class="btn mini primario" data-retomar ${x.retomavel ? "" : "disabled"} title="${esc(motivo)}">▶ Retomar</button>` +
-    `<button type="button" class="btn mini" data-aula>🎓 Criar curso</button><button type="button" class="btn mini" data-pacote>Baixar pacote de auditoria</button>${motivo ? `<small>${esc(motivo)}</small>` : ""}</div>`;
+    (x.hist_id ? `<button type="button" class="btn mini" data-aula>🎓 Criar curso</button><button type="button" class="btn mini" data-pacote>Baixar pacote de auditoria</button>` : `<small>Aberta fora do registro do DASSH Code</small>`) + `${motivo ? `<small>${esc(motivo)}</small>` : ""}</div>`;
   c.querySelector("[data-retomar]").onclick = () => retomarSessao(x);
-  c.querySelector("[data-aula]").onclick = () => abrirAula(x.hist_id, x.projeto || x.ia_nome);
-  c.querySelector("[data-pacote]").onclick = (ev) => retomarPacote(x, ev.currentTarget);
+  if (x.hist_id) {
+    c.querySelector("[data-aula]").onclick = () => abrirAula(x.hist_id, x.projeto || x.ia_nome);
+    c.querySelector("[data-pacote]").onclick = (ev) => retomarPacote(x, ev.currentTarget);
+  }
   return c;
 }
+// Reconectar numa guia de IA = voltar para a MESMA conversa; conversa nova só quando não há como voltar, e avisando por quê.
+function podeRetomar(tipo) { return IAS_RETOMA.includes(tipo) && !!api && typeof api.ia_da_aba === "function"; }
+function verConversas() { abrirBiblioteca("ia"); }
+async function voltarConversa(a, tipo, hist) {
+  if (!hist || !podeRetomar(tipo)) return false;
+  const r = await api.ia_da_aba(hist).catch((e) => ({ motivo: String((e && e.message) || e) }));
+  if (abas.get(a.id) !== a) return true;   // a guia foi fechada enquanto procurava
+  if (r.item && r.item.retomavel) { await retomarNaGuia(a, r.item); return true; }
+  toast(`${r.motivo || r.erro || "A conversa anterior não foi encontrada."} Abri uma conversa nova.`, "aviso", { chave: "volta-ia", fixo: true, acoes: [{ rotulo: "Ver conversas", aoClicar: verConversas }] });
+  return false;
+}
+async function oferecerInterrompidas() {
+  if (!api || typeof api.ia_interrompidas !== "function") return;
+  const r = await api.ia_interrompidas().catch(() => null), itens = (r && r.ok && r.itens) || [];
+  if (!itens.length) return;
+  const um = itens.length === 1, x = itens[0];
+  toast(um ? `${x.ia_nome} estava aberto em “${x.projeto}” quando o app fechou.` : `${itens.length} conversas de IA estavam abertas quando o app fechou.`, "", { chave: "interrompidas", fixo: true, acoes: [
+    { rotulo: um ? "Continuar de onde parei" : "Continuar todas", aoClicar: async () => { for (const i of itens) await retomarSessao(i); } },
+    { rotulo: "Agora não", aoClicar: () => api.ia_dispensar(itens.map((i) => i.hist_id)) }] });
+}
 async function retomarSessao(x) {
-  const a = novaAba(x.ia); if (!a) return;
-  a.tipo = x.ia;
+  // a guia fixada desta conversa, ou a guia vazia à vista, é reaproveitada em vez de abrir mais uma
+  const livre = (g) => !g.conectado && !g.reabrindo && !g.demo && !g.roteiro;
+  const a = [...abas.values()].find((g) => livre(g) && x.hist_id && g.ultimoHist === x.hist_id) ||
+    (A() && livre(A()) && !A().params && !A().ultimoHist ? A() : novaAba(x.ia));
+  if (!a) return;
+  ativar(a.id);
+  return retomarNaGuia(a, x);
+}
+async function retomarNaGuia(a, x) {
+  a.tipo = x.ia; if (ativa === a.id) selecionarTipo(x.ia);
   $("#modal-bib").classList.add("oculto");
   const chave = "retomar:" + a.id, versaoFechamento = a.versaoFechamento;
   a.term.write("\x1bc");
@@ -4366,13 +4454,19 @@ async function retomarSessao(x) {
   let r; try { r = await api.ia_retomar(a.id, x.hist_id, x.sessao_id); } catch (e) { r = { ok: false, erro: String((e && e.message) || e) }; }
   toastFechar(chave);
   if (a.versaoFechamento !== versaoFechamento || abas.get(a.id) !== a) return;
+  if (r && r.aberta && abas.has(r.sid)) {   // já está aberta: leva até ela em vez de abrir duas vezes
+    if (!a.fixada && r.sid !== a.id) fecharAba(a.id);
+    ativar(r.sid); return toast("Esta conversa já estava aberta nesta guia.", "aviso", { chave: "volta-ia" });
+  }
   if (!r || !r.ok) {
     const erro = (r && r.erro) || "Não foi possível retomar a sessão.";
     a.term.write(`\x1b[31m${erro}\x1b[0m\r\n`); estadoDaSessao(a, "falha");
-    return toast(erro, "erro", { chave: "retomar-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => { if (abas.has(a.id)) fecharAba(a.id); retomarSessao(x); } }] });
+    return toast(erro, "erro", { chave: "retomar-falha", acoes: [{ rotulo: "Tentar de novo", aoClicar: () => { if (abas.has(a.id) && !a.conectado) { ativar(a.id); retomarNaGuia(a, x); } else retomarSessao(x); } }] });
   }
-  a.alvo = r.alvo; a.gravando = !!r.gravando; a.histId = r.hist_id;
+  a.alvo = r.alvo; a.gravando = !!r.gravando; a.histId = r.hist_id; a.params = a.params || {};
+  if (a.histId && a.etiqueta) guardarEtiquetaSessao(a);
   setConectado(a, true, r.nome); a.term.focus();
+  if (a.fixada) salvarFixadas();
 }
 async function retomarPacote(x, botao) {
   botao.disabled = true;
@@ -5460,6 +5554,7 @@ const contaApi = () => (window.pywebview && window.pywebview.api) || {};
 window.addEventListener("pywebviewready", async (ev) => {
   if (CONTA.liberada) return;   // re-disparo depois de entrar: segue para o início normal
   ev.stopImmediatePropagation();
+  abertura("conta");
   let e = null;
   try { e = await contaApi().conta_estado(contaTok.ler() || null); } catch (_) { e = null; }
   if (!e || e.dispensa || !("existe" in e)) return contaLiberar();   // sem contas no backend (antigo/simulado) ou autoteste   // backend sem contas (versão antiga) ou autotestes do app
