@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" fill="none">
+  <defs>
+    <linearGradient id="face" x1="0" y1=".3" x2="1" y2=".65">
+      <stop stop-color="#0e564d"/><stop offset=".48" stop-color="#09332f"/><stop offset="1" stop-color="#115f55"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#18987f"/><stop offset=".46" stop-color="#0e6159"/><stop offset=".51" stop-color="#23bca0"/><stop offset="1" stop-color="#103731"/>
+    </linearGradient>
+    <linearGradient id="light">
+      <stop stop-color="#32bfa0"/><stop offset=".52" stop-color="#c1ffef"/><stop offset=".9" stop-color="#43eabc"/><stop offset="1" stop-color="#078674"/>
+    </linearGradient>
+    <linearGradient id="trace">
+      <stop stop-color="#21d2a9" stop-opacity="0"/><stop offset=".36" stop-color="#21d2a9"/><stop offset=".68" stop-color="#2ce8b9"/><stop offset="1" stop-color="#21d2a9" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="mesh" width="36" height="18" patternUnits="userSpaceOnUse">
+      <path stroke="#72ffdc" stroke-opacity=".12" stroke-width=".75" d="M0 0L36 18M0 18L36 0"/>
+    </pattern>
+    <path id="top" d="M126 97L244 38Q260 30 276 38L394 97Q410 105 394 113L276 172Q260 180 244 172L126 113Q110 105 126 97Z"/>
+    <g id="layer" stroke-linejoin="round">
+      <path d="M118 105V118Q118 122 126 126L244 185Q260 193 276 185L394 126Q402 122 402 118V105L260 162Z" fill="url(#edge)" stroke="#2ac9a8"/>
+      <use href="#top" fill="url(#face)" stroke="url(#light)" stroke-width="1.3"/>
+      <use href="#top" fill="url(#mesh)"/>
+      <path d="M173 143L231 172M290 172L315 159M321 156L325 154M331 151L335 149" stroke="#85ffe2" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="node"><circle r="8" fill="#39e6ba" opacity=".09"/><circle r="3" fill="#83ffe1"/></g>
+  </defs>
+  <g stroke="url(#trace)" opacity=".59">
+    <path d="M0 39L164 121H323L504 30M5 59L166 139H321L519 40M0 73L168 157H325L520 60"/>
+    <path d="M0 254L123 192L286 111L520 228M0 270L128 206L282 129L520 248M0 289L132 223L282 148L520 267"/>
+    <path d="M10 169L97 126L364 260L520 182M0 157L96 109L365 244L517 168" stroke-dasharray="3 5"/>
+  </g>
+  <g stroke="#40ccaa" opacity=".31" stroke-dasharray="3 6">
+    <path d="M118 104V199M402 104V199M260 6V292M62 192L260 291L458 192"/>
+    <use href="#top" y="96"/>
+  </g>
+  <use href="#layer" y="76" opacity=".43"/>
+  <use href="#layer" y="38" opacity=".73"/>
+  <use href="#layer"/>
+  <use href="#node" x="94" y="86"/><use href="#node" x="446" y="59"/>
+  <use href="#node" x="81" y="213"/><use href="#node" x="442" y="209"/>
+  <path d="M260 194V208M260 232V246M118 123V136M402 123V136" stroke="#73ffe1" stroke-dasharray="2 3"/>
+</svg>
