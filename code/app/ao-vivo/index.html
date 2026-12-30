@@ -175,6 +175,7 @@
       <button class="nova-aba" id="nova-aba" title="Nova aba (Ctrl+Alt+T)">＋</button>
       <button class="lista-abas oculto" id="lista-abas" title="Todas as abas abertas">▾</button>
       <button class="nova-aba" id="dividir-guias" title="Dividir guias lado a lado (Ctrl+Alt+D)" aria-label="Dividir guias lado a lado" aria-controls="terminal" aria-keyshortcuts="Control+Alt+D" aria-pressed="false"><span aria-hidden="true">◫</span><span id="divisao-resumo" aria-hidden="true" hidden><span></span><span></span></span></button>
+      <button class="nova-aba" id="maximizar-guia" title="Maximizar a guia (Ctrl+Alt+M)" aria-label="Maximizar a guia" aria-keyshortcuts="Control+Alt+M" aria-pressed="false"><span aria-hidden="true">⛶</span></button>
       <!-- opções DESTA guia (a ativa): cada guia tem as suas -->
       <div class="guia-barra" id="guia-barra" role="toolbar" aria-label="Opções desta guia">
         <span class="gb-rot" id="gb-rot" title="Os botões ao lado valem só para a guia ativa — cada guia tem os seus">guia</span>
@@ -184,6 +185,7 @@
         <button class="gb-btn tg" id="tg-limpar" title="🧹 Limpar a tela desta guia depois de cada evidência (Salvar/Enviar)">🧹</button>
         <button class="gb-btn" id="btn-tema" title="🎨 Tema desta guia (cores e fonte do terminal)">🎨</button>
         <button class="gb-btn" id="btn-roteiro" title="⚡ Skills: procedimentos (coleta, diagnóstico, configuração, verificação) executados NESTA guia">⚡<span class="rot"> Skills</span></button>
+        <button class="gb-btn" id="btn-agentes" aria-label="Telas dos agentes" aria-pressed="false" title="Telas dos agentes" hidden><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><b></b></button>
         <button class="gb-btn" id="btn-voz" aria-label="Ditar por voz" title="Ditar por voz: fale, confira o texto e envie (Ctrl+Alt+V)"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
         <button class="gb-btn" id="btn-avisos" aria-label="Avisos de aprovação" title="Avisar quando um terminal parar pedindo aprovação"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg></button>
         <button class="info grande" data-info="abas" title="Guias, conexões e atalhos">i</button>
