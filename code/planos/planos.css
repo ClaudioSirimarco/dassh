@@ -1,0 +1,108 @@
+/* Página de planos do DASSH Code. Usa as cores e peças de subpaginas.css; aqui só o que é próprio desta página. */
+:root { --batida: 1.6s }
+.pagina-planos main > section { padding-block: clamp(40px, 4.4vw, 68px); border-bottom: 1px solid var(--borda) }
+.pagina-planos h2 { margin: 0; font-weight: 680; letter-spacing: -.045em; line-height: 1.2; font-size: clamp(25px, 2.4vw, 34px); text-wrap: balance }
+.pagina-planos .chamada { color: var(--corpo); max-width: 62ch; margin-top: 12px }
+[hidden] { display: none !important }
+
+/* Situação da venda */
+.situacao { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 32px; padding: 17px 20px; border: 1px solid #503c24; border-radius: 12px; background: #211b13; color: #e2cfae; font-size: 15px; line-height: 1.6 }
+.situacao .ic { color: var(--aviso); margin-top: 2px }
+.situacao b { color: var(--aviso); font-weight: 620 }
+
+/* Planos: três colunas iguais, com botão alinhado embaixo */
+.planos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 30px }
+.plano { display: flex; flex-direction: column; padding: clamp(20px, 2vw, 30px); border: 1px solid var(--borda); border-radius: 16px; background: linear-gradient(155deg, #121c22, #0b1116) }
+.plano.destaque { border-color: #3ab495; background: linear-gradient(160deg, #0c2a25, #0c1418 65%) }
+.plano h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.035em }
+.plano h3 .ic { width: 23px; height: 23px; color: var(--verde) }
+.plano .para { color: var(--corpo); font-size: 15px; line-height: 1.55; margin-top: 12px; min-height: 4.65em }
+.plano .preco { display: flex; flex-direction: column; justify-content: center; min-height: 94px; margin-top: 18px; padding-block: 14px; border-block: 1px solid var(--borda) }
+.plano .preco b { font-size: 22px; font-weight: 660; letter-spacing: -.035em; line-height: 1.25 }
+.plano .preco small { color: var(--suave); font-size: 13.5px }
+.plano ul { list-style: none; padding: 0; margin-top: 20px; font-size: 15px; line-height: 1.5; color: var(--corpo) }
+.plano li { position: relative; padding-left: 27px }
+.plano li + li { margin-top: 11px }
+.plano li::before { content: ""; position: absolute; left: 3px; top: .36em; width: 12px; height: 6px; border: solid var(--verde); border-width: 0 0 2px 2px; transform: rotate(-45deg) }
+.plano .nota { margin-top: 18px; color: var(--suave); font-size: 13.5px; line-height: 1.55 }
+.plano .acoes { display: grid; gap: 10px; margin-top: auto; padding-top: 24px }
+.plano .btn { width: 100% }
+.oferta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; cursor: pointer; min-height: 32px }
+.oferta input { accent-color: var(--verde); width: 17px; height: 17px; margin: 0 9px 0 0; vertical-align: -3px }
+.osso { display: block; height: 22px; width: 62%; border-radius: 6px; background: #22313a; animation: respira var(--batida) ease-in-out infinite }
+@keyframes respira { 50% { opacity: .45 } }
+
+/* Para quem */
+.usos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 4%; margin-top: 26px }
+.usos div { border-top: 1px solid var(--borda); padding: 20px 0 22px }
+.usos h3 { margin: 0; font-size: 17px; font-weight: 620; letter-spacing: -.025em }
+.usos p { margin-top: 6px; color: var(--corpo); font-size: 15px; line-height: 1.6 }
+
+/* Pedido de teste */
+.teste { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 6%; align-items: start }
+.passos { list-style: none; counter-reset: p; margin-top: 28px }
+.passos li { counter-increment: p; position: relative; padding: 0 0 24px 48px; color: var(--corpo); font-size: 15px; line-height: 1.6 }
+.passos li::before { content: counter(p); position: absolute; left: 0; top: -1px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #2b5d50; border-radius: 50%; background: #0c241f; color: var(--verde); font: 500 13px var(--mono) }
+.passos li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 35px; bottom: 6px; border-left: 1px solid var(--borda) }
+.passos b { display: block; color: var(--texto); font-weight: 610 }
+.ficha { padding: clamp(20px, 2.2vw, 32px); border: 1px solid var(--borda); border-radius: 16px; background: linear-gradient(155deg, #121c22, #0b1116) }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px }
+.campo { display: block; margin-bottom: 17px }
+.campo > span { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 14px; font-weight: 560 }
+.campo > span i { color: var(--suave); font-style: normal; font-weight: 420 }
+.campo input, .campo textarea { width: 100%; padding: 12px 14px; min-height: 48px; border: 1px solid #39434a; border-radius: 10px; background: #0a1014; color: var(--texto); font: 16px/1.5 Inter, Arial, sans-serif }
+.campo textarea { min-height: 116px; resize: vertical; display: block }
+.campo input:focus-visible, .campo textarea:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; border-color: transparent }
+.campo [aria-invalid="true"] { border-color: #ff9a8a }
+.erro { display: block; min-height: 0; color: #ffb1a5; font-size: 13.5px; line-height: 1.45 }
+.erro:not(:empty) { margin-top: 6px }
+.isca { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden }
+.falha { margin-bottom: 16px; padding: 13px 16px; border: 1px solid #6b3730; border-radius: 10px; background: #261513; color: #ffc9c0; font-size: 14.5px; line-height: 1.55 }
+.ficha .btn { width: 100% }
+.ficha #copiar { margin-top: 10px }
+.btn[disabled] { cursor: default; opacity: .8 }
+.btn .pulso { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: bate var(--batida) ease-in-out infinite }
+@keyframes bate { 0%, 45%, 100% { transform: scale(1) } 12% { transform: scale(1.55) } 22% { transform: scale(1.05) } 32% { transform: scale(1.4) } }
+.miudo { margin-top: 14px; color: var(--suave); font-size: 13.5px; line-height: 1.6 }
+.miudo a, .duvidas a { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: #42caa078 }
+.enviado { text-align: center; padding-block: clamp(26px, 4vw, 56px) }
+.enviado .ic { width: 46px; height: 46px; color: var(--verde) }
+.enviado h3 { margin: 14px 0 0; font-size: 24px; letter-spacing: -.035em; outline: none }
+.enviado p { margin: 10px auto 0; max-width: 44ch; color: var(--corpo) }
+
+/* Perguntas */
+.duvidas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 5%; margin-top: 22px; align-items: start }
+.duvidas details { border-top: 1px solid var(--borda); padding: 0 }
+.duvidas summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding-block: 14px; cursor: pointer; font-weight: 570; line-height: 1.4; list-style: none }
+.duvidas summary::-webkit-details-marker { display: none }
+.duvidas summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -5px 4px 0 0; border: solid var(--verde); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .18s }
+.duvidas details[open] summary::after { transform: rotate(-135deg); margin-top: 5px }
+.duvidas summary:focus-visible { outline: 3px solid var(--verde); outline-offset: 2px }
+.duvidas p { padding-bottom: 20px; color: var(--corpo); font-size: 15px; max-width: 62ch }
+.legais { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 30px; font-size: 14.5px }
+
+/* Assinar */
+.janela { width: min(440px, calc(100vw - 32px)); padding: 26px; border: 1px solid #39434a; border-radius: 16px; background: var(--painel); color: var(--texto) }
+.janela::backdrop { background: #04070acc; backdrop-filter: blur(5px) }
+.janela h2 { font-size: 23px }
+.janela .btn { width: 100%; margin-top: 10px }
+.janela p { margin-top: 10px; color: var(--corpo); font-size: 15px }
+.janela form { margin-top: 18px }
+.janela .falha { margin: 16px 0 0 }
+.formas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px }
+.formas .btn { margin: 0 }
+
+@media (max-width: 1000px) {
+  .planos { grid-template-columns: 1fr }
+  .plano .para { min-height: 0 }
+  .plano .acoes { padding-top: 22px }
+  .usos { grid-template-columns: 1fr 1fr }
+  .teste { grid-template-columns: 1fr; gap: 26px }
+}
+@media (max-width: 620px) {
+  .usos, .duvidas, .par { grid-template-columns: 1fr }
+  .situacao { padding: 14px 15px; font-size: 14.5px; margin-bottom: 26px }
+  .passos { margin-top: 22px }
+  .legais a { min-height: 44px; display: inline-flex; align-items: center }
+}
+@media (prefers-reduced-motion: reduce) { .osso, .btn .pulso { animation: none } .duvidas summary::after { transition: none } }
