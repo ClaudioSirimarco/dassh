@@ -266,7 +266,11 @@ function ajustarFonte() {
     if (a.tipo === "web" && a.conectado) return;
     if (paineis.includes(a.id)) { ajustarPainel(a); return; }
     redimensionarGuia(a, 100, 30);
-    if (retrato) { if (a.term.options.fontSize !== 10) a.term.options.fontSize = 10; return; }
+    if (retrato) {   // ↔ na barra de teclas: as 100 colunas inteiras na largura do aparelho (letra menor), para ler sem arrastar
+      const f = document.body.classList.contains("cel-largura") ? calcularFonteTerminal(a.term, W, 1e5, 100, 30, 5) : 10;
+      if (a.term.options.fontSize !== f) a.term.options.fontSize = f;
+      return;
+    }
     const minimo = innerWidth < 700 ? 5 : 9;   // preserva a grade 100 × 30 em telas estreitas
     const alvo = calcularFonteTerminal(a.term, W, H, 100, 30, minimo);
     // Guia visível com faixa: só reduz se a grade REALMENTE não couber (nunca aumenta além da regra comum).
@@ -407,6 +411,10 @@ window.onAviso = (sid, msg) => {
 window.onDesconectado = (sid, motivo) => {
   const a = abas.get(sid); if (!a) return;
   a.versaoFechamento = (a.versaoFechamento || 0) + 1;
+  if (a.tipo === "remoto") {   // sessão de outra pessoa: acabou, a tela dela não fica aberta aqui (nem o relógio andando)
+    const nome = a.nome; setConectado(a, false); a.term.reset(); fecharAba(sid);
+    return toast(`Você foi desconectado de ${nome}. ${motivo}`, "aviso", { chave: "remota-fim:" + sid });
+  }
   setConectado(a, false); a.term.write(`\r\n\x1b[33m[${motivo}]\x1b[0m\r\n`);
   if (/^(?:Sessão (?:SSH )?encerrada\.?|Conexão cancelada\.|O dono encerrou o compartilhamento\.)$/i.test(motivo)) toast(`${a.nome}: ${motivo}`, "aviso", { chave: "conexao:" + sid });
   else { estadoDaSessao(a, "falha"); avisoQueda(a, motivo); }
@@ -1007,7 +1015,7 @@ setInterval(() => abas.forEach(a => {
 function setConectado(a, on, nome) {
   a.conectado = on;
   if (a.histId) a.ultimoHist = a.histId;
-  a.inicio = on ? (a.inicio && a.conectado ? a.inicio : Date.now()) : null;
+  a.inicio = !on ? null : a.tipo === "remoto" ? a.inicio || null : a.inicio || Date.now();   // sessão de outra pessoa: vale a hora DELA, que chega no 1º estado
   if (nome) a.nome = nome;
   if (!on) {
     a.histId = null; a.loginPend = null; esconderSugestao(a); a.share = null;
@@ -2160,7 +2168,26 @@ window.onShare = (sid, tipo, d) => {
   if (tipo === "saiu") return toast(`${d.nome} saiu da sessão (${d.motivo})`, "aviso", { chave: "share-gente:" + sid });
   if (tipo === "aprovado") { a.share = { ...(a.share || {}), aguardando: false }; toast("Entrada aprovada — você está observando"); desenharShare(a); }
 };
+// ---------- tempo de sessão íntegro: quem abriu a guia informa a hora de início E a hora atual do relógio dele. A diferença é o tempo
+// verdadeiro, igual para todos, mesmo com o relógio deste aparelho errado e não importa quando a pessoa chegou. ----------
+function inicioLocal(inicio, agora) {
+  const i = Number(inicio), n = Number(agora);
+  return i > 0 && n >= i && n - i < 366 * 864e5 ? Date.now() - (n - i) : null;
+}
+function tempoHa(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60000), h = Math.floor(min / 60);
+  return h ? `${h} h ${String(min % 60).padStart(2, "0")} min` : min ? `${min} min` : "menos de 1 min";
+}
+const tempoVivo = (desde) => `<time class="tempo-vivo" data-desde="${Number(desde)}">${tempoHa(Date.now() - desde)}</time>`;
+setInterval(() => document.querySelectorAll(".tempo-vivo").forEach((e) => {   // só o texto muda, e só quando muda
+  const t = tempoHa(Date.now() - e.dataset.desde); if (e.textContent !== t) e.textContent = t;
+}), 5000);
+window.dasshGuia = (id) => abas.get(id);
 function atualizarEstadoShare(a, d) {
+  const inicioAba = d.aba && (d.agora ? inicioLocal(d.aba.inicio, d.agora) : inicioLocal(d.aba.inicio, Date.now()));   // sem "agora": dono com versão anterior
+  d = { ...d, aba: d.aba && { ...d.aba, inicio: inicioAba },
+    participantes: (d.participantes || []).map((p) => ({ ...p, desde: p.id === "host" ? inicioAba : inicioLocal(p.desde, d.agora) })) };
+  if (d.eu && inicioAba) a.inicio = inicioAba;   // quem assiste vê o tempo de quem trabalha
   const dono = !d.eu, souAtivo = dono ? d.controle === "host" : d.controle === d.eu, antes = a.share && a.share.souAtivo;
   a.share = { ...(a.share || {}), ...d, papel: dono ? "dono" : "convidado", souAtivo, aguardando: false };
   if (antes !== undefined && antes !== souAtivo) toast(souAtivo ? "Você está com o controle (ATIVO)" : "Agora você está observando", souAtivo ? "" : "aviso");
@@ -2184,7 +2211,7 @@ function desenharShare(a) {
     const acoes = s.papel === "dono" && p.id !== "host"
       ? `${p.ativo ? "" : `<button data-ctrl="${esc(p.id)}" title="Passar o controle">⇄</button>`}<button data-rm="${esc(p.id)}" title="Remover da sessão">✕</button>` : "";
     return `<span class="pessoa ${p.ativo ? "ativo" : "passivo"}" title="${p.ativo ? "ATIVO: está digitando" : "OBSERVANDO"}">
-      <span class="bola"></span>${esc(p.nome)}${eu ? " (você)" : ""} <small>${p.ativo ? "digitando" : "observando"}</small>${acoes}</span>`;
+      <span class="bola"></span>${esc(p.nome)}${eu ? " (você)" : ""} <small>${p.ativo ? "digitando" : "observando"}${p.desde ? ` · <span title="${p.id === "host" ? "Tempo de trabalho nesta guia" : "Tempo conectado nesta sessão"}">⏱ ${tempoVivo(p.desde)}</span>` : ""}</small>${acoes}</span>`;
   }).join("");
   if (s.papel === "dono") {
     bar.innerHTML = `<span class="ao-vivo">AO VIVO</span><span class="codigo" id="sh-codigo" title="Clique para copiar">${esc(s.codigo)}</span>
@@ -2219,7 +2246,7 @@ async function compartilhar() {
   toast("Abrindo sessão ao vivo…", "", { chave, progresso: "indeterminado" });
   const r = await api.share_iniciar(a.id);
   if (!r.ok) { toastFechar(chave); return toast(r.erro, "erro", { chave: "share-falha:" + a.id }); }
-  a.share = { ...r, papel: "dono", souAtivo: true }; desenharShare(a); shareAbaPublicar(a);
+  atualizarEstadoShare(a, r); shareAbaPublicar(a);
   navigator.clipboard.writeText(r.codigo).catch(() => {});
   toast(`Ao vivo! Código ${r.codigo} copiado — use ✉ Convidar para mandar pelo WhatsApp`, "", { chave });
   return r.codigo;
@@ -2841,6 +2868,7 @@ function mostrarSkill(r) {
   (r.variaveis || []).forEach((v) => (skillCfg.valores[v.id] = v.padrao == null ? "" : String(v.padrao)));
   desenharFormSkill(r);
 }
+$("#rot-form").addEventListener("submit", (ev) => ev.preventDefault());   // sem "onsubmit" no HTML: a CSP do site bloqueia
 function desenharFormSkill(r) {
   skillCfg.fase = "form";
   const f = $("#rot-form"); f.classList.remove("oculto");
@@ -4134,7 +4162,25 @@ async function desenharLicenca() {
   const dias = r.dias == null ? "sem data de validade" : (r.dias === 1 ? "1 dia restante" : `${r.dias} dias restantes`);
   el.innerHTML = `<div style="font-size:15px"><b>${origem}</b> — plano <b>${esc(String(r.plano || "grátis").toUpperCase())}</b></div>
     <div class="ajuda" style="margin-top:4px">${esc(r.motivo || "")} · ${r.estado === "valida" ? dias : "terminou"}</div>`;
+  planoDaConta().then((p) => {   // não espera: sem resposta da nuvem, a janela fica como sempre foi
+    if (!p || p.plano === "gratis") return;
+    const d = document.createElement("div"), ate = p.ate ? new Date(p.ate) : null; d.className = "ajuda"; d.style.marginTop = "10px";
+    d.textContent = `Conta DASSH: ${p.nome || p.plano}${ate && !isNaN(ate) ? " até " + ate.toLocaleDateString("pt-BR") : ""}${p.fatura && p.fatura.atrasada ? " · há uma fatura em atraso" : ""}`;
+    el.querySelector("[data-plano-conta]")?.remove(); d.dataset.planoConta = ""; el.append(d);
+  });
 }
+// ---- ☁ plano da conta e "usei hoje" (docs/VENDA-E-TESTE.md). Nada é bloqueado por aqui; sem as funções no banco ou sem internet, fica calado ----
+const contaNuvem = (nome, ...a) => Promise.resolve().then(() => (api && api[nome] && CONTA.token ? api[nome](CONTA.token, ...a) : null)).catch(() => null);
+const planoDaConta = () => contaNuvem("conta_nuvem_plano").then((r) => (r && r.ok && r.plano ? r : null));
+async function usoDoDia() {   // uma vez por dia e por aparelho: só a plataforma e a versão, nada do que a pessoa faz
+  const ua = navigator.userAgent, hoje = new Date().toLocaleDateString("sv"), chave = "dassh.uso.dia";
+  const plat = /iPhone|iPad|Android|Mobile/i.test(ua) ? "celular" : /^https?:$/.test(location.protocol) && !/^(127\.|localhost)/.test(location.hostname) ? "web" : /Windows/.test(ua) ? "windows" : /Mac/.test(ua) ? "mac" : "linux";
+  try { if (!CONTA.token || localStorage.getItem(chave) === hoje) return; } catch (_) { return; }
+  const r = await contaNuvem("conta_nuvem_uso", plat, String(VERSAO_INFO_ATUAL || "web").replace(/[^0-9A-Za-z.+-]/g, "").slice(0, 20) || "web");
+  if (r && r.ok) try { localStorage.setItem(chave, hoje); } catch (_) {}
+}
+const USO_LIGADO = false;   // liga junto com a política de privacidade nova e a migração 0018 na produção (docs/VENDA-E-TESTE.md)
+if (USO_LIGADO) { setTimeout(usoDoDia, 15000); setInterval(usoDoDia, 3 * 3600 * 1000); }
 async function abrirLicenca() { $("#lic-msg").textContent = ""; $("#lic-token").value = ""; await desenharLicenca(); abrirModal("#modal-lic"); }
 $("#lic-ativar").onclick = async () => {
   const t = $("#lic-token").value.trim(); if (!t) { $("#lic-msg").textContent = "Cole o código do convite."; return; }
@@ -6535,11 +6581,8 @@ function shareAbaPublicar(a) {
 setInterval(() => abas.forEach((a) => { if (a.share && a.share.papel === "dono") shareAbaPublicar(a); }), 5000);
 function shareAbaInfo(s) {
   const o = s && s.aba; if (!o) return "";
-  const min = o.inicio ? Math.max(0, Math.floor((Date.now() - o.inicio) / 60000)) : null;
-  const tempo = min === null ? "" : min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min` : `${min} min`;
   const chip = (on, ic, t, tit) => `<span class="sh-opc${on ? " on" : ""}" title="${tit}">${ic} ${t}</span>`;
   return `<span class="sh-opcs" title="Opções definidas por quem compartilha (só leitura)">
-    ${tempo ? chip(true, "⏱", tempo, "Tempo de sessão de quem compartilha") : ""}
     ${chip(o.gravando, "⏺", o.gravando ? "gravando" : "sem gravação", "Gravação da sessão")}
     ${chip(o.ativa, "⏳", o.ativa ? "mantém ativa" : "pode expirar", "Manter a sessão ativa")}
     ${o.tipo ? chip(true, "🔌", esc(nomeTipo(o.tipo)) + (o.alvo ? " · " + esc(o.alvo) : ""), "Conexão") : ""}</span>`;
@@ -6769,3 +6812,78 @@ function avisoBloqueio(segundos) {
       { rotulo: "Bloquear agora", aoClicar: () => { const b = $("#conta-bloquear"); if (b) b.click(); } }] });
   } else { avisoBloqueio.ativo = false; toastFechar("bloqueio"); }
 }
+
+// ================= ⌨ teclas do celular: aprovar, navegar e interromper sem ir ao computador =================
+// O teclado do celular não tem setas, Esc, Tab nem Ctrl. Em pé, as teclas ficam sob o terminal (e acima do teclado, quando ele abre);
+// deitado, na lateral direita, que sobra vazia. "Tela cheia" deixa só as guias, o terminal e as teclas.
+(function teclasCelular() {
+  const card = $(".terminal-card"), caixa = $("#terminal"); if (!card || !caixa) return;
+  const toque = matchMedia("(pointer: coarse)"), deitado = matchMedia("(orientation: landscape) and (max-height: 520px)");
+  const seta = (c) => () => { const a = A(); return a && a.term.modes.applicationCursorKeysMode ? "\x1bO" + c : "\x1b[" + c; };
+  const TECLAS = [   // [id, rótulo, o que faz, sequência, repete ao segurar]
+    ["cima", "↑", "Seta para cima", seta("A"), 1], ["baixo", "↓", "Seta para baixo", seta("B"), 1],
+    ["enter", "Enter", "Confirmar a opção marcada", "\r"], ["esc", "Esc", "Cancelar ou voltar", "\x1b"],
+    ["esq", "←", "Seta para a esquerda", seta("D"), 1], ["dir", "→", "Seta para a direita", seta("C"), 1],
+    ["tab", "Tab", "Completar ou ir ao próximo campo", "\t"], ["stab", "⇧Tab", "Campo anterior (no Claude Code, troca o modo)", "\x1b[Z"],
+    ["n1", "1", "Opção 1", "1"], ["n2", "2", "Opção 2", "2"], ["n3", "3", "Opção 3", "3"], ["n4", "4", "Opção 4", "4"],
+    ["cc", "Ctrl+C", "Interromper", "\x03"], ["co", "Ctrl+O", "Expandir os detalhes (Claude Code)", "\x0f"],
+  ];
+  const bar = document.createElement("div");
+  bar.id = "teclas-cel"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Teclas do terminal");
+  const bt = (id, rot, tit) => `<button type="button" data-tc="${id}" title="${tit}" aria-label="${tit}">${rot}</button>`;
+  bar.innerHTML = `<div class="tc-linha">${TECLAS.slice(0, 4).map((t) => bt(t[0], t[1], t[2])).join("")}</div>
+    <div class="tc-linha tc-mais">${bt("teclado", "⌨", "Abrir ou fechar o teclado")}${bt("cheia", "⤢", "Terminal em tela cheia")}${
+      bt("largura", "↔", "Ver a largura toda do terminal")}${TECLAS.slice(4).map((t) => bt(t[0], t[1], t[2])).join("")}</div>`;
+  caixa.after(bar);
+  const enviar = (t) => { const a = A(); if (a) a.term.input(typeof t[3] === "function" ? t[3]() : t[3], true); };   // mesmo caminho da digitação (respeita quem está com o controle)
+  let escolha = null, rep = 0, tocouEm = 0;   // escolha: tela cheia pedida (true) ou recusada (false) pela pessoa; null = automático
+  const noTerminal = () => { const a = A(), e = document.activeElement; return !!(a && e && a.pane.contains(e)); };
+  const parar = () => { clearTimeout(rep); rep = 0; };
+  bar.addEventListener("mousedown", (e) => e.preventDefault());   // tocar numa tecla não fecha o teclado
+  bar.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("[data-tc]"), t = b && TECLAS.find((x) => x[0] === b.dataset.tc); if (!t || !t[4]) return;
+    const passo = (ms) => { rep = setTimeout(() => { enviar(t); b.dataset.repetiu = "1"; passo(90); }, ms); };
+    delete b.dataset.repetiu; parar(); passo(420);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => bar.addEventListener(ev, parar));
+  bar.addEventListener("contextmenu", (e) => e.preventDefault());
+  bar.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tc]"), a = A(); if (!b || !a) return;
+    const id = b.dataset.tc;
+    if (id === "teclado") { if (noTerminal()) document.activeElement.blur(); else a.term.focus(); return; }
+    if (id === "cheia") { escolha = !document.body.classList.contains("term-foco"); if (!escolha && noTerminal()) document.activeElement.blur(); return arrumar(); }
+    if (id === "largura") { b.classList.toggle("on", document.body.classList.toggle("cel-largura")); ajustarFonte(); return requestAnimationFrame(mostrarFim); }
+    if (b.dataset.repetiu) { delete b.dataset.repetiu; return; }
+    tocouEm = 0; enviar(TECLAS.find((x) => x[0] === id));
+  });
+  // A pergunta da IA fica no fim da tela: ao abrir o teclado ou mudar a altura, a última linha escrita continua à vista.
+  function mostrarFim() {
+    const a = A(), tela = a && a.pane.querySelector(".xterm-screen"); if (!tela || Date.now() - tocouEm < 6000) return;
+    const buf = a.term.buffer.active; let y = a.term.rows - 1;
+    while (y > buf.cursorY && !(buf.getLine(buf.viewportY + y)?.translateToString(true) || "").trim()) y--;
+    const alt = tela.offsetHeight / a.term.rows, alvo = Math.max(0, Math.ceil((y + 1) * alt + 14 - caixa.clientHeight));
+    if (Math.abs(caixa.scrollTop - alvo) > 2) caixa.scrollTop = alvo;
+  }
+  caixa.addEventListener("touchmove", () => { tocouEm = Date.now(); }, { passive: true });
+  let deitadoAntes = deitado.matches, assinatura = "";
+  function arrumar() {
+    const a = A(), vv = window.visualViewport, cl = document.body.classList;
+    const ligada = toque.matches && !!a && a.conectado && a.tipo !== "web" && !a.demo;
+    if (deitadoAntes !== deitado.matches) { deitadoAntes = deitado.matches; escolha = null; }
+    const teclado = !!vv && innerHeight - vv.height > 120 && noTerminal();
+    const foco = ligada && (escolha === null ? deitado.matches || teclado : escolha);
+    cl.toggle("com-teclas", ligada); cl.toggle("term-foco", foco);
+    const altura = vv ? Math.round(vv.height) : innerHeight, topo = vv ? Math.round(vv.offsetTop) : 0;
+    document.documentElement.style.setProperty("--foco-alt", altura + "px");
+    document.documentElement.style.setProperty("--foco-topo", topo + "px");
+    cl.toggle("teclado-aberto", teclado);
+    const f = bar.querySelector('[data-tc="cheia"]'); f.textContent = foco ? "✕" : "⤢"; f.title = foco ? "Sair da tela cheia" : "Terminal em tela cheia"; f.setAttribute("aria-label", f.title);
+    bar.querySelector('[data-tc="teclado"]').classList.toggle("on", noTerminal());
+    const nova = [ligada, foco, altura, deitado.matches].join();
+    if (nova !== assinatura) { assinatura = nova; ajustarFonte(); requestAnimationFrame(mostrarFim); }
+  }
+  if (window.visualViewport) ["resize", "scroll"].forEach((ev) => visualViewport.addEventListener(ev, arrumar));
+  ["focusin", "focusout"].forEach((ev) => document.addEventListener(ev, () => setTimeout(arrumar, 60)));
+  deitado.addEventListener("change", arrumar); toque.addEventListener("change", arrumar);
+  setInterval(() => { arrumar(); if (document.body.classList.contains("com-teclas")) mostrarFim(); }, 700);
+})();
