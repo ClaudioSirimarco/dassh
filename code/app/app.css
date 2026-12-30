@@ -2285,7 +2285,12 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 .ag-topo { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; color: var(--texto); font-size: 13px; }
 .ag-resumo { flex: 1 1 0; min-width: 0; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-vazio { margin: auto; max-width: 320px; text-align: center; color: var(--suave); font-size: 13.5px; line-height: 1.5; } .ag-grade:empty { display: none; }
-.ag-grade { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; gap: 8px; grid-auto-rows: minmax(170px, 1fr); }
+.ag-grade { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; margin: -4px; grid-auto-rows: minmax(178px, 1fr); }
+.ag-grade:not(.uma) > .ag-tela { margin: 4px; } .ag-tela[hidden] { display: none; }
+.terminal-card.equipe-larga #terminal { margin-right: calc(100% - max(520px, 34%)); } .terminal-card.equipe-larga .agentes { width: calc(100% - max(520px, 34%)); }   /* 520 px: 72 colunas legíveis no terminal principal */
+.ag-telas { flex: none; display: flex; justify-content: center; gap: 6px; } .ag-telas[hidden] { display: none; }
+.ag-telas button { min-width: 28px; height: 26px; padding: 0 9px; border: 1px solid var(--borda); border-radius: 999px; background: var(--painel2); color: var(--suave); font: 600 12px/1 inherit; cursor: pointer; }
+.ag-telas button[aria-current="true"] { border-color: var(--verde); color: var(--texto); } .ag-telas button:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
 .ag-tela { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--fundo); border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; animation: agEntra .28s ease-out; }
 @keyframes agEntra { from { opacity: 0; transform: translateY(8px); } }
 .ag-tela[data-estado="trabalhando"] { border-color: var(--verde); }

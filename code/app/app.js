@@ -7294,22 +7294,24 @@ const AGENTES = (() => {
   const card = $(".terminal-card"), caixa = $("#terminal"), botao = $("#btn-agentes"), el = document.createElement("aside");
   const NOMES = { trabalhando: "Trabalhando", parado: "Sem atividade", pronto: "Concluído" }, ADEUS = 8000, ESQUECIDO = 1800;
   let aberto = false, dona = "", telas = new Map(), ampliada = "", vez = 0, ocupado = false, ultimo = 0, semApoio = false, achou = 0, maximizei = false;
+  let pagina = 0, virou = 0, pausa = false, ultimos = [];
   const saiu = new Map();   // id -> quando a pessoa o viu terminar
   el.id = "agentes"; el.className = "agentes oculto"; el.setAttribute("aria-label", "Equipe de agentes");
   el.innerHTML = `<div class="ag-topo"><b>Equipe</b><span class="ag-resumo" role="status"></span><button type="button" class="btn mini" aria-label="Fechar a equipe" title="Fechar (Ctrl+Alt+G)">✕</button></div>
     <div class="ag-grade"></div><p class="ag-vazio" hidden>Quando a IA desta guia chamar agentes, cada um aparece aqui, trabalhando ao vivo.</p>
+    <div class="ag-telas" role="group" aria-label="Telas da equipe" hidden></div>
     <div class="ag-prontos" role="group" aria-label="Agentes que já terminaram" hidden></div>`;
   caixa.after(el);
-  const grade = el.querySelector(".ag-grade"), resumo = el.querySelector(".ag-resumo"), vazio = el.querySelector(".ag-vazio"), prontos = el.querySelector(".ag-prontos");
+  const grade = el.querySelector(".ag-grade"), resumo = el.querySelector(".ag-resumo"), vazio = el.querySelector(".ag-vazio"), prontos = el.querySelector(".ag-prontos"), telasEl = el.querySelector(".ag-telas");
   const tempo = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${pad2(m)}:${pad2(s % 60)}` : `${m}:${pad2(s % 60)}`; };
   const serve = (a) => NO_APP && a && !a.demo && !["web", "ssh", "serial"].includes(a.tipo);
   const maximizada = () => document.body.classList.contains("guia-max");
   const mostrarBotao = () => { botao.hidden = semApoio || !serve(A()) || !(aberto || maximizada() || achou); };
   function encaixar() { if (aberto) { el.style.top = caixa.offsetTop + "px"; el.style.height = caixa.offsetHeight + "px"; } }
-  function limpar() { grade.textContent = prontos.textContent = ""; prontos.hidden = vazio.hidden = true; telas = new Map(); ampliada = ""; grade.classList.remove("uma"); }
+  function limpar() { grade.textContent = prontos.textContent = ""; prontos.hidden = vazio.hidden = true; telas = new Map(); ampliada = ""; pagina = virou = 0; ultimos = []; telasEl.hidden = true; grade.classList.remove("uma"); }
   function abrir(sim) {
     if (aberto === sim || (sim && (!serve(A()) || semApoio))) return;
-    aberto = sim; vez++; ocupado = false;
+    aberto = sim; vez++; ocupado = false; card.classList.remove("equipe-larga");
     if (sim) { maximizei = !maximizada(); if (maximizei) maximizarGuia(true); }
     el.classList.toggle("oculto", !sim); card.classList.toggle("com-agentes", sim);
     botao.classList.toggle("on", sim); botao.setAttribute("aria-pressed", String(sim)); limpar();
@@ -7329,14 +7331,39 @@ const AGENTES = (() => {
     const t = { el: s, cab: s.firstChild, log: s.lastChild, nome: s.querySelector("b"), meta: s.querySelector(".ag-meta"), t: s.querySelector(".ag-t"), n: 0 };
     t.cab.onclick = () => ampliar(id); t.log.setAttribute("aria-label", "Trabalho do agente"); telas.set(id, t); return t;
   }
-  // Grade simétrica: até 2 colunas (3 com 7 ou mais caixas); a última linha incompleta é preenchida pela última caixa.
-  function repartir(n) {
-    const cols = n < 2 || el.clientWidth < 480 ? 1 : n > 6 && el.clientWidth > 840 ? 3 : 2;
-    grade.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    [...grade.children].forEach((e, i) => { e.style.gridColumn = i === n - 1 && n % cols ? `span ${cols - (n - 1) % cols}` : ""; });
+  // Quantas caixas cabem bem numa tela: cada uma com pelo menos 250 × 170 px, no máximo 12. Passou disso, vira rodízio de telas.
+  const LARG = 250, ALT = 170, VAO = 8, LIMITE = 12, GIRO = 12800;   // 8 batidas por tela
+  const area = () => [el.clientWidth - 16, el.clientHeight - (el.querySelector(".ag-topo").offsetHeight + 24) - (prontos.hidden ? 0 : prontos.offsetHeight + VAO) - (telasEl.hidden ? 0 : telasEl.offsetHeight + VAO)];
+  function lotacao() { const [w, h] = area(); return Math.min(LIMITE, Math.max(1, Math.floor((w + VAO) / (LARG + VAO))) * Math.max(1, Math.floor((h + VAO) / (ALT + VAO)))); }
+  // Grade simétrica: escolhe as colunas que deixam as caixas mais bem proporcionadas; a última linha divide a largura por igual.
+  function repartir(vis) {
+    const n = vis.length, [w, h] = area(), maxCols = Math.max(1, Math.floor((w + VAO) / (LARG + VAO))); let cols = 1, melhor = Infinity;
+    for (let c = 1; c <= Math.min(n, maxCols); c++) {
+      const lin = Math.ceil(n / c), cw = (w - VAO * (c - 1)) / c, ch = (h - VAO * (lin - 1)) / lin, nota = Math.abs(Math.log(cw / ch / 1.3)) + (ch < ALT ? 9 : 0) + (n % c ? .12 : 0);
+      if (nota < melhor) { melhor = nota; cols = c; }
+    }
+    const resto = n % cols, trilhas = resto ? cols * resto : cols;
+    grade.style.gridTemplateColumns = `repeat(${trilhas}, minmax(0, 1fr))`; grade.style.columnGap = "0";
+    vis.forEach((t, i) => { t.el.style.gridColumn = `span ${resto && i >= n - resto ? cols : trilhas / cols}`; });
+  }
+  // Rodízio: troca de tela sozinho; para com o mouse ou o teclado nas caixas, com uma ampliada ou no botão de pausa.
+  function rodizio(ordem) {
+    const porTela = lotacao(), n = Math.ceil(ordem.length / porTela), agora = Date.now();
+    telasEl.hidden = n < 2; if (n < 2) { pagina = 0; virou = agora; return ordem; }
+    if (pausa || ampliada || el.matches(":has(.ag-grade:hover, .ag-grade :focus-visible)")) virou = Math.max(virou, agora - GIRO / 2);
+    else if (agora - virou >= GIRO) { pagina++; virou = agora; }
+    pagina %= n;
+    if (telasEl.children.length !== n + 1) {
+      telasEl.textContent = "";
+      for (let i = 0; i < n; i++) { const b = document.createElement("button"); b.type = "button"; b.className = "ag-ponto"; b.onclick = () => { pagina = i; virou = Date.now(); desenhar(ultimos); }; telasEl.append(b); }
+      const b = document.createElement("button"); b.type = "button"; b.className = "ag-pausa"; b.onclick = () => { pausa = !pausa; virou = Date.now(); desenhar(ultimos); }; telasEl.append(b);
+    }
+    [...telasEl.children].slice(0, n).forEach((b, i) => { b.textContent = i + 1; b.setAttribute("aria-label", `Tela ${i + 1} de ${n}`); b.setAttribute("aria-current", String(i === pagina)); });
+    const b = telasEl.lastChild; b.textContent = pausa ? "▶ Voltar a girar" : "❚❚ Pausar"; b.setAttribute("aria-pressed", String(pausa));
+    return ordem.slice(pagina * porTela, (pagina + 1) * porTela);
   }
   function desenhar(lista) {
-    const agora = Date.now(), n = (e) => lista.filter((x) => x.estado === e).length;
+    ultimos = lista; const agora = Date.now(), n = (e) => lista.filter((x) => x.estado === e).length;
     const fora = (x) => {   // já deu lugar aos outros?
       if (x.estado === "trabalhando") { saiu.delete(x.id); return false; }
       if (x.estado === "parado") return agora / 1000 - x.fim > ESQUECIDO;
@@ -7348,6 +7375,7 @@ const AGENTES = (() => {
     resumo.textContent = [n("trabalhando") && `${n("trabalhando")} trabalhando`, n("pronto") && pl(n("pronto"), "concluído")].filter(Boolean).join(" · ");
     vazio.hidden = !!naGrade.length; vazio.textContent = lista.length ? "Todos terminaram. Toque em um nome abaixo para rever o trabalho." : "Quando a IA desta guia chamar agentes, cada um aparece aqui, trabalhando ao vivo.";
     for (const [id, t] of telas) if (!naGrade.some((x) => x.id === id)) { t.el.remove(); telas.delete(id); }
+    if (naGrade.length > 4 && !card.classList.contains("equipe-larga")) { card.classList.add("equipe-larga"); ajustarDepois(); }   // muita gente: o terminal principal estreita (uma vez só, sem ficar mudando)
     naGrade.forEach((x, i) => {
       const t = telas.get(x.id) || criar(x.id);
       if (grade.children[i] !== t.el) grade.insertBefore(t.el, grade.children[i] || null);
@@ -7362,7 +7390,9 @@ const AGENTES = (() => {
       while (t.log.childElementCount > 80) t.log.firstChild.remove();
       if (novas.length && noFim) t.log.scrollTop = t.log.scrollHeight;
     });
-    repartir(naGrade.length);
+    const vis = rodizio(naGrade).map((x) => telas.get(x.id));
+    for (const t of telas.values()) { const some = !vis.includes(t); if (t.el.hidden !== some) { t.el.hidden = some; if (!some) t.log.scrollTop = t.log.scrollHeight; } }
+    if (!ampliada) repartir(vis);
     const nomes = sairam.filter((x) => x.id !== ampliada).reverse(), chave = nomes.map((x) => x.id + x.estado).join();
     prontos.hidden = !nomes.length;
     if (prontos.dataset.chave !== chave) {
