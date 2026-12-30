@@ -17,7 +17,7 @@
 .plano h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.035em }
 .plano h3 .ic { width: 23px; height: 23px; color: var(--verde) }
 .plano .para { color: var(--corpo); font-size: 15px; line-height: 1.55; margin-top: 12px; min-height: 4.65em }
-.plano .preco { display: flex; flex-direction: column; justify-content: center; min-height: 94px; margin-top: 18px; padding-block: 14px; border-block: 1px solid var(--borda) }
+.plano .preco { display: flex; flex-direction: column; justify-content: center; min-height: 106px; margin-top: 18px; padding-block: 14px; border-block: 1px solid var(--borda) }
 .plano .preco b { font-size: 22px; font-weight: 660; letter-spacing: -.035em; line-height: 1.25 }
 .plano .preco small { color: var(--suave); font-size: 13.5px }
 .plano ul { list-style: none; padding: 0; margin-top: 20px; font-size: 15px; line-height: 1.5; color: var(--corpo) }
@@ -28,6 +28,7 @@
 .plano .acoes { display: grid; gap: 10px; margin-top: auto; padding-top: 24px }
 .plano .btn { width: 100% }
 .oferta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; cursor: pointer; min-height: 32px }
+.oferta.anunciada { cursor: default }
 .oferta input { accent-color: var(--verde); width: 17px; height: 17px; margin: 0 9px 0 0; vertical-align: -3px }
 .osso { display: block; height: 22px; width: 62%; border-radius: 6px; background: #22313a; animation: respira var(--batida) ease-in-out infinite }
 @keyframes respira { 50% { opacity: .45 } }
