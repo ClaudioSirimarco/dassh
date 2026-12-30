@@ -5620,6 +5620,7 @@ async function contaAparelhoEntrar(prova) {
   if (r && r.aparelho) CONTA.aparelho = r.aparelho;
   if (!r || !r.ok) { if (prova) contaMsg((r && r.erro) || "Não foi possível entrar.", "erro"); return false; }
   CONTA.token = r.token; contaTok.gravar(r.token); if (CONTA.aparelho) CONTA.aparelho.liberado = true;
+  if (CONTA.liberada) window.dasshAtualizarGuias?.();   // destravou no celular: as guias do PC voltam com o conteúdo atual
   return true;
 }
 window.contaRenovada = (token) => {   // o celular reconectou e o PC já reabriu a conta

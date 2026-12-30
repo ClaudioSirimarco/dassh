@@ -10,7 +10,13 @@
   // sozinha com o pareamento já guardado neste aparelho; o código do QR (#par=) segue junto e nunca vai a servidor.
   if (document.documentElement.dataset.atalho === "conectar") {
     const par = /(?:^|[#&])par=[A-Za-z0-9-]{1,20}/.exec(location.hash);
-    return location.replace("index.html" + location.search + (par ? "#" + par[0].replace(/^[#&]/, "") : "#celular"));
+    const ir = () => location.replace("index.html" + location.search + (par ? "#" + par[0].replace(/^[#&]/, "") : "#celular"));
+    if (navigator.onLine) return ir();
+    addEventListener("online", ir, { once: true });   // sem internet: o casco abre, avisa e segue sozinho quando ela voltar
+    return document.addEventListener("DOMContentLoaded", () => {
+      const p = document.createElement("p"); p.setAttribute("role", "status"); p.textContent = "Sem internet. Abre sozinho quando a conexão voltar.";
+      document.querySelector("main").appendChild(p);
+    }, { once: true });
   }
   if (window.pywebview) return;   // app local: nada a fazer
 
@@ -742,7 +748,7 @@
   const CAMPO = "width:100%;box-sizing:border-box;background:var(--cel-campo);color:var(--texto);border:1px solid var(--cel-borda);border-radius:10px;padding:12px;font-size:16px";
   telaCel.innerHTML = `<div style="width:min(440px,100%);margin:auto;text-align:center">
       <img class="cx-logo" src="logo.svg" alt="">
-      <div style="font-weight:800;font-size:22px;letter-spacing:.5px;margin-bottom:4px">D<span style="color:var(--cel-acento)">A</span>SSH Code</div>
+      <div style="font-weight:800;font-size:22px;letter-spacing:.5px;margin-bottom:4px">DASSH Code</div>
       <p id="rc-tit" style="margin:0 0 22px;color:var(--cel-suave)">Use o seu computador daqui: abas, shell, serial no cabo console, evidências e Biblioteca.</p>
       <button id="rc-conectar" style="${BTN};background:var(--cel-acento);color:var(--cel-sobre-acento)">📱 Conectar ao meu computador</button>
       <div id="rc-andamento"></div>
@@ -898,6 +904,8 @@
   function chamarRemoto(nome, a) {
     if (EXTRAS[nome]) return EXTRAS[nome](...a);
     const sid = typeof a[0] === "string" ? a[0] : "";
+    // o terminal do celular responde sozinho às perguntas da tela (posição, tipo, foco); quem responde ao programa é o terminal do PC
+    if (nome === "escrever" && sid.startsWith("pc_") && RESPOSTA_TERMINAL.test(String(a[1] || ""))) return Promise.resolve(true);
     if ((nome === "desconectar" || nome === "aba_fechar") && sid.startsWith("pc_")) {   // fechar no celular uma aba DO PC: só solta (ela continua no PC)
       rem.anexadas.delete(sid); rem.soltas.add(sid); return Promise.resolve(true);
     }
@@ -913,13 +921,14 @@
     if (!rem.R.cel.sess) { rem.semCanal = (rem.semCanal || 0) + 1; return new Promise(() => {}); }
     return rem.R.rpc(nome, a);
   }
+  const RESPOSTA_TERMINAL = /^(?:\x1b\[[?>=]?[\d;]*(?:c|n|\$y)|\x1b\[\??\d+;\d+R|\x1b\[[IO]|\x1b\](?:4;\d+|1[0-2]);[^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\)+$/;
   function aoMsgRemota(m) {
     if (m.t === "ev" && Array.isArray(m.l)) {
       for (const it of m.l) {
         const fn = Array.isArray(it) ? it[0] : "", args = Array.isArray(it) && Array.isArray(it[1]) ? it[1] : [];
         if (/^[A-Za-z_$][\w$]*$/.test(fn || "") && typeof window[fn] === "function") { try { window[fn](...args); } catch (e) { console.error("evento", fn, e); } }
       }
-    } else if (m.t === "abas" && Array.isArray(m.lista)) anexarAbasDoPc(m.lista);
+    } else if (m.t === "abas" && Array.isArray(m.lista) && !m.bloqueado) anexarAbasDoPc(m.lista);
     else if (m.t === "tela" && typeof m.sid === "string") {   // tela atual de uma aba do PC: a aba aparece aqui já com o conteúdo
       const id = idCel(m.sid);
       if (!id || !rem.pend || !rem.pend.delete(m.sid)) return;
@@ -938,7 +947,8 @@
     for (const a of lista.slice(0, 8)) {
       if (!a || typeof a.sid !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(a.sid)) continue;
       const id = idCel(a.sid);
-      if (!id || rem.anexadas.has(id) || rem.soltas.has(id) || rem.pend.has(a.sid)) continue;
+      if (!id || rem.soltas.has(id)) continue;
+      if (rem.anexadas.has(id)) { if (rem.pend.has(a.sid)) pedirTela(a.sid); continue; }   // já está aqui, mas sem o conteúdo atual
       // a guia aparece JÁ; o conteúdo chega em seguida e é pedido de novo se a mensagem se perder (antes a perda de uma única
       // mensagem deixava o celular pareado só com uma "Nova aba" vazia)
       const nome = "🖥 " + (String(a.nome || "").slice(0, 60) || "Aba do PC"), tipo = String(a.tipo || "").slice(0, 20) || "powershell", alvo = String(a.alvo || "").slice(0, 80);
@@ -949,16 +959,33 @@
       } catch (e) { console.error("guia do PC", e); continue; }
       rem.anexadas.add(id); rem.pend.add(a.sid); novas.push(id); pedirTela(a.sid);
     }
+    const noPc = new Set(lista.map((a) => a && a.sid));
+    for (const id of [...rem.anexadas]) if (!noPc.has(id.slice(3)) && typeof window.fecharAba === "function") {   // fechada no PC: sai daqui também
+      rem.pend.delete(id.slice(3)); Promise.resolve(window.fecharAba(id)).catch(() => {}).then(() => { rem.anexadas.delete(id); rem.soltas.delete(id); });
+    }
     if (novas.length && typeof window.ativar === "function") window.ativar(novas[0]);
     if (rem.chegouLista) { rem.chegouLista(); rem.chegouLista = null; }
   }
+  // Recusa (rosto ainda não confirmado, PC bloqueado) ou perda NÃO apaga a pendência: a próxima lista pede de novo. Antes a recusa
+  // de 3 s antes do Face ID deixava a guia do PC vazia para sempre.
   async function pedirTela(sid) {
-    for (let vez = 0; vez < 5 && rem.pend.has(sid); vez++) {
-      const r = await rem.R.pedir({ t: "assistir", sid }, 6000);
-      if (!r.ok && !r.desconectado && !r.semResposta) return rem.pend.delete(sid);   // a guia foi fechada no PC
-      await new Promise((ok) => setTimeout(ok, 2500));
-    }
+    rem.pedindo = rem.pedindo || new Set();
+    if (rem.pedindo.has(sid)) return;
+    rem.pedindo.add(sid);
+    try {
+      for (let vez = 0; vez < 5 && rem.pend.has(sid); vez++) {
+        await rem.R.pedir({ t: "assistir", sid }, 6000);
+        for (let i = 0; i < 10 && rem.pend.has(sid); i++) await new Promise((ok) => setTimeout(ok, 250));
+      }
+    } finally { rem.pedindo.delete(sid); }
   }
+  // voltou a ligação ou o acesso: o que o PC imprimiu nesse intervalo não chegou, então a tela de cada guia é trazida de novo
+  window.dasshAtualizarGuias = () => {
+    if (!rem.ativo || !rem.prontoUI) return;
+    rem.pend = rem.pend || new Set();
+    rem.anexadas.forEach((id) => rem.pend.add(id.slice(3)));
+    rem.R.enviar({ t: "listar" });
+  };
   // Pareado = ver o computador: a abertura (app.js) espera as guias dele antes de criar uma guia vazia.
   function trazerGuiasDoPc() {
     rem.prontoUI = true;
@@ -1121,7 +1148,6 @@
         window.dispatchEvent(new Event("pywebviewready"));
         if (!document.getElementById("splash")) prontoAbertura();   // sem tela de abertura do app, já está pronto
         else conferirAbertura();
-        setTimeout(() => { rem.prontoUI = true; R.enviar({ t: "listar" }); }, 1500);   // depois que a interface montou: traz as abas do PC
       };
       const quando = () => { if (document.readyState === "complete") setTimeout(avisar, 0); else window.addEventListener("load", avisar, { once: true }); };
       // celular confiável (ou aguardando o rosto/digital): nada de trocar tokens da nuvem, o próprio pareamento identifica o dono
@@ -1142,7 +1168,7 @@
           try { sessionStorage.setItem("dassh.conta", r.conta); } catch (_) {}
           if (rem.ativo && typeof window.contaRenovada === "function") window.contaRenovada(r.conta);
         } else if (rem.ativo && r.aparelho && r.aparelho.confiavel && typeof window.contaAparelhoTravada === "function") window.contaAparelhoTravada(r.aparelho);
-        if (rem.ativo) { desenharBarraConectada(); R.enviar({ t: "listar" }); }
+        if (rem.ativo) { desenharBarraConectada(); if (r.conta || !(r.aparelho && r.aparelho.confiavel)) window.dasshAtualizarGuias(); }   // esperando o rosto: quem pede é o contaAparelhoEntrar
       }
     };
     R.cel.aviso = (t, erro) => { if (rem.ativo) desenharBarra(false, t); else if (painelCel.estado === "andando") painelCel.avisar(t); else cmsg(t, erro); };
