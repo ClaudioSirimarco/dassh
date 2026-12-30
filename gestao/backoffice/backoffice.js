@@ -255,7 +255,7 @@ function garantirShell(){
   const a=n('a');a.href='controle.html?versoes=1';a.target='_blank';a.rel='noopener';a.append(icone('maquinas'),n('span','Atualizações dos agentes'));
   nav.querySelector('[data-g="Infraestrutura"]')?.append(a);
  }
- const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Estúdio','/estudio/app/'],['App do Talent',APP_URL]]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
+ const ab=n('div');ab.append(n('p','Abrir','nav-g'));for(const [t,h] of [['Estúdio','/estudio/app/'],['App do Talent',APP_URL],['App do Code','/code/app/']]){const a=n('a');a.href=h;a.append(n('span',t));ab.append(a)}nav.append(ab);
  const conta=n('div',null,'conta'),quem=n('div');quem.append(n('strong',session?.email||'Conta DASSH'),n('span',PAPEL[session?.papel]||''));conta.append(quem,button('Sair',confirmarSair));
  lateral.append(marca,esc,nav,conta);
  const principal=n('main',null,'principal'),topo=n('div',null,'topo'),menu=button(null,()=>document.body.classList.toggle('menu'),'menu-b'),tit=n('div'),h1=n('h1'),sub=n('p'),dir=n('div',null,'topo-d'),snap=n('span'),atualizar=button('Atualizar',()=>load(true));
@@ -271,7 +271,7 @@ function pintarCasca(){
  if(mon){
   if(proj!=='todos'&&!ps.some(p=>slug(p)===proj))proj='todos';
   const grupo=SECOES.find(x=>x[0]===tab)?.[2];
-  if((grupo==='Estúdio'&&!doEstudio())||(grupo==='Talent'&&!doTalent())||(grupo==='DASSH Code'&&!doCode()))tab='painel';
+  if((grupo==='Estúdio'&&!doEstudio())||(grupo==='Talent'&&!doTalent())||(grupo==='Code'&&!doCode()))tab='painel';
   if(location.hash!==hashDe(tab))history.replaceState(null,'',location.pathname+hashDe(tab));
  }
  root.classList.toggle('em-sala',tab==='sala');
@@ -283,7 +283,7 @@ function pintarCasca(){
   const q=!mon?0:id==='incidentes'?incDoProjeto().filter(x=>!x.resolvido_em).length:id==='painel'?0:itensDe(id).filter(i=>salaNivel(i)!=='ok').length,b=a.lastChild;b.textContent=q||'';b.className=id!=='incidentes'&&q?pior(itensDe(id)):'';if(q)b.title=q+(id==='incidentes'?' em aberto':' com problema');
   if(CODE_PAGINAS.includes(id)){const s=codeSelo(id);b.textContent=s?s[0]:'';b.className=s?s[1]:'';b.title=s?s[2]:''}}
  const t=shell.nav.querySelector('[data-g=Talent]');if(t)t.hidden=!doTalent();
- const k=shell.nav.querySelector('[data-g="DASSH Code"]');if(k)k.hidden=!doCode();
+ const k=shell.nav.querySelector('[data-g=Code]');if(k)k.hidden=!doCode();
  const u=shell.nav.querySelector('[data-g=Estúdio]');if(u)u.hidden=!doEstudio();
 }
 function entrarNoConsole(){

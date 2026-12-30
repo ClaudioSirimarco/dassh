@@ -8,6 +8,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const ANSI = (c) => Object.fromEntries(["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
   "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"]
   .map((k, i) => [k, c[i]]));
+const FONTE_RESERVA = ", Menlo, 'DejaVu Sans Mono', 'Courier New', monospace";   // iPhone, Mac e Linux não têm Consolas: Menlo lê bem melhor que Courier
 const TEMAS = {
   dassh: { nome: "DASSH (padrão)", fonte: "Consolas", t: { background: "#0b0f14", foreground: "#d8dee9", cursor: "#00dc78",
     selectionBackground: "#2d5a4f", ...ANSI(["#1c2128", "#ff6b6b", "#5ee0b5", "#f0c674", "#6cb6ff", "#d2a8ff", "#56d4dd", "#d8dee9",
@@ -77,7 +78,7 @@ function abrirTemas() {
 function temaDaAba(a, id) {
   const tm = TEMAS[id] || TEMAS.dassh;
   a.tema = TEMAS[id] ? id : "dassh"; a.T = { ...tm.t, cursorAccent: tm.t.background }; a.P = paleta(a.T);
-  if (a.term) { a.term.options.theme = a.T; a.term.options.fontFamily = tm.fonte + ", 'Courier New', monospace"; }
+  if (a.term) { a.term.options.theme = a.T; a.term.options.fontFamily = tm.fonte + FONTE_RESERVA; }
   if (a.pane) a.pane.style.background = a.T.background;
 }
 function mostrarTemaAtivo() {
@@ -501,7 +502,7 @@ function novaAba(tipo, idFixo) {
   const ocupados = new Set([...abas.values()].map(aba => aba.lugar));
   const lugar = [1, 2, 3, 4, 5, 6, 7, 8].find(n => !ocupados.has(n));
   const temaIni = (origem && origem.tema) || temaAtual;
-  const term = new Terminal({ cols: 100, rows: 30, fontFamily: TEMAS[temaIni].fonte + ", 'Courier New', monospace", fontSize: fsAtual,
+  const term = new Terminal({ cols: 100, rows: 30, fontFamily: TEMAS[temaIni].fonte + FONTE_RESERVA, fontSize: fsAtual,
     lineHeight: 1.05, cursorBlink: true, scrollback: 5000, theme: TEMA, allowProposedApi: true });
   const a = { id, term, pane, cabPainel, tipo: tipo || tipoTopo(), conectado: false, nome: "Nova aba", alvo: null, params: null,
               lugar, limparApos: preferenciasLimpeza[`limpar_guia_${lugar}`] ?? LIMPAR_APOS,
@@ -524,6 +525,8 @@ function novaAba(tipo, idFixo) {
   a.ser = new SerializeAddon.SerializeAddon(); term.loadAddon(a.ser);
   term.attachCustomKeyEventHandler((e) => !atalho(e));
   term.onData((d) => {
+    if (!VOZ.minha) VOZ.digitou(a);
+    if (!/^\x1b\[[\d;?]*[Rcn]$/.test(d)) APROVA.respondeu(a);   // (resposta automática do terminal não é a pessoa respondendo)
     if (a.demo) return demoTecla(a, d);   // modo demonstração: Esc para, qualquer tecla acelera
     if (!a.conectado) { if (window.__portal) window.__portal.tecla(a, d); return; }   // portal web sem computador: shell do portal
     if (a.share && !a.share.souAtivo) return avisoControle(a);  // observando: não digita
@@ -531,7 +534,7 @@ function novaAba(tipo, idFixo) {
     api.escrever(id, d); if (a.sugestao && /\r/.test(d)) esconderSugestao(a);
   });
   term.onSelectionChange(() => { const s = term.getSelection(); if (s) navigator.clipboard.writeText(s).catch(() => {}); });
-  term.onWriteParsed(() => verificarLogin(a));
+  term.onWriteParsed(() => { verificarLogin(a); APROVA.mudou(a); });
   const focarPainel = () => { if (paineis.includes(id) && ativa !== id) ativar(id); };
   pane.addEventListener("pointerdown", focarPainel, true);
   pane.addEventListener("focusin", focarPainel);
@@ -1126,8 +1129,8 @@ function camposDoTipo(tipo) {
   $("#campos-ssh").classList.toggle("oculto", tipo !== "ssh");
   $("#campos-web").classList.toggle("oculto", tipo !== "web");
   const LIVRE = { powershell: "Terminal local — abre ao clicar", cmd: "Terminal local — abre ao clicar",
-                  azure: "Azure CLI — instala sozinho se faltar", gcp: "Google Cloud CLI — instala sozinho se faltar",
-                  aws: "AWS CLI — instala sozinho se faltar", claude: "Assistente de IA (Claude Code)", codex: "Assistente de IA (Codex)",
+                  azure: "Azure CLI — oferece instalar se faltar", gcp: "Google Cloud CLI — oferece instalar se faltar",
+                  aws: "AWS CLI — oferece instalar se faltar", claude: "Assistente de IA (Claude Code)", codex: "Assistente de IA (Codex)",
                   gemini: "Assistente de IA (Gemini CLI)", copilot: "Assistente de IA (Copilot CLI)" };
   $("#campos-livre").classList.toggle("oculto", ["serial", "ssh", "web"].includes(tipo));   // o espaço do destino nunca some: não há "pulo" de layout
   $("#livre-txt").textContent = LIVRE[tipo] || document.querySelector(`#tipos [data-tipo="${tipo}"]`)?.dataset.livre || "";
@@ -1153,6 +1156,8 @@ function selecionarTipo(tipo, silencioso) {
   }
 }
 
+// porta do destino SSH (usuario@host[:porta], o formato que o backend aceita)
+const portaSSH = (destino) => +(/^[^:]*:(\d{1,5})$/.exec(destino.split("@").pop())?.[1] || 22);
 async function conectar(a = A(), pularRede = false, parametros = null) {
   if (!a) return;
   if (a.demo) demoParar(a);   // conectar de verdade encerra a demonstração
@@ -1166,7 +1171,7 @@ async function conectar(a = A(), pularRede = false, parametros = null) {
   const { porta, baud, destino } = parametros || { porta: $("#porta").value, baud: $("#baud").value,
     destino: $(tipo === "web" ? "#web-url" : "#ssh-destino").value.trim() };
   if (tipo === "ssh" && !pularRede && destino) {
-    const av = await api.rede_avaliar(destino, [22]);
+    const av = await api.rede_avaliar(destino, [portaSSH(destino)]);
     if (av.ok && !av.alcanca) return abrirRede("ssh", () => {
       if (abas.get(a.id) === a && !a.conectado && a.tipo === tipo) conectar(a, true, { porta, baud, destino });
     }, av);
@@ -1999,6 +2004,11 @@ function desenharFila() {
   });
 }
 async function abrirFila() { onFila(await api.fila_status()); desenharFila(); abrirModal("#modal-fila"); }
+// Esc fecha a evidência ampliada mesmo com o foco no terminal (captura: a tecla não chega ao equipamento)
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || $("#modal-lb").classList.contains("oculto")) return;
+  ev.preventDefault(); ev.stopPropagation(); $("#modal-lb").classList.add("oculto");
+}, true);
 let LB_LISTA = [], LB_IDX = -1;
 async function lbIr(delta) {   // ‹ anterior / próxima › entre as evidências do projeto
   const n = LB_IDX + delta; if (n < 0 || n >= LB_LISTA.length) return;
@@ -2476,7 +2486,7 @@ async function abrirRede(tipo, continuar, av) {
   if (!av) {
     if (!alvo) return (c.innerHTML = `<div class="rede-st ruim">Informe o endereço do equipamento no topo (ou escolha um padrão de fábrica).</div>` + padroesHtml());
     c.innerHTML = `<div class="rede-st">⏳ Testando ${esc(alvo)}…</div>`;
-    av = await api.rede_avaliar(alvo, tipo === "ssh" ? [22] : [443, 80, 8443]);
+    av = await api.rede_avaliar(alvo, tipo === "ssh" ? [portaSSH(alvo)] : [443, 80, 8443]);
   }
   if (!av.ok) return (c.innerHTML = `<div class="rede-st ruim">${esc(av.erro)}</div>` + padroesHtml());
   const s = av.sugestao;
@@ -2508,7 +2518,7 @@ async function abrirRede(tipo, continuar, av) {
     toast(`IP ${$("#rd-ip").value} aplicado na placa ${$("#rd-placa").value} — será removido no fim da sessão`);
     b.textContent = "Aguardando o equipamento responder…";
     for (let i = 0; i < 6; i++) {
-      const n = await api.rede_avaliar(alvo, tipo === "ssh" ? [22] : [443, 80, 8443]);
+      const n = await api.rede_avaliar(alvo, tipo === "ssh" ? [portaSSH(alvo)] : [443, 80, 8443]);
       if (n.alcanca) { $("#modal-rede").classList.add("oculto"); toast(`${n.ip} respondeu`); return continuar && continuar(); }
       await new Promise((ok) => setTimeout(ok, 1500));
     }
@@ -3369,7 +3379,7 @@ async function tocarGravacao(caminho, titulo, nestaParte) {
     Number.isInteger(rows) && rows >= 1 && rows <= 30 ? rows : 30
   ];
   const [cols, rows] = tamanho(g.cols, g.rows);
-  const term = new Terminal({ cols, rows, fontFamily: TEMAS[temaAtual].fonte + ", monospace", fontSize: fs, theme: TEMA, disableStdin: true });
+  const term = new Terminal({ cols, rows, fontFamily: TEMAS[temaAtual].fonte + FONTE_RESERVA, fontSize: fs, theme: TEMA, disableStdin: true });
   term.open($("#pl-term"));
   const aplicar = ([, tipo, dados]) => {
     if (tipo === "o") term.write(dados);
@@ -3463,6 +3473,8 @@ const INFO = {
     <b>não enviada</b>. Passe o mouse para ver a aba e o arquivo.</p><p class="nota">Sessões anteriores: botão <b>🕘 Histórico</b>.</p>`],
   abas: ["Abas e conexões", `
     <ul><li><b>＋</b> ou <kbd>Ctrl+Alt+T</kbd>: nova aba. Escolha o tipo no topo (Serial, PowerShell, CMD, SSH) e <b>Conectar</b>.</li>
+    <li><kbd>Ctrl+Alt+V</kbd>: ditar por voz. O texto entra na guia; o Enter é seu.</li>
+    <li>O sino avisa, com som, quando um terminal para esperando a sua aprovação.</li>
     <li><kbd>Ctrl+Alt+1…8</kbd>: troca de aba. Aba amarela = está pedindo login em segundo plano.</li>
     <li><b>Serial</b>: porta COM do cabo console + velocidade (Huawei = 9600). <b>SSH</b>: <b>usuario@ip</b>.</li>
     <li><b>Azure</b> / <b>GCP</b>: abre o terminal da nuvem já logado — se o CLI não estiver instalado, o app instala sozinho.</li>
@@ -3600,6 +3612,7 @@ function atalho(e) {
   if (k === "p") { evidencia(false); return true; }
   if (k === "e") { evidencia(true); return true; }
   if (k === "t") { novaAba(); return true; }
+  if (k === "v") { VOZ.alternar(); return true; }
   if (/^[1-8]$/.test(k)) { const id = ordemAbas()[+k - 1]; if (id) ativar(id); return true; }
   return false;
 }
@@ -4820,7 +4833,7 @@ function linhaAtendimento({ raw: r, f }, agrupamento) {
   if (["sessoes", "gravacoes", "logs"].includes(BIB.sec)) {
     if (nome.toLowerCase() !== f.tipo.toLowerCase()) selo = `<span class="eq-tipo">${esc(f.tipo)}</span>`;
     else linha.classList.add("bib-so-tipo");
-    meta.push(duracao(r.inicio, r.fim), r.ativa && "Aberta agora");
+    meta.push(r.fim ? duracao(r.inicio, r.fim) : "em andamento", r.ativa && "Aberta agora");   // meta é texto (vai escapado)
     if (BIB.sec !== "logs" && r.evidencias?.length) meta.push(r.evidencias.map(n => "Nº " + pad2(n)).join(", "));
     if (Object.hasOwn(CORES_GUIA, r.etiqueta)) extra = `<span class="bib-etiqueta" style="--cor-etiqueta:${CORES_GUIA[r.etiqueta]}"><span aria-hidden="true">◆</span>${esc(r.etiqueta)}</span>`;
   } else if (BIB.sec === "skills") {
@@ -5743,6 +5756,19 @@ async function bioCelularLigar() {
 }
 
 // linha "Entrar com…" da janela Conta (computador: Windows Hello · celular pareado: Face ID/digital)
+// celular: "não expirar" (sem escolha própria, segue a inatividade da conta). Desconectar continua pedindo o rosto na volta.
+function contaLinhaExpirar() {
+  const ap = CONTA.aparelho; let l = $("#conta-expirar");
+  if (!l) { l = document.createElement("label"); l.id = "conta-expirar"; l.className = "ct-lembrar"; $("#conta-politica").before(l); }
+  l.classList.toggle("oculto", !(ap && ap.confiavel && ap.biometria && "sem_expirar" in ap)); if (!ap) return;
+  l.innerHTML = `<input type="checkbox"${ap.sem_expirar ? " checked" : ""}> <span>Não expirar neste celular<br><small>Você sai e volta quando quiser. ${esc(bioNome())} só depois de tocar em Desconectar.</small></span>`;
+  const c = l.querySelector("input");
+  c.onchange = async () => {
+    c.disabled = true; const r = await contaApi().conta_aparelho_sessao(c.checked).catch(contaSemRede); c.disabled = false;
+    if (r && r.ok) { CONTA.aparelho = r.aparelho; toast(c.checked ? "Este celular não expira mais." : "Depois de 10 minutos fora, o celular pede a confirmação de novo."); }
+    else { c.checked = !c.checked; toast((r && r.erro) || "Não foi possível mudar agora.", "aviso"); }
+  };
+}
 async function contaLinhaBio(e) {
   let l = $("#conta-bio");
   if (!l) { l = document.createElement("label"); l.id = "conta-bio"; l.className = "ct-lembrar"; $("#conta-politica").before(l); }
@@ -6016,7 +6042,7 @@ async function abrirConta() {
   $("#cp-senha").value = ""; $("#cp-msg").textContent = ""; $("#cp-senha-bloco").classList.add("oculto");
   $("#conta-politica").querySelectorAll("select, input, button").forEach((x) => { x.disabled = !e.logado; });
   $("#cp-senha").placeholder = e.biometria && !CONTA.aparelho ? "Vazio = confirmar com o Windows Hello" : "";
-  cpTrava(); contaLinhaBio(e);
+  cpTrava(); contaLinhaBio(e); contaLinhaExpirar();
   if (e.existe) cmCarregar(e.logado);
   abrirModal("#modal-conta");
 }
@@ -6813,28 +6839,280 @@ function avisoBloqueio(segundos) {
   } else { avisoBloqueio.ativo = false; toastFechar("bloqueio"); }
 }
 
+// ================= 🎤 ditar por voz: a pessoa fala e o texto entra no terminal (celular, página web e app do computador) =================
+// "direto": o reconhecimento do navegador põe cada frase no terminal assim que ela termina. "teclado": campo de texto para o microfone do
+// teclado do celular. "sistema": o mesmo campo, com o ditado do Windows/Mac. O Enter é sempre da pessoa: nada roda só por ter sido falado.
+const VOZ = (() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, barra = document.createElement("div");
+  const nativo = () => !NA_WEB && !!(window.chrome?.webview || window.webkit?.messageHandlers) && !window.DASSH_CASCA;
+  const movel = matchMedia("(pointer: coarse)"), ler = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  const gravar = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} };
+  let modo = "", alvo = null, rec = null, vez = 0, parcial = "", falou = false, desfazer = null, vazias = 0, relogio = 0, ultimaFala = 0, idioma = ler("dassh.voz-idioma") || "pt-BR";
+  barra.id = "voz"; barra.className = "voz oculto"; barra.setAttribute("role", "region"); barra.setAttribute("aria-label", "Ditado por voz");
+  barra.innerHTML = `<i class="voz-luz" aria-hidden="true"></i><span class="voz-txt" role="status" aria-live="polite"></span>
+    <textarea class="voz-campo" rows="1" aria-label="Texto ditado" autocapitalize="off" autocomplete="off"></textarea>
+    <span class="voz-botoes"><button type="button" class="btn mini" data-v="idioma" title="Idioma da fala"></button>
+    <button type="button" class="btn mini" data-v="desfazer" title="Apagar do terminal a última frase ditada" hidden>↶ Desfazer</button>
+    <button type="button" class="btn mini primario" data-v="inserir">Inserir</button>
+    <button type="button" class="btn mini" data-v="parar" aria-label="Fechar o ditado">✕</button></span>`;
+  $("#terminal").after(barra);
+  const txt = barra.querySelector(".voz-txt"), campo = barra.querySelector("textarea"), bt = (n) => barra.querySelector(`[data-v="${n}"]`);
+  const limpo = (t) => String(t).replace(/[\x00-\x1f\x7f-\x9f]+/g, " ").replace(/ {2,}/g, " ").trim();
+  const dizer = (t, vivo) => { txt.textContent = t; txt.classList.toggle("vivo", !!vivo); };
+  function botoes() {
+    document.querySelectorAll('#btn-voz, [data-tc="voz"]').forEach((b) => { b.classList.toggle("on", !!modo); b.setAttribute("aria-pressed", String(!!modo)); });
+    bt("idioma").textContent = idioma.slice(0, 2).toUpperCase(); bt("idioma").hidden = modo !== "direto"; bt("desfazer").hidden = !desfazer; bt("inserir").hidden = modo === "direto";
+    barra.dataset.modo = modo; barra.classList.toggle("oculto", !modo); ajustarFonte();
+  }
+  function inserir(t) {
+    t = limpo(t); if (!t || !alvo) return;
+    if (!abas.has(alvo.id) || !alvo.conectado) { parar(); return toast("A guia não está mais conectada: o texto ditado não foi enviado.", "aviso"); }
+    const s = (falou ? " " : "") + t; falou = true;
+    VOZ.minha = true; try { alvo.term.input(s, true); } finally { VOZ.minha = false; }
+    desfazer = { id: alvo.id, n: [...s].length }; bt("desfazer").hidden = false;
+  }
+  function descarregar() { const t = parcial; parcial = ""; if (t) inserir(t); }
+  function parar() {
+    const r = rec; vez++; rec = null; clearInterval(relogio); descarregar();
+    if (r) try { r.abort(); } catch (_) {}
+    const era = modo; modo = ""; alvo = null; falou = false; desfazer = null; campo.value = ""; if (era) botoes();
+  }
+  function semServico() { gravar("dassh.voz", "teclado"); const a = alvo; parar(); abrirCampo(a, true); }   // app da tela de início do iPhone, navegador sem o serviço…
+  function ouvir() {
+    const eu = ++vez, r = rec = new SR(), inicio = Date.now(), feitos = new Set(); let abriu = false, teve = false;
+    r.lang = idioma; r.interimResults = true; r.continuous = !movel.matches;   // no celular, uma frase por vez: o modo contínuo repete ou trava
+    r.onstart = () => { abriu = true; };
+    r.onresult = (e) => {
+      if (eu !== vez) return;
+      let p = ""; teve = true; vazias = 0; ultimaFala = Date.now();
+      for (let i = 0; i < e.results.length; i++) {
+        const x = e.results[i]; if (feitos.has(i)) continue;
+        if (x.isFinal) { feitos.add(i); parcial = ""; inserir(x[0].transcript); } else p += x[0].transcript;
+      }
+      if (eu !== vez) return;
+      parcial = p; dizer(limpo(p) || "Pode continuar falando…", !!p);
+    };
+    r.onerror = (e) => {
+      if (eu !== vez || /^(no-speech|aborted)$/.test(e.error)) return;
+      if (e.error === "not-allowed") { parar(); return toast("O microfone está bloqueado para o DASSH Code. Libere nas permissões do navegador e toque no microfone de novo.", "aviso", { chave: "voz", fixo: true, acoes: [{ rotulo: "Usar o ditado do teclado", aoClicar: () => { gravar("dassh.voz", "teclado"); ligar(); } }] }); }
+      if (e.error === "network") { parar(); return toast("Sem internet para entender a fala. Tente de novo.", "aviso", { chave: "voz" }); }
+      semServico();
+    };
+    r.onend = () => {
+      if (eu !== vez) return;
+      descarregar(); if (eu !== vez) return;
+      if (!teve && Date.now() - inicio < 900 && ++vazias >= 3) return semServico();
+      setTimeout(() => { if (eu === vez) ouvir(); }, teve ? 60 : 250);
+    };
+    try { r.start(); } catch (_) { return semServico(); }
+    setTimeout(() => { if (eu === vez && !abriu) semServico(); }, 8000);   // tempo para a pessoa responder ao pedido do microfone
+  }
+  function abrirCampo(a, trocou) {
+    alvo = a; modo = nativo() ? "sistema" : "teclado"; botoes();
+    dizer(trocou ? "Aqui a voz vem do teclado: toque no texto e depois no microfone do teclado." : modo === "sistema" ? "Fale: o texto aparece aqui." : "Toque no microfone do teclado e fale.");
+    campo.focus();
+    if (modo === "sistema" && typeof api.ditado_sistema === "function") setTimeout(async () => {
+      const r = await api.ditado_sistema().catch(() => null); if (modo === "sistema" && !(r && r.ok)) dizer("Este sistema não tem ditado próprio: digite o texto aqui.");
+    }, 120);
+  }
+  function ligar() {
+    const a = A();
+    if (!a || !a.conectado || a.tipo === "web" || a.demo) return toast("Conecte esta guia para ditar nela.", "aviso", { chave: "voz" });
+    if (a.share && !a.share.souAtivo) return avisoControle(a);
+    if (a.celCtrl) return avisoCel(a);
+    toastFechar("voz");
+    if (nativo() || !SR || ler("dassh.voz") === "teclado") return abrirCampo(a);
+    alvo = a; modo = "direto"; vazias = 0; ultimaFala = Date.now(); botoes();
+    dizer("Ouvindo… fale. Quem transforma a voz em texto é o serviço do seu navegador.");
+    relogio = setInterval(() => {
+      if (A() !== alvo) parar();   // trocou de guia: a frase nunca cai na guia errada
+      else if (Date.now() - ultimaFala > 60000) { parar(); toast("Ditado desligado: um minuto sem fala.", "", { chave: "voz" }); }
+    }, 400);
+    ouvir();
+  }
+  const alternar = () => (modo ? parar() : ligar());
+  const usarCampo = () => { const t = campo.value; campo.value = ""; crescer(); inserir(t); campo.focus(); };
+  const crescer = () => { campo.style.height = "auto"; campo.style.height = Math.min(campo.scrollHeight + 2, 96) + "px"; };
+  campo.addEventListener("input", crescer);
+  campo.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); usarCampo(); } else if (e.key === "Escape") { e.preventDefault(); const a = alvo; parar(); if (a) a.term.focus(); }
+  });
+  barra.addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });   // não fecha o teclado do celular
+  bt("parar").onclick = () => parar(); bt("inserir").onclick = usarCampo;
+  bt("idioma").onclick = () => { idioma = idioma === "pt-BR" ? "en-US" : "pt-BR"; gravar("dassh.voz-idioma", idioma); const a = alvo; parar(); if (a) ligar(); };
+  bt("desfazer").onclick = () => { if (desfazer && alvo && desfazer.id === alvo.id) { VOZ.minha = true; try { alvo.term.input("\x7f".repeat(desfazer.n), true); } finally { VOZ.minha = false; } } desfazer = null; bt("desfazer").hidden = true; };
+  $("#btn-voz").onclick = alternar;
+  document.addEventListener("visibilitychange", () => { if (document.hidden && modo === "direto") parar(); });
+  return { alternar, parar, descarregar, minha: false, ativo: () => modo, dono: (e) => barra.contains(e),
+    digitou(a) { if (alvo === a && desfazer) { desfazer = null; bt("desfazer").hidden = true; } } };   // digitou depois: desfazer apagaria a coisa errada
+})();
+
+// ================= 🔔 o terminal parou pedindo aprovação: avisar com som e vibração, repetindo até alguém responder =================
+// As regras são as mesmas de aprovacao.py (conferidas com tools/casos_aprovacao.json). Só lê a tela; nunca responde sozinho.
+const APROVA = (() => {
+  const PERG = /do you want to (?:proceed|make|create|run|allow|continue|overwrite|delete|use|fetch|trust)|do you trust|would you like to (?:run|make|proceed|continue|apply|allow|grant)|allow (?:this |the )?(?:command|execution|edit|tool|action|access)|apply this change|waiting for (?:user )?confirmation|requests? your input|are you sure|permission (?:required|needed)|approve (?:this|the)|(?:deseja|quer) (?:continuar|prosseguir|permitir|executar)|tem certeza/i;
+  const OPCAO = /[❯›●▶>]\s*(?:\d+[.)]\s*)?(?:yes|sim|no|não|accept|allow|approve|decline|deny|proceed|aceitar|permitir|negar)(?![\p{L}\p{N}_])/iu;
+  const NUMERO = /[❯›●▶]\s*\d+[.)]\s+\S/;
+  const RODAPE = /\b(?:esc|enter)\b.{0,12}\b(?:to|para)\b.{0,10}\b(?:cancel|confirm|select|exit|sair)|esc cancela|enter (?:confirma|seleciona)/i;
+  const SIM_NAO = /[\[(]\s*(?:y|s|yes|sim)\s*\/\s*(?:não|nao|no|n)(?![\p{L}\p{N}_])[^\])]{0,20}[\])]\s*[?:]?\s*$|\[y\] .{0,120}\[n\] .{0,120}[:?]\s*$|press (?:any key|enter|return)\b.{0,30}continue|pressione (?:qualquer tecla|enter)|\b(?:continue|proceed|overwrite|replace|continuar|prosseguir|sobrescrever)\b[^?]{0,60}\?\s*$/iu;
+  function pergunta(texto) {
+    const ls = String(texto || "").split("\n").map((l) => l.replace(/[│┃║|╭╮╰╯─━═]+/g, " ").trim()).filter(Boolean).slice(-18);
+    if (!ls.length) return "";
+    const fim = ls[ls.length - 1], tudo = ls.join("\n"), inv = [...ls].reverse(); if (SIM_NAO.test(fim)) return fim.slice(0, 140);
+    const q = inv.find((l) => PERG.test(l)) || "", num = NUMERO.test(tudo), rod = RODAPE.test(tudo);
+    return (q && (num || rod || OPCAO.test(tudo))) || (num && rod) ? (q || inv.find((l) => l.endsWith("?")) || "Escolha uma opção").slice(0, 140) : "";
+  }
+  // a mesma frase para outro comando é OUTRO pedido; mover a seta ou o cronômetro andar não é
+  const marca = (t) => String(t).split("\n").map((l) => l.trim()).filter(Boolean).slice(-18).join("|").replace(/\d+(?:[.,:]\d+)*\s?(?:s|m|h|ms|tokens?)\b/g, "").replace(/[^\p{L}\p{N}|\/.-]+/gu, "");
+  function tela(term) {
+    const b = term.buffer.active, out = []; let l = "";
+    for (let y = b.baseY; y < b.baseY + term.rows; y++) {
+      const ln = b.getLine(y); if (!ln) continue;
+      if (ln.isWrapped) l += ln.translateToString(true); else { out.push(l); l = ln.translateToString(true); }
+    }
+    return out.concat(l).join("\n");
+  }
+  const PADRAO = { ligado: true, som: true, vibrar: true, cada: 15, minutos: 5 };
+  let cfg = PADRAO, audio = null, ultimoGesto = Date.now(), titulo = "";
+  try { cfg = { ...PADRAO, ...JSON.parse(localStorage.getItem("dassh.avisos") || "{}") }; } catch (_) {}
+  const salvar = () => { try { localStorage.setItem("dassh.avisos", JSON.stringify(cfg)); } catch (_) {} };
+  // o navegador só libera som depois de um toque: prepara no primeiro
+  const gesto = () => { ultimoGesto = Date.now(); try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== "running") audio.resume().catch(() => {}); } catch (_) {} };
+  ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, gesto, true));
+  function tocar() {
+    if (cfg.vibrar && navigator.vibrate) try { navigator.vibrate([300, 120, 300, 120, 500]); } catch (_) {}
+    if (!cfg.som || !audio) return;
+    try {
+      const t = audio.currentTime + 0.02;
+      [[660, 0], [880, 0.16], [1175, 0.32], [880, 0.62], [1175, 0.78]].forEach(([f, d]) => {
+        const o = audio.createOscillator(), g = audio.createGain(); o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.24); o.start(t + d); o.stop(t + d + 0.26);
+      });
+    } catch (_) {}
+  }
+  function encerrar(a) {
+    if (!a.aprova) return; a.aprova = null; if (a.btn) a.btn.classList.remove("aprova"); toastFechar("aprova:" + a.id);
+    if (navigator.vibrate) try { navigator.vibrate(0); } catch (_) {}
+  }
+  function vigiar() {
+    const agora = Date.now(); let pendentes = 0;
+    for (const a of abas.values()) {
+      if (!cfg.ligado || !a.conectado || a.tipo === "web" || a.demo) { encerrar(a); continue; }
+      if (a.telaMudou && agora - a.telaMudou > 900) {   // parou de escrever: lê a tela uma vez
+        a.telaMudou = 0; const t = tela(a.term), q = pergunta(t), m = q && marca(t);
+        if (!q) encerrar(a); else if (!a.aprova || a.aprova.m !== m) { encerrar(a); a.aprova = { q, m, toques: 0, quieto: false }; a.btn.classList.add("aprova"); }
+      }
+      const p = a.aprova; if (!p) continue;
+      pendentes++; if (p.quieto) continue;
+      const presente = a.id === ativa && !document.hidden && document.hasFocus();
+      if (presente && agora - ultimoGesto < 8000) continue;   // a pessoa está mexendo nesta guia agora: não precisa de alarme
+      if (!presente && !p.aviso) { p.aviso = true; toast(`🔔 “${a.nome}” espera a sua resposta: ${p.q}`, "aviso", { chave: "aprova:" + a.id, fixo: true, aoFechar: () => { p.quieto = true; },
+        acoes: [{ rotulo: "Ver", aoClicar: () => { p.quieto = true; ativar(a.id); } }, { rotulo: "Silenciar", aoClicar: () => { p.quieto = true; } }] }); }
+      p.inicio = p.inicio || agora;
+      if (agora - p.inicio < cfg.minutos * 60000 && agora - p.inicio >= p.toques * cfg.cada * 1000) { p.toques++; tocar(); }
+    }
+    const novo = pendentes ? `(${pendentes}) Aprovação pendente` : "";
+    if (novo !== titulo) { if (!titulo) vigiar.antes = document.title; titulo = novo; document.title = novo || vigiar.antes; }
+    $("#btn-avisos").classList.toggle("pendente", pendentes > 0);
+  }
+  setInterval(vigiar, 500);
+
+  // ---- celular com a tela bloqueada: quem avisa é o próprio computador, por uma notificação cifrada ----
+  const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const cru = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const chave = () => { try { return JSON.parse(localStorage.getItem("dassh.avisos-chave")); } catch (_) { return null; } };
+  const noCelular = () => document.body.classList.contains("remoto-cel"), pcSabe = () => !!CONTA.aparelho && "avisos" in CONTA.aparelho;
+  async function inscrever() {
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, n) => setTimeout(() => n(new Error("o app ainda está se preparando; tente de novo em alguns segundos")), 9000))]);
+    let k = chave(), ins = await reg.pushManager.getSubscription();
+    if (!k || !ins) {
+      if (ins) await ins.unsubscribe();
+      const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+      k = { d: (await crypto.subtle.exportKey("jwk", par.privateKey)).d, pub: b64(await crypto.subtle.exportKey("raw", par.publicKey)) };
+      ins = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cru(k.pub) });
+      localStorage.setItem("dassh.avisos-chave", JSON.stringify(k));
+    }
+    const r = await contaApi().conta_aparelho_avisos({ endpoint: ins.endpoint, p256dh: b64(ins.getKey("p256dh")), auth: b64(ins.getKey("auth")), vapid: k.d, minutos: cfg.minutos });
+    if (!r || !r.ok) throw new Error((r && r.erro) || "o computador não respondeu");
+    CONTA.aparelho = r.aparelho; return reg;
+  }
+  async function bloqueado(ligar) {
+    if (!ligar) {
+      cfg.push = false; salvar(); await contaApi().conta_aparelho_avisos(null).then((r) => { if (r && r.aparelho) CONTA.aparelho = r.aparelho; }).catch(() => {}); return "";
+    }
+    if (!pcSabe()) return "Falta atualizar o DASSH no computador para ele poder chamar este celular.";
+    if (!("Notification" in window) || !("PushManager" in window)) return "No iPhone, isto funciona com o DASSH Code aberto pelo ícone da Tela de Início.";
+    if (await Notification.requestPermission() !== "granted") return "As notificações estão bloqueadas. Libere nos ajustes do celular, em Notificações.";
+    try {
+      const reg = await inscrever(); cfg.push = true; salvar();
+      await reg.showNotification("Avisos ligados", { body: "É assim que o DASSH Code vai chamar você.", icon: "icone-celular-192.png", tag: "dassh-teste", lang: "pt-BR" }); return "";
+    } catch (e) { return "Não deu para ligar: " + String((e && e.message) || e).slice(0, 140); }
+  }
+  let renovou = "";   // outro computador pareado (ou inscrição renovada): reenvia ao entrar
+  setInterval(() => {
+    if (!cfg.push || !noCelular() || !CONTA.token || !pcSabe() || renovou === CONTA.token || Notification.permission !== "granted") return;
+    renovou = CONTA.token; inscrever().catch(() => {});
+  }, 5000);
+
+  // ---- ajustes ----
+  const cx = document.createElement("div"); cx.id = "avisos-pop"; cx.className = "popover avisos-pop oculto"; cx.setAttribute("role", "dialog"); cx.setAttribute("aria-label", "Avisos de aprovação"); document.body.append(cx);
+  const fechar = () => cx.classList.add("oculto");
+  function abrir() {
+    if (!cx.classList.contains("oculto")) return fechar();
+    const sim = (k, t, sub = "") => `<label class="av-op"><span>${t}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-k="${k}"${(k === "push" ? cfg.push && CONTA.aparelho && CONTA.aparelho.avisos : cfg[k]) ? " checked" : ""}></label>`;
+    const lista = (k, t, vs, un) => `<label class="av-op"><span>${t}</span><select data-k="${k}">${vs.map((v) => `<option value="${v}"${+cfg[k] === v ? " selected" : ""}>${v} ${un(v)}</option>`).join("")}</select></label>`;
+    cx.innerHTML = `<div class="pop-tit">Avisos de aprovação</div><div class="pop-corpo"><p>Quando um terminal parar esperando a sua resposta, o DASSH Code chama até você responder.</p>
+      ${sim("ligado", "Avisar")}${sim("som", "Som")}${navigator.vibrate && movelAqui() ? sim("vibrar", "Vibrar") : ""}
+      ${lista("cada", "Repetir a cada", [10, 15, 30, 60], () => "s")}${lista("minutos", "Durante", [1, 5, 10, 30], (v) => (v === 1 ? "minuto" : "minutos"))}
+      ${noCelular() ? sim("push", "Com a tela bloqueada", "Notificação com o som e a vibração do celular") : ""}
+      <p class="av-erro" role="alert" hidden></p><button type="button" class="btn mini" data-testar>Testar agora</button></div>`;
+    cx.classList.remove("oculto");
+    const r = $("#btn-avisos").getBoundingClientRect(); let y = r.bottom + 8; if (y + cx.offsetHeight > innerHeight - 8) y = Math.max(8, innerHeight - cx.offsetHeight - 8);
+    cx.style.left = Math.min(Math.max(8, r.right - cx.offsetWidth), innerWidth - cx.offsetWidth - 8) + "px"; cx.style.top = y + "px";
+  }
+  const movelAqui = () => matchMedia("(pointer: coarse)").matches;
+  cx.addEventListener("change", async (e) => {
+    const k = e.target.dataset.k, er = cx.querySelector(".av-erro"); if (!k) return;
+    if (k === "push") {
+      e.target.disabled = true; er.hidden = true; const m = await bloqueado(e.target.checked); e.target.disabled = false;
+      if (m) { e.target.checked = false; er.textContent = m; er.hidden = false; } return;
+    }
+    cfg = { ...cfg, [k]: e.target.type === "checkbox" ? e.target.checked : +e.target.value }; salvar(); $("#btn-avisos").classList.toggle("desligado", !cfg.ligado);
+    if (k === "minutos" && cfg.push && pcSabe()) inscrever().catch(() => {});
+  });
+  cx.addEventListener("click", (e) => { if (e.target.closest("[data-testar]")) { gesto(); tocar(); } });
+  document.addEventListener("pointerdown", (e) => { if (!cx.contains(e.target) && !e.target.closest("#btn-avisos")) fechar(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
+  $("#btn-avisos").onclick = abrir; $("#btn-avisos").classList.toggle("desligado", !cfg.ligado);
+  return { pergunta, marca, mudou(a) { a.telaMudou = Date.now(); }, respondeu(a) { if (a.aprova) { a.aprova.quieto = true; toastFechar("aprova:" + a.id); } } };
+})();
+
 // ================= ⌨ teclas do celular: aprovar, navegar e interromper sem ir ao computador =================
 // O teclado do celular não tem setas, Esc, Tab nem Ctrl. Em pé, as teclas ficam sob o terminal (e acima do teclado, quando ele abre);
-// deitado, na lateral direita, que sobra vazia. "Tela cheia" deixa só as guias, o terminal e as teclas.
+// deitado, num painel à direita, ao alcance do polegar. "Tela cheia" deixa só as guias, o terminal e as teclas.
 (function teclasCelular() {
   const card = $(".terminal-card"), caixa = $("#terminal"); if (!card || !caixa) return;
   const toque = matchMedia("(pointer: coarse)"), deitado = matchMedia("(orientation: landscape) and (max-height: 520px)");
   const seta = (c) => () => { const a = A(); return a && a.term.modes.applicationCursorKeysMode ? "\x1bO" + c : "\x1b[" + c; };
+  const ICONE_VOZ = $("#btn-voz").innerHTML;
   const TECLAS = [   // [id, rótulo, o que faz, sequência, repete ao segurar]
     ["cima", "↑", "Seta para cima", seta("A"), 1], ["baixo", "↓", "Seta para baixo", seta("B"), 1],
-    ["enter", "Enter", "Confirmar a opção marcada", "\r"], ["esc", "Esc", "Cancelar ou voltar", "\x1b"],
     ["esq", "←", "Seta para a esquerda", seta("D"), 1], ["dir", "→", "Seta para a direita", seta("C"), 1],
+    ["enter", "Enter", "Confirmar a opção marcada", "\r"], ["esc", "Esc", "Cancelar ou voltar", "\x1b"],
+    ["teclado", "⌨", "Abrir ou fechar o teclado"], ["cheia", "⤢", "Terminal em tela cheia"],
+    ["voz", ICONE_VOZ, "Ditar por voz"], ["n1", "1", "Opção 1", "1"], ["n2", "2", "Opção 2", "2"], ["mais", "⋯", "Mais teclas"],
+    ["n3", "3", "Opção 3", "3"],
     ["tab", "Tab", "Completar ou ir ao próximo campo", "\t"], ["stab", "⇧Tab", "Campo anterior (no Claude Code, troca o modo)", "\x1b[Z"],
-    ["n1", "1", "Opção 1", "1"], ["n2", "2", "Opção 2", "2"], ["n3", "3", "Opção 3", "3"], ["n4", "4", "Opção 4", "4"],
-    ["cc", "Ctrl+C", "Interromper", "\x03"], ["co", "Ctrl+O", "Expandir os detalhes (Claude Code)", "\x0f"],
+    ["n4", "4", "Opção 4", "4"], ["cc", "Ctrl+C", "Interromper", "\x03"], ["co", "Ctrl+O", "Expandir os detalhes (Claude Code)", "\x0f"],
+    ["espaco", "Espaço", "Espaço (marca opções)", " ", 1], ["apagar", "⌫", "Apagar", "\x7f", 1], ["largura", "↔", "Ver a largura toda do terminal"],
   ];
   const bar = document.createElement("div");
   bar.id = "teclas-cel"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Teclas do terminal");
-  const bt = (id, rot, tit) => `<button type="button" data-tc="${id}" title="${tit}" aria-label="${tit}">${rot}</button>`;
-  bar.innerHTML = `<div class="tc-linha">${TECLAS.slice(0, 4).map((t) => bt(t[0], t[1], t[2])).join("")}</div>
-    <div class="tc-linha tc-mais">${bt("teclado", "⌨", "Abrir ou fechar o teclado")}${bt("cheia", "⤢", "Terminal em tela cheia")}${
-      bt("largura", "↔", "Ver a largura toda do terminal")}${TECLAS.slice(4).map((t) => bt(t[0], t[1], t[2])).join("")}</div>`;
-  caixa.after(bar);
+  // grade fixa, sem rolagem: em pé são 6 colunas (as 6 últimas abrem no ⋯); deitado, o app.css arruma tudo num painel à direita
+  bar.innerHTML = TECLAS.map((t, n) => `<button type="button" data-tc="${t[0]}"${n > 11 ? ' class="tc-extra"' : ""} title="${t[2]}" aria-label="${t[2]}">${t[1]}</button>`).join("");
+  bar.querySelector('[data-tc="mais"]').setAttribute("aria-expanded", "false");
+  $("#voz").after(bar);
   const enviar = (t) => { const a = A(); if (a) a.term.input(typeof t[3] === "function" ? t[3]() : t[3], true); };   // mesmo caminho da digitação (respeita quem está com o controle)
   let escolha = null, rep = 0, tocouEm = 0;   // escolha: tela cheia pedida (true) ou recusada (false) pela pessoa; null = automático
   const noTerminal = () => { const a = A(), e = document.activeElement; return !!(a && e && a.pane.contains(e)); };
@@ -6850,6 +7128,9 @@ function avisoBloqueio(segundos) {
   bar.addEventListener("click", (e) => {
     const b = e.target.closest("[data-tc]"), a = A(); if (!b || !a) return;
     const id = b.dataset.tc;
+    if (id === "mais") { const v = bar.classList.toggle("aberta"); b.classList.toggle("on", v); b.setAttribute("aria-expanded", v); ajustarFonte(); return requestAnimationFrame(mostrarFim); }
+    if (id === "voz") return VOZ.alternar();
+    if (id === "enter") VOZ.descarregar();   // falou e já tocou em Enter: a frase entra antes
     if (id === "teclado") { if (noTerminal()) document.activeElement.blur(); else a.term.focus(); return; }
     if (id === "cheia") { escolha = !document.body.classList.contains("term-foco"); if (!escolha && noTerminal()) document.activeElement.blur(); return arrumar(); }
     if (id === "largura") { b.classList.toggle("on", document.body.classList.toggle("cel-largura")); ajustarFonte(); return requestAnimationFrame(mostrarFim); }
@@ -6870,7 +7151,7 @@ function avisoBloqueio(segundos) {
     const a = A(), vv = window.visualViewport, cl = document.body.classList;
     const ligada = toque.matches && !!a && a.conectado && a.tipo !== "web" && !a.demo;
     if (deitadoAntes !== deitado.matches) { deitadoAntes = deitado.matches; escolha = null; }
-    const teclado = !!vv && innerHeight - vv.height > 120 && noTerminal();
+    const teclado = !!vv && innerHeight - vv.height > 120 && (noTerminal() || VOZ.dono(document.activeElement));
     const foco = ligada && (escolha === null ? deitado.matches || teclado : escolha);
     cl.toggle("com-teclas", ligada); cl.toggle("term-foco", foco);
     const altura = vv ? Math.round(vv.height) : innerHeight, topo = vv ? Math.round(vv.offsetTop) : 0;

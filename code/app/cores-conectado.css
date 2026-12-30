@@ -92,6 +92,20 @@
 .cx-logo { width: 64px; height: 64px; animation: cx-batida var(--batida) ease-in-out infinite; }
 #tela-celular { transition: opacity .2s; }
 #tela-celular.sai { opacity: 0; pointer-events: none; }
+/* abertura do atalho: para onde ir (ponte-agente.js, mostrarEscolha) */
+#tela-celular.escolhendo :is(#rc-conectar, #rc-par, #rc-meus, #rc-acoes, #rc-msg:empty, .rc-voltar) { display: none !important; }
+#tela-celular.escolhendo #rc-tit { margin-bottom: 10px !important; }
+#rc-escolha { text-align: left; } #rc-escolha h2 { margin: 18px 2px 8px; font-size: 13px; font-weight: 600; color: var(--cel-suave); }
+#rc-escolha .rc-conta { margin: 0; text-align: center; font-size: 13px; color: var(--cel-suave); overflow-wrap: anywhere; } #rc-escolha .rc-conta b { color: var(--texto); font-weight: 600; }
+#rc-escolha .rc-op { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin: 0 0 8px; padding: 10px 16px; border: 1px solid var(--cel-borda); border-radius: 14px;
+  background: var(--cel-painel); color: var(--texto); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+#rc-escolha .rc-op[data-primeiro] { border-color: var(--cel-acento); } #rc-escolha .rc-op:active { background: var(--cel-campo); } #rc-escolha .rc-op:disabled { opacity: .55; }
+#rc-escolha .rc-op i { flex: none; width: 26px; text-align: center; font-style: normal; font-size: 20px; }
+#rc-escolha .rc-op span { min-width: 0; } #rc-escolha .rc-op b { display: block; font-size: 16px; overflow-wrap: anywhere; } #rc-escolha .rc-op small { display: block; margin-top: 2px; font-size: 13px; color: var(--cel-suave); }
+#rc-gerir { display: block; min-height: 44px; margin: 4px auto 0; padding: 0 12px; border: 0; background: none; color: var(--cel-suave); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+@media (orientation: landscape) and (max-height: 520px) { #tela-celular.escolhendo > div { width: min(720px, 100%) !important; } #tela-celular.escolhendo .cx-logo { width: 40px; height: 40px; }
+  #tela-celular.escolhendo #rc-escolha h2 { margin-top: 10px; }
+  #tela-celular.escolhendo .rc-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 8px; } }
 #tela-celular.abrindo #rc-tit, #tela-celular.abrindo #rc-conectar { display: none !important; }
 .cx-atras { visibility: hidden !important; }
 @keyframes cx-batida { 0%, 20%, 45%, 100% { transform: scale(1); } 10% { transform: scale(1.08); } 32% { transform: scale(1.05); } }
@@ -99,3 +113,15 @@
 @media (prefers-reduced-motion: reduce) {
   .cx, .cx *, .cx-logo, #tela-celular { animation: none !important; transition: none !important; }
 }
+
+/* leitor de QR do pareamento (ponte-agente.js, lerQr) */
+:root { --cam-fundo: #0b0f14; --cam-texto: #ffffff; --cam-veu: rgba(5, 9, 13, .55); --cam-linha: rgba(255, 255, 255, .35); --cam-botao: rgba(11, 15, 20, .82); }
+#leitor-qr { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; box-sizing: border-box; overflow: hidden;
+  background: var(--cam-fundo); color: var(--cam-texto); font: 500 16px/1.4 inherit; font-family: inherit; }
+#leitor-qr video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; } #leitor-qr.ligada video { opacity: 1; }
+#leitor-qr .lq-mira { position: absolute; left: 50%; top: 44%; width: min(64vw, 52vh); aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid var(--cam-texto); border-radius: 22px; box-shadow: 0 0 0 200vmax var(--cam-veu); }
+#leitor-qr.sem-camera .lq-mira { display: none; }
+#leitor-qr p { position: absolute; left: 20px; right: 20px; bottom: calc(92px + env(safe-area-inset-bottom)); margin: 0; text-align: center; text-wrap: balance; }
+#leitor-qr .lq-acoes { position: absolute; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 480px; margin: 0 auto; }
+#leitor-qr button { min-height: 50px; border: 1px solid var(--cam-linha); border-radius: 12px; background: var(--cam-botao); color: var(--cam-texto); font: inherit; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { #leitor-qr video { transition: none; } }

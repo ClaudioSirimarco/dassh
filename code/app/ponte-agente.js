@@ -709,8 +709,15 @@
     const a = Array.isArray(d?.pcs) ? d.pcs.find((p) => p?.dev === d.ativo) : d;
     return a?.pc ? a : null;
   };
-  const lerRem = () => { try { return sessionStorage.getItem("dassh.remoto") === "1"; } catch (_) { return false; } };
-  const gravarRem = (v) => { try { v ? sessionStorage.setItem("dassh.remoto", "1") : sessionStorage.removeItem("dassh.remoto"); } catch (_) {} };
+  // O iPhone fecha sozinho o app que ficou em segundo plano. Quem saiu SEM desconectar há menos de 1 h volta direto para onde estava.
+  const EM_USO = "dassh.em-uso", VOLTA_MS = 3600000;
+  const lerRem = () => { try { return sessionStorage.getItem("dassh.remoto") === "1" || (CELULAR && Date.now() - (+localStorage.getItem(EM_USO) || 0) < VOLTA_MS); } catch (_) { return false; } };
+  const gravarRem = (v) => { try { if (v) sessionStorage.setItem("dassh.remoto", "1"); else { sessionStorage.removeItem("dassh.remoto"); localStorage.removeItem(EM_USO); } } catch (_) {} };
+  const marcarUso = () => { try { if (CELULAR && typeof CONTA !== "undefined" && CONTA.aparelho?.sem_expirar && document.body.classList.contains("remoto-cel") && sessionStorage.getItem("dassh.remoto") === "1") localStorage.setItem(EM_USO, Date.now()); } catch (_) {} };
+  setInterval(marcarUso, 20000); document.addEventListener("visibilitychange", marcarUso);
+  // abertura do atalho: a pessoa escolhe para onde ir; a resposta vale até fechar o app (recarregar a página não pergunta de novo)
+  const lerSemPc = () => { try { return sessionStorage.getItem("dassh.sem-pc") === "1"; } catch (_) { return false; } };
+  const gravarSemPc = (v) => { try { v ? sessionStorage.setItem("dassh.sem-pc", "1") : sessionStorage.removeItem("dassh.sem-pc"); } catch (_) {} };
   const mPar = /(?:^|[#&])par=([A-Za-z0-9-]{1,20})/.exec(location.hash);
   const codPar = mPar ? mPar[1].toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
   const pedeCel = /(?:^|[#&])celular(?:$|&)/.test(location.hash);
@@ -727,6 +734,8 @@
   window.__remoto = rem;   // (testes) estado visível — nenhuma chave fica aqui
 
   let canalCarregando;
+  // rede fraca do celular: tenta de novo sozinho (outro endereço, porque alguns navegadores guardam a falha do módulo)
+  const importarCanal = (n) => import("./ponte-remota.js" + (n ? "?t=" + n : "")).catch((e) => { if (n > 2) throw e; return dormir(700 * (n + 1)).then(() => importarCanal(n + 1)); });
   function carregarCanal() {   // mqtt.min.js (script comum) + ponte-remota.js (módulo com a criptografia), só quando precisa
     if (rem.R) return Promise.resolve(rem.R);
     if (canalCarregando) return canalCarregando;
@@ -734,7 +743,7 @@
       if (window.mqtt) return ok();
       const s = document.createElement("script"); s.src = "vendor/mqtt.min.js"; s.onload = ok;
       s.onerror = () => falha(new Error("não consegui carregar o canal (vendor/mqtt.min.js)")); document.head.appendChild(s);
-    }).then(() => import("./ponte-remota.js")).then((R) => { prepararCanal(R); rem.R = R; return R; })
+    }).then(() => importarCanal(0)).then((R) => { prepararCanal(R); rem.R = R; return R; })
       .finally(() => { canalCarregando = null; });
     return canalCarregando;
   }
@@ -759,6 +768,7 @@
       <div style="font-weight:800;font-size:22px;letter-spacing:.5px;margin-bottom:4px">DASSH Code</div>
       <p id="rc-tit" style="margin:0 0 22px;color:var(--cel-suave)">Use o seu computador daqui: abas, shell, serial no cabo console, evidências e Biblioteca.</p>
       <button id="rc-conectar" style="${BTN};background:var(--cel-acento);color:var(--cel-sobre-acento)">📱 Conectar ao meu computador</button>
+      <div id="rc-escolha" hidden></div>
       <div id="rc-andamento"></div>
       <div id="rc-msg" role="status" aria-live="polite" style="min-height:24px;margin:14px 0 0;color:var(--conector-texto)"></div>
       <div id="rc-sas" hidden style="margin:10px 0 0;color:var(--cel-suave)">Número de conferência (confira no PC):
@@ -766,11 +776,12 @@
       <div id="rc-par" hidden style="text-align:left;background:var(--cel-painel);border:1px solid var(--cel-borda);border-radius:14px;padding:16px;margin-top:16px">
         <b style="display:block;margin-bottom:6px">Primeira vez neste celular?</b>
         <p style="margin:0 0 10px;color:var(--cel-suave);font-size:14px">No computador, abra o DASSH Code e toque em <b>📱 Celular → Parear celular</b>.
-          Aponte a câmera do celular para o QR — ou digite o código abaixo.</p>
+          Leia o QR que aparece nele, ou digite o código.</p>
+        <button id="rc-ler" type="button" style="${BTN};margin-bottom:12px;background:var(--cel-acento);color:var(--cel-sobre-acento)">Escanear o QR</button>
         <input id="rc-codigo" placeholder="ABCD-EFGH-JKLM" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de pareamento"
           style="${CAMPO};font:600 20px Consolas,monospace;letter-spacing:2px;text-align:center;text-transform:uppercase">
         <input id="rc-nome" maxlength="40" placeholder="Nome deste aparelho" aria-label="Nome deste aparelho" style="${CAMPO};margin-top:8px">
-        <button id="rc-parear" style="${BTN};margin-top:12px;background:var(--cel-acento);color:var(--cel-sobre-acento)">Parear e conectar</button></div>
+        <button id="rc-parear" style="${BTN};margin-top:12px;background:transparent;border:1px solid var(--cel-borda);color:var(--cel-texto,var(--texto))">Parear e conectar</button></div>
       <button id="rc-meus" hidden aria-haspopup="dialog" aria-controls="dialogo-meus-pcs">Meus PCs</button>
       <div id="rc-acoes" style="margin-top:18px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:13px">
         <a id="rc-esquecer" href="#" hidden style="color:var(--cel-suave)">Esquecer este computador</a>
@@ -784,6 +795,7 @@
   painelCel.el.hidden = true;
   // A abertura é UMA tela: do toque no atalho até a plataforma pronta. `desde` 0 conta a partir da abertura da página.
   function mostrarAbertura(d, desde) {
+    q("#rc-escolha").hidden = true; telaCel.classList.remove("escolhendo");
     tela.remove(); if (!telaCel.isConnected) document.body.appendChild(telaCel);
     telaCel.classList.add("abrindo"); formularioPar.hidden = formularioPar.hidden || !dialogoPcs.contains(formularioPar);
     if (painelCel.estado !== "andando") painelCel.iniciar("Abrindo o DASSH Code", desde);
@@ -806,7 +818,42 @@
   const preencherNomeCel = () => {
     if (!q("#rc-nome").value) q("#rc-nome").value = /iPhone/.test(UA) ? "iPhone" : /iPad/.test(UA) ? "iPad" : /Android/.test(UA) ? "Android" : "Celular";
   };
+  // Atalho aberto do zero: nada se conecta sozinho. Mostra a conta lembrada e pergunta: um dos computadores pareados, uma sessão
+  // nova sem computador ou parear outro. A facial é pedida uma vez só, pelo computador escolhido (é ele que confere a assinatura).
+  function mostrarEscolha() {
+    tela.remove(); veu.remove(); if (!telaCel.isConnected) document.body.appendChild(telaCel);
+    telaCel.classList.remove("abrindo"); telaCel.classList.add("escolhendo"); painelCel.parar(); painelCel.el.hidden = true; formularioPar.hidden = true; cmsg("");
+    const dados = rem.R ? { pcs: rem.R.listar(), ativo: rem.R.ler()?.dev } : lerParesGuardados();
+    const pcs = (Array.isArray(dados?.pcs) ? dados.pcs : dados?.pc ? [dados] : []).filter((p) => p?.pc)
+      .sort((a, b) => (b.dev === dados.ativo) - (a.dev === dados.ativo) || (b.visto || 0) - (a.visto || 0));
+    const quando = (v) => { const m = Math.round((Date.now() - v) / 60000); return m < 2 ? "agora há pouco" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
+    const conta = nv.ler()?.email || "";
+    const cartao = (id, ic, nome, sub, extra) => `<button type="button" class="rc-op" ${id}${extra || ""}><i aria-hidden="true">${ic}</i><span><b>${escH(nome)}</b><small>${escH(sub)}</small></span></button>`;
+    const e = q("#rc-escolha"); e.hidden = false;
+    e.innerHTML = `${conta ? `<p class="rc-conta">Conta: <b>${escH(conta)}</b></p>` : ""}
+      ${pcs.length ? `<h2>${pcs.length > 1 ? "Seus computadores" : "Seu computador"}</h2><div role="list" class="rc-grade">${pcs.map((p, n) => `<div role="listitem">${cartao(`data-pc="${escH(p.dev)}"`, "🖥", p.apelido || p.pc.nome || "PC",
+        p.revogado ? "Revogado neste computador: pareie de novo" : p.visto ? "Usado " + quando(p.visto) : "Ainda não conectou", p.revogado ? " disabled" : n ? "" : ' data-primeiro="1"')}</div>`).join("")}</div>` : ""}
+      <h2>${pcs.length ? "Ou comece de outro jeito" : "Como você quer começar?"}</h2>
+      <div class="rc-grade">${cartao('id="rc-sem-pc"', "＋", "Nova sessão", conta ? "Só neste celular, sem computador" : "Entre na sua conta e use só neste celular")}
+      ${cartao('id="rc-novo-par"', "⛓", pcs.length ? "Parear outro computador" : "Parear com o meu computador", "Pelo QR ou pelo código que aparece nele")}</div>
+      ${pcs.length ? '<button type="button" id="rc-gerir">Renomear ou esquecer computadores</button>' : ""}`;
+    e.querySelectorAll("[data-pc]").forEach((b) => { b.onclick = () => irParaPc(b.dataset.pc); });
+    e.querySelector("#rc-sem-pc").onclick = () => { gravarSemPc(true); entrarPortal(); };
+    e.querySelector("#rc-novo-par").onclick = () => mostrarCel(true);
+    const g = e.querySelector("#rc-gerir"); if (g) g.onclick = () => carregarCanal().then(() => abrirMeusPcs({ currentTarget: g })).catch(() => cmsg("Não foi possível abrir a lista.", true));
+    q("#rc-tit").textContent = "Para onde vamos?";
+  }
+  async function irParaPc(dev) {
+    gravarSemPc(false); gravarRem(true); mostrarAbertura(null); painelCel.ir("servidor");
+    try {
+      const R = await carregarCanal();
+      if (R.ler()?.dev !== dev) { limparContaRemota(); await R.trocar(dev, { reconectar: false }); }
+    } catch (e) { return falhaCel(e.message || String(e), () => irParaPc(dev)); }
+    return conectarCel(true);
+  }
+  const tituloCel = q("#rc-tit").textContent;
   function mostrarCel(paraParear) {
+    q("#rc-tit").textContent = tituloCel; q("#rc-escolha").hidden = true; telaCel.classList.remove("escolhendo");
     tela.remove(); if (!telaCel.isConnected) document.body.appendChild(telaCel);
     telaCel.classList.remove("abrindo"); painelCel.parar(); painelCel.el.hidden = true;
     const d = lerPar(), par = !!paraParear || !d || d.revogado;
@@ -819,6 +866,7 @@
   }
   q("#rc-conectar").onclick = () => conectarCel();
   q("#rc-parear").onclick = () => parearCel(q("#rc-codigo").value);
+  q("#rc-ler").onclick = () => lerQr((cod) => { q("#rc-codigo").value = cod; parearCel(cod); });
   q("#rc-codigo").onkeydown = (e) => { if (e.key === "Enter") q("#rc-parear").click(); };
   q("#rc-conector").onclick = (e) => { e.preventDefault(); gravarRem(false); telaCel.remove(); acionar(true); };
   q("#rc-meus").onclick = async (e) => {
@@ -842,6 +890,53 @@
       if (R.listar().length && MODO_CEL) abrirMeusPcs();
     } catch (_) { cmsg("Não foi possível esquecer este PC.", true); }
   };
+
+  // Câmera dentro do app: o link lido pela câmera do iPhone abre no Safari, que não enxerga o app da Tela de Início (outra memória).
+  // A imagem é lida aqui mesmo, no aparelho; nada é gravado nem enviado.
+  const codigoDoQr = (t) => {
+    const m = /[#?&]par=([A-Za-z0-9-]{12,16})(?:$|&)/.exec(String(t).trim()) || /^([A-Za-z0-9]{4}-?[A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$/.exec(String(t).trim());
+    const c = m ? m[1].toUpperCase().replace(/-/g, "") : ""; return c.length === 12 ? c : "";
+  };
+  let leitor = null;
+  const carregarLeitor = () => (leitor = leitor || (async () => {
+    try { if (window.BarcodeDetector && (await BarcodeDetector.getSupportedFormats()).includes("qr_code")) { const d = new BarcodeDetector({ formats: ["qr_code"] }); return async (cv) => (await d.detect(cv))[0]?.rawValue || ""; } } catch (_) {}
+    await new Promise((ok, nao) => { const s = document.createElement("script"); s.src = "vendor/jsqr.js"; s.onload = ok; s.onerror = () => { leitor = null; s.remove(); nao(new Error("sem rede")); }; document.head.appendChild(s); });
+    return (cv, cx) => { const i = cx.getImageData(0, 0, cv.width, cv.height); return window.jsQR(i.data, i.width, i.height, { inversionAttempts: "attemptBoth" })?.data || ""; };
+  })());
+  function lerQr(achou) {
+    const d = document.createElement("dialog"); d.id = "leitor-qr"; d.setAttribute("aria-label", "Escanear o QR do computador");
+    d.innerHTML = `<video playsinline muted autoplay></video><i class="lq-mira" aria-hidden="true"></i>
+      <p role="status" aria-live="polite">Abrindo a câmera…</p>
+      <div class="lq-acoes"><button type="button" data-foto>Usar uma foto</button><button type="button" data-fechar>Digitar o código</button></div>
+      <input type="file" accept="image/*" hidden>`;
+    document.body.appendChild(d); d.showModal();
+    const video = d.querySelector("video"), aviso = d.querySelector("p"), arq = d.querySelector("input"), cv = document.createElement("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
+    let vivo = true, fluxo = null;
+    const parar = () => { if (!vivo) return; vivo = false; fluxo?.getTracks().forEach((t) => t.stop()); video.srcObject = null; d.remove(); };
+    const conferir = (t) => { const c = t && codigoDoQr(t); if (c) { try { navigator.vibrate?.(60); } catch (_) {} parar(); achou(c); } else if (t) aviso.textContent = "Este QR não é do pareamento. No computador: Celular → Parear celular."; return !!c; };
+    d.addEventListener("cancel", parar); d.querySelector("[data-fechar]").onclick = () => { parar(); q("#rc-codigo").focus(); };
+    d.querySelector("[data-foto]").onclick = () => arq.click();
+    const desenhar = (o, l, a, max) => { const f = Math.min(1, max / Math.max(l, a)); cv.width = Math.round(l * f); cv.height = Math.round(a * f); cx.drawImage(o, 0, 0, cv.width, cv.height); };
+    arq.onchange = async () => {
+      const f = arq.files[0]; arq.value = ""; if (!f) return;
+      try { const ler = await carregarLeitor(), im = await createImageBitmap(f); desenhar(im, im.width, im.height, 1600); if (!conferir(await ler(cv, cx)) && vivo) aviso.textContent = "Não achei um QR nessa foto. Chegue mais perto e tente de novo."; }
+      catch (_) { aviso.textContent = "Não consegui abrir essa foto."; }
+    };
+    (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("sem câmera");
+        const [f, ler] = await Promise.all([navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } }).then((x) => { fluxo = x; if (!vivo) x.getTracks().forEach((t) => t.stop()); return x; }), carregarLeitor()]);
+        if (!vivo) return; video.srcObject = f; await video.play().catch(() => {}); d.classList.add("ligada"); aviso.textContent = "Aponte para o QR que aparece no computador.";
+        while (vivo) {
+          if (video.videoWidth) { desenhar(video, video.videoWidth, video.videoHeight, 900); if (conferir(await ler(cv, cx))) return; }
+          await dormir(140);
+        }
+      } catch (e) {
+        if (!vivo) return; d.classList.add("sem-camera"); fluxo?.getTracks().forEach((t) => t.stop());
+        aviso.textContent = /NotAllowed|Security/.test(e?.name) ? "A câmera está bloqueada para o DASSH Code. Libere nos ajustes do celular, use uma foto do QR ou digite o código." : "Não consegui abrir a câmera. Use uma foto do QR ou digite o código.";
+      }
+    })();
+  }
 
   async function parearCel(codigo) {
     const outroPc = dialogoPcs.contains(formularioPar);
@@ -1076,6 +1171,7 @@
           gravarRem(false);
           limparContaRemota();
           if (rem.ativo) desenharBarra(false, "Desconectado do PC");
+          else if (telaCel.classList.contains("escolhendo")) mostrarEscolha();
           else mostrarCel(true);
           mensagemPcs("Escolha um PC ou faça um novo pareamento.");
         } else if (rem.ativo && R.cel.sess) desenharBarraConectada();
@@ -1116,6 +1212,7 @@
   dialogoPcs.oncancel = (e) => { e.preventDefault(); fecharPcs.click(); };
   dialogoPcs.onclose = () => {
     if (!rem.R.ler() && rem.ativo) return location.reload();
+    if (telaCel.isConnected && telaCel.classList.contains("escolhendo")) mostrarEscolha();   // renomeou ou esqueceu: a lista acompanha
     if (origemPcs?.isConnected && !origemPcs.hidden) origemPcs.focus();
     else if (telaCel.isConnected) (q("#rc-conectar").hidden ? q("#rc-codigo") : q("#rc-conectar")).focus();
     else barra.querySelector("#barra-remoto-meus")?.focus();
@@ -1131,7 +1228,9 @@
   barra.querySelector("#barra-remoto-meus").onclick = abrirMeusPcs;
   barra.querySelector("#barra-remoto-sair").onclick = () => {
     if (!confirm("Desconectar do computador? As abas continuam abertas no PC.")) return;
-    gravarRem(false); try { rem.R.desconectar(); } catch (_) {} location.reload();
+    gravarRem(false); barra.querySelector("#barra-remoto-sair").disabled = true;
+    let saida; try { saida = rem.R.desconectar(); } catch (_) {}   // recarregar antes da entrega deixava o PC achando que o celular seguia aqui
+    Promise.race([Promise.resolve(saida).then(() => dormir(250)), dormir(1500)]).catch(() => {}).then(() => location.reload());
   };
   // "Tampa" fixa e opaca só na altura do recorte (safe-area; 0 px fora do iPhone): o Safari passa a tratar o topo como barra sólida
   // e não aplica o desfoque de borda de rolagem sobre a faixa, que deixava "Conectado a" e os botões borrados e com brilho.
@@ -1246,7 +1345,11 @@
     if (portal.card && portal.card.isConnected) return;
     if (painelPc.el.classList.contains("cx-dock") && !ws_.busca) painelPc.el.remove();
     const parOk = lerPar();
-    if (MOVEL && parOk && !parOk.revogado) { gravarRem(true); return location.reload(); }   // já aprovado: usa o túnel na hora
+    if (MOVEL && parOk && !parOk.revogado) {   // já aprovado: com um só, vai direto; com vários, pergunta qual
+      gravarSemPc(false);
+      if ((lerParesGuardados()?.pcs || []).filter((p) => p?.pc && !p.revogado).length < 2) gravarRem(true);
+      return location.reload();
+    }
     const c = document.createElement("div");
     c.id = "portal-convite"; c.setAttribute("role", "dialog"); c.setAttribute("aria-labelledby", "pc-tit");
     c.style.cssText = "position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;background:var(--sombreado-55);padding:16px;font:14px/1.45 'Segoe UI',system-ui,-apple-system,sans-serif;color:var(--texto)";
@@ -1374,7 +1477,7 @@
   }
   // nas telas de conexão: voltar ao portal em vez de ficar preso nelas
   const voltar = (onde) => {
-    const a = document.createElement("a"); a.href = "#"; a.textContent = "Voltar ao portal (navegar sem conectar)";
+    const a = document.createElement("a"); a.href = "#"; a.textContent = onde === telaCel.firstElementChild ? "Voltar às opções" : "Voltar ao portal (navegar sem conectar)"; a.className = "rc-voltar";
     a.style.cssText = "color:var(--cel-suave);display:inline-block;margin-top:14px;font-size:13px";
     a.onclick = (e) => {
       e.preventDefault();
@@ -1434,19 +1537,18 @@
     const aberta = !conta.classList.contains("oculto");
     [telaCel, veu].forEach((e) => e.classList.toggle("cx-atras", aberta));
   }).observe(conta, { attributes: true, attributeFilter: ["class"] });
-  // celular já pareado: a tela única aparece já, antes do resto da página
-  if (MODO_CEL && !codPar && (pedeCel || lerRem()) && lerPar() && !lerPar().revogado) mostrarAbertura(lerPar(), 0);
+  // Celular: a tela aparece já, antes do resto da página. Recarregou no meio do uso, segue no mesmo computador; abriu do zero, pergunta.
+  const pareados = (lerParesGuardados()?.pcs || [lerPar()]).filter((p) => p?.pc), soRevogados = pareados.length > 0 && pareados.every((p) => p.revogado);
+  const perguntar = MODO_CEL && !codPar && !(lerRem() && lerPar()) && !lerSemPc() && !soRevogados && (pedeCel || pareados.length > 0);
+  if (perguntar) mostrarEscolha();
+  else if (MODO_CEL && !codPar && lerRem() && lerPar() && !lerPar().revogado) mostrarAbertura(lerPar(), 0);
 
   // Depois de app.js registrar os ouvintes, procura o Conector sem esperar imagens ou fontes.
   const iniciar = () => {
     if (MODO_CEL) {   // celular/tablet: com conexão pedida nesta sessão usa o túnel aprovado; senão abre o portal
       if (codPar) { mostrarCel(true); q("#rc-codigo").value = codPar; return cmsg("Toque em “Parear e conectar” para ligar este celular ao computador."); }
-      if ((pedeCel || lerRem()) && lerPar()) return conectarCel(true);
-      if (pedeCel) {
-        mostrarCel(true);
-        if (lerParesGuardados()?.pcs?.some((p) => p?.pc && !p.revogado)) carregarCanal().then(() => abrirMeusPcs()).catch(() => {});
-        return;
-      }
+      if (perguntar) return;
+      if ((lerRem() || (pedeCel && !lerSemPc())) && lerPar()) return conectarCel(true);
       return entrarPortal();
     }
     if (!LOCAL && lerPar()) {   // computador com um PC pareado (raro): oferece também operar o outro computador
