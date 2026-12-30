@@ -7460,11 +7460,24 @@ const APROVA = (() => {
     if (Math.abs(caixa.scrollTop - alvo) > 2) caixa.scrollTop = alvo;
   }
   caixa.addEventListener("touchmove", () => { tocouEm = Date.now(); }, { passive: true });
+  // Em pé, a guia é mais alta que a tela: quando chega uma pergunta, a página desce uma vez para a pergunta e as teclas aparecerem juntas.
+  let vista = "", rolouEm = 0, desceuEm = 0;
+  document.addEventListener("touchmove", () => { rolouEm = Date.now(); }, { passive: true });
+  function mostrarPergunta() {
+    const a = A(), q = a && a.aprova; if (!q) { if (Date.now() - desceuEm > 2500) vista = ""; return; }
+    const cl = document.body.classList, e = document.activeElement, marca = a.id + "|" + q.q;
+    if (vista === marca || !cl.contains("com-teclas") || cl.contains("term-foco") || Date.now() - rolouEm < 4000) return;
+    if (e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !noTerminal()) return;   // está preenchendo outra coisa: não tira a tela do lugar
+    const mesma = vista && Date.now() - desceuEm < 2500; vista = marca; if (mesma) return;   // a pergunta ainda estava se desenhando
+    desceuEm = Date.now();
+    const sobra = bar.getBoundingClientRect().bottom - innerHeight, topo = caixa.getBoundingClientRect().top;
+    if (sobra > 1 || topo < 0) scrollBy({ top: sobra > 1 ? sobra : Math.max(topo - 8, sobra), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
   let deitadoAntes = deitado.matches, assinatura = "";
   function arrumar() {
     const a = A(), vv = window.visualViewport, cl = document.body.classList;
     const ligada = toque.matches && !!a && a.conectado && a.tipo !== "web" && !a.demo;
-    if (deitadoAntes !== deitado.matches) { deitadoAntes = deitado.matches; escolha = null; }
+    if (deitadoAntes !== deitado.matches) { deitadoAntes = deitado.matches; escolha = null; vista = ""; }
     const teclado = !!vv && innerHeight - vv.height > 120 && (noTerminal() || VOZ.dono(document.activeElement));
     const foco = ligada && (escolha === null ? deitado.matches || teclado : escolha);
     cl.toggle("com-teclas", ligada); cl.toggle("term-foco", foco);
@@ -7480,5 +7493,5 @@ const APROVA = (() => {
   if (window.visualViewport) ["resize", "scroll"].forEach((ev) => visualViewport.addEventListener(ev, arrumar));
   ["focusin", "focusout"].forEach((ev) => document.addEventListener(ev, () => setTimeout(arrumar, 60)));
   deitado.addEventListener("change", arrumar); toque.addEventListener("change", arrumar);
-  setInterval(() => { arrumar(); if (document.body.classList.contains("com-teclas")) mostrarFim(); }, 700);
+  setInterval(() => { arrumar(); if (document.body.classList.contains("com-teclas")) { mostrarFim(); mostrarPergunta(); } }, 700);
 })();
