@@ -63,6 +63,7 @@
     <div class="sis-grupo" role="group" aria-label="Sessões" title="Sessões: entrar na sessão ao vivo de alguém e o celular conectado">
       <span class="sis-rot">Sessões</span>
       <button class="sis-btn" id="btn-entrar" title="Sessão ao vivo: entrar na sessão de outra pessoa com o código que ela passou">🔗<span class="rot"> Entrar</span></button>
+      <button class="sis-btn" id="sis-conexao" title="Conexão: mostrar ou esconder a área de conectar">🔌<span class="rot"> Conexão</span></button>
       <button class="sis-btn" id="btn-celular" title="📱 Conectado pelo celular: parear aparelhos e deixar este PC disponível para eles">📱<span class="rot"> Celular</span></button>
       <span class="cel-chip oculto" id="cel-chip"></span>
     </div>
@@ -187,7 +188,8 @@
         <button class="gb-btn" id="btn-roteiro" title="⚡ Skills: procedimentos (coleta, diagnóstico, configuração, verificação) executados NESTA guia">⚡<span class="rot"> Skills</span></button>
         <button class="gb-btn" id="btn-agentes" aria-label="Equipe: ver os agentes trabalhando" aria-pressed="false" aria-keyshortcuts="Control+Alt+G" title="Equipe: ver os agentes trabalhando (Ctrl+Alt+G)" hidden><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span class="rot"> Equipe</span> <b></b></button>
         <button class="gb-btn" id="btn-voz" aria-label="Ditar por voz" title="Ditar por voz: fale, confira o texto e envie (Ctrl+Alt+V)"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
-        <button class="gb-btn" id="btn-avisos" aria-label="Avisos de aprovação" title="Avisar quando um terminal parar pedindo aprovação"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg></button>
+        <button class="gb-btn" id="btn-largo" aria-pressed="false" aria-label="Ver o shell largo, com rolagem para o lado" title="Ver o shell largo, com rolagem para o lado"><span aria-hidden="true">↔</span></button>
+        <button class="gb-btn" id="btn-avisos" aria-label="Avisos" title="Avisos: aprovação pendente, alguém querendo entrar, tarefa terminada"><svg aria-hidden="true" width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg></button>
         <button class="info grande" data-info="abas" title="Guias, conexões e atalhos">i</button>
       </div>
     </div>
@@ -823,6 +825,6 @@
 <div id="aviso-web">👁 Você está acompanhando pelo navegador. Aqui só o shell compartilhado responde — o resto fica com quem compartilhou.</div>
 <script src="/code/app/vendor/mqtt.min.js" integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W" crossorigin="anonymous"></script>
 <script src="/code/app/ao-vivo-ui.js"></script>
-<script type="module" src="/code/app/ponte-web.js" integrity="sha384-RXJq2xkKOAcQqM75eGyOOblW4e/YDErMwU0mtcyrlbbZL7OpO7xE8L7XduVi6sP5" crossorigin="anonymous"></script>
+<script type="module" src="/code/app/ponte-web.js" integrity="sha384-IrqJFU5nENdtHiJyTo61g1pr3dPiWp9u8PFg7295146YZh+e5VBBFyoVOxdOUcag" crossorigin="anonymous"></script>
 </body>
 </html>

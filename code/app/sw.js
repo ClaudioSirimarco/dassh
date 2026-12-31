@@ -3,7 +3,7 @@
 // NUNCA cacheia: APIs, WebSocket/MQTT (o service worker nem os enxerga), tokens, pareamento, dados de sessão, outras origens,
 // métodos que não sejam GET, nem qualquer caminho fora da lista fechada abaixo. Atualiza sem ficar preso a versão velha:
 // skipWaiting + clients.claim, e o cache antigo é apagado ao ativar (troque VERSAO ao mudar o casco).
-const VERSAO = "dassh-casco-v7";
+const VERSAO = "dassh-casco-v8";
 const CASCO = [
   "conectar.html", "ponte-agente.js", "ponte-remota.js", "logo.svg", "aparencia.js", "cores-conectado.css", "pwa-celular.js", "manifest.webmanifest",
   "vendor/xterm.css", "vendor/xterm.js", "vendor/mqtt.min.js",
@@ -28,10 +28,15 @@ self.addEventListener("message", (ev) => { if (ev.data === "pular-espera") self.
 self.addEventListener("push", (ev) => {
   let d = {}; try { d = ev.data.json(); } catch (e) { /* aviso genérico */ }
   const curto = (v, n) => String(v || "").replace(/[\x00-\x1f]/g, " ").slice(0, n);
-  const aba = curto(d.aba, 40), pc = curto(d.pc, 40), teste = d.t === "teste";
-  ev.waitUntil(self.registration.showNotification(teste ? "Avisos ligados" : "Aprovação pendente", {
-    body: teste ? "É assim que o DASSH Code vai chamar você." : `${aba ? `“${aba}”` : "Um terminal"} parou e espera a sua resposta${pc ? ` em ${pc}` : ""}.`,
-    icon: "icone-celular-192.png", badge: "icone-celular-192.png", tag: "dassh-aprovacao-" + curto(d.id, 24), renotify: true, vibrate: [300, 120, 300, 120, 500], lang: "pt-BR" }));
+  const aba = curto(d.aba, 40), pc = curto(d.pc, 40), quem = curto(d.quem, 40) || "Alguém", guia = aba ? `“${aba}”` : "sua sessão";
+  const [titulo, corpo] = {
+    teste: ["Avisos ligados", "É assim que o DASSH Code vai chamar você."],
+    entrada: [`${quem} quer entrar`, `Está esperando você permitir a entrada em ${guia}.`],
+    controle: [`${quem} pediu o controle`, `Quer digitar em ${guia}. Abra para decidir.`],
+  }[d.t] || ["Aprovação pendente", `${aba ? `“${aba}”` : "Um terminal"} parou e espera a sua resposta${pc ? ` em ${pc}` : ""}.`];
+  ev.waitUntil(self.registration.showNotification(titulo, {
+    body: corpo,
+    icon: "icone-celular-192.png", badge: "icone-celular-192.png", tag: "dassh-" + curto(d.t || "aprovacao", 12) + "-" + curto(d.id, 24), renotify: true, vibrate: [300, 120, 300, 120, 500], lang: "pt-BR" }));
 });
 self.addEventListener("notificationclick", (ev) => {
   ev.notification.close();

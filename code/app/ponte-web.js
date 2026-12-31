@@ -104,7 +104,7 @@ function estadoSeguro(m) {
       id: p.id, nome: limpa(p.nome, 40), papel: p.papel === "dono" ? "dono" : "convidado", ativo: p.ativo === true, desde: hora(p.desde) })),
     agora: hora(m.agora),   // relógio do dono: a diferença até "desde"/"inicio" é o tempo de verdade
     aba: m.aba && typeof m.aba === "object" ? { inicio: hora(m.aba.inicio), gravando: m.aba.gravando === true, ativa: m.aba.ativa === true,
-      tipo: limpa(m.aba.tipo, 20), alvo: limpa(m.aba.alvo, 60) } : undefined,
+      tipo: limpa(m.aba.tipo, 20), alvo: limpa(m.aba.alvo, 60), nome: limpa(m.aba.nome, 60) } : undefined,
     chat_modo: m.chat_modo && typeof m.chat_modo === "object" ? { agora: m.chat_modo.agora === "publico" ? "publico" : "conversa",
       pausado: m.chat_modo.pausado === true, intervalo: Math.min(60, Math.max(0, +m.chat_modo.intervalo || 0)) } : undefined,
   };
@@ -127,9 +127,15 @@ function itemChat(m) {
   return it;
 }
 
+// prova de que tenho o passe, presa à minha chave: quem copiar o pedido não entra com ela (igual a compartilhar.py, prova_passe)
+async function provaPasse(passe, id, pub) {
+  const k = await crypto.subtle.importKey("raw", passe, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(new Uint8Array(await crypto.subtle.sign("HMAC", k, Uint8Array.from([...te.encode("dassh-guia|" + id + "|"), ...pub]))));
+}
 const SEM_SINAL_FIM = 40000;   // o dono dá sinal a cada 8 s; sem nenhum por 40 s a sessão acabou e a tela dela não pode continuar aberta
 class Convidado {
-  constructor(sid, codigo, nome) {
+  constructor(sid, codigo, nome, passe) {
+    this.passe = passe || "";   // guia extra que o dono abriu para quem já estava com ele: uso único
     Object.assign(this, { sid, codigo, nome, k: null, wrap: null, geracao: -1, ver: null, seq: 0, clientes: [], todos: [], vistos: new Set(),
       rastro: new Rastreio(), vivo: true, controle: false, v1ativo: false, chat: [], mids: new Set(), cm: 0 });
   }
@@ -151,7 +157,8 @@ class Convidado {
       c.on("error", falha); setTimeout(() => falha(new Error("tempo")), 13000);
     }))).catch(() => { throw new Error("Sem acesso ao servidor de compartilhamento (internet/firewall)."); });
     // tenta o protocolo v2 primeiro; se o dono não confirmar o recebimento (anfitrião 1.0.5), cai para o v1
-    const ent = { t: "entrar", id: this.id, nome: this.nome, pub: b64(x25519.getPublicKey(this.priv)), v: 2, ts: Date.now() };
+    const ent = { t: "entrar", id: this.id, nome: this.nome, pub: b64(x25519.getPublicKey(this.priv)), v: 2, ts: Date.now(), guias: 1 };
+    if (this.passe) ent.prova = await provaPasse(unb64(this.passe), this.id, x25519.getPublicKey(this.priv));
     const blob = await cifrar(this.portaria, ent, aadDe(this.topico2, "-", "c"), true);
     this.publicar(this.topico2 + "/c", Uint8Array.from([0, ...blob]));
     this.tv1 = setTimeout(() => this.cairV1().catch(() => {}), TEMPO_V2);
@@ -227,6 +234,10 @@ class Convidado {
     if (t === "out") window.termWrite(this.sid, texto);
     else if (t === "snap") window.termWrite(this.sid, "\x1bc" + texto);
     else if (t === "estado") { const e = estadoSeguro(msg); this.controle = e.controle === this.id; window.onShare(this.sid, "estado", { ...e, eu: this.id }); }
+    else if (t === "guia" && msg.para === this.id && this.wrap) {
+      const d = await decifrar(this.wrap, unb64(String(msg.c))), codigo = String(d.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (codigo.length === 12 && unb64(String(d.passe)).length === 24) window.onShare(this.sid, "guia", { codigo, passe: String(d.passe), nome: limpa(d.nome, 60) });
+    }
     else if (t === "fim") this.fim(msg.motivo === "removido" ? "Quem compartilhou removeu você da sessão." : "Quem compartilhou encerrou a sessão.");
     else if (t === "chat") { const it = this.chatNovo(msg); if (it) window.onShare(this.sid, "chat", it); }
     else if (t === "chat_hist" && msg.para === this.id && Array.isArray(msg.itens)) {
@@ -280,9 +291,9 @@ const api = {
   salvar_pref: async (k, v) => { if (k === "nome") lsSet("dassh-nome", v); if (k === "tema") lsSet("dassh-tema", v); return { ok: true }; },
   conectar: async (sid, tipo, _p, _b, codigo) => {
     if (tipo !== "remoto") return SO_NO_APP;
-    const cod = (codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const [so, passe] = String(codigo || "").split("#"), cod = so.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (cod.length !== 12) return { ok: false, erro: "Código inválido: são 12 caracteres (ex.: ABCD-EFGH-JKLM)." };
-    const c = new Convidado(sid, cod, (window.NOME_WEB || lsGet("dassh-nome", "Convidado")).slice(0, 40));
+    const c = new Convidado(sid, cod, (window.NOME_WEB || lsGet("dassh-nome", "Convidado")).slice(0, 40), passe);
     try { await c.iniciar(); } catch (e) { return { ok: false, erro: e.message }; }
     sessoes.set(sid, c);
     return { ok: true, alvo: cod, nome: "Remoto " + cod.replace(/(.{4})(.{4})(.{4})/, "$1-$2-$3") };
@@ -315,6 +326,8 @@ window.onShare = (sid, t, d) => {
 };
 window.onDesconectado = (sid, motivo) => {
   onDescApp(sid, motivo);
+  const resta = [...abas.values()].find((a) => a.id !== sid && a.conectado && a.tipo === "remoto" && a.share && !a.share.aguardando);
+  if (abaRemota && sid === abaRemota.id && resta) { abaRemota = resta; return; }   // ainda há outra guia aberta para esta pessoa: a tela continua
   if (abaRemota && sid === abaRemota.id) {
     abaRemota = null; vidro.classList.remove("aberto"); $v("#v-btn").disabled = false;
     if (!/recusou|não respondeu/.test(motivo)) { $v("#v-tit").textContent = "Você foi desconectado"; $v("#v-cod").value = ""; document.title = "Sessão encerrada — DASSH Code"; }   // o código morreu com a sessão

@@ -399,7 +399,7 @@ export function pedir(obj, ms = 20000) {   // ação com resposta (res)
 // Só CONSULTAS (não mudam nada no PC) são refeitas sozinhas depois de uma queda; repetir uma ação poderia executá-la duas vezes.
 // conta_retomar e as ia_* desta lista só CONFEREM ou LEEM. Fora daqui, uma chamada perdida na queda fica pendente: na abertura isso
 // deixava o celular em "preparando o ambiente…" para sempre.
-const CONSULTA = /^(inicial|portas|portas_situacao|clientes|historico|conta_estado|conta_retomar|conta_aparelho_estado|abas|ia_retomadas|ia_da_aba|ia_interrompidas|cotas_assistentes)$|(_status|_estado|_listar|_lista|_ultimo)$/;
+const CONSULTA = /^(inicial|portas|portas_situacao|clientes|historico|roteiros|conta_estado|conta_retomar|conta_aparelho_estado|abas|ia_retomadas|ia_da_aba|ia_interrompidas|cotas_assistentes)$|(_status|_estado|_listar|_lista|_ultimo)$/;
 const comSessao = () => new Promise((ok) => {
   if (cel.sess) return ok();
   const v = setInterval(() => { if (cel.sess) { clearInterval(v); ok(); } }, 400);
