@@ -1127,12 +1127,14 @@
     <div id="painel-meus-pcs">
       <div id="lista-remoto-pcs" role="list" aria-label="PCs pareados"></div>
       <button id="parear-outro-pc">Parear outro PC</button>
+      <button id="barra-remoto-sair" hidden>Desconectar deste PC</button>
     </div>`;
   const fecharPcs = dialogoPcs.querySelector("#fechar-meus-pcs");
   const tituloPcs = dialogoPcs.querySelector("#titulo-meus-pcs");
   const painelPcs = dialogoPcs.querySelector("#painel-meus-pcs");
   const parearOutro = dialogoPcs.querySelector("#parear-outro-pc");
   const statusPcs = dialogoPcs.querySelector("#estado-meus-pcs");
+  const sairPc = dialogoPcs.querySelector("#barra-remoto-sair");
   let listaPcs, origemPcs;
 
   function mensagemPcs(texto, erro) {
@@ -1153,6 +1155,7 @@
 
   function abrirMeusPcs(e) {
     if (dialogoPcs.open) return;
+    if (!dialogoPcs.isConnected) document.body.appendChild(dialogoPcs);
     const R = rem.R;
     origemPcs = e?.currentTarget || q("#rc-meus");
     if (!listaPcs) listaPcs = R.criarListaPcs(dialogoPcs.querySelector("#lista-remoto-pcs"), {
@@ -1180,6 +1183,7 @@
       focoVazio: parearOutro,
     });
     mensagemPcs("");
+    sairPc.hidden = !rem.ativo;
     listaPcs.abrir();
     dialogoPcs.showModal();
   }
@@ -1220,34 +1224,40 @@
 
   const barra = document.createElement("div");
   barra.id = "barra-remoto";
-  barra.style.cssText = "flex:none;display:flex;align-items:center;gap:8px;padding:calc(4px + env(safe-area-inset-top)) 12px 4px;background:var(--cel-sucesso-fundo);color:var(--cel-acento);border-bottom:1px solid var(--cel-sucesso-borda);font:600 13px/1.3 -apple-system,'Segoe UI',Roboto,sans-serif;z-index:40";
-  barra.innerHTML = `<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="barra-remoto-txt" role="status"></span>
-    <button id="barra-remoto-meus" hidden aria-haspopup="dialog" aria-controls="dialogo-meus-pcs">Meus PCs</button>
-    <button id="barra-remoto-sair">Desconectar</button>`;
-  barra.querySelector("#barra-remoto-meus").hidden = !MODO_CEL;
+  // Uma linha só no topo, sempre à vista: marca, a pílula com o computador (toque: trocar, parear ou desconectar) e o menu.
+  // No PC sem computador conectado (portal) continua como faixa acima da plataforma.
+  barra.innerHTML = `<button id="barra-remoto-meus" class="br-pilula" aria-haspopup="dialog" aria-controls="dialogo-meus-pcs"><i aria-hidden="true"></i><span id="barra-remoto-txt"></span><b aria-hidden="true">▾</b></button>
+    <span class="br-leitor" id="barra-remoto-voz" role="status"></span>`;
   barra.querySelector("#barra-remoto-meus").onclick = abrirMeusPcs;
-  barra.querySelector("#barra-remoto-sair").onclick = () => {
+  sairPc.onclick = () => {
     if (!confirm("Desconectar do computador? As abas continuam abertas no PC.")) return;
-    gravarRem(false); barra.querySelector("#barra-remoto-sair").disabled = true;
+    gravarRem(false); sairPc.disabled = true;
     let saida; try { saida = rem.R.desconectar(); } catch (_) {}   // recarregar antes da entrega deixava o PC achando que o celular seguia aqui
     Promise.race([Promise.resolve(saida).then(() => dormir(250)), dormir(1500)]).catch(() => {}).then(() => location.reload());
   };
   // "Tampa" fixa e opaca só na altura do recorte (safe-area; 0 px fora do iPhone): o Safari passa a tratar o topo como barra sólida
-  // e não aplica o desfoque de borda de rolagem sobre a faixa, que deixava "Conectado a" e os botões borrados e com brilho.
+  // e não aplica o desfoque de borda de rolagem sobre ele.
   const tampa = document.createElement("div");
   tampa.id = "barra-remoto-tampa"; tampa.setAttribute("aria-hidden", "true");
-  tampa.style.cssText = "position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);z-index:41;pointer-events:none";
+  const telaEstreita = matchMedia("(max-width: 900px)");
+  function pousarBarra() {
+    const menu = document.getElementById("sis-menu"), noTopo = !!menu && (telaEstreita.matches || !portal.ativo);
+    if (noTopo) { if (barra.nextElementSibling !== menu) menu.before(barra); } else if (barra.parentElement !== document.body) document.body.insertBefore(barra, document.body.firstChild);
+    barra.classList.toggle("faixa", !noTopo);
+    if (!tampa.isConnected) document.body.insertBefore(tampa, document.body.firstChild);
+  }
+  telaEstreita.addEventListener("change", () => { if (barra.isConnected) pousarBarra(); });
   function desenharBarra(on, texto, nome) {
-    if (!barra.isConnected) document.body.insertBefore(barra, document.body.firstChild);
-    if (!tampa.isConnected) document.body.insertBefore(tampa, barra);
-    barra.style.background = on ? "var(--cel-sucesso-fundo)" : "var(--cel-aviso-fundo)"; barra.style.color = on ? "var(--cel-acento)" : "var(--cel-aviso)";
-    tampa.style.background = barra.style.background;
-    const t = barra.querySelector("#barra-remoto-txt");
+    pousarBarra();
+    barra.classList.toggle("alerta", !on);
+    const t = barra.querySelector("#barra-remoto-txt"), voz = barra.querySelector("#barra-remoto-voz"), frase = nome ? texto + " " + nome : texto;
+    if (voz.textContent !== frase) voz.textContent = frase;
+    barra.querySelector("#barra-remoto-meus").title = frase + ". Toque para trocar de PC ou desconectar.";
     if (!nome) { t.textContent = texto; return; }
-    // rótulo e nome do PC em partes próprias: no celular viram duas linhas nítidas (o nome longo termina em reticências)
+    // na pílula aparece só o nome do PC (o ponto verde já diz "conectado"); o leitor de tela ouve a frase inteira
     const rot = document.createElement("span"), pc = document.createElement("strong");
-    rot.className = "br-rot"; rot.textContent = texto + " ";
-    pc.className = "br-pc"; pc.textContent = nome; pc.title = nome;
+    rot.className = "br-leitor"; rot.textContent = texto + " ";
+    pc.className = "br-pc"; pc.textContent = nome;
     t.replaceChildren(rot, pc);
   }
   function desenharBarraConectada() {
@@ -1434,15 +1444,14 @@
 
   // ---- barra fina no topo (mesmo estilo da barra do celular): lembra que dá para conectar ----
   function barraPortal() {
-    barra.style.background = "var(--conector-painel)"; barra.style.color = "var(--conector-texto)"; barra.style.borderBottom = "1px solid var(--borda-neutra)";
-    if (!barra.isConnected) document.body.insertBefore(barra, document.body.firstChild);
-    barra.innerHTML = `<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🌐 Portal web · sem computador conectado</span>
-      <button id="barra-portal-ir" style="background:var(--verde);color:var(--sobre-acento-conta);border:0;border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer">${MOVEL ? "📱 Conectar ao computador" : "Conectar este computador"}</button>`;
+    barra.classList.add("portal"); pousarBarra();
+    barra.innerHTML = `<span class="br-portal">🌐 Portal web · sem computador conectado</span>
+      <button id="barra-portal-ir" class="br-ir">${MOVEL ? "Conectar ao PC" : "Conectar este computador"}</button>`;
     const botao = barra.querySelector("#barra-portal-ir");
     if (portal.conector) {
       barra.firstElementChild.textContent = "Conector pronto";
       const link = document.createElement("a");
-      link.style.cssText = botao.style.cssText;
+      link.className = "br-ir";
       link.href = portal.conector;
       link.target = "_blank";
       link.rel = "noopener";

@@ -838,7 +838,7 @@ img.logo { width: 36px; height: 36px; background: none; border-radius: 0; filter
 
 /* ---------- notificações (app.js: toast): centro inferior, no celular em coluna, no computador lado a lado (não sobem sobre o terminal) ---------- */
 :root { --batida: 1.6s; }
-#toast { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--av-sobe, 0px)); z-index: 1000;
+#toast { position: fixed; left: 0; right: 0; bottom: calc(var(--aviso-base, calc(12px + env(safe-area-inset-bottom, 0px))) + var(--av-sobe, 0px)); z-index: 1000;
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
 /* um aviso por vez, na mesma pílula do "celular conectado" (#cel-ilha), que sai da frente enquanto ele está à vista */
 .av { --av-tom: var(--verde); box-sizing: border-box; position: relative; overflow: hidden; pointer-events: auto; display: flex; flex-wrap: wrap;
@@ -1318,6 +1318,7 @@ body { display: flex; flex-direction: column; }
 /* ===== celular e tablet: a interface vira um app de uma coluna (terminal em cima, painéis embaixo) ===== */
 @media (max-width: 900px) {
   html, body { height: auto; min-height: 100%; overflow: auto; }
+  body { overflow: visible; overflow-x: clip; }   /* quem rola é a página: assim o topo consegue ficar preso */
   .topo { flex-wrap: wrap; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; position: sticky; top: 0; z-index: 30; }
   .topo > div:first-of-type small { display: none; }
   .conexao { flex-wrap: wrap; justify-content: flex-start; width: 100%; gap: 6px; }
@@ -1604,14 +1605,20 @@ body.tela-cheia .sistema { display: none !important; }
 
 /* ===== celular: a barra de sistema vira menu ☰ ===== */
 @media (max-width: 900px) {
-  .sistema { height: auto; min-height: 44px; padding: calc(4px + env(safe-area-inset-top)) 10px 4px; }
+  :root { --topo-alt: calc(52px + env(safe-area-inset-top)); }
+  .sistema { position: sticky; top: 0; gap: 8px; height: auto; min-height: 44px; padding: calc(4px + env(safe-area-inset-top)) 10px 4px; transition: box-shadow .2s;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--sucesso-fundo) 95%, transparent), color-mix(in srgb, var(--sistema-fundo) 95%, transparent) 45%);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .sistema.rolou { box-shadow: 0 8px 22px var(--sombreado-45); }   /* a página passa por trás do topo */
+  .pedidos { top: calc(var(--topo-alt) + 108px); right: 8px; width: min(340px, calc(100vw - 16px)); }   /* abaixo das guias e dos botões da guia: nada deles fica coberto */
+  html { scroll-padding: calc(var(--topo-alt) + 8px) 0 96px; }   /* o que recebe foco não para atrás do topo nem do rodapé */
   .topo { padding-top: 8px; position: static; }
   .sis-menu { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; height: 36px; padding: 0 12px; border: 1px solid var(--borda);
     border-radius: 8px; background: var(--painel2); color: var(--texto); cursor: pointer; }
   .sistema .sis-itens { display: none; }
   .sistema.aberto .sis-itens { display: flex; position: absolute; top: 100%; left: 8px; right: 8px; flex-direction: column; align-items: stretch;
     gap: 8px; padding: 10px; background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 16px 40px var(--sombreado-55);
-    max-height: calc(100vh - 70px); overflow: auto; }
+    max-height: calc(100vh - 70px); max-height: calc(100dvh - var(--topo-alt) - 16px - env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; }
   .sistema.aberto .sis-grupo { flex-wrap: wrap; gap: 4px; padding: 6px; }
   .sistema.aberto .sis-rot { display: block; width: 100%; padding: 2px 4px 4px; }
   .sistema.aberto .sis-btn { height: 40px; padding: 0 12px; font-size: 13px; flex: 1 1 auto; }
@@ -1620,17 +1627,62 @@ body.tela-cheia .sistema { display: none !important; }
   .sistema .marca div { display: block; } .sistema .marca small { display: none; }
   .guia-barra { margin-left: 0; width: 100%; justify-content: space-between; }
   .gb-btn { height: 36px; min-width: 36px; font-size: 14px; }
-  /* a faixa do celular conectado (ponte-agente.js) já desconta o recorte (safe-area): a barra do DASSH logo abaixo não o soma de novo */
-  #barra-remoto ~ .sistema { padding-top: 4px; }
   /* "← Site" vai para o menu ☰ na barra estreita */
   .sistema > #volta-site { display: none; }
 }
 #volta-site-grupo { display: none; }
 @media (max-width: 900px) { .sistema.aberto #volta-site-grupo { display: flex; } #volta-site-menu { display: inline-flex; align-items: center; text-decoration: none; } }
-/* faixa "Conectado a <PC>": texto plano, sem brilho; rótulo e nome em linha no PC */
+/* computador conectado (ponte-agente.js): pílula na barra do DASSH, com o nome do PC; toque abre Meus PCs. Texto plano, sem brilho */
 #barra-remoto, #barra-remoto * { text-shadow: none; -webkit-font-smoothing: antialiased; }
-#barra-remoto-txt .br-rot { font-weight: 500; color: var(--texto); }
-#barra-remoto-txt .br-pc { font-weight: 700; }
+#barra-remoto { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 13px/1.3 -apple-system, "Segoe UI", Roboto, sans-serif; }
+.br-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.br-pilula { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 260px; height: 24px; padding: 0 10px; border: 1px solid var(--cel-sucesso-borda); border-radius: 999px;
+  background: var(--cel-sucesso-fundo); color: var(--cel-acento); font: inherit; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.br-pilula i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.br-pilula > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-pc { font-weight: 600; } .br-pilula b { flex: none; font-size: 11px; opacity: .8; }
+#barra-remoto.alerta .br-pilula { background: var(--cel-aviso-fundo); border-color: var(--cel-aviso-borda); color: var(--cel-aviso); }
+#barra-remoto.alerta .br-pilula i { animation: vozPulsa var(--batida, 1.6s) ease-in-out infinite; }
+.br-ir { flex: none; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--verde); color: var(--sobre-acento-conta); font: inherit; text-decoration: none; cursor: pointer; }
+#barra-remoto.faixa { padding: calc(4px + env(safe-area-inset-top)) 12px 4px; background: var(--conector-painel); color: var(--conector-texto); border-bottom: 1px solid var(--borda-neutra); }
+.br-portal { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#barra-remoto-tampa { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); z-index: 41; pointer-events: none; background: linear-gradient(90deg, var(--sucesso-fundo), var(--sistema-fundo) 45%); }
+@media (max-width: 900px) {
+  .sistema > #barra-remoto { flex: 0 1 auto; margin-left: auto; } .sistema > #barra-remoto + .sis-menu { margin-left: 0; }
+  .sistema .sis-menu { border-radius: 999px; justify-content: center; } .sistema:has(> #barra-remoto) .sis-menu .rot { display: none; }
+  /* 44 px de toque; o desenho da pílula tem 34 */
+  .sistema > #barra-remoto :is(.br-pilula, .br-ir) { position: relative; z-index: 0; display: inline-flex; align-items: center; height: 44px; min-width: 44px; padding: 0 13px; border: 0; background: none !important; }
+  .sistema > #barra-remoto :is(.br-pilula, .br-ir)::before { content: ""; position: absolute; z-index: -1; inset: 5px 0; border: 1px solid var(--cel-sucesso-borda); border-radius: 999px; background: var(--cel-sucesso-fundo); }
+  .sistema > #barra-remoto .br-ir::before { border-color: transparent; background: var(--verde); }
+  .sistema > #barra-remoto.alerta .br-pilula { max-width: none; } .sistema > #barra-remoto.alerta .br-pilula::before { background: var(--cel-aviso-fundo); border-color: var(--cel-aviso-borda); }
+  .sistema > #barra-remoto .br-portal { display: none; }
+  .sistema:has(> #barra-remoto.alerta) .marca-nome { display: none; }   /* sem conexão, o motivo cabe inteiro; o símbolo da marca fica */
+}
+@media (prefers-reduced-motion: reduce) { #barra-remoto.alerta .br-pilula i { animation: none; } }
+
+/* Biblioteca no celular: só o título (✕) e a busca ficam presos; seções, ordem e filtros sobem junto com a lista, que ganha a tela toda */
+@media (max-width: 760px) {
+  .bib-corpo { overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .bib-conteudo { flex: none; } .bib-conteudo .bib-lista { flex: none; overflow: visible; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .bib-barra { display: contents; } .bib-barra > * { margin: 0 12px 8px; }
+  .bib-barra > #bib-busca { position: sticky; top: 8px; z-index: 6; flex: none; min-height: 44px; border-radius: 999px; padding-inline: 16px; background: var(--painel2); box-shadow: 0 6px 18px var(--sombreado-45); }
+  .bib-barra > .bib-ord { width: auto; } .bib-barra > .bib-sel { flex: none; min-height: 44px; }
+}
+
+/* ================= 📱 rodapé fixo em pé (app.js, DOCA) ================= */
+#doca { display: none; }
+@media (max-width: 900px) and (min-height: 521px) {
+  body:not(.web, .term-foco, .guia-max, .tela-cheia, .teclado-tela) { --doca-alt: calc(52px + max(8px, env(safe-area-inset-bottom) - 12px)); --aviso-base: calc(var(--doca-alt) + 10px); padding-bottom: calc(var(--doca-alt) + 6px); }
+  body:not(.web, .term-foco, .guia-max, .tela-cheia, .teclado-tela) #doca { display: flex; }
+  #doca { position: fixed; z-index: 28; left: 50%; transform: translateX(-50%); bottom: max(8px, env(safe-area-inset-bottom) - 12px); box-sizing: border-box; width: min(430px, calc(100vw - 20px)); height: 52px; padding: 3px; gap: 2px;
+    border: 1px solid var(--borda); border-radius: 999px; background: color-mix(in srgb, var(--painel) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 28px var(--sombreado-50); }
+  #doca button { position: relative; flex: 1 1 0; min-width: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; border: 0; border-radius: 999px;
+    background: none; color: var(--suave); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: background .2s, color .2s; touch-action: manipulation; }
+  #doca svg { width: 20px; height: 20px; }
+  #doca button[aria-current] { background: var(--sucesso-fundo); color: var(--verde-cl); box-shadow: inset 0 0 0 1px var(--ativo-borda); }
+  #doca button:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+  #doca .chama::after { content: ""; position: absolute; top: 6px; left: calc(50% + 11px); width: 9px; height: 9px; border-radius: 50%; background: var(--aviso); }   /* uma guia espera resposta */
+}
 @media (max-width: 600px) {
   /* celular: os tipos da categoria ganham linha própria (o chip ativo, ex. "PowerShell", nunca fica cortado) */
   .abas { flex-wrap: wrap; row-gap: 6px; }
@@ -1808,7 +1860,7 @@ body.ao-vivo::before { content: none; }
 /* selo do dono (só números) */
 #adm-selo { position: fixed; left: 12px; bottom: 10px; z-index: 300; font-size: 11px; color: var(--suave); background: var(--adm-vidro-88);
   border: 1px solid var(--compartilhamento-borda); border-radius: 999px; padding: 4px 11px; backdrop-filter: blur(6px); pointer-events: auto; }
-@media (max-width: 900px) { #adm-selo { position: static; width: max-content; max-width: calc(100% - 24px); margin: 10px auto calc(14px + env(safe-area-inset-bottom, 0px)); } }   /* no celular fica no fim da página, sem cobrir nada */
+@media (max-width: 900px) { #adm-selo { position: static; z-index: auto; width: max-content; max-width: calc(100% - 24px); margin: 10px auto 14px; } }   /* no celular fica no fim da página, sem cobrir nada */
 #adm-selo b { color: var(--texto); } #adm-selo b.on { color: var(--verde-cl); } #adm-selo span { opacity: .5; margin: 0 2px; }
 
 /* ================= 📱 GESTÃO REMOTA: o PC inteiro mostra que está sendo operado pelo celular =================
@@ -1881,9 +1933,7 @@ body.ao-vivo::before { content: none; }
     box-shadow: 0 6px 18px var(--sombreado-50); }
   body.lateral-aberta #btn-painel { background: var(--painel2); color: var(--texto); border: 1px solid var(--borda); right: calc(min(340px, 84vw) + 12px); }
   /* cada px de altura vale terminal: faixas, abas e botões mais baixos */
-  #barra-remoto { padding: calc(1px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 1px max(10px, env(safe-area-inset-left)) !important; font-size: 12px !important; }
-  #barra-remoto button { padding: 1px 9px !important; }
-  #barra-remoto ~ .sistema { padding-top: 2px !important; }
+  .sistema > #barra-remoto :is(.br-pilula, .br-ir) { height: 24px; font-size: 12px; } .sistema > #barra-remoto :is(.br-pilula, .br-ir)::before { inset: 0; }
   .sistema .marca img, .sistema .marca svg { width: 22px; height: 22px; }
   .sistema .marca div { font-size: 13px; }
   .term-barra { min-height: 0 !important; padding-top: 2px !important; padding-bottom: 0 !important; }
@@ -1891,7 +1941,9 @@ body.ao-vivo::before { content: none; }
   .gb-btn { height: 26px !important; min-width: 26px !important; font-size: 13px !important; }
   .nova-aba { height: 26px !important; }
   .terminal-card { border-radius: 8px; }
-  .sistema { height: 28px !important; }
+  .sistema { height: calc(28px + env(safe-area-inset-top)) !important; }
+  .pedidos { top: 46px; }
+  #adm-selo, body:has(.modal:not(.oculto)) #btn-painel { display: none; }   /* deitado, cada linha é do shell; e nada boia por cima de uma janela */
   .sistema .marca div, .sistema .marca-nome { display: none !important; }
   .sis-menu { height: 24px !important; padding: 0 9px !important; }
   .sistema .btn, .sistema a.btn, .sistema button:not(.sis-menu) { min-height: 0 !important; height: 24px; }
@@ -2011,7 +2063,7 @@ body.ao-vivo::before { content: none; }
 .gs-campo input { flex: 1; min-width: 0; width: 100%; }
 .ct-senha-caixa.gs-campo input { padding-right: 8px; }
 .ct-senha-caixa.gs-campo .ct-olho { position: static; transform: none; flex: none; }
-#barra-remoto button, #rc-meus {
+#rc-meus {
   min-width: 44px; min-height: 44px; background: transparent; color: inherit;
   border: 1px solid currentColor; border-radius: 8px; padding: 3px 9px; font: inherit; cursor: pointer;
 }
@@ -2042,8 +2094,17 @@ body.ao-vivo::before { content: none; }
 #dialogo-meus-pcs #rc-par > b { display: none !important; }
 #dialogo-meus-pcs #rc-par input { min-height: 44px; }
 #estado-meus-pcs:not(:empty) { margin-bottom: 12px; }
-#parear-outro-pc { width: 100%; margin-top: 12px; }
-#barra-remoto button:focus-visible, #rc-meus:focus-visible, #dialogo-meus-pcs :focus-visible {
+#parear-outro-pc, #barra-remoto-sair { width: 100%; margin-top: 12px; }
+#dialogo-meus-pcs #barra-remoto-sair { margin-top: 8px; background: transparent; color: var(--erro); }
+/* no celular em pé, Meus PCs sobe de baixo, ao alcance do polegar; o título fica preso enquanto a lista rola */
+#dialogo-meus-pcs .meus-pcs-topo { position: sticky; top: -16px; z-index: 1; margin: -16px -16px 0; padding: 12px 16px; background: var(--painel); }
+@media (max-width: 600px) and (min-height: 521px) {
+  #dialogo-meus-pcs { width: 100vw; max-width: 100vw; box-sizing: border-box; margin: auto 0 0; max-height: 86dvh; padding-bottom: calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 22px 22px 0 0; }
+  #dialogo-meus-pcs[open] { animation: folhaSobe .24s ease-out; }
+}
+@keyframes folhaSobe { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #dialogo-meus-pcs[open] { animation: none; } }
+#barra-remoto :is(button, a):focus-visible, #rc-meus:focus-visible, #dialogo-meus-pcs :focus-visible {
   outline: 2px solid var(--verde-cl); outline-offset: 2px;
 }
 
@@ -2084,12 +2145,6 @@ body.ao-vivo::before { content: none; }
   .info.grande { margin: -9px; } .info.grande::before { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
   .guia-barra .info.grande { width: 44px; height: 44px; margin: -9px 0 -9px 0; }
 
-  /* M6: banner de conexão em até duas linhas, sem cortar o essencial */
-  #barra-remoto-txt { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25; }
-  #barra-remoto { align-items: center; }
-  /* "Conectado a" em cima, o nome do PC embaixo (uma linha, reticências se for longo) */
-  #barra-remoto-txt .br-rot { display: block; font-size: 12px; }
-  #barra-remoto-txt .br-pc { display: block; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .slot-con { height: auto; min-height: 44px; }
   .slot-con .campos.livre { min-height: 44px; display: flex; align-items: center; }
   #conectar.invisivel, .conexao:has(.cat.sel[data-cat="demos"]) :is(#slot-con, #conectar) { display: none; }   /* sem faixa vazia: nada a conectar = nada ocupando linha */
@@ -2210,7 +2265,7 @@ body.ao-vivo::before { content: none; }
 @media (max-width: 900px) { .voz-botoes .btn { min-height: 46px; } .voz-topo .btn { min-height: 40px; min-width: 40px; } .av-op { min-height: 46px; } }
 @media (prefers-reduced-motion: reduce) { .voz-luz { animation: none; } }
 body.com-teclas #btn-voz { display: none; }   /* no celular o microfone fica nas teclas */
-body.com-teclas #toast { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; }   /* embaixo, o aviso cobria as setas e o Enter */
+body.com-teclas #toast { top: calc(8px + var(--topo-alt, env(safe-area-inset-top, 0px))); bottom: auto; } body.com-teclas.term-foco #toast { top: calc(8px + env(safe-area-inset-top, 0px)); }   /* embaixo, o aviso cobria as setas e o Enter */
 
 /* ================= ⌨ teclas do celular e terminal em tela cheia (app.js, teclasCelular) ================= */
 #teclas-cel { display: none; }
@@ -2233,7 +2288,7 @@ body.term-foco .terminal-card { position: fixed; z-index: 44; left: 0; right: 0;
   border: 0; border-radius: 0; padding: env(safe-area-inset-top) 0 0; box-sizing: border-box; background: var(--barra-fundo); }
 body.term-foco .terminal-card > :is(.term-barra, .share-barra, .roteiro-barra, .sugestao) { padding-left: max(8px, env(safe-area-inset-left)); }
 body.term-foco #terminal { flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important; padding-left: max(4px, env(safe-area-inset-left)) !important; }
-body.term-foco :is(#barra-remoto, .sistema, .topo, .lateral, #btn-painel, #adm-selo, #dividir-guias) { display: none !important; }
+body.term-foco :is(#barra-remoto, .sistema, .topo, .lateral, #btn-painel, #adm-selo, #dividir-guias, #doca) { display: none !important; }
 body.term-foco .guia-barra { display: none; }
 body.term-foco #teclas-cel { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 body.term-foco.teclado-aberto #teclas-cel { padding-bottom: 6px; }
@@ -2341,6 +2396,7 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 .tv-tab { white-space: pre; overflow-x: auto; touch-action: pan-x pan-y; scrollbar-width: thin; }
 .tv-cursor { box-shadow: inset 0 0 0 1px currentColor; background: color-mix(in srgb, currentColor 45%, transparent); }
 .tv-fim { position: absolute; right: 10px; bottom: 10px; z-index: 5; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--verde-cl); background: var(--painel2); color: var(--texto); font-size: 20px; cursor: pointer; box-shadow: 0 4px 14px var(--sombreado-45); }
+@media (max-width: 900px) { .tv-fim { transition: bottom .2s; } body:not(.com-teclas):has(#toast.mostrar) .tv-fim { bottom: var(--fim-sobe, 140px); } }   /* o aviso de baixo não cobre o ↓ */
 @media (pointer: coarse) { #terminal { touch-action: pan-x !important; } .term-pane.ativa { position: relative; } }   /* na vertical quem rola é o shell, não a página */
 
 /* faixa da sessão compartilhada: no computador, tudo à vista; em tela pequena, uma linha que abre ao tocar */
