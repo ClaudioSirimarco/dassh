@@ -85,6 +85,18 @@ body.web:has(#vidro.aberto):has(#share-barra.oculto) #fim-sessao { display: flex
   #aviso-web { bottom: 70px; width: calc(100% - 24px); text-align: center; }
   #fim-sessao { bottom: 12px; }
 }
+/* celular: a tela é do shell. Sobra uma linha com a guia e outra com quem está na sessão; "Sair" leva de volta à entrada, onde está o link do site */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  body.web:has(#vidro.aberto) :is(#btn-site, .sistema, .topo) { display: none !important; }
+  body.web .corpo { padding: env(safe-area-inset-top) 0 0; }
+  body.web .terminal-card { border-radius: 0; border-left: 0; border-right: 0; }
+  body.web .term-barra { flex-wrap: nowrap; gap: 4px; }
+  body.web #abas-sessao { flex: 1 1 0; min-width: 0; }
+  body.web #abas-sessao .aba, body.web #abas-sessao .aba.ativa { flex: 1 1 0; min-width: 84px; max-width: 240px; }   /* várias guias: todas à vista, lado a lado */
+  body.web #abas-sessao:has(.aba + .aba) .aba :is(.tempo, .fecha) { display: none; }   /* o tempo já está na faixa; sair é pelo botão Sair */
+  body.web .guia-barra { width: auto; flex: none; margin: 0; padding: 0; border: 0; background: none; }
+  body.web :is(#nova-aba, #dividir-guias, #maximizar-guia, #btn-voz, #lista-abas, .gb-rot, #btn-compartilhar, #tg-gravar, #tg-ativa, #tg-limpar, #btn-roteiro, #btn-avisos, .guia-barra .info, .aba .ativa-tg, .aba .rec) { display: none !important; }
+}
 @media (max-width: 400px) {
   #vidro { padding: 10px; }
   #vidro form { padding: 20px 16px 18px; border-radius: 14px; }

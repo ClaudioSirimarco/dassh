@@ -115,29 +115,32 @@ const A = () => abas.get(ativa);
 
 // ================= utilidades =================
 // ================= notificações (centro inferior) =================
-// Uma pilha só, no centro inferior. "chave" é o assunto: o mesmo assunto atualiza no lugar e nunca empilha (avisos soltos usam
-// "geral"). No máximo 3 à vista (erros primeiro); o resto espera a vez. Erro e progresso ficam até fechar; aviso comum some sozinho.
-// Mouse ou foco em cima pausa o tempo. A pilha nunca cobre a linha em que se está digitando nem o teclado do celular.
+// UM aviso por vez, numa pílula no centro inferior (a mesma forma e o mesmo lugar da pílula do celular conectado, que dá a vez a ele).
+// "chave" é o assunto: o mesmo assunto atualiza no lugar (avisos soltos usam "geral", erros soltos usam "erro"). O mais novo toma o lugar:
+// aviso comum substituído não volta; erro, progresso e pergunta esperam a vez, e "+N" diz quantos faltam. "depois": oferta que espera os outros.
+// Mouse ou foco em cima pausa o tempo e segura a pílula no lugar. Ela nunca cobre a linha em que se digita nem o teclado do celular.
+// Quem já mostra a informação em outro ponto da tela (painel aberto, pílula do celular) não chama toast com a mesma frase.
 const AVISOS = new Map();
-const AVISOS_MAX = 3;
 let avisoSeq = 0, avisosPausa = false, avisosVigia = 0;
-function toast(msg, cls = "", { fixo = false, chave = "", acoes = [], progresso = null, fim = 0, aoFechar = null } = {}) {
+function toast(msg, cls = "", { fixo = false, chave = "", acoes = [], progresso = null, fim = 0, aoFechar = null, depois = false } = {}) {
   const erro = cls === "erro", caixa = $("#toast");
-  chave = chave || (erro ? "erro:" + msg : "geral");
+  chave = chave || (erro ? "erro" : "geral");
+  for (const o of [...AVISOS.values()]) if (o.chave !== chave && !o.acoes.length && o.el.querySelector(".av-msg").textContent === String(msg)) avisoTirar(o);   // a mesma frase nunca aparece duas vezes
   let n = AVISOS.get(chave);
   if (!n) {
     const el = document.createElement("div"); el.className = "av"; el.dataset.chave = chave;
-    el.innerHTML = '<span class="av-msg"></span><span class="av-tempo" aria-hidden="true" hidden></span><span class="av-acoes"></span>' +
+    el.innerHTML = '<span class="av-ponto" aria-hidden="true"></span><span class="av-msg"></span><span class="av-tempo" aria-hidden="true" hidden></span><span class="av-mais" hidden></span><span class="av-acoes"></span>' +
       '<button type="button" class="av-x" aria-label="Fechar aviso" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>' +
       '<span class="av-barra" role="progressbar" aria-label="Progresso" hidden><i></i></span>';
-    n = { chave, el, ordem: ++avisoSeq, t: 0, relogio: 0, resta: 0, desde: 0, rotulos: "" };
+    n = { chave, el, ordem: ++avisoSeq, t: 0, relogio: 0, resta: 0, desde: 0, rotulos: "", acoes: [] };
     el.querySelector(".av-x").onclick = () => { const f = n.aoFechar; toastFechar(n.chave); if (f) f(); };
     AVISOS.set(chave, n); caixa.appendChild(el);
   }
   const el = n.el, txt = el.querySelector(".av-msg");
   if (txt.textContent !== String(msg)) txt.textContent = msg;
+  if (progresso == null) n.ordem = ++avisoSeq;   // novidade vem para a frente; porcentagem andando, não
   el.dataset.tom = cls || "ok"; el.setAttribute("role", erro ? "alert" : "status");
-  Object.assign(n, { erro, fixo, acoes, aoFechar });
+  Object.assign(n, { erro, fixo, acoes, aoFechar, depois });
   const rotulos = acoes.map((a) => a.rotulo).join("|"), ba = el.querySelector(".av-acoes");
   if (rotulos !== n.rotulos) {   // só recria os botões quando mudam (o foco não se perde a cada atualização)
     n.rotulos = rotulos; ba.textContent = "";
@@ -168,12 +171,16 @@ function toast(msg, cls = "", { fixo = false, chave = "", acoes = [], progresso 
   toast._fixo = fixo;
   avisosArrumar();
 }
+function avisoTirar(n) {
+  if (!n.el.hidden) avisosPausa = false;   // a pílula que estava sob o mouse saiu: a próxima corre normalmente
+  clearTimeout(n.t); clearInterval(n.relogio); n.el.remove(); AVISOS.delete(n.chave);
+  if (n.chave === "bloqueio") avisoBloqueio.ativo = false;
+}
 function toastFechar(chave) {   // sem chave: tira tudo que não é erro (usado ao bloquear a tela)
   let saiu = false;
   for (const n of [...AVISOS.values()]) {
     if (chave ? n.chave !== chave : n.erro) continue;
-    clearTimeout(n.t); clearInterval(n.relogio); n.el.remove(); AVISOS.delete(n.chave); saiu = true;
-    if (n.chave === "bloqueio") avisoBloqueio.ativo = false;
+    avisoTirar(n); saiu = true;
   }
   toast._fixo = false;
   if (!saiu) return;
@@ -181,9 +188,13 @@ function toastFechar(chave) {   // sem chave: tira tudo que não é erro (usado 
   avisosArrumar();
 }
 function avisosArrumar() {
-  const ordem = [...AVISOS.values()].sort((x, y) => (y.erro - x.erro) || (y.ordem - x.ordem));
-  ordem.forEach((n, i) => {
-    n.el.hidden = i >= AVISOS_MAX;
+  const peso = (n) => (n.chave === "bloqueio" ? 3 : avisosPausa && !n.el.hidden && n.visto ? 2 : n.depois ? 0 : 1);
+  const [frente, ...resto] = [...AVISOS.values()].sort((x, y) => peso(y) - peso(x) || y.ordem - x.ordem);
+  if (!avisosPausa) resto.forEach((n) => { if (n.resta && !n.depois) { n.el.hidden = true; avisoTirar(n); } });   // aviso comum que perdeu a vez não volta
+  const espera = AVISOS.size - 1;
+  AVISOS.forEach((n) => {
+    n.el.hidden = n !== frente; n.visto = n === frente;
+    const mais = n.el.querySelector(".av-mais"); mais.hidden = !espera; mais.textContent = "+" + espera; mais.title = espera === 1 ? "Mais 1 aviso depois deste" : `Mais ${espera} avisos depois deste`;
     const corre = n.resta && !n.el.hidden && !avisosPausa;
     if (corre && !n.t) { n.desde = Date.now(); n.t = setTimeout(() => toastFechar(n.chave), n.resta); }
     else if (!corre && n.t) { clearTimeout(n.t); n.t = 0; n.resta = Math.max(1200, n.resta - (Date.now() - n.desde)); }
@@ -204,14 +215,14 @@ function linhaDeDigitacao() {
   if (f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && !f.classList.contains("xterm-helper-textarea") && !f.closest("#toast")) return f.getBoundingClientRect();
   const a = A(), tela = a && a.conectado && a.pane.querySelector(".xterm-screen");
   if (!tela) return null;
+  const cur = VISTA.modo(a) && a.pane.querySelector(".tv-cursor"); if (cur) return cur.getBoundingClientRect();
   const r = tela.getBoundingClientRect(), h = r.height / a.term.rows, top = r.top + a.term.buffer.active.cursorY * h;
   return { left: r.left, right: r.right, top, bottom: top + h };
 }
 function avisosPosicionar() {
   const caixa = $("#toast"); if (!caixa || !AVISOS.size || avisosPausa) return;
-  const vv = window.visualViewport, cel = $("#cel-ilha");
+  const vv = window.visualViewport;
   let sobe = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;   // teclado do celular
-  if (cel) sobe += cel.offsetHeight + 8;
   const por = (v) => caixa.style.setProperty("--av-sobe", Math.round(v) + "px");
   por(sobe);
   const alvo = linhaDeDigitacao(); if (!alvo || alvo.bottom <= 0 || alvo.top >= innerHeight) return;
@@ -261,16 +272,14 @@ function ajustarFonte() {
     const e = $(q); return s + (e && !e.classList.contains("oculto") ? e.offsetHeight : 0);
   }, 0);
   const W = larguraTotal, H = alturaTotal + faixas;
-  // celular em pé: fonte legível fixa e o terminal (100 colunas) vira uma faixa larga que se arrasta para os lados
   const retrato = matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
   abas.forEach((a) => {
     if (a.tipo === "web" && a.conectado) return;
     if (paineis.includes(a.id)) { ajustarPainel(a); return; }
     if (a.id === ativa && !a.share && $(".terminal-card").classList.contains("com-agentes")) { ajustarEmPe(a, W, alturaTotal); return; }
     redimensionarGuia(a, 100, 30);
-    if (retrato) {   // ↔ na barra de teclas: as 100 colunas inteiras na largura do aparelho (letra menor), para ler sem arrastar
-      const f = document.body.classList.contains("cel-largura") ? calcularFonteTerminal(a.term, W, 1e5, 100, 30, 5) : 10;
-      if (a.term.options.fontSize !== f) a.term.options.fontSize = f;
+    if (retrato) {   // a letra é sempre a mesma: encaixado na tela ou largo (↔), quem muda é a quebra da linha (VISTA)
+      if (a.term.options.fontSize !== 10) a.term.options.fontSize = 10;
       return;
     }
     const minimo = innerWidth < 700 ? 5 : 9;   // preserva a grade 100 × 30 em telas estreitas
@@ -292,6 +301,7 @@ function ajustarFonte() {
     }
     a.ajusteFaixa = { chave, alvo: final };
   });
+  if (A()) { VISTA.medidas(A()); VISTA.agendar(A()); }
 }
 // Terminal em pé ao lado da Equipe: letra legível e linhas até o fim da altura (compartilhada segue 100 × 30, igual para quem assiste)
 function ajustarEmPe(a, W, H) {
@@ -420,6 +430,7 @@ window.onAviso = (sid, msg) => {
 window.onDesconectado = (sid, motivo) => {
   const a = abas.get(sid); if (!a) return;
   a.versaoFechamento = (a.versaoFechamento || 0) + 1;
+  APROVA.chamar("queda:" + sid, { tipo: "queda", sid, uma: true, titulo: a.tipo === "remoto" ? "A sessão terminou" : "Uma guia desconectou", texto: `“${a.nome}” não está mais conectada.` });
   if (a.tipo === "remoto") {   // sessão de outra pessoa: acabou, a tela dela não fica aberta aqui (nem o relógio andando)
     const nome = a.nome; setConectado(a, false); a.term.reset(); fecharAba(sid);
     return toast(`Você foi desconectado de ${nome}. ${motivo}`, "aviso", { chave: "remota-fim:" + sid });
@@ -533,7 +544,7 @@ function novaAba(tipo, idFixo) {
   a.ser = new SerializeAddon.SerializeAddon(); term.loadAddon(a.ser);
   term.attachCustomKeyEventHandler((e) => !atalho(e));
   term.onData((d) => {
-    if (!/^\x1b\[[\d;?]*[Rcn]$/.test(d)) APROVA.respondeu(a);   // (resposta automática do terminal não é a pessoa respondendo)
+    if (!/^\x1b\[(?:[\d;?]*[Rcn]|<[\d;]*[Mm]|[IO])$/.test(d)) APROVA.respondeu(a);   // (resposta automática do terminal, mouse e foco não são a pessoa respondendo)
     if (a.demo) return demoTecla(a, d);   // modo demonstração: Esc para, qualquer tecla acelera
     if (!a.conectado) { if (window.__portal) window.__portal.tecla(a, d); return; }   // portal web sem computador: shell do portal
     if (a.share && !a.share.souAtivo) return avisoControle(a);  // observando: não digita
@@ -542,6 +553,7 @@ function novaAba(tipo, idFixo) {
   });
   term.onSelectionChange(() => { const s = term.getSelection(); if (s) navigator.clipboard.writeText(s).catch(() => {}); });
   term.onWriteParsed(() => { verificarLogin(a); APROVA.mudou(a); });
+  VISTA.ligar(a);
   const focarPainel = () => { if (paineis.includes(id) && ativa !== id) ativar(id); };
   pane.addEventListener("pointerdown", focarPainel, true);
   pane.addEventListener("focusin", focarPainel);
@@ -631,6 +643,7 @@ function dividirGuias(a, outra) {
 $("#dividir-guias").onclick = () => { if (A()) dividirGuias(A()); };
 
 function ativar(id) {
+  const nova = abas.get(id); if (nova && nova.btn) nova.btn.classList.remove("aba-nova");
   const ant = abas.get(ativa);
   if (ant && ant.id !== id) guardarHistorico(ant);   // "Últimas evidências" da aba que sai ficam guardadas nela
   const trocou = !ant || ant.id !== id;
@@ -1863,7 +1876,7 @@ async function reconectar(r) {
   await conectar(a);
   if (["powershell", "cmd"].includes(r.tipo) && a.conectado && typeof api.ia_da_aba === "function") {   // havia uma IA aberta dentro deste terminal?
     const x = await api.ia_da_aba(r.id).catch(() => null);
-    if (x && x.item && x.item.retomavel) toast(`Nesta sessão havia uma conversa com ${x.item.ia_nome}.`, "", { chave: "volta-ia", fixo: true, acoes: [{ rotulo: "Voltar à conversa", aoClicar: () => retomarSessao(x.item) }] });
+    if (x && x.item && x.item.retomavel) toast(`Nesta sessão havia uma conversa com ${x.item.ia_nome}.`, "", { chave: "volta-ia", fixo: true, depois: true, acoes: [{ rotulo: "Voltar à conversa", aoClicar: () => retomarSessao(x.item) }] });
   }
 }
 
@@ -2216,7 +2229,7 @@ function avisoControle(a) {
 }
 // Aviso com 2 botões + ✕ (fecha sem fazer nada). "chave": o mesmo assunto nunca empilha — um clique repetido
 // só destaca o aviso que já está aberto. Depois de escolher, o aviso some na hora (sem esperar a ação terminar).
-function pedido(html, sim, nao, cb, chave, resolverFechar = false) {
+function pedido(html, sim, nao, cb, chave, resolverFechar = false, chamado = null) {
   if (chave) {
     const ja = document.querySelector(`#pedidos .pedido[data-chave="${CSS.escape(chave)}"]`);
     if (ja) { ja.classList.remove("piscar"); void ja.offsetWidth; ja.classList.add("piscar"); return; }
@@ -2229,20 +2242,82 @@ function pedido(html, sim, nao, cb, chave, resolverFechar = false) {
   el.querySelector("[data-s]").onclick = () => fim(true); el.querySelector("[data-n]").onclick = () => fim(false);
   el.querySelector(".pedido-x").onclick = () => fim(null);
   $("#pedidos").appendChild(el);
+  if (chamado) APROVA.chamar(chave, chamado);   // som, aviso do sistema e repetição enquanto ninguém decidir
   try { new AudioContext().resume(); } catch (_) {}
   if (MODO_TESTE === "share-host" || MODO_TESTE === "demo-dono") setTimeout(() => fim(true), 300);  // autoteste: aprova sozinho
 }
+// ---------- a mesma pessoa em várias guias: quem já foi aprovado numa guia pode ver outra com um clique, sem código nem nova aprovação ----------
+const remotoCel = () => document.body.classList.contains("remoto-cel");
+const GUIAS = {
+  // pessoas aprovadas nas outras guias ao vivo que ainda não estão nesta: [{ p, nome, guias: [nomes], sid, cid, pode }]
+  outras(a) {
+    const nesta = new Set(Object.values((a.share && a.share.pessoas) || {}).map((x) => x.p)), m = new Map();
+    abas.forEach((o) => {
+      if (o === a || !o.share || o.share.papel !== "dono") return;
+      (o.share.participantes || []).forEach((x) => {
+        const q = (o.share.pessoas || {})[x.id]; if (!q || nesta.has(q.p)) return;
+        const ja = m.get(q.p); if (ja) return ja.guias.push(o.nome);
+        m.set(q.p, { p: q.p, nome: x.nome, guias: [o.nome], sid: o.id, cid: x.id, pode: !!q.guias });
+      });
+    });
+    return [...m.values()];
+  },
+  async mostrar(a, x) {
+    if (!a.share) { const c = await compartilhar(true); if (!c) return; }
+    const r = await api.share_mostrar(a.id, x.sid, x.cid, a.nome);
+    if (!r || !r.ok) return toast((r && r.erro) || "Não deu para mostrar a guia.", "erro", { chave: "mostrar:" + a.id });
+    toast(`Abrindo “${a.nome}” na tela de ${x.nome}…`, "", { chave: "share-gente:" + a.id });
+  },
+  sugerir(a) {   // ao compartilhar: quem já está com você aparece como sugestão, um botão por pessoa
+    const l = GUIAS.outras(a).filter((x) => x.pode).slice(0, 6); if (!l.length) return;
+    toast(l.length === 1 ? `${l[0].nome} já está vendo “${l[0].guias[0]}”. Mostrar esta guia também?` : "Quem já está com você. Mostrar esta guia também?", "",
+      { chave: "guias:" + a.id, fixo: true, depois: true, acoes: l.map((x) => ({ rotulo: l.length === 1 ? "Mostrar" : x.nome, aoClicar: () => GUIAS.mostrar(a, x) })) });
+  },
+  // lado de quem assiste: a guia nova aparece como mais uma aba; se a pessoa está digitando, não tira ela de onde está
+  async chegou(a, d) {
+    if (remotoCel() || [...abas.values()].some((o) => o.conectado && o.codigoRemoto === d.codigo)) return;   // no celular pareado, a aba vem do computador
+    const antes = ativa, quem = ((a.share && a.share.participantes) || []).find((p) => p.id === "host"), fica = a.share && a.share.souAtivo;
+    const n = await entrarSessao(d.codigo + "#" + d.passe, d.nome); if (!n) return;
+    if (fica && abas.has(antes)) ativar(antes);
+    if (n.btn && ativa !== n.id) n.btn.classList.add("aba-nova");
+    const texto = `${quem ? quem.nome : "Quem compartilhou"} abriu mais uma guia para você: “${d.nome || "nova guia"}”`;
+    toast(texto, "", { chave: "guia-nova:" + n.id, acoes: ativa === n.id ? [] : [{ rotulo: "Ver", aoClicar: () => ativar(n.id) }] });
+    APROVA.chamar("guia:" + n.id, { tipo: "convite", sid: n.id, uma: true, titulo: "Nova guia para você", texto });
+  },
+  async tirarDeTodas(p, nome) {
+    for (const o of abas.values()) if (o.share && o.share.papel === "dono")
+      for (const [cid, q] of Object.entries(o.share.pessoas || {})) if (q.p === p) await api.share_remover(o.id, cid);
+    toast(`${nome} saiu de todas as guias`, "", { chave: "tirar:" + p });
+  },
+  async remover(a, cid) {
+    const q = ((a.share && a.share.pessoas) || {})[cid], x = ((a.share && a.share.participantes) || []).find((p) => p.id === cid);
+    await api.share_remover(a.id, cid); if (!q || !x) return;
+    const resta = [...abas.values()].filter((o) => o !== a && o.share && Object.values(o.share.pessoas || {}).some((y) => y.p === q.p));
+    if (resta.length) toast(`${x.nome} ainda vê ${resta.map((o) => `“${o.nome}”`).join(", ")}`, "aviso", { chave: "tirar:" + q.p, fixo: true, acoes: [{ rotulo: "Tirar de todas", aoClicar: () => GUIAS.tirarDeTodas(q.p, x.nome) }] });
+  },
+};
 window.onShare = (sid, tipo, d) => {
   const a = abas.get(sid); if (!a) return;
   if (tipo === "estado") return atualizarEstadoShare(a, d);
   if (tipo === "pedido_entrada")
     return pedido(`🔗 <b>${esc(d.nome)}</b> quer entrar na sessão <b>${esc(a.nome)}</b> e ver a tela ao vivo.`, "Permitir", "Recusar",
-      async (ok) => { await api.share_responder(sid, d.id, ok); if (ok) { api.share_tela(sid, d.id, a.ser.serialize()); toast(`${d.nome} entrou (observando)`, "", { chave: "share-gente:" + sid }); } });
+      async (ok) => { APROVA.resolver(`entrada:${sid}:${d.id}`); if (ok === null) return; await api.share_responder(sid, d.id, ok); if (ok) { api.share_tela(sid, d.id, a.ser.serialize()); toast(`${d.nome} entrou (observando)`, "", { chave: "share-gente:" + sid }); } }, `entrada:${sid}:${d.id}`, true,
+      { tipo: "entrada", sid, titulo: `${d.nome} quer entrar`, texto: `Está esperando você permitir a entrada em “${a.nome}”.` });
+  if (tipo === "guia") return GUIAS.chegou(a, d);
+  if (tipo === "entrou_direto") {   // pessoa já aprovada noutra guia, que eu mandei ver esta também
+    if (!remotoCel()) api.share_tela(sid, d.id, a.ser.serialize());
+    return toast(`${d.nome} agora também vê “${a.nome}”`, "", { chave: "share-gente:" + sid });
+  }
+  if (tipo === "respondido") {   // respondido em outro aparelho (celular ou computador): aqui o pedido some
+    const p = document.querySelector(`#pedidos .pedido[data-chave="${CSS.escape(`entrada:${sid}:${d.id}`)}"]`); if (p) p.remove();
+    return APROVA.resolver(`entrada:${sid}:${d.id}`);
+  }
   if (tipo === "pedido_controle")
     return pedido(`⌨️ <b>${esc(d.nome)}</b> pediu o controle de <b>${esc(a.nome)}</b>. Ele vai digitar e você fica observando (pode retomar a qualquer momento).`,
-      "Passar controle", "Negar", (ok) => ok && api.share_controle(sid, d.id));
+      "Passar controle", "Negar", (ok) => { APROVA.resolver(`controle:${sid}:${d.id}`); if (ok) api.share_controle(sid, d.id); }, `controle:${sid}:${d.id}`, true,
+      { tipo: "controle", sid, titulo: `${d.nome} pediu o controle`, texto: `Quer digitar em “${a.nome}”. Abra para decidir.` });
   if (tipo === "saiu") return toast(`${d.nome} saiu da sessão (${d.motivo})`, "aviso", { chave: "share-gente:" + sid });
-  if (tipo === "aprovado") { a.share = { ...(a.share || {}), aguardando: false }; toast("Entrada aprovada — você está observando"); desenharShare(a); }
+  if (tipo === "aprovado") { a.share = { ...(a.share || {}), aguardando: false }; if (a.guiaExtra) return desenharShare(a); toast("Entrada aprovada — você está observando"); APROVA.chamar("aprovado:" + sid, { tipo: "convite", sid, uma: true, titulo: "Entrada aprovada", texto: "Você já está vendo a sessão." }); APROVA.oferecer(); desenharShare(a); }
 };
 // ---------- tempo de sessão íntegro: quem abriu a guia informa a hora de início E a hora atual do relógio dele. A diferença é o tempo
 // verdadeiro, igual para todos, mesmo com o relógio deste aparelho errado e não importa quando a pessoa chegou. ----------
@@ -2263,11 +2338,16 @@ function atualizarEstadoShare(a, d) {
   const inicioAba = d.aba && (d.agora ? inicioLocal(d.aba.inicio, d.agora) : inicioLocal(d.aba.inicio, Date.now()));   // sem "agora": dono com versão anterior
   d = { ...d, aba: d.aba && { ...d.aba, inicio: inicioAba },
     participantes: (d.participantes || []).map((p) => ({ ...p, desde: p.id === "host" ? inicioAba : inicioLocal(p.desde, d.agora) })) };
+  if (d.eu && d.aba && d.aba.nome && a.tipo === "remoto" && a.nome !== d.aba.nome) {   // quem assiste vê o nome da guia, não o código
+    a.nome = d.aba.nome; if (a.btn) { a.btn.querySelector(".nome").textContent = a.nome; a.btn.title = a.nome; } if (a.id === ativa) $("#aba-alvo").textContent = a.nome;
+  }
   if (d.eu && inicioAba) a.inicio = inicioAba;   // quem assiste vê o tempo de quem trabalha
   const dono = !d.eu, souAtivo = dono ? d.controle === "host" : d.controle === d.eu, antes = a.share && a.share.souAtivo;
   a.share = { ...(a.share || {}), ...d, papel: dono ? "dono" : "convidado", souAtivo, aguardando: false };
+  if (antes === false && souAtivo && !dono) APROVA.chamar("controle-meu:" + a.id, { tipo: "convite", sid: a.id, uma: true, titulo: "O controle é seu", texto: `Você já pode digitar em “${a.nome}”.` });
   if (antes !== undefined && antes !== souAtivo) toast(souAtivo ? "Você está com o controle (ATIVO)" : "Agora você está observando", souAtivo ? "" : "aviso");
   desenharShare(a);
+  const outra = A(); if (dono && outra && outra !== a && outra.share && outra.share.papel === "dono") desenharShare(outra);   // a sugestão "mostrar também para…" acompanha quem entra e sai
 }
 function desenharShare(a) {
   if (a.btn) {
@@ -2292,7 +2372,7 @@ function desenharShare(a) {
   }).join("");
   if (s.papel === "dono") {
     bar.innerHTML = `<span class="ao-vivo">AO VIVO</span><span class="codigo" id="sh-codigo" title="Clique para copiar">${esc(s.codigo)}</span>
-      ${chips || ""}${(s.participantes || []).length <= 1 ? `<small style="color:var(--suave)">passe o código para o colega (🔗 Entrar)</small>` : ""}
+      ${chips || ""}${(s.participantes || []).length <= 1 ? `<small style="color:var(--suave)">passe o código para o colega (🔗 Entrar)</small>` : ""}${GUIAS.outras(a).slice(0, 8).map((x, i) => `<button class="btn sh-mais" data-mostrar="${i}"${x.pode ? "" : " disabled"} title="${esc(x.pode ? `${x.nome} já está em ${x.guias.join(", ")}: mostrar esta guia também` : `${x.nome} usa uma versão antiga; mande o convite`)}">＋ ${esc(x.nome)}</button>`).join("")}
       <div class="dir"><button class="btn destaque" id="sh-convidar" title="Mandar o convite com link e código pelo WhatsApp">✉ Convidar</button>
       ${s.souAtivo ? "" : `<button class="btn primario" id="sh-retomar">Retomar controle</button>`}
       <button class="btn" id="sh-encerrar">Encerrar</button></div>`;
@@ -2301,6 +2381,16 @@ function desenharShare(a) {
       <div class="dir">${s.aguardando ? "" : s.souAtivo ? `<button class="btn" id="sh-devolver">Devolver controle</button>`
         : `<button class="btn primario" id="sh-pedir">Pedir controle</button>`}<button class="btn" id="sh-sair">Sair</button></div>`;
   }
+  // tela pequena: uma linha só (quem digita, há quanto tempo e os botões); o resto abre ao tocar
+  const det = document.createElement("div"), dir = bar.querySelector(".dir"); det.className = "sh-det"; det.id = "sh-det";
+  [...bar.childNodes].forEach((n) => { if (n !== dir) det.append(n); });
+  const gente = (s.participantes || []), digita = gente.find((p) => p.ativo), res = document.createElement("button");
+  res.type = "button"; res.className = "sh-resumo"; res.setAttribute("aria-controls", "sh-det");
+  res.innerHTML = `<i aria-hidden="true"></i><span>${s.aguardando ? "Aguardando o dono aprovar" : s.papel === "dono" ? `Ao vivo · ${pl(gente.length, "pessoa")}` : s.souAtivo ? "Você está digitando"
+    : `${esc(digita ? digita.nome : "Sessão remota")}${digita && digita.desde ? ` · ${tempoVivo(digita.desde)}` : ""}`}</span><b aria-hidden="true">▾</b>`;
+  const abrir = (v) => { bar.classList.toggle("aberta", v); res.setAttribute("aria-expanded", String(v)); res.title = v ? "Esconder os detalhes da sessão" : "Ver os detalhes da sessão"; };
+  abrir(bar.classList.contains("aberta")); res.onclick = () => { abrir(!bar.classList.contains("aberta")); ajustarFonte(); };
+  bar.prepend(res); bar.insertBefore(det, dir);
   const on = (id, fn) => { const el = bar.querySelector(id); if (el) el.onclick = fn; };
   on("#sh-codigo", () => { navigator.clipboard.writeText(s.codigo).catch(() => {}); toast("Código copiado: " + s.codigo); });
   on("#sh-retomar", () => api.share_controle(a.id, "host"));
@@ -2310,9 +2400,10 @@ function desenharShare(a) {
   on("#sh-devolver", () => api.share_devolver(a.id));
   on("#sh-sair", () => fecharAba(a.id));
   bar.querySelectorAll("[data-ctrl]").forEach((b) => (b.onclick = () => api.share_controle(a.id, b.dataset.ctrl)));
-  bar.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => api.share_remover(a.id, b.dataset.rm)));
+  bar.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => GUIAS.remover(a, b.dataset.rm)));
+  if (s.papel === "dono") { const l = GUIAS.outras(a); bar.querySelectorAll("[data-mostrar]").forEach((b) => (b.onclick = () => { b.disabled = true; GUIAS.mostrar(a, l[+b.dataset.mostrar]); })); }
 }
-async function compartilhar() {
+async function compartilhar(quieto) {
   const a = A();
   if (!a || !a.conectado) return toast("Conecte a aba antes de compartilhar", "aviso");
   if (a.tipo === "remoto") return toast("Esta aba já é uma sessão remota", "aviso");
@@ -2326,6 +2417,7 @@ async function compartilhar() {
   atualizarEstadoShare(a, r); shareAbaPublicar(a);
   navigator.clipboard.writeText(r.codigo).catch(() => {});
   toast(`Ao vivo! Código ${r.codigo} copiado — use ✉ Convidar para mandar pelo WhatsApp`, "", { chave });
+  if (quieto !== true) GUIAS.sugerir(a);
   return r.codigo;
 }
 // ---------- convite pelo WhatsApp (contato/grupo escolhido na hora, pode ser outro que não o das evidências) ----------
@@ -2451,8 +2543,8 @@ async function celParear() {
 window.onCelular = (tipo, d) => {
   if (tipo === "estado") { CEL = d; desenharCel(); if (!$("#modal-cel").classList.contains("oculto")) celAuditoria(); return; }
   if (tipo === "pareado") { $("#cel-par").classList.add("oculto"); $("#cel-parear").classList.remove("oculto"); clearInterval(celTimer);
-    return toast(`📱 ${d.nome} pareado — confira o número de conferência no celular`); }
-  if (tipo === "conectado") return toast(`📱 ${d.nome} conectou a este PC`);
+    return toast(`📱 ${d.nome} pareado — confira o número de conferência no celular`, "", { chave: "celular" }); }
+  if (tipo === "conectado") return;   // quem conta é a pílula do rodapé (celModoRemoto), com o nome e o "Encerrar"
   if (tipo === "atividade") return celPulso(d);
 };
 
@@ -2487,6 +2579,7 @@ function celModoRemoto(con) {
     document.body.appendChild(il);
   }
   const nomes = con.map((c) => c.nome).join(", ");
+  if (il.dataset.nomes !== nomes) { il.dataset.nomes = nomes; il.classList.remove("recolhida"); }   // chegou alguém: a pílula abre inteira
   il.innerHTML = `<span class="ponto"></span><span class="txt"><b>📱 ${esc(nomes)}</b><span class="longo"> está operando este computador · desde ${esc(con[0].desde)}</span><span class="cel-acao"></span></span>` +
     `<button class="cel-enc" title="Encerrar agora o acesso remoto (o aparelho continua pareado)">Encerrar</button>`;
   il.title = `${nomes} está operando este computador pelo celular — clique para ver os aparelhos`;
@@ -2515,7 +2608,7 @@ window.onCelAba = (sid, nome, tipo, alvo, gravando, histId) => {   // aba aberta
   a.tipo = tipo; a.alvo = alvo; a.gravando = !!gravando; a.histId = histId; a.term.write("\x1bc");
   if (DIRETOS.includes(tipo)) a.params = {};   // sem destino a guardar: Reconectar já funciona se ela cair
   setConectado(a, true, nome); desenharCel();
-  toast(`📱 Aba “${nome}” aberta pelo celular`);
+  if (!$("#cel-ilha")) toast(`📱 Aba “${nome}” aberta pelo celular`);   // com a pílula à vista, ela já diz "abriu …"
 };
 function iniciarCelular() {
   $("#btn-celular").onclick = abrirCelular;
@@ -2530,19 +2623,19 @@ function iniciarCelular() {
   api.cel_estado().then((r) => { if (r && r.ok) { CEL = r; desenharCel(); } }).catch(() => {});
 }
 
-async function entrarSessao(codigo) {
+async function entrarSessao(codigo, nome) {
   if (!(await garantirNome())) return;
   if (!codigo) {
     const v = await pedir("Entrar na sessão de um colega", [{ id: "codigo", label: "Código da sessão", ph: "ABCD-EFGH-JKLM", max: 16 }], "Entrar");
     if (!v || !v.codigo) return; codigo = v.codigo;
   }
-  const a = novaAba("remoto"); a.tipo = "remoto";
-  a.term.write("\x1bcConectando à sessão " + codigo.toUpperCase() + "…\r\n");
+  const a = novaAba("remoto"); a.tipo = "remoto"; a.guiaExtra = !!nome;   // guia que o dono abriu: quem avisa é GUIAS.chegou
+  a.term.write("\x1bcConectando à sessão " + (nome || codigo.split("#")[0].toUpperCase()) + "…\r\n");
   const r = await api.conectar(a.id, "remoto", null, null, codigo);
   if (!r.ok) { a.term.write(`\x1b[31m${r.erro}\x1b[0m\r\n`); return toast(r.erro, "erro"); }
-  a.alvo = r.alvo; a.histId = r.hist_id; setConectado(a, true, r.nome);
+  a.alvo = r.alvo; a.histId = r.hist_id; a.codigoRemoto = codigo.split("#")[0].toUpperCase().replace(/[^A-Z0-9]/g, ""); setConectado(a, true, nome || r.nome);
   a.share = { papel: "convidado", aguardando: true, souAtivo: false }; desenharShare(a);
-  a.term.write("Pedido enviado — aguardando o dono aprovar…\r\n");
+  if (!nome) a.term.write("Pedido enviado — aguardando o dono aprovar…\r\n");
   return a;
 }
 
@@ -4441,26 +4534,56 @@ function bibOrdemLer(sec) {
 function bibOrdemGravar(sec, v) {
   try { const o = JSON.parse(localStorage.getItem(BIB_ORD) || "{}") || {}; o[sec] = v; localStorage.setItem(BIB_ORD, JSON.stringify(o)); } catch (e) { /* sem armazenamento */ }
 }
+// Cada lista chega por conta própria: a que já veio aparece, e a que falta diz o que está havendo. No celular os dados vêm do computador:
+// sem ligação com ele, a tela tenta de novo sozinha em vez de esperar calada.
+const BIB_FONTES = {
+  hist: { secs: ["sessoes", "gravacoes", "logs"], ler: () => gravacaoEtiquetas.then(() => api.historico()), por: (r) => { BIB.hist = r; } },
+  evs: { secs: ["evidencias"], ler: () => api.evid_lista(), por: (r) => { BIB.evs = r; } },
+  rels: { secs: ["relatorios"], ler: () => api.biblioteca_relatorios(), por: (r, x) => { BIB.rels = r; $("#bib-sub").textContent = x && x.cliente ? "· " + x.cliente : ""; } },
+  skills: { secs: ["skills"], ler: () => api.roteiros(), por: (r) => { BIB.skills = r; } },
+  equip: { secs: ["equipamentos"], ler: () => api.equip_listar(), por: (r) => { EQ = r; } },
+};
+const bibFonte = (sec) => Object.values(BIB_FONTES).find((f) => f.secs.includes(sec));
+const bibAberta = () => !$("#modal-bib").classList.contains("oculto");
+function bibMudou(f) { if (!bibAberta()) return; bibContagens(); if (f.secs.includes(BIB.sec) && !BIB.log) desenharBib(); }
+async function bibLer(f) {
+  const vez = f.vez = (f.vez || 0) + 1; f.estado = "lendo"; clearTimeout(f.relogio); clearTimeout(f.volta);
+  f.relogio = setTimeout(() => { if (vez === f.vez && f.estado === "lendo") { f.estado = "demora"; bibMudou(f); } }, 6000);
+  try {
+    const x = await f.ler(); if (vez !== f.vez) return;   // resposta atrasada
+    f.por(Array.isArray(x) ? x : x && Array.isArray(x.itens) ? x.itens : [], x); f.estado = "ok"; f.veio = true;
+  } catch (_) {
+    if (vez !== f.vez) return; f.estado = "erro";
+    f.volta = setTimeout(() => { if (bibAberta() && vez === f.vez) bibLer(f); }, 5000);
+  }
+  clearTimeout(f.relogio); bibMudou(f);
+}
+function bibEsperando(L) {   // true: ainda não há o que listar nesta seção
+  const f = bibFonte(BIB.sec); if (!f || f.veio || f.estado === "ok") return false;
+  if (f.estado === "lendo") L.innerHTML = `<div class="ret-esq" aria-hidden="true"><i></i><i></i><i></i></div>`.repeat(4) + `<span class="ret-voz" role="status">Carregando…</span>`;
+  else {
+    L.innerHTML = `<div class="bib-vazio" role="status"><b>Sem resposta do computador.</b><p>Confira se ele está ligado e com o DASSH Code aberto. Esta lista aparece sozinha quando a ligação voltar.</p><button class="btn" type="button">Tentar de novo</button></div>`;
+    L.querySelector("button").onclick = () => { bibLer(f); bibMudou(f); };
+  }
+  $("#bib-info").textContent = ""; return true;
+}
 async function abrirBiblioteca(sec = "sessoes", filtroEv = null) {
   BIB.filtroEv = filtroEv; BIB.log = null; $("#bib-busca").value = "";
   $("#eq-acoes").classList.add("oculto"); fecharLoteEquip();
   $("#bib-acoes").classList.add("oculto");
-  abrirModal("#modal-bib"); $("#bib-lista").innerHTML = `<p class="vazio">Carregando…</p>`;
+  abrirModal("#modal-bib");
   $('#bib-nav [data-sec="ia"]').hidden = !temRetomada();   // sem o método no computador, a tela não existe
   if (sec === "ia" && !temRetomada()) sec = "sessoes";
-  const arr = (x) => (Array.isArray(x) ? x : []);
-  const historico = gravacaoEtiquetas.then(() => api.historico());
-  const [h, e, r, s, q] = await Promise.all([historico, api.evid_lista(), api.biblioteca_relatorios(), api.roteiros(), api.equip_listar()]);
-  BIB.hist = arr(h); BIB.evs = arr(e && e.itens); BIB.rels = arr(r && r.itens); BIB.skills = arr(s); EQ = arr(q);
-  $("#bib-sub").textContent = r && r.cliente ? "· " + r.cliente : "";
+  const lendo = Object.values(BIB_FONTES).map(bibLer);
   irBib(sec, true);
+  await Promise.all(lendo);
 }
 function bibContagens() {
   const n = { sessoes: BIB.hist.length, gravacoes: BIB.hist.filter((x) => x.grav_existe).length, evidencias: BIB.evs.length,
               logs: BIB.hist.filter((x) => x.log_existe).length, relatorios: BIB.rels.length, equipamentos: EQ.length,
               cofre: COFRE.token ? cofre.length : "🔒", skills: BIB.skills.length, importar: "",
               ia: RETOMAR.estado === "pronto" ? RETOMAR.itens.length : "" };
-  $("#bib-nav").querySelectorAll("[data-sec]").forEach((b) => (b.querySelector(".bib-n").textContent = n[b.dataset.sec]));
+  $("#bib-nav").querySelectorAll("[data-sec]").forEach((b) => { const f = bibFonte(b.dataset.sec); b.querySelector(".bib-n").textContent = f && !f.veio ? "…" : n[b.dataset.sec]; });
 }
 function irBib(sec, abrindo) {
   if (!abrindo && BIB.sec === "cofre" && sec !== "cofre" && COFRE.token) cofreTrancar();   // saiu da seção Cofre: tranca
@@ -4564,7 +4687,7 @@ async function oferecerInterrompidas() {
   const r = await api.ia_interrompidas().catch(() => null), itens = (r && r.ok && r.itens) || [];
   if (!itens.length) return;
   const um = itens.length === 1, x = itens[0];
-  toast(um ? `${x.ia_nome} estava aberto em “${x.projeto}” quando o app fechou.` : `${itens.length} conversas de IA estavam abertas quando o app fechou.`, "", { chave: "interrompidas", fixo: true, acoes: [
+  toast(um ? `${x.ia_nome} estava aberto em “${x.projeto}” quando o app fechou.` : `${itens.length} conversas de IA estavam abertas quando o app fechou.`, "", { chave: "interrompidas", fixo: true, depois: true, acoes: [
     { rotulo: um ? "Continuar de onde parei" : "Continuar todas", aoClicar: async () => { for (const i of itens) await retomarSessao(i); } },
     { rotulo: "Agora não", aoClicar: () => api.ia_dispensar(itens.map((i) => i.hist_id)) }] });
 }
@@ -4766,6 +4889,7 @@ function desenharBib() {
   $("#bib-acoes").classList.toggle("oculto", !acoes || !!BIB.log);
   L.className = "bib-lista"; L.innerHTML = "";
   if (trancado) return desenharPinBib();
+  if (bibEsperando(L)) return;
   const q = $("#bib-busca").value.trim().toLowerCase();
   if (BIB.sec === "logs" && BIB.log) return desenharLogBib(q);
   const todos = S.lista().map((raw, i) => ({ raw, i, f: S.campos(raw) }));
@@ -6218,7 +6342,7 @@ function cmDesenhar(r) {
   lista.querySelectorAll("[data-cm]").forEach((b) => (b.onclick = () => (b.dataset.cm === "vinc" ? cmVincular(b.dataset.p) : cmDesvincular(b.dataset.p))));
 }
 function cmResultado(r, repetir, okMsg) {
-  if (r && r.ok) { CM.dados = r; cmDesenhar(r); cmMsg(okMsg, "ok"); toast("🔗 " + okMsg); return; }
+  if (r && r.ok) { CM.dados = r; cmDesenhar(r); cmMsg(okMsg, "ok"); return; }
   if (r && r.reautenticar === "reautenticar") {   // sessão antiga: confirma a senha e repete a ação
     CM.repetir = repetir; $("#cm-reaut").classList.remove("oculto"); $("#cm-senha").value = ""; $("#cm-senha").focus();
     cmMsg(r.erro, "aviso"); return;
@@ -6234,7 +6358,7 @@ async function cmVincular(id, senha = null) {
   if (CM.dados && CM.dados.nuvem === false || !CM.dados) {   // só local: associa o login à conta local (vira a mesma identidade)
     r = await contaApi().conta_nuvem_oauth(id, false, null, CONTA.token || null).catch((x) => ({ ok: false, erro: String(x.message || x) }));
     CM.ocupado.delete(id);
-    if (r && r.ok) { cmMsg(`${nome} associado à sua conta (${r.email}).`, "ok"); toast(`🔗 ${nome} associado à sua conta`); return cmCarregar(true); }
+    if (r && r.ok) { cmMsg(`${nome} associado à sua conta (${r.email}).`, "ok"); return cmCarregar(true); }
     cmMsg((r && r.erro) || "Não foi possível associar.", "erro"); return cmCarregar(true);
   }
   r = await cmChamar("conta_nuvem_vincular", id, senha);
@@ -6401,7 +6525,7 @@ async function nuvAcao(a, id) {
   };
   if (a === "con") {
     const r = await exec(() => api.conectar_nuvem(id));
-    if (!r || !r.ok) { nuvMsg((r && r.erro) || "Não foi possível iniciar a conexão."); toast((r && r.erro) || "Falhou.", "aviso"); return nuvAtualizar(false); }
+    if (!r || !r.ok) { nuvMsg((r && r.erro) || "Não foi possível iniciar a conexão."); return nuvAtualizar(false); }
     nuvMsg(`Autorize o ${nome} no navegador que abriu. Esta tela atualiza sozinha.`);
   } else if (a === "cancelar") { await exec(() => api.cancelar_nuvem(id)); nuvMsg("Conexão cancelada."); }
   else if (a === "desc") {
@@ -6409,7 +6533,7 @@ async function nuvAcao(a, id) {
       "Desconectar", "Cancelar", ok, "excluir", true));
     if (!sim) return;
     const r = await exec(() => api.desconectar_nuvem(id));
-    nuvMsg(r && r.ok ? (r.aviso || `${nome} desconectado.`) : (r && r.erro) || "Não foi possível desconectar."); if (r && r.ok) toast(`${nome} desconectado.`);
+    nuvMsg(r && r.ok ? (r.aviso || `${nome} desconectado.`) : (r && r.erro) || "Não foi possível desconectar.");
   } else if (a === "testar") {
     nuvMsg(`Testando o ${nome}…`);
     const r = await exec(() => api.testar_nuvem(id));
@@ -6734,7 +6858,7 @@ function chatUsuario(nome) {   // "Ana Souza" -> "ana.souza" (sem acento, como n
 // ---------- opções da aba compartilhada: o dono publica, quem observa vê (só leitura) ----------
 function shareAbaPublicar(a) {
   if (!a || !a.share || a.share.papel !== "dono" || !api || !api.share_aba) return;
-  api.share_aba(a.id, { inicio: a.inicio || null, gravando: !!a.gravando, ativa: !!a.manterAtiva, tipo: a.tipo || "",
+  api.share_aba(a.id, { inicio: a.inicio || null, gravando: !!a.gravando, ativa: !!a.manterAtiva, tipo: a.tipo || "", nome: String(a.nome || "").slice(0, 60),
     alvo: (a.alvo && (a.alvo.nome || a.alvo.destino || a.alvo)) ? String(a.alvo.nome || a.alvo.destino || a.alvo).slice(0, 60) : "",
     limpar: !!limparDaAba(a) }).catch(() => {});
 }
@@ -7077,13 +7201,12 @@ async function admAtualizar() {
   }
   el.innerHTML = `<b>👤 ${Number(r.contas) || 0}</b> contas <span>·</span> <b class="on">● ${Number(r.online) || 0}</b> online <span>·</span> <b>${Number(r.ativos_24h) || 0}</b> ativos 24 h <span>·</span> <b>+${Number(r.novas_hoje) || 0}</b> hoje`;
   if (ADM.ult && r.contas > ADM.ult.contas) toast(`🎉 ${r.contas - ADM.ult.contas === 1 ? "1 nova conta criada" : `${r.contas - ADM.ult.contas} novas contas criadas`} — agora são ${r.contas}`);
-  if (ADM.ult && r.online > ADM.ult.online) toast(`🟢 ${pl(r.online, "pessoa")} usando a plataforma agora`);
   ADM.ult = r;
 }
 setTimeout(admAtualizar, 8000);
 setInterval(admAtualizar, 60000);
 
-// ================= 📱 celular: deitado = gaveta do painel lateral (botão flutuante) · em pé = dica de arrastar/girar =================
+// ================= 📱 celular: deitado = gaveta do painel lateral (botão flutuante) (em pé, ver VISTA) =================
 (() => {
   const b = document.createElement("button");
   b.id = "btn-painel"; b.type = "button"; b.textContent = "☰";
@@ -7094,14 +7217,6 @@ setInterval(admAtualizar, 60000);
   document.addEventListener("pointerdown", (e) => {   // tocar fora da gaveta fecha
     if (document.body.classList.contains("lateral-aberta") && !e.target.closest(".lateral, #btn-painel, .modal, #popover")) abrir(false);
   }, true);
-  let fechada = false; try { fechada = localStorage.getItem("dassh.dica-gire") === "1"; } catch (_) {}
-  const t = $("#terminal");
-  if (!fechada && t) {
-    const d = document.createElement("div"); d.className = "dica-gire"; d.setAttribute("role", "note");
-    d.innerHTML = '<span>↔ Arraste o terminal para os lados · gire o celular para usar em tela cheia</span><button type="button" aria-label="Fechar dica">✕</button>';
-    d.querySelector("button").onclick = () => { d.remove(); try { localStorage.setItem("dassh.dica-gire", "1"); } catch (_) {} };
-    t.parentNode.insertBefore(d, t);
-  }
   addEventListener("orientationchange", () => setTimeout(() => { if (typeof ajustarFonte === "function") ajustarFonte(); }, 250));
 })();
 
@@ -7159,11 +7274,9 @@ function avisoCelulares(con) {
   const antes = avisoCelulares.ids || new Map(), agora = new Map(con.map((c) => [c.id, c.nome]));
   avisoCelulares.ids = agora;
   if (document.body.classList.contains("remoto-cel")) return;   // no próprio celular não se avisa
-  const novos = [...agora].filter(([id]) => !antes.has(id)).map((c) => c[1]), saiu = [...antes].filter(([id]) => !agora.has(id)).map((c) => c[1]);
-  if (novos.length) toast(`📱 ${novos.join(", ")} conectado a este computador`, "", { chave: "celular", acoes: [
-    { rotulo: "Abrir Celular", aoClicar: () => abrirCelular() },
-    { rotulo: "Desconectar", aoClicar: () => [...agora.keys()].forEach((id) => api.cel_desconectar(id)) }] });
-  else if (saiu.length) toast(`📱 ${saiu.join(", ")} desconectado`, "", { chave: "celular" });
+  const saiu = [...antes].filter(([id]) => !agora.has(id)).map((c) => c[1]);
+  // quem entrou aparece na pílula do celular (celModoRemoto); aqui só a saída, porque a pílula vai embora junto
+  if (saiu.length) toast(`📱 ${saiu.join(", ")} desconectado`, "", { chave: "celular" });
 }
 // chamado pela CONTA LOCAL com os segundos que faltam para bloquear (0 = renovou)
 function avisoBloqueio(segundos) {
@@ -7462,10 +7575,10 @@ const APROVA = (() => {
   const RODAPE = /\b(?:esc|enter)\b.{0,12}\b(?:to|para)\b.{0,10}\b(?:cancel|confirm|select|exit|sair)|esc cancela|enter (?:confirma|seleciona)/i;
   const SIM_NAO = /[\[(]\s*(?:y|s|yes|sim)\s*\/\s*(?:não|nao|no|n)(?![\p{L}\p{N}_])[^\])]{0,20}[\])]\s*[?:]?\s*$|\[y\] .{0,120}\[n\] .{0,120}[:?]\s*$|press (?:any key|enter|return)\b.{0,30}continue|pressione (?:qualquer tecla|enter)|\b(?:continue|proceed|overwrite|replace|continuar|prosseguir|sobrescrever)\b[^?]{0,60}\?\s*$/iu;
   function pergunta(texto) {
-    const ls = String(texto || "").split("\n").map((l) => l.replace(/[│┃║|╭╮╰╯─━═]+/g, " ").trim()).filter(Boolean).slice(-18);
+    const todas = String(texto || "").split("\n").map((l) => l.replace(/[│┃║|╭╮╰╯─━═]+/g, " ").trim()).filter(Boolean), ls = todas.slice(-18);
     if (!ls.length) return "";
     const fim = ls[ls.length - 1], tudo = ls.join("\n"), inv = [...ls].reverse(); if (SIM_NAO.test(fim)) return fim.slice(0, 140);
-    const q = inv.find((l) => PERG.test(l)) || "", num = NUMERO.test(tudo), rod = RODAPE.test(tudo);
+    const q = inv.find((l) => PERG.test(l)) || "", num = NUMERO.test(todas.slice(-30).join("\n")), rod = RODAPE.test(tudo);
     return (q && (num || rod || OPCAO.test(tudo))) || (num && rod) ? (q || inv.find((l) => l.endsWith("?")) || "Escolha uma opção").slice(0, 140) : "";
   }
   // a mesma frase para outro comando é OUTRO pedido; mover a seta ou o cronômetro andar não é
@@ -7479,6 +7592,10 @@ const APROVA = (() => {
     return out.concat(l).join("\n");
   }
   const PADRAO = { ligado: true, som: true, vibrar: true, cada: 15, minutos: 5 };
+  // cada situação e o que ela usa. Repete até alguém decidir: aprovação, entrada e controle. Uma vez só: fim, queda e convite.
+  const CENARIOS = { aprovacao: "Terminal pedindo aprovação", entrada: "Alguém querendo entrar na sessão", controle: "Alguém pedindo o controle",
+    fim: "A IA terminou uma tarefa longa", queda: "Uma guia desconectou", convite: "Novidades na sessão que estou vendo" };
+  const quer = (tipo) => cfg.ligado && !(cfg.sem || []).includes(tipo), FIM_MIN = 90000, FIM_QUIETO = 8000, FALTAS = 2;
   let cfg = PADRAO, audio = null, ultimoGesto = Date.now(), titulo = "";
   try { cfg = { ...PADRAO, ...JSON.parse(localStorage.getItem("dassh.avisos") || "{}") }; } catch (_) {}
   const salvar = () => { try { localStorage.setItem("dassh.avisos", JSON.stringify(cfg)); } catch (_) {} };
@@ -7487,14 +7604,41 @@ const APROVA = (() => {
   ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, gesto, true));
   function tocar() {
     if (cfg.vibrar && navigator.vibrate) try { navigator.vibrate([300, 120, 300, 120, 500]); } catch (_) {}
-    if (!cfg.som || !audio) return;
+    if (!cfg.som) return;
     try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== "running") audio.resume().catch(() => {});
       const t = audio.currentTime + 0.02;
       [[660, 0], [880, 0.16], [1175, 0.32], [880, 0.62], [1175, 0.78]].forEach(([f, d]) => {
         const o = audio.createOscillator(), g = audio.createGain(); o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(audio.destination);
         g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.24); o.start(t + d); o.stop(t + d + 0.26);
       });
     } catch (_) {}
+  }
+  // ---- fora da janela: aviso do Windows (aplicativo) ou do navegador (site, Conector e quem entrou por convite) ----
+  const NATIVO = !!(window.chrome && window.chrome.webview);   // a janela do aplicativo; o Conector também roda na máquina, mas num navegador
+  const chamados = new Map(), olhando = () => !document.hidden && document.hasFocus(), presente = (sid) => olhando() && (!sid || sid === ativa);
+  function abrirGuia(sid) { window.focus(); if (sid && abas.has(sid)) ativar(sid); }
+  window.onAvisoAberto = (sid) => { ultimoGesto = Date.now(); abrirGuia(sid); };
+  async function sistema(titulo, texto, sid, chave, forcar) {
+    if (olhando() && !forcar) return "";
+    if (NO_APP) { const r = await Promise.resolve(api.avisar && api.avisar(titulo, texto, sid || "")).catch(() => null); if (r && r.ok) return ""; }
+    if (!("Notification" in window)) return movelAqui() ? "Neste navegador o aviso é só o som, a vibração e o título da página." : "Este navegador não mostra avisos do sistema.";
+    if (Notification.permission !== "granted") return "Falta permitir as notificações neste aparelho.";
+    const op = { body: texto, tag: "dassh-" + chave, renotify: true, icon: "icone-celular-192.png", lang: "pt-BR" };
+    try { const n = new Notification(titulo, op); n.onclick = () => { n.close(); abrirGuia(sid); }; }
+    catch (_) { try { const reg = await navigator.serviceWorker.getRegistration(); if (!reg) throw 0; await reg.showNotification(titulo, op); } catch (e) { return "Este navegador não deixou mostrar o aviso."; } }
+    return "";
+  }
+  function chamar(chave, { tipo, sid = "", titulo, texto, uma = false }) {
+    if (!quer(tipo) || chamados.has(chave) || (uma && presente(sid))) return;
+    if (uma) { tocar(); sistema(titulo, texto, sid, chave); return; }
+    chamados.set(chave, { tipo, sid, titulo, texto, inicio: Date.now(), toques: 0 }); vigiar();
+  }
+  function resolver(chave) { if (chamados.delete(chave)) { if (NO_APP && !chamados.size && api.avisar_tirar) Promise.resolve(api.avisar_tirar()).catch(() => {}); vigiar(); } }
+  // quem entrou por convite no navegador: oferece uma vez (o navegador exige um toque da própria pessoa)
+  function oferecer() {
+    if (NATIVO || noCelular() || !("Notification" in window) || Notification.permission !== "default" || oferecer.ja) return; oferecer.ja = true;
+    toast("Quer ser avisado quando algo acontecer nesta sessão e você estiver em outra janela?", "", { chave: "avisos-navegador", fixo: true, depois: true, acoes: [{ rotulo: "Quero", aoClicar: () => { Notification.requestPermission().catch(() => {}); } }] });
   }
   function encerrar(a) {
     if (!a.aprova) return; a.aprova = null; if (a.btn) a.btn.classList.remove("aprova"); toastFechar("aprova:" + a.id);
@@ -7503,21 +7647,36 @@ const APROVA = (() => {
   function vigiar() {
     const agora = Date.now(); let pendentes = 0;
     for (const a of abas.values()) {
-      if (!cfg.ligado || !a.conectado || a.tipo === "web" || a.demo) { encerrar(a); continue; }
-      if (a.telaMudou && agora - a.telaMudou > 900) {   // parou de escrever: lê a tela uma vez
-        a.telaMudou = 0; const t = tela(a.term), q = pergunta(t), m = q && marca(t);
-        if (!q) encerrar(a); else if (!a.aprova || a.aprova.m !== m) { encerrar(a); a.aprova = { q, m, toques: 0, quieto: false }; a.btn.classList.add("aprova"); }
+      if (!cfg.ligado || !a.conectado || a.tipo === "web" || a.demo) { encerrar(a); a.trabalha = 0; continue; }
+      // parou de escrever: lê a tela uma vez. Programa que se redesenha sem parar (relógio, animação) nunca para: lê a cada 1,5 s
+      if (a.telaMudou && (agora - a.telaMudou > 900 || agora - (a.telaLida || 0) > 1500)) {
+        const parou = agora - a.telaMudou > 900; if (parou) a.telaMudou = 0; a.telaLida = agora;
+        const t = tela(a.term), q = pergunta(t), m = q && marca(t); a.semPergunta = q ? 0 : (a.semPergunta || 0) + 1;
+        if (!q) { if (parou || a.semPergunta >= FALTAS) encerrar(a); }   // no meio de um redesenho a pergunta some por um instante
+        else if (!quer("aprovacao")) encerrar(a); else if (!a.aprova || a.aprova.m !== m) { encerrar(a); a.aprova = { q, m, toques: 0, quieto: false }; a.btn.classList.add("aprova"); }
+      }
+      if (a.aprova) a.trabalha = 0;
+      else if (a.trabalha && agora - a.escreveu > FIM_QUIETO) {   // a IA trabalhou bastante e parou, sem pergunta: terminou
+        if (a.escreveu - a.trabalha > FIM_MIN && TIPOS_IA.includes(a.tipo) && !observaGuia(a)) chamar("fim:" + a.id, { tipo: "fim", sid: a.id, uma: true, titulo: "Tarefa terminada", texto: `“${a.nome}” parou de trabalhar e espera você.` });
+        a.trabalha = 0;
       }
       const p = a.aprova; if (!p) continue;
       pendentes++; if (p.quieto) continue;
-      const presente = a.id === ativa && !document.hidden && document.hasFocus();
-      if (presente && agora - ultimoGesto < 8000) continue;   // a pessoa está mexendo nesta guia agora: não precisa de alarme
-      if (!presente && !p.aviso) { p.aviso = true; toast(`🔔 “${a.nome}” espera a sua resposta: ${p.q}`, "aviso", { chave: "aprova:" + a.id, fixo: true, aoFechar: () => { p.quieto = true; },
+      const aqui = presente(a.id);
+      if (aqui && agora - ultimoGesto < 8000) continue;   // a pessoa está mexendo nesta guia agora: não precisa de alarme
+      if (!aqui && !p.aviso) { p.aviso = true; toast(`🔔 “${a.nome}” espera a sua resposta: ${p.q}`, "aviso", { chave: "aprova:" + a.id, fixo: true, aoFechar: () => { p.quieto = true; },
         acoes: [{ rotulo: "Ver", aoClicar: () => { p.quieto = true; ativar(a.id); } }, { rotulo: "Silenciar", aoClicar: () => { p.quieto = true; } }] }); }
       p.inicio = p.inicio || agora;
-      if (agora - p.inicio < cfg.minutos * 60000 && agora - p.inicio >= p.toques * cfg.cada * 1000) { p.toques++; tocar(); }
+      if (agora - p.inicio < cfg.minutos * 60000 && agora - p.inicio >= p.toques * cfg.cada * 1000) {
+        if (p.toques % 4 === 0) sistema("Aprovação pendente", `“${a.nome}” parou e espera a sua resposta.`, a.id, "aprova-" + a.id);
+        p.toques++; tocar();
+      }
     }
-    const novo = pendentes ? `(${pendentes}) Aprovação pendente` : "";
+    for (const c of chamados.values()) {
+      pendentes++; if (olhando() && agora - ultimoGesto < 8000 && c.toques) continue;   // já tocou uma vez e a pessoa está na tela, com o pedido à vista
+      if (agora - c.inicio < Math.min(cfg.minutos, 3) * 60000 && agora - c.inicio >= c.toques * cfg.cada * 1000) { if (c.toques % 2 === 0) sistema(c.titulo, c.texto, c.sid, c.tipo + "-" + c.sid); c.toques++; tocar(); }
+    }
+    const novo = pendentes ? `(${pendentes}) Esperando você` : "";
     if (novo !== titulo) { if (!titulo) vigiar.antes = document.title; titulo = novo; document.title = novo || vigiar.antes; }
     $("#btn-avisos").classList.toggle("pendente", pendentes > 0);
   }
@@ -7538,7 +7697,7 @@ const APROVA = (() => {
       ins = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cru(k.pub) });
       localStorage.setItem("dassh.avisos-chave", JSON.stringify(k));
     }
-    const r = await contaApi().conta_aparelho_avisos({ endpoint: ins.endpoint, p256dh: b64(ins.getKey("p256dh")), auth: b64(ins.getKey("auth")), vapid: k.d, minutos: cfg.minutos });
+    const r = await contaApi().conta_aparelho_avisos({ endpoint: ins.endpoint, p256dh: b64(ins.getKey("p256dh")), auth: b64(ins.getKey("auth")), vapid: k.d, minutos: cfg.minutos, sem: cfg.sem || [] });
     if (!r || !r.ok) throw new Error((r && r.erro) || "o computador não respondeu");
     CONTA.aparelho = r.aparelho; return reg;
   }
@@ -7561,16 +7720,18 @@ const APROVA = (() => {
   }, 5000);
 
   // ---- ajustes ----
-  const cx = document.createElement("div"); cx.id = "avisos-pop"; cx.className = "popover avisos-pop oculto"; cx.setAttribute("role", "dialog"); cx.setAttribute("aria-label", "Avisos de aprovação"); document.body.append(cx);
+  const cx = document.createElement("div"); cx.id = "avisos-pop"; cx.className = "popover avisos-pop oculto"; cx.setAttribute("role", "dialog"); cx.setAttribute("aria-label", "Avisos"); document.body.append(cx);
   const fechar = () => cx.classList.add("oculto");
   function abrir() {
     if (!cx.classList.contains("oculto")) return fechar();
     const sim = (k, t, sub = "") => `<label class="av-op"><span>${t}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-k="${k}"${(k === "push" ? cfg.push && CONTA.aparelho && CONTA.aparelho.avisos : cfg[k]) ? " checked" : ""}></label>`;
     const lista = (k, t, vs, un) => `<label class="av-op"><span>${t}</span><select data-k="${k}">${vs.map((v) => `<option value="${v}"${+cfg[k] === v ? " selected" : ""}>${v} ${un(v)}</option>`).join("")}</select></label>`;
-    cx.innerHTML = `<div class="pop-tit">Avisos de aprovação</div><div class="pop-corpo"><p>Quando um terminal parar esperando a sua resposta, o DASSH Code chama até você responder.</p>
+    cx.innerHTML = `<div class="pop-tit">Avisos</div><div class="pop-corpo"><p>Quando algo esperar por você, o DASSH Code chama até você responder, mesmo com outra janela na frente.</p>
       ${sim("ligado", "Avisar")}${sim("som", "Som")}${navigator.vibrate && movelAqui() ? sim("vibrar", "Vibrar") : ""}
       ${lista("cada", "Repetir a cada", [10, 15, 30, 60], () => "s")}${lista("minutos", "Durante", [1, 5, 10, 30], (v) => (v === 1 ? "minuto" : "minutos"))}
       ${noCelular() ? sim("push", "Com a tela bloqueada", "Notificação com o som e a vibração do celular") : ""}
+      ${!NATIVO && !noCelular() && "Notification" in window ? `<label class="av-op"><span>Com outra janela na frente<small>Aviso do próprio navegador</small></span><input type="checkbox" data-nav${Notification.permission === "granted" ? " checked disabled" : ""}></label>` : ""}
+      <details class="av-quando"${cx.dataset.quando ? " open" : ""}><summary>Quando avisar</summary>${Object.entries(CENARIOS).map(([k, t]) => `<label class="av-op"><span>${t}</span><input type="checkbox" data-cen="${k}"${(cfg.sem || []).includes(k) ? "" : " checked"}></label>`).join("")}</details>
       <p class="av-erro" role="alert" hidden></p><button type="button" class="btn mini" data-testar>Testar agora</button></div>`;
     cx.classList.remove("oculto");
     const r = $("#btn-avisos").getBoundingClientRect(); let y = r.bottom + 8; if (y + cx.offsetHeight > innerHeight - 8) y = Math.max(8, innerHeight - cx.offsetHeight - 8);
@@ -7578,7 +7739,16 @@ const APROVA = (() => {
   }
   const movelAqui = () => matchMedia("(pointer: coarse)").matches;
   cx.addEventListener("change", async (e) => {
-    const k = e.target.dataset.k, er = cx.querySelector(".av-erro"); if (!k) return;
+    const k = e.target.dataset.k, er = cx.querySelector(".av-erro"), cen = e.target.dataset.cen;
+    if ("nav" in e.target.dataset) {
+      const r = await Notification.requestPermission().catch(() => "denied"); e.target.checked = r === "granted";
+      er.textContent = "O navegador está bloqueando. Clique no cadeado ao lado do endereço e permita as notificações."; er.hidden = r === "granted"; return;
+    }
+    if (cen) {
+      cfg.sem = (cfg.sem || []).filter((x) => x !== cen).concat(e.target.checked ? [] : cen); salvar();
+      if (cfg.push && pcSabe()) inscrever().catch(() => {}); return;
+    }
+    if (!k) return;
     if (k === "push") {
       e.target.disabled = true; er.hidden = true; const m = await bloqueado(e.target.checked); e.target.disabled = false;
       if (m) { e.target.checked = false; er.textContent = m; er.hidden = false; } return;
@@ -7586,11 +7756,242 @@ const APROVA = (() => {
     cfg = { ...cfg, [k]: e.target.type === "checkbox" ? e.target.checked : +e.target.value }; salvar(); $("#btn-avisos").classList.toggle("desligado", !cfg.ligado);
     if (k === "minutos" && cfg.push && pcSabe()) inscrever().catch(() => {});
   });
-  cx.addEventListener("click", (e) => { if (e.target.closest("[data-testar]")) { gesto(); tocar(); } });
+  // o teste percorre o caminho de verdade: dá tempo de sair da janela (ou bloquear o celular) e o aviso tem de chegar lá
+  cx.addEventListener("click", async (e) => {
+    const bt = e.target.closest("[data-testar]"); if (!bt || bt.disabled) return;
+    gesto(); const er = cx.querySelector(".av-erro"); er.hidden = true; bt.disabled = true;
+    if (noCelular() && cfg.push && CONTA.aparelho && CONTA.aparelho.avisos) {
+      const r = await contaApi().conta_aparelho_avisos({ testar: true }).catch((x) => ({ erro: String((x && x.message) || x) }));
+      if (r && r.ok) bt.textContent = "Bloqueie o celular: chega em 8 s"; else { er.textContent = (r && r.erro) || "O computador não respondeu."; er.hidden = false; }
+      return setTimeout(() => { bt.disabled = false; bt.textContent = "Testar agora"; }, 12000);
+    }
+    for (let s = 5; s > 0; s--) { bt.textContent = `Vá para outra janela: ${s}`; await new Promise((r) => setTimeout(r, 1000)); }
+    tocar(); const m = await sistema("Teste de aviso", "É assim que o DASSH Code vai chamar você.", "", "teste", true);
+    bt.disabled = false; bt.textContent = "Testar agora"; er.textContent = m; er.hidden = !m;
+  });
   document.addEventListener("pointerdown", (e) => { if (!cx.contains(e.target) && !e.target.closest("#btn-avisos")) fechar(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
   $("#btn-avisos").onclick = abrir; $("#btn-avisos").classList.toggle("desligado", !cfg.ligado);
-  return { pergunta, marca, mudou(a) { a.telaMudou = Date.now(); }, respondeu(a) { if (a.aprova) { a.aprova.quieto = true; toastFechar("aprova:" + a.id); } } };
+  const observaGuia = (a) => !!(a.share && a.share.papel === "convidado");
+  return { pergunta, marca, chamar, resolver, oferecer, sistema, mudou(a) { const n = Date.now(); if (!a.telaMudou) a.telaLida = a.telaLida || n; a.telaMudou = a.escreveu = n; a.trabalha = a.trabalha || n; }, respondeu(a) { if (a.aprova) { a.aprova.quieto = true; toastFechar("aprova:" + a.id); } } };
+})();
+
+// ================= 📱 o shell no celular: linha na largura da tela e rolagem com o polegar =================
+// O terminal do computador tem 100 colunas. Em pé, em vez de encolher a letra ou cortar o texto, a VISTA mostra o mesmo conteúdo com a
+// quebra de linha na largura do aparelho: parágrafos que o programa quebrou em 100 colunas são juntados e quebrados de novo; tabelas
+// rolam para o lado. O terminal do computador não muda de tamanho. ↔ volta ao shell largo.
+// Rolagem: programas de tela cheia (Claude Code) guardam o histórico DENTRO deles; o polegar vira a rolagem do mouse que eles entendem.
+// Quem só observa não pode rolar o programa do dono: vê, daqui mesmo, o que passou desde que entrou.
+const VISTA = (() => {
+  const emPe = matchMedia("(max-width: 600px) and (orientation: portrait)"), deitado = matchMedia("(orientation: landscape) and (max-height: 520px)");
+  const toque = matchMedia("(pointer: coarse)"), HIST_MAX = 3000, PASSO = 34;   // px do polegar por passo de rolagem
+  const MARCA = /^\s*(?:[-–—•●⏺○◦▪*✻✽✶✢·>❯›$#⎿+✓✔✗✘☐☒◐]|\d{1,3}[.)])\s+/;
+  let larga = false; try { larga = localStorage.getItem("dassh.shellLargo") === "1"; } catch (_) {}
+  const observa = (a) => !!(a.share && a.share.papel === "convidado" && !a.share.souAtivo);
+  function modo(a) {   // "dobra": linhas na largura da tela · "largo": as 100 colunas, só para quem observa rolar · "": o terminal de sempre
+    if (!a || (a.tipo === "web" && a.conectado) || paineis.includes(a.id)) return "";
+    if (emPe.matches && !larga) return "dobra";
+    return toque.matches && observa(a) && (emPe.matches || deitado.matches) ? "largo" : "";
+  }
+  // ---------- leitura do terminal ----------
+  function lerLinha(a, b, y, inteira) {
+    const ln = b.getLine(y), T = a.T || TEMA, P = a.P || PALETA, runs = []; let cur = null, t = "";
+    if (!ln) return { t: "", runs, junta: false };
+    const cx = y === b.baseY + b.cursorY && !(a.term._core && a.term._core.coreService && a.term._core.coreService.isCursorHidden) ? b.cursorX : -1;
+    let fim = inteira ? a.term.cols : ln.translateToString(true).length;   // (largura dupla só faz sobrar espaço no fim)
+    if (cx >= fim) fim = cx + 1;
+    for (let x = 0; x < Math.min(a.term.cols, fim); x++) {
+      const c = ln.getCell(x); if (!c || c.getWidth() === 0) continue;
+      let fg = cor(c, true, T, P), bg = cor(c, false, T, P); if (c.isInverse()) [fg, bg] = [bg, fg];
+      const ch = c.isInvisible() ? " " : c.getChars() || " ";
+      const est = (fg !== T.foreground ? `color:${fg};` : "") + (bg !== T.background ? `background:${bg};` : "") + (c.isBold() ? "font-weight:700;" : "") +
+        (c.isDim() ? "opacity:.6;" : "") + (c.isItalic() ? "font-style:italic;" : "") + (c.isUnderline() ? "text-decoration:underline;" : ""), cursor = x === cx;
+      t += ch;
+      if (cur && cur[1] === est && cur[2] === cursor) cur[0] += ch; else runs.push(cur = [ch, est, cursor]);
+    }
+    return { t: t.replace(/\s+$/, ""), runs, junta: ln.isWrapped };
+  }
+  const htmlRun = ([t, est, cursor]) => cursor ? `<span class="tv-cursor" style="${esc(est)}">${esc(t)}</span>` : est ? `<span style="${esc(est)}">${esc(t)}</span>` : esc(t);
+  const ehTabela = (t) => (t.match(/[│┃┌┐└┘├┤┬┴┼╭╮╰╯║╔╗╚╝]/g) || []).length >= 2, ehRegra = (t) => /^\s*[─━═▔▁]{8,}/.test(t);
+  function semRecuo(runs, n) {   // tira os n primeiros caracteres
+    const r = []; for (const x of runs) { if (n >= x[0].length) { n -= x[0].length; continue; } r.push([x[0].slice(n), x[1], x[2]]); n = 0; } return r;
+  }
+  // ---------- parágrafos ----------
+  function paragrafos(ls, cols, largura) {
+    const ps = []; let p = null;
+    ls.forEach((l, i) => {
+      const t = l.t, vazia = !t, recuo = vazia ? 0 : t.search(/\S/), tab = ehTabela(t), regra = ehRegra(t);
+      if (p && l.junta) { p.runs.push(...l.runs); p.n += t.length; p.ult = t.length; p.fim = i; return; }   // o próprio terminal quebrou
+      if (tab && p && p.tipo === "tab") { p.linhas.push(l.runs); p.fim = i; return; }
+      // o programa quebrou: a palavra seguinte não caberia nas 100 colunas, o recuo é o do parágrafo e não começa item novo
+      if (p && p.tipo === "txt" && !vazia && !tab && !regra && recuo === p.recuo && !MARCA.test(t) && p.ult + 1 + t.slice(recuo).split(" ", 1)[0].length > cols - 6) {
+        p.runs.push([" ", "", false], ...semRecuo(l.runs, recuo)); p.n += 1 + t.length - recuo; p.ult = t.length; p.fim = i; return;
+      }
+      const m = MARCA.exec(t);
+      p = { tipo: tab ? "tab" : regra ? "regra" : vazia ? "vazia" : "txt", runs: l.runs, linhas: [l.runs], recuo: m ? m[0].length : recuo, ult: t.length, n: t.length, ini: i, fim: i };
+      ps.push(p);
+    });
+    return ps;
+  }
+  function htmlParagrafo(p, largura) {
+    if (p.tipo === "vazia") return `<div class="tv-p">${p.runs.some((r) => r[2]) ? p.runs.map(htmlRun).join("") : " "}</div>`;
+    if (p.tipo === "tab") return `<div class="tv-tab">${p.linhas.map((r) => r.map(htmlRun).join("")).join("\n")}</div>`;
+    if (p.tipo === "regra") return `<div class="tv-regra">${p.runs.map(htmlRun).join("")}</div>`;
+    let runs = p.runs, r = p.recuo;
+    if (p.n > largura) runs = runs.map(([t, e, c], i) => [i ? t.replace(/ {4,}/g, "  ") : t.replace(/(\S) {4,}/g, "$1  "), e, c]);   // vão entre colunas não vira linha em branco
+    if (r > largura / 2) { runs = semRecuo(runs, r - 4); r = 4; }
+    return `<div class="tv-p" style="padding-left:${r}ch;text-indent:-${r}ch">${runs.map(htmlRun).join("")}</div>`;
+  }
+  const htmlLargo = (l) => `<div class="tv-l">${l.runs.map(htmlRun).join("") || " "}</div>`;
+  // ---------- o que passou, para quem observa um programa de tela cheia ----------
+  function desloc(de, para) {   // quantas linhas `de` subiu para virar `para` (0 = não rolou)
+    let melhor = 0, nota = 0;
+    for (let s = 0; s < 3; s++) for (let k = 0; k <= 22; k++) {   // k = 0: ficou parado (ganha no empate)
+      let m = 0; const vistas = new Set();
+      while (s + m + k < de.length && de[s + m + k] === para[s + m]) { if (para[s + m]) vistas.add(para[s + m]); m++; }
+      if (m >= 6 && vistas.size >= 3 && m > nota) { nota = m; melhor = k * 4 + s; }
+    }
+    return { k: melhor >> 2, s: melhor & 3, nota };
+  }
+  function fita(v, tela) {
+    const agora = tela.map((l) => l.t), antes = v.telaAntes, linhas = v.linhasAntes; v.telaAntes = agora; v.linhasAntes = tela;
+    if (!antes || antes.length !== agora.length || antes.join("\n") === agora.join("\n")) return;
+    const sobe = desloc(antes, agora), desce = desloc(agora, antes);
+    if (sobe.k && sobe.nota >= desce.nota) { const ja = Math.min(v.voltou, sobe.k); v.voltou -= ja; v.pend.push(...linhas.slice(sobe.s + ja, sobe.s + sobe.k).map((l) => ({ ...l, runs: l.runs.map((r) => [r[0], r[1], false]) }))); }
+    else if (desce.k && desce.nota > sobe.nota) v.voltou += desce.k;   // o dono voltou para ler: na descida essas linhas não entram de novo
+  }
+  // ---------- desenho ----------
+  function criar(a) {
+    const el = document.createElement("div"); el.className = "term-vista"; el.hidden = true;
+    el.innerHTML = `<div class="tv-hist"></div><div class="tv-vivo"></div>`;
+    const fim = document.createElement("button"); fim.type = "button"; fim.className = "tv-fim"; fim.hidden = true; fim.textContent = "↓"; fim.title = "Voltar ao fim"; fim.setAttribute("aria-label", fim.title);
+    a.pane.append(el, fim);
+    const v = a.vista = { el, hist: el.firstChild, vivo: el.lastChild, fim, chave: "", pend: [], voltou: 0, marca: null, n: 0, colado: true, rolado: 0 };
+    el.addEventListener("scroll", () => { v.colado = el.scrollHeight - el.scrollTop - el.clientHeight < 24; botaoFim(a); }, { passive: true });
+    el.addEventListener("click", () => { if (!String(getSelection()) && !observa(a)) a.term.focus(); });   // tocar no shell abre o teclado, como sempre
+    fim.onclick = () => aoFim(a);
+    return v;
+  }
+  function botaoFim(a) { const v = a.vista; if (v) v.fim.hidden = !((modo(a) && !v.colado) || v.rolado > 0); }
+  function aoFim(a) {
+    const v = a.vista; for (let n = Math.min(400, v.rolado + 4); v.rolado > 0 && n > 0; n--) roda(a, 1);
+    v.rolado = 0; v.colado = true; v.el.scrollTop = v.el.scrollHeight; if (!modo(a)) a.term.scrollToBottom(); botaoFim(a);
+  }
+  function zerar(v) { v.hist.textContent = ""; v.vivo.textContent = ""; v.feitos = []; if (v.marca) v.marca.dispose(); v.marca = null; v.n = 0; }
+  function agendar(a) {
+    if (!a.vista && !modo(a)) return;
+    const v = a.vista || criar(a); if (v.quadro) return;
+    v.quadro = setTimeout(() => { v.quadro = 0; if (abas.has(a.id)) desenhar(a); }, Math.max(16, 70 - (Date.now() - (v.quando || 0))));
+  }
+  function desenhar(a) {
+    const m = modo(a), v = a.vista || (m && criar(a)); if (!v) return;
+    a.pane.classList.toggle("em-vista", !!m); v.el.hidden = !m; v.quando = Date.now();
+    if (!m) { v.chave = ""; return botaoFim(a); }
+    if (a.id !== ativa || !v.el.clientWidth) return;
+    const b = a.term.buffer.active, cols = a.term.cols, fs = a.term.options.fontSize, cel = medirCelula(a.term, fs);
+    const largura = Math.max(20, Math.floor((v.el.clientWidth - 14) / cel.width)), usaFita = observa(a) && b.baseY === 0;
+    const chave = [m, cols, largura, fs, a.tema, b.type, usaFita].join();
+    if (chave !== v.chave) {
+      if (v.chave && usaFita && v.chave.endsWith("true")) v.pend = [];
+      v.chave = chave; zerar(v); v.el.style.cssText = `font-family:${a.term.options.fontFamily.replace(/"/g, "'")};font-size:${fs}px;color:${(a.T || TEMA).foreground};background:${(a.T || TEMA).background}`;
+      v.el.classList.toggle("larga", m === "largo"); if (!usaFita) { v.pend = []; v.telaAntes = null; v.voltou = 0; }
+    }
+    const linha = (y) => { const prox = b.getLine(y + 1); return lerLinha(a, b, y, !!(prox && prox.isWrapped)); };
+    let ls, nHist;
+    if (usaFita) {
+      const tela = []; for (let y = 0; y < a.term.rows; y++) tela.push(linha(y));
+      fita(v, tela); ls = [...v.pend, ...tela]; nHist = v.pend.length;
+    } else {
+      // linhas que já subiram não mudam: ficam prontas; a marca do xterm acompanha onde elas acabam (e some se o histórico for apagado)
+      if (v.marca && (v.marca.isDisposed || v.marca.line < 0 || (v.marca.line < v.n && b.length < a.term.options.scrollback + a.term.rows))) zerar(v);
+      const de = v.marca ? v.marca.line : Math.max(0, b.baseY - 1500); ls = [];
+      for (let y = de; y < b.length; y++) ls.push(linha(y));
+      nHist = b.baseY - de; v.de = de;
+    }
+    let ult = ls.length - 1; const yCursor = ls.findIndex((l) => l.runs.some((r) => r[2]));
+    while (ult > yCursor && ult >= nHist && !ls[ult].t) ult--;   // sobra vazia do fim da tela
+    const ps = m === "largo" ? ls.slice(0, ult + 1).map((l, i) => ({ l, ini: i, fim: i })) : paragrafos(ls.slice(0, ult + 1), cols, largura);
+    const html = m === "largo" ? (p) => htmlLargo(p.l) : (p) => htmlParagrafo(p, largura);
+    const prontos = ps.filter((p) => p.fim < nHist), vivos = ps.slice(prontos.length), corte = vivos.length ? vivos[0].ini : Math.min(nHist, ls.length);
+    if (prontos.length) {
+      v.hist.insertAdjacentHTML("beforeend", prontos.map(html).join(""));
+      const sobra = v.hist.childElementCount - HIST_MAX; for (let i = 0; i < sobra; i++) v.hist.firstChild.remove();
+    }
+    if (usaFita) v.pend = v.pend.slice(corte);
+    else if (b.type === "normal") { const y = v.de + corte; if (v.marca) v.marca.dispose(); v.marca = a.term.registerMarker(y - b.baseY - b.cursorY) || null; v.n = y; }
+    const novos = []; let vazias = 0;
+    for (const p of vivos) { vazias = p.tipo === "vazia" && !p.runs.some((r) => r[2]) ? vazias + 1 : 0; if (vazias < 3) novos.push(html(p)); }
+    const feitos = v.feitos || [];
+    novos.forEach((h, i) => {   // atualiza no lugar: só o parágrafo que mudou
+      if (feitos[i] === h) return;
+      const t = document.createElement("template"); t.innerHTML = h;
+      if (v.vivo.children[i]) v.vivo.children[i].replaceWith(t.content.firstChild); else v.vivo.append(t.content.firstChild);
+    });
+    while (v.vivo.childElementCount > novos.length) v.vivo.lastChild.remove();
+    v.feitos = novos;
+    if (v.colado) v.el.scrollTop = v.el.scrollHeight;
+    botaoFim(a);
+  }
+  // ---------- rolagem com o polegar ----------
+  function roda(a, sentido) {   // um passo da roda do mouse, no meio da tela: o xterm entrega no formato que o programa pediu
+    const tela = a.pane.querySelector(".xterm-screen"); if (!tela) return;
+    if (a.term.modes.mouseTrackingMode !== "none" && !a.rodaSgr) { a.rodaSgr = true; a.term.write("\x1b[?1006h"); }   // a tela recebida no meio da sessão traz o rastreio, mas não o formato
+    const r = tela.getBoundingClientRect();
+    tela.dispatchEvent(new WheelEvent("wheel", { deltaMode: 1, deltaY: sentido, clientX: r.left + r.width / 2, clientY: r.top + r.height / 3, bubbles: true, cancelable: true }));
+  }
+  function rolar(a, d, g) {   // d em px: positivo = dedo descendo = ver o que veio antes
+    const b = a.term.buffer.active, noApp = a.term.modes.mouseTrackingMode !== "none" || b.type === "alternate";
+    if (!noApp) { g.acum += d; const h = medirCelula(a.term, a.term.options.fontSize).height, n = Math.trunc(g.acum / h); if (n) { g.acum -= n * h; a.term.scrollLines(-n); } return; }
+    if (observa(a) || a.celCtrl) return;
+    g.acum += d; const n = Math.max(-6, Math.min(6, Math.trunc(g.acum / PASSO))); if (!n) return;
+    g.acum -= n * PASSO; const v = a.vista || criar(a); v.rolado = Math.max(0, v.rolado + n);
+    for (let i = Math.abs(n); i--;) roda(a, n > 0 ? -1 : 1);
+    botaoFim(a);
+  }
+  let g = null, solta = 0, alturaNossa = false;
+  function mover(a, d) {   // devolve true quando a rolagem é nossa (não a do navegador)
+    const m = modo(a), caixa = $("#terminal"), el = m ? a.vista && a.vista.el : null;
+    if (el) { if (d > 0 ? el.scrollTop > 0 : el.scrollHeight - el.scrollTop - el.clientHeight > 1) return false; }
+    else if (d > 0 ? caixa.scrollTop > 0 : caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight > 1) { caixa.scrollTop -= d; return true; }
+    if (!(el && (observa(a) || (a.term.modes.mouseTrackingMode === "none" && a.term.buffer.active.type === "normal")))) rolar(a, d, g);
+    return true;
+  }
+  const caixa = $("#terminal");
+  caixa.addEventListener("touchstart", (e) => { cancelAnimationFrame(solta); const t = e.touches[0]; g = e.touches.length === 1 && emTela() ? { x: t.clientX, y: t.clientY, ly: t.clientY, eixo: "", acum: 0, vel: 0, em: e.timeStamp } : null; }, { capture: true, passive: true });
+  caixa.addEventListener("touchmove", (e) => {
+    const a = A(); if (!g || !a || e.touches.length !== 1) { g = null; return; }
+    const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if (!g.eixo) { if (Math.hypot(dx, dy) < 7) return; g.eixo = Math.abs(dy) > Math.abs(dx) ? "y" : "x"; }
+    e.stopPropagation(); if (g.eixo === "x") return;
+    const d = t.clientY - g.ly, dt = Math.max(1, e.timeStamp - g.em); g.ly = t.clientY; g.em = e.timeStamp; g.vel = .7 * (d / dt) + .3 * g.vel;
+    g.nossa = d ? mover(a, d) : g.nossa;
+    if (g.nossa && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+  caixa.addEventListener("touchend", (e) => {
+    const a = A(), f = g; if (!f || f.eixo !== "y" || !f.nossa || !a || e.timeStamp - f.em > 80 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let vel = Math.max(-2.5, Math.min(2.5, f.vel)), antes = performance.now();
+    const passo = (t) => { const dt = Math.min(40, t - antes); antes = t; vel *= Math.pow(.995, dt); if (Math.abs(vel) < .08 || g !== f) return; mover(a, vel * dt); solta = requestAnimationFrame(passo); };
+    solta = requestAnimationFrame(passo);
+  }, { capture: true, passive: true });
+  const emTela = () => { const a = A(); return !!a && !(a.tipo === "web" && a.conectado); };
+  function trocar(v = !larga) {
+    larga = v; try { localStorage.setItem("dassh.shellLargo", v ? "1" : "0"); } catch (_) {}
+    marcar(); ajustarFonte(); const a = A(); if (a) { desenhar(a); if (a.vista) a.vista.el.scrollTop = a.vista.el.scrollHeight; }
+  }
+  function marcar() {
+    const b = $("#btn-largo"); document.body.classList.toggle("cel-larga", larga);
+    for (const x of [b, document.querySelector('[data-tc="largura"]')]) if (x) { x.classList.toggle("on", larga); x.setAttribute("aria-pressed", String(larga)); x.title = larga ? "Encaixar o shell na largura da tela" : "Ver o shell largo, com rolagem para o lado"; x.setAttribute("aria-label", x.title); }
+  }
+  // a guia ocupa o que sobra da tela: shell e teclas aparecem juntos, sem rolar a página
+  function medidas(a) {
+    const emVista = !!modo(a) && emPe.matches && !document.body.classList.contains("term-foco");
+    if (!emVista) { if (alturaNossa) { alturaNossa = false; caixa.style.height = ""; } return; }
+    const abaixo = ["#teclas-cel", "#voz", "#sugestao"].reduce((s, q) => { const e = $(q); return s + (e && e.offsetParent ? e.offsetHeight : 0); }, 0);
+    const alt = Math.max(240, Math.floor(innerHeight - (caixa.getBoundingClientRect().top + scrollY) - abaixo - 10)) + "px";
+    if (caixa.style.height !== alt) caixa.style.height = alt; alturaNossa = true;
+  }
+  emPe.addEventListener("change", () => { const a = A(); if (a) agendar(a); });
+  return { modo, agendar, desenhar, trocar, marcar, medidas, observa, get larga() { return larga; }, ligar(a) { a.term.onWriteParsed(() => agendar(a)); a.term.onData((d) => { if (a.vista && !d.startsWith("\x1b[<")) { a.vista.rolado = 0; a.vista.colado = true; botaoFim(a); } }); } };
 })();
 
 // ================= ⌨ teclas do celular: aprovar, navegar e interromper sem ir ao computador =================
@@ -7610,14 +8011,14 @@ const APROVA = (() => {
     ["n3", "3", "Opção 3", "3"],
     ["tab", "Tab", "Completar ou ir ao próximo campo", "\t"], ["stab", "⇧Tab", "Campo anterior (no Claude Code, troca o modo)", "\x1b[Z"],
     ["n4", "4", "Opção 4", "4"], ["cc", "Ctrl+C", "Interromper", "\x03"], ["co", "Ctrl+O", "Expandir os detalhes (Claude Code)", "\x0f"],
-    ["espaco", "Espaço", "Espaço (marca opções)", " ", 1], ["apagar", "⌫", "Apagar", "\x7f", 1], ["largura", "↔", "Ver a largura toda do terminal"],
+    ["espaco", "Espaço", "Espaço (marca opções)", " ", 1], ["apagar", "⌫", "Apagar", "\x7f", 1], ["largura", "↔", "Ver o shell largo, com rolagem para o lado"],
   ];
   const bar = document.createElement("div");
   bar.id = "teclas-cel"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Teclas do terminal");
   // grade fixa, sem rolagem: em pé são 6 colunas (as 6 últimas abrem no ⋯); deitado, o app.css arruma tudo num painel à direita
   bar.innerHTML = TECLAS.map((t, n) => `<button type="button" data-tc="${t[0]}"${n > 11 ? ' class="tc-extra"' : ""} title="${t[2]}" aria-label="${t[2]}">${t[1]}</button>`).join("");
   bar.querySelector('[data-tc="mais"]').setAttribute("aria-expanded", "false");
-  $("#voz").after(bar);
+  $("#voz").after(bar); VISTA.marcar(); $("#btn-largo").onclick = () => VISTA.trocar();
   const enviar = (t) => { const a = A(); if (a) a.term.input(typeof t[3] === "function" ? t[3]() : t[3], true); };   // mesmo caminho da digitação (respeita quem está com o controle)
   let escolha = null, rep = 0, tocouEm = 0;   // escolha: tela cheia pedida (true) ou recusada (false) pela pessoa; null = automático
   const noTerminal = () => { const a = A(), e = document.activeElement; return !!(a && e && a.pane.contains(e)); };
@@ -7638,13 +8039,13 @@ const APROVA = (() => {
     if (id === "enter" && VOZ.enter()) return;   // painel de voz aberto: o Enter é dele
     if (id === "teclado") { if (noTerminal()) document.activeElement.blur(); else a.term.focus(); return; }
     if (id === "cheia") { escolha = !document.body.classList.contains("term-foco"); if (!escolha && noTerminal()) document.activeElement.blur(); return arrumar(); }
-    if (id === "largura") { b.classList.toggle("on", document.body.classList.toggle("cel-largura")); ajustarFonte(); return requestAnimationFrame(mostrarFim); }
+    if (id === "largura") { VISTA.trocar(); return requestAnimationFrame(mostrarFim); }
     if (b.dataset.repetiu) { delete b.dataset.repetiu; return; }
     tocouEm = 0; enviar(TECLAS.find((x) => x[0] === id));
   });
   // A pergunta da IA fica no fim da tela: ao abrir o teclado ou mudar a altura, a última linha escrita continua à vista.
   function mostrarFim() {
-    const a = A(), tela = a && a.pane.querySelector(".xterm-screen"); if (!tela || Date.now() - tocouEm < 6000) return;
+    const a = A(), tela = a && a.pane.querySelector(".xterm-screen"); if (!tela || VISTA.modo(a) || Date.now() - tocouEm < 6000) return;
     const buf = a.term.buffer.active; let y = a.term.rows - 1;
     while (y > buf.cursorY && !(buf.getLine(buf.viewportY + y)?.translateToString(true) || "").trim()) y--;
     const alt = tela.offsetHeight / a.term.rows, alvo = Math.max(0, Math.ceil((y + 1) * alt + 14 - caixa.clientHeight));
@@ -7664,21 +8065,25 @@ const APROVA = (() => {
     const sobra = bar.getBoundingClientRect().bottom - innerHeight, topo = caixa.getBoundingClientRect().top;
     if (sobra > 1 || topo < 0) scrollBy({ top: sobra > 1 ? sobra : Math.max(topo - 8, sobra), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
-  let deitadoAntes = deitado.matches, assinatura = "";
+  let deitadoAntes = deitado.matches, assinatura = "", guiaVista = "";
+  $("#sis-conexao").onclick = () => { document.body.classList.toggle("mostra-conexao"); arrumar(); scrollTo(0, 0); };
   function arrumar() {
     const a = A(), vv = window.visualViewport, cl = document.body.classList;
     const ligada = toque.matches && !!a && a.conectado && a.tipo !== "web" && !a.demo;
     if (deitadoAntes !== deitado.matches) { deitadoAntes = deitado.matches; escolha = null; vista = ""; }
     const teclado = !!vv && innerHeight - vv.height > 120 && (noTerminal() || VOZ.dono(document.activeElement));
     const foco = ligada && (escolha === null ? deitado.matches || teclado : escolha);
-    cl.toggle("com-teclas", ligada); cl.toggle("term-foco", foco);
+    cl.toggle("com-teclas", ligada && !VISTA.observa(a)); cl.toggle("term-foco", foco); cl.toggle("so-observa", ligada && VISTA.observa(a));
     const altura = vv ? Math.round(vv.height) : innerHeight, topo = vv ? Math.round(vv.offsetTop) : 0;
     document.documentElement.style.setProperty("--foco-alt", altura + "px");
     document.documentElement.style.setProperty("--foco-topo", topo + "px");
     cl.toggle("teclado-aberto", teclado);
     const f = bar.querySelector('[data-tc="cheia"]'); f.textContent = foco ? "✕" : "⤢"; f.title = foco ? "Sair da tela cheia" : "Terminal em tela cheia"; f.setAttribute("aria-label", f.title);
     bar.querySelector('[data-tc="teclado"]').classList.toggle("on", noTerminal());
-    const nova = [ligada, foco, altura, deitado.matches].join();
+    const emPe = matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
+    cl.toggle("guia-ligada", ligada && emPe);   // conectado e em pé: a área de conectar sai da frente do shell (volta pelo ☰ Conexão ou numa guia nova)
+    if (guiaVista !== ativa) { guiaVista = ativa; cl.remove("mostra-conexao"); }
+    const nova = [ligada, foco, altura, deitado.matches, cl.contains("com-teclas"), cl.contains("guia-ligada"), cl.contains("mostra-conexao")].join();
     if (nova !== assinatura) { assinatura = nova; ajustarFonte(); requestAnimationFrame(mostrarFim); }
   }
   if (window.visualViewport) ["resize", "scroll"].forEach((ev) => visualViewport.addEventListener(ev, arrumar));

@@ -840,20 +840,28 @@ img.logo { width: 36px; height: 36px; background: none; border-radius: 0; filter
 :root { --batida: 1.6s; }
 #toast { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--av-sobe, 0px)); z-index: 1000;
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
+/* um aviso por vez, na mesma pílula do "celular conectado" (#cel-ilha), que sai da frente enquanto ele está à vista */
 .av { --av-tom: var(--verde); box-sizing: border-box; position: relative; overflow: hidden; pointer-events: auto; display: flex; flex-wrap: wrap;
-  align-items: center; justify-content: flex-end; gap: 6px 10px; width: min(460px, 100%); min-height: 46px; padding: 7px 8px 7px 14px;
-  background: var(--painel2); color: var(--texto); border: 1px solid var(--borda); border-left: 4px solid var(--av-tom); border-radius: 10px;
-  box-shadow: 0 10px 30px var(--sombreado-40); font-size: 13px; line-height: 1.4; animation: av-entra .2s ease-out; }
+  align-items: center; justify-content: flex-end; gap: 6px 9px; width: auto; max-width: min(620px, 100%); min-height: 40px; padding: 5px 7px 5px 14px;
+  background: color-mix(in srgb, var(--painel2) 94%, transparent); color: var(--texto); border: 1px solid color-mix(in srgb, var(--av-tom) 55%, transparent); border-radius: 21px;
+  backdrop-filter: blur(8px); box-shadow: 0 10px 28px var(--sombreado-50), 0 0 0 4px color-mix(in srgb, var(--av-tom) 10%, transparent);
+  font-size: 12.5px; font-weight: 600; line-height: 1.35; animation: av-entra .2s ease-out; }
+.av-ponto { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--av-tom); }
+.av-mais { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--fundo); color: var(--suave); font-size: 11px; font-variant-numeric: tabular-nums; }
+.av:not(:has(.av-x:not([hidden]), .av-acao)) { padding-right: 16px; }
+.av:has(.av-x:not([hidden])) .av-msg { flex-basis: 190px; }   /* o ✕ fica na linha do texto */
+@media (max-width: 899px) { .av-acoes { order: 2; } .av:has(.av-acao):has(.av-x:not([hidden])) .av-acoes { flex-basis: 100%; } }   /* texto e ✕ em cima, botões embaixo */
+body:has(#toast.mostrar) #cel-ilha { visibility: hidden; }
 .av[hidden], .av [hidden] { display: none; }
 .av[data-tom="erro"] { --av-tom: var(--erro); } .av[data-tom="aviso"] { --av-tom: var(--aviso); }
-.av-msg { flex: 1 1 190px; min-width: 0; overflow-wrap: anywhere; }
+.av-msg { flex: 1 1 auto; max-width: calc(100% - 24px); min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
 .av-tempo { font-weight: 700; font-variant-numeric: tabular-nums; margin-right: auto; }
 .av:has(.av-tempo:not([hidden])) .av-msg { flex: 0 1 auto; }
 .av-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.av-acao { height: 30px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--painel); color: var(--texto); font: 600 12.5px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.av-acao { height: 30px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 999px; background: var(--painel); color: var(--texto); font: 600 12.5px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
 .av-acao:first-child { border-color: var(--av-tom); }
 .av-acao:hover { border-color: var(--borda-hover); background: var(--fundo); }
-.av-x { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--suave); cursor: pointer; }
+.av-x { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--suave); cursor: pointer; }
 .av-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .av-x:hover { color: var(--texto); background: var(--fundo); }
 .av-acao:focus-visible, .av-x:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
@@ -863,9 +871,9 @@ img.logo { width: 36px; height: 36px; background: none; border-radius: 0; filter
 @keyframes av-vai { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes av-entra { from { opacity: 0; transform: translateY(10px); } }
 @media (min-width: 900px) {
-  #toast { flex-direction: row; justify-content: center; align-items: stretch; }   /* mesma altura, lado a lado */
-  .av { width: auto; max-width: 450px; flex: 0 1 auto; flex-wrap: nowrap; }
-  .av-msg { flex: 1 1 auto; min-width: 100px; overflow-wrap: break-word; }
+  .av { flex-wrap: nowrap; }
+  .av-msg { overflow-wrap: break-word; }
+  .av:has(.av-acao) .av-msg { min-width: 100px; }
   .av-acoes { flex: none; flex-wrap: nowrap; }
 }
 @media (pointer: coarse) { .av-acao { height: 44px; } .av-x { width: 44px; height: 44px; } }
@@ -1800,6 +1808,7 @@ body.ao-vivo::before { content: none; }
 /* selo do dono (só números) */
 #adm-selo { position: fixed; left: 12px; bottom: 10px; z-index: 300; font-size: 11px; color: var(--suave); background: var(--adm-vidro-88);
   border: 1px solid var(--compartilhamento-borda); border-radius: 999px; padding: 4px 11px; backdrop-filter: blur(6px); pointer-events: auto; }
+@media (max-width: 900px) { #adm-selo { position: static; width: max-content; max-width: calc(100% - 24px); margin: 10px auto calc(14px + env(safe-area-inset-bottom, 0px)); } }   /* no celular fica no fim da página, sem cobrir nada */
 #adm-selo b { color: var(--texto); } #adm-selo b.on { color: var(--verde-cl); } #adm-selo span { opacity: .5; margin: 0 2px; }
 
 /* ================= 📱 GESTÃO REMOTA: o PC inteiro mostra que está sendo operado pelo celular =================
@@ -1835,15 +1844,11 @@ body.ao-vivo::before { content: none; }
 
 /* ================= 📱 CELULAR EM PÉ: o shell vira uma faixa larga (widescreen), com fonte legível, que se arrasta para os lados.
    As 100 colunas da evidência continuam iguais; só deixam de ser espremidas na largura do aparelho. ================= */
-.dica-gire { display: none; }
 @media (max-width: 600px) and (orientation: portrait) {
   .terminal-card { min-height: 0 !important; }
   #terminal { min-height: 0 !important; flex: none; overflow-x: auto !important; overflow-y: hidden !important; justify-content: flex-start !important;
     padding: 6px !important; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
   #terminal .term-pane.ativa { flex: none; }
-  .dica-gire { display: flex; align-items: center; gap: 8px; margin: 2px 6px 4px; padding: 6px 10px; border-radius: 9px; font-size: 12px; color: var(--suave);
-    background: var(--painel2); border: 1px solid var(--borda); }
-  .dica-gire span { flex: 1; } .dica-gire button { background: none; border: 0; color: var(--suave); font-size: 15px; padding: 0 4px; cursor: pointer; }
 }
 
 /* ================= 📱 CELULAR/TABLET DEITADO: modo imersivo. Barras compactas numa linha, o terminal ocupa a tela e o painel
@@ -1875,7 +1880,6 @@ body.ao-vivo::before { content: none; }
     width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--verde); color: var(--sobre-acento); font-size: 19px; cursor: pointer;
     box-shadow: 0 6px 18px var(--sombreado-50); }
   body.lateral-aberta #btn-painel { background: var(--painel2); color: var(--texto); border: 1px solid var(--borda); right: calc(min(340px, 84vw) + 12px); }
-  .dica-gire { display: none !important; }
   /* cada px de altura vale terminal: faixas, abas e botões mais baixos */
   #barra-remoto { padding: calc(1px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 1px max(10px, env(safe-area-inset-left)) !important; font-size: 12px !important; }
   #barra-remoto button { padding: 1px 9px !important; }
@@ -1939,8 +1943,6 @@ body.ao-vivo::before { content: none; }
 .chat.publico .chat-emo { pointer-events: auto; background: var(--chat-pub-fundo); border-radius: 10px; }
 @media (pointer: coarse) { .chat.publico .chat-form input { font-size: 16px; } .chat.publico .chat-emo-btn { display: none; } }
 .share-barra.muitos { max-height: 84px; overflow-y: auto; }   /* dezenas de pessoas não empurram o terminal para fora da tela */
-@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {   /* tela pequena: uma linha que arrasta; os botões vêm antes das pessoas */
-  .share-barra.muitos { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .share-barra.muitos > * { flex: none; } .share-barra.muitos > .dir { order: 1; margin-left: 0; } .share-barra.muitos > .pessoa { order: 2; } }
 @media (prefers-reduced-motion: reduce) { .chat-pub.entra, .chat.publico .chat-tit::before { animation: none; } }
 
 /* ================= 📸 print sendo gerado: o botão "bate" como um coração (só transform/sombra: não pesa) ================= */
@@ -2079,7 +2081,6 @@ body.ao-vivo::before { content: none; }
   .info:hover::before, .info.aberto::before { background: var(--verde); border-color: var(--verde); }
   .info.aberto, .info:hover { color: var(--sobre-acento); }
   .info { flex: none; }
-  .dica-gire button { min-width: 44px; min-height: 44px; }
   .info.grande { margin: -9px; } .info.grande::before { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
   .guia-barra .info.grande { width: 44px; height: 44px; margin: -9px 0 -9px 0; }
 
@@ -2232,7 +2233,7 @@ body.term-foco .terminal-card { position: fixed; z-index: 44; left: 0; right: 0;
   border: 0; border-radius: 0; padding: env(safe-area-inset-top) 0 0; box-sizing: border-box; background: var(--barra-fundo); }
 body.term-foco .terminal-card > :is(.term-barra, .share-barra, .roteiro-barra, .sugestao) { padding-left: max(8px, env(safe-area-inset-left)); }
 body.term-foco #terminal { flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important; padding-left: max(4px, env(safe-area-inset-left)) !important; }
-body.term-foco :is(#barra-remoto, .sistema, .topo, .lateral, #btn-painel, #adm-selo, .dica-gire, #dividir-guias) { display: none !important; }
+body.term-foco :is(#barra-remoto, .sistema, .topo, .lateral, #btn-painel, #adm-selo, #dividir-guias) { display: none !important; }
 body.term-foco .guia-barra { display: none; }
 body.term-foco #teclas-cel { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 body.term-foco.teclado-aberto #teclas-cel { padding-bottom: 6px; }
@@ -2313,3 +2314,45 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 .selo-geral b { font-size: 16px; } .selo-geral[data-cor="aviso"] { border-left-color: var(--aviso); } .selo-geral[data-cor="erro"] { border-left-color: var(--erro); }
 .selo-tab td { overflow-wrap: anywhere; } .selo-tab tr[data-cor="erro"] td:nth-child(2) { color: var(--erro); font-weight: 600; } .selo-tab tr[data-cor="aviso"] td:nth-child(2) { color: var(--aviso); } .selo-tab tr[data-cor="ok"] td:nth-child(2) { color: var(--verde-cl); }
 .selo-tab td:nth-child(2) { white-space: nowrap; }
+
+/* ================= 📱 o shell no celular (app.js, VISTA): linha na largura da tela, letra do tamanho de sempre ================= */
+.av-quando summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--suave); }
+.avisos-pop { max-height: calc(100vh - 24px); overflow-y: auto; }
+.aba.aba-nova { box-shadow: inset 0 -3px 0 var(--verde-cl); } .aba.aba-nova .nome { font-weight: 700; }
+.sh-mais { border-style: dashed; }
+#btn-largo { display: none; }
+@media (max-width: 600px) and (orientation: portrait) { #btn-largo { display: inline-flex; align-items: center; justify-content: center; } }
+@media (max-width: 600px) and (orientation: portrait) {
+  .guia-barra .gb-rot { display: none; } .guia-barra { overflow-x: auto; scrollbar-width: none; } .guia-barra .gb-btn { min-width: 44px; padding-inline: 4px; flex: 1 0 44px; }
+  /* já conectado: a área de escolher conexão sai da frente do shell. Volta numa guia nova, ou pelo ☰ (Conexão) */
+  body.guia-ligada:not(.mostra-conexao) .topo { display: none; }
+}
+#sis-conexao { display: none; } body.guia-ligada #sis-conexao { display: inline-flex; }
+#btn-largo.on { color: var(--verde-cl); border-color: var(--verde-cl); background: var(--barra-fundo); }
+.term-vista[hidden], .tv-fim[hidden] { display: none; }
+.term-pane.ativa.em-vista { position: relative; flex: 1 1 auto !important; width: 100%; min-width: 0; height: 100%; min-height: 0; overflow: hidden; }
+#terminal:has(> .term-pane.ativa.em-vista) { overflow: hidden !important; }
+.term-pane.em-vista .xterm { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }   /* continua lá: recebe o teclado e guarda o conteúdo */
+.term-vista { position: absolute; inset: 0; z-index: 2; box-sizing: border-box; padding: 2px 5px 6px; overflow: hidden auto; line-height: 1.24; font-variant-ligatures: none; tab-size: 8;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; user-select: text; -webkit-user-select: text; -webkit-text-size-adjust: none; text-size-adjust: none; }
+.term-vista.larga { overflow: auto; touch-action: pan-x pan-y; }
+.tv-p { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.24em; }
+.tv-l { white-space: pre; } .tv-regra { white-space: pre; overflow: hidden; }
+.tv-tab { white-space: pre; overflow-x: auto; touch-action: pan-x pan-y; scrollbar-width: thin; }
+.tv-cursor { box-shadow: inset 0 0 0 1px currentColor; background: color-mix(in srgb, currentColor 45%, transparent); }
+.tv-fim { position: absolute; right: 10px; bottom: 10px; z-index: 5; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--verde-cl); background: var(--painel2); color: var(--texto); font-size: 20px; cursor: pointer; box-shadow: 0 4px 14px var(--sombreado-45); }
+@media (pointer: coarse) { #terminal { touch-action: pan-x !important; } .term-pane.ativa { position: relative; } }   /* na vertical quem rola é o shell, não a página */
+
+/* faixa da sessão compartilhada: no computador, tudo à vista; em tela pequena, uma linha que abre ao tocar */
+.sh-det { display: contents; } .sh-resumo { display: none; }
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .share-barra { padding: 3px 6px; gap: 6px; }
+  .share-barra.muitos { max-height: none; overflow: visible; }
+  .sh-resumo { display: flex; align-items: center; gap: 7px; flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--texto); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .sh-resumo i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ao-vivo); } .share-barra.convidado .sh-resumo i { background: var(--participante-indicador); }
+  .sh-resumo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-resumo b { flex: none; color: var(--suave); font-weight: 400; } .share-barra.aberta .sh-resumo b { transform: rotate(180deg); }
+  .share-barra .dir { flex: none; margin-left: 0; } .share-barra .dir .btn { min-height: 36px; padding: 0 12px; font-size: 13px; }
+  .sh-det { display: none; order: 3; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 38vh; overflow-y: auto; padding: 4px 4px 6px; }
+  .share-barra.aberta .sh-det { display: flex; } .sh-det .sh-opcs { margin-left: 0; }
+}
