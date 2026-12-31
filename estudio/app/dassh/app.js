@@ -462,6 +462,7 @@ const ROTAS = {
   cortes: { titulo: "Cortes", icone: "tesoura", ver: verCortes },
   gameplay: { titulo: "Gameplay", icone: "controle", ver: verGameplay },
   edicoes: { titulo: "Edições", icone: "tesoura", ver: verEdicoes },
+  criacao: { titulo: "Estilo dos vídeos", icone: "camera", ver: verTelaCriacao },
   gravar: { titulo: "Gravar vídeo", icone: "camera", ver: verGravar },
   motores: { titulo: "Motores", icone: "motores", ver: verMotores },
   avisos: { titulo: "Avisos", icone: "avisos", ver: verAvisos },
@@ -471,7 +472,7 @@ const ROTAS = {
 // mostra as "irmãs" do grupo no topo, para trocar entre elas sem procurar na lateral.
 const GRUPOS = [
   { nome: "Operar", rotas: ["", "revisao", "agenda", "envios"] },
-  { nome: "Criar", rotas: ["gravar", "gameplay", "edicoes", "cortes"] },
+  { nome: "Criar", rotas: ["criacao", "gravar", "gameplay", "edicoes", "cortes"] },
   { nome: "Medir", rotas: ["metricas", "inteligencia", "referencias"] },
   { nome: "Vender", rotas: ["leads", "receita"] },
   { nome: "Configurar", rotas: ["canais", "motores", "avisos", "ajustes"] },
@@ -3376,6 +3377,11 @@ async function buscarDiretorio() {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
   try { const r = await fetch("dassh/servidor.json", { cache: "no-cache", signal: ctl.signal }); const d = await r.json(); return d && typeof d === "object" ? d : null; }
   catch { return null; } finally { clearTimeout(t); }
+}
+async function verTelaCriacao(tela) {   // módulo à parte; a escolha mora na nuvem
+  tela.innerHTML = esqueleto(4, 60);
+  const [{ verCriacao }, nuvem] = await Promise.all([import("./criacao.js"), import(NUVEM_MODULOS + "nuvem-dados.js")]);
+  return verCriacao(tela, { nuvem, canais: estado.canais, escopo: estado.escopo, toast, urlSite: "https://dassh.com.br/estudio/app/" });
 }
 const esqueletoDeAbertura = () => `<div class="boas-vindas"><div class="bv-cartao" aria-busy="true"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
   <div class="esqueleto" style="height:22px;margin:20px 0 10px"></div><div class="esqueleto" style="height:14px;width:70%"></div><div class="esqueleto" style="height:44px;margin-top:18px"></div>

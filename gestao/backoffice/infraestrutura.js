@@ -35,6 +35,8 @@ function vMaquinas(c){
    const a=n('a','Administrar capacidade','botao');a.href='/gestao/backoffice/controle.html';a.target='_blank';a.rel='noopener';
    const v=n('a','Atualizações dos agentes','botao');v.href='/gestao/backoffice/controle.html?versoes=1';v.target='_blank';v.rel='noopener';
    bloco(c,'Versões e pacotes',v).append(n('p','Consulte o histórico, agende a instalação ou libere um pacote assinado para a próxima janela livre.','txt'));
+   const cr=n('a','Catálogo de mídia','botao');cr.href='/gestao/backoffice/controle.html?criacao=1';cr.target='_blank';cr.rel='noopener';
+   bloco(c,'Catálogo de mídia',cr).append(n('p','Busque, crie, teste e aprove as vozes, os estilos de vídeo e os pacotes que os assinantes escolhem no Estúdio.','txt'));
    bloco(c,'Manutenção',a).append(n('p','Pausas, retomadas e movimentação de carteiras exigem autorização do Estúdio e segundo fator.','txt'));
   }
  }

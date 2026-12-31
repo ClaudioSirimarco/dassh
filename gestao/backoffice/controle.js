@@ -61,7 +61,7 @@ function abrir(t){
 }
 function navegacao(){
  const nav=el('nav')
- for(const [id,nome] of [['perfil','Meu perfil'],['versoes','Atualizações'],['maquinas','Máquinas']]){
+ for(const [id,nome] of [['perfil','Meu perfil'],['versoes','Atualizações'],['criacao','Catálogo de mídia'],['maquinas','Máquinas']]){
   const b=botao(nome,()=>abrir(id))
   if(tela===id)b.setAttribute('aria-current','page')
   nav.append(b)
@@ -234,6 +234,10 @@ async function carregar(){
  navegacao()
  if(tela==='perfil')return perfil()
  if(tela==='versoes')return versoes()
+ if(tela==='criacao'){
+  document.querySelector('h1').textContent='Catálogo de mídia'
+  return (await import('./criacao.js?v=2')).telaCriacao({ag,envio:c.storage.from('catalogo'),area,status,el,get})
+ }
  document.querySelector('h1').textContent='Máquinas e capacidade'
  const [agentes,grupos,servidores,rotinas,pausas,carteiras]=await Promise.all([
   get(ag.from('v_agentes').select('id,nome,servidor_id,pool_id,visto_em')),
@@ -289,9 +293,10 @@ async function iniciar(){
  const qs=new URL(location.href).searchParams,code=qs.get('code')
  if(!code)sessionStorage.setItem('infra-perfil',qs.get('perfil')==='1'?'1':'0')
  if(!code)sessionStorage.setItem('infra-versoes',qs.get('versoes')==='1'?'1':'0')
+ if(!code)sessionStorage.setItem('infra-criacao',qs.get('criacao')==='1'?'1':'0')
  if(!code)sessionStorage.setItem('infra-somente-meta',qs.get('meta')==='1'?'1':'0')
- tela=sessionStorage.getItem('infra-perfil')==='1'?'perfil':sessionStorage.getItem('infra-versoes')==='1'?'versoes':'maquinas'
- document.querySelector('h1').textContent=({perfil:'Meu perfil',versoes:'Central de atualizações',maquinas:'Máquinas e capacidade'})[tela]
+ tela=sessionStorage.getItem('infra-perfil')==='1'?'perfil':sessionStorage.getItem('infra-versoes')==='1'?'versoes':sessionStorage.getItem('infra-criacao')==='1'?'criacao':'maquinas'
+ document.querySelector('h1').textContent=({perfil:'Meu perfil',versoes:'Central de atualizações',criacao:'Catálogo de mídia',maquinas:'Máquinas e capacidade'})[tela]
  history.replaceState(null,'','controle.html')
  if(!code){
   status.textContent='Confirme sua conta administrativa do Estúdio e o segundo fator para gerenciar as máquinas e rotinas.'
