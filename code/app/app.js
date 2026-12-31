@@ -221,6 +221,9 @@ function linhaDeDigitacao() {
 }
 function avisosPosicionar() {
   const caixa = $("#toast"); if (!caixa || !AVISOS.size || avisosPausa) return;
+  requestAnimationFrame(() => {   // o botão ↓ do shell no celular fica acima do aviso, onde quer que ele esteja
+    const av = [...caixa.children].find((e) => !e.hidden), t = $("#terminal"); if (av && t) document.body.style.setProperty("--fim-sobe", Math.max(10, Math.round(t.getBoundingClientRect().bottom - av.getBoundingClientRect().top + 16)) + "px");
+  });
   const vv = window.visualViewport;
   let sobe = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;   // teclado do celular
   const por = (v) => caixa.style.setProperty("--av-sobe", Math.round(v) + "px");
@@ -7221,6 +7224,52 @@ setInterval(admAtualizar, 60000);
 })();
 
 
+// ================= 📱 rodapé fixo em pé: a página é comprida; um toque leva a cada parte e volta ao shell =================
+const DOCA = (() => {
+  const TRACO = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+  const ITENS = [
+    ["shell", "Shell", ".terminal-card", '<path d="M5 7l5 5-5 5M13 17h6"/>'],
+    ["projeto", "Projeto", ".lateral > .card", '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
+    ["evidencia", "Evidência", ".lateral > .card:nth-child(2)", '<path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>'],
+    ["envio", "Envio", "#card-envio", '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>'],
+  ];
+  const el = document.createElement("nav");
+  el.id = "doca"; el.setAttribute("aria-label", "Partes da página");
+  el.innerHTML = ITENS.map(([id, nome, , d]) => `<button type="button" data-doca="${id}"><svg ${TRACO}>${d}</svg><span>${nome}</span></button>`).join("");
+  document.body.appendChild(el);
+  const alvo = (id) => document.querySelector(ITENS.find((i) => i[0] === id)[2]);
+  const aVista = () => el.getClientRects().length > 0;
+  const topoFixo = () => Math.max(0, $("#sistema").getBoundingClientRect().bottom);
+  let atual = "", preso = 0, pedido = 0, posto = null;   // posto: onde a página parou depois do toque
+  function marcar(id) {
+    if (id === atual) return; atual = id;
+    for (const b of el.children) if (b.dataset.doca === id) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  }
+  function conferir() {
+    pedido = 0; const raiz = document.scrollingElement;
+    $("#sistema").classList.toggle("rolou", raiz.scrollTop > 4);
+    if (!aVista() || Date.now() < preso) return;
+    if (posto !== null && Math.abs(raiz.scrollTop - posto) < 24) return; posto = null;   // vale a parte tocada até a pessoa rolar
+    const linha = topoFixo() + 120;
+    marcar(raiz.scrollTop < 8 ? "shell" : raiz.scrollTop + innerHeight >= raiz.scrollHeight - 4 ? "envio"
+      : ITENS.filter((i) => document.querySelector(i[2]).getBoundingClientRect().top <= linha).pop()?.[0] || "shell");
+  }
+  addEventListener("scroll", () => { if (!pedido) pedido = requestAnimationFrame(conferir); }, { passive: true });
+  addEventListener("resize", conferir);
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-doca]"); if (!b) return;
+    const id = b.dataset.doca, suave = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    marcar(id); preso = Date.now() + 900; setTimeout(() => { posto = document.scrollingElement.scrollTop; }, 880);
+    scrollTo({ top: id === "shell" ? 0 : Math.max(0, alvo(id).getBoundingClientRect().top + scrollY - topoFixo() - 8), behavior: suave });
+  });
+  // teclado do celular aberto: a doca sai, senão ficaria boiando em cima do que se digita
+  const vv = window.visualViewport, teclado = () => document.body.classList.toggle("teclado-tela", !!vv && innerHeight - vv.height > 120);
+  if (vv) vv.addEventListener("resize", teclado);
+  setInterval(() => el.firstElementChild.classList.toggle("chama", [...abas.values()].some((a) => a.aprova)), 1600);
+  conferir();
+  return { topoFixo, base: () => (aVista() ? innerHeight - el.getBoundingClientRect().top : 0) };   // base: quanto do fim da tela a doca ocupa
+})();
+
 // ================= acontecimentos que viram notificação (envio, queda, celular, bloqueio) =================
 function avisoQueda(a, motivo) {
   toast(`${a.nome}: ${String(motivo || "conexão caiu").replace(/\s+/g, " ").slice(0, 160)}`, "erro", { chave: "conexao:" + a.id, acoes: [
@@ -7987,7 +8036,7 @@ const VISTA = (() => {
     const emVista = !!modo(a) && emPe.matches && !document.body.classList.contains("term-foco");
     if (!emVista) { if (alturaNossa) { alturaNossa = false; caixa.style.height = ""; } return; }
     const abaixo = ["#teclas-cel", "#voz", "#sugestao"].reduce((s, q) => { const e = $(q); return s + (e && e.offsetParent ? e.offsetHeight : 0); }, 0);
-    const alt = Math.max(240, Math.floor(innerHeight - (caixa.getBoundingClientRect().top + scrollY) - abaixo - 10)) + "px";
+    const alt = Math.max(240, Math.floor(innerHeight - (caixa.getBoundingClientRect().top + scrollY) - abaixo - ((DOCA.base() || 4) + 6))) + "px";
     if (caixa.style.height !== alt) caixa.style.height = alt; alturaNossa = true;
   }
   emPe.addEventListener("change", () => { const a = A(); if (a) agendar(a); });
@@ -8062,7 +8111,7 @@ const VISTA = (() => {
     if (e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !noTerminal()) return;   // está preenchendo outra coisa: não tira a tela do lugar
     const mesma = vista && Date.now() - desceuEm < 2500; vista = marca; if (mesma) return;   // a pergunta ainda estava se desenhando
     desceuEm = Date.now();
-    const sobra = bar.getBoundingClientRect().bottom - innerHeight, topo = caixa.getBoundingClientRect().top;
+    const sobra = bar.getBoundingClientRect().bottom - innerHeight + DOCA.base(), topo = caixa.getBoundingClientRect().top - DOCA.topoFixo();
     if (sobra > 1 || topo < 0) scrollBy({ top: sobra > 1 ? sobra : Math.max(topo - 8, sobra), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   let deitadoAntes = deitado.matches, assinatura = "", guiaVista = "";
