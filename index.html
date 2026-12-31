@@ -68,7 +68,7 @@ h1 span{display:block;width:fit-content;padding-right:.055em;padding-bottom:.08e
 .ctrl{position:absolute;bottom:23px;right:0;justify-content:center;width:40px;height:40px;background:#090d1777;border:1px solid var(--line);border-radius:50%;color:#d5def0}
 .ctrl:hover{background:#202639}.ctrl svg{width:16px;height:16px;fill:currentColor;stroke:none}
 #projetos{border-block:1px solid var(--line);background:linear-gradient(115deg,#080c13,#070810)}
-.choices{display:grid;grid-template-columns:repeat(5,1fr);margin:0;padding:0;list-style:none}
+.choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0;padding:0;list-style:none}
 .choices a{display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(18px,1.55vw,25px);letter-spacing:-.045em;font-weight:600;color:#bbc2d0;min-height:108px;position:relative;transition:color .2s,background .2s}
 .choices li+li a:before{position:absolute;left:0;content:"";height:27px;border-left:1px solid var(--line)}
 .choices svg{width:1.45em;height:1.45em;stroke-width:1.8;color:var(--accent)}
@@ -184,6 +184,14 @@ footer small{color:#99a5b7}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*:after,*:before{transition:none!important;animation:none!important}}
 @media(forced-colors:active){h1 span{-webkit-text-fill-color:currentColor}.btn{border:1px solid}}
+#consultoria .rack{height:94%;width:94%;border:0;box-shadow:none;object-fit:contain}
+#consultoria figcaption{position:absolute;bottom:4%;font:500 clamp(9px,.84vw,13px) Jet,monospace;color:var(--aqua);letter-spacing:.04em}
+#consultoria .paths{display:flex;gap:12px 22px;align-items:center;flex-wrap:wrap;margin-top:24px}
+#consultoria .paths .link{margin:0;font-size:15px}
+#consultoria .paths .btn{font-size:15px;min-height:48px;padding:0 17px}
+@media(max-width:1150px){.choices a{font-size:16px;gap:6px}}
+@media(max-width:980px){.choices a{flex-direction:column;gap:7px;font-size:14px;min-height:82px}.choices li+li a:before{display:none}}
+@media(max-width:700px){.choices{grid-template-columns:repeat(3,minmax(0,1fr))}.choices a{min-height:68px;font-size:14px;gap:4px}.choices svg{width:21px;height:21px}.choices li:nth-child(-n+3){border-bottom:1px solid var(--line)}}
 </style>
 <noscript><style>.ctrl,.controls,form,.art,.menu{display:none}.choices a{pointer-events:auto}.hero .wrap{padding-bottom:40px}</style></noscript>
 <script defer src="/pulso.js" data-rota="/"></script>
@@ -221,7 +229,7 @@ footer small{color:#99a5b7}
    <h1 id="headline">Criamos produtos. <span>Operamos negócios.</span></h1>
    <p class="lead">A DASSH desenvolve software e opera seus próprios canais e lojas. Levamos essa experiência à sua empresa com consultoria em tecnologia, infraestrutura, sites, aplicativos e automação com IA.</p>
    <div class="actions">
-    <a class="btn primary" href="#projetos">Ver projetos <svg aria-hidden="true"><use href="#down"/></svg></a>
+    <a class="btn primary" href="#projetos">Ver produtos e serviços <svg aria-hidden="true"><use href="#down"/></svg></a>
     <a class="btn ghost" href="#contato">Iniciar um projeto <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </div>
   </div>
@@ -229,16 +237,28 @@ footer small{color:#99a5b7}
   <button class="ctrl" type="button" aria-label="Pausar animação" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg></button>
  </div>
 </section>
-<section id="projetos" aria-label="Projetos da DASSH">
+<section id="projetos" aria-label="Produtos e serviços da DASSH">
  <div class="wrap">
-  <ul class="choices" aria-label="Escolha um projeto">
-   <li><a href="#estudio" style="--accent:#ffc26b" aria-current="true"><svg aria-hidden="true"><use href="#studio"/></svg>Estúdio</a></li>
+  <ul class="choices" aria-label="Escolha um produto ou serviço">
+   <li><a href="#consultoria" style="--accent:#55ebdd" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12q10 4 20 0M12 13v3"/></svg>Consultoria</a></li>
+   <li><a href="#estudio" style="--accent:#ffc26b"><svg aria-hidden="true"><use href="#studio"/></svg>Estúdio</a></li>
    <li><a href="#code" style="--accent:#52ecd5"><svg aria-hidden="true"><use href="#icon-code"/></svg>Code</a></li>
    <li><a href="#talent" style="--accent:#bff781"><svg aria-hidden="true"><use href="#icon-talent"/></svg>Talent</a></li>
    <li><a href="#backoffice" style="--accent:#80b7ff"><svg aria-hidden="true"><use href="#back"/></svg>Backoffice</a></li>
    <li><a href="#loja" style="--accent:#c5a3ff"><svg aria-hidden="true"><use href="#store"/></svg>Loja</a></li>
   </ul>
   <div id="vitrine" aria-live="polite">
+  <article class="project" id="consultoria" style="--accent:#55ebdd">
+   <div class="details"><div>
+    <p class="label">Serviços de TI · Sob demanda</p>
+    <h2>Consultoria e reforço técnico</h2>
+    <p>Precisa de uma segunda opinião, de um freelancer por algumas horas ou de um especialista até a entrega de um projeto?</p>
+    <p>Da análise de uma proposta à migração de servidores, você combina o trabalho, o prazo e a entrega com a DASSH.</p>
+    <div class="paths"><a class="btn primary" href="/solucoes/profissionais-de-ti/">Contratar por demanda <svg aria-hidden="true"><use href="#ne"/></svg></a>
+    <a class="link" href="/solucoes/consultoria/">Conhecer a consultoria <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
+   </div></div>
+   <figure class="stage"><img class="rack" width="640" height="600" src="/raiz/img/consultoria-ti.svg" alt="Ilustração de servidores conectados em uma rede"><figcaption>Infraestrutura / Nuvem / Segurança</figcaption></figure>
+  </article>
   <article class="project" id="estudio" style="--accent:#ffc26b">
    <div class="details"><div>
     <p class="label">Conteúdo · Uso interno</p>
@@ -305,9 +325,9 @@ footer small{color:#99a5b7}
   </article>
   </div>
   <div class="controls" hidden>
-   <button type="button" aria-label="Projeto anterior"><svg class="flip" aria-hidden="true"><use href="#east"/></svg></button>
-   <button type="button" aria-label="Próximo projeto"><svg aria-hidden="true"><use href="#east"/></svg></button>
-   <span>01 / 05</span>
+   <button type="button" aria-label="Item anterior"><svg class="flip" aria-hidden="true"><use href="#east"/></svg></button>
+   <button type="button" aria-label="Próximo item"><svg aria-hidden="true"><use href="#east"/></svg></button>
+   <span>01 / 06</span>
   </div>
  </div>
 </section>
@@ -335,7 +355,12 @@ footer small{color:#99a5b7}
  <div class="wrap">
   <div><p class="label">Serviços</p><h2>O que sua empresa precisa resolver?</h2><a class="link" href="/solucoes/">Explorar todos os serviços <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
   <div>
-   <details class="service" open><summary>Consultoria em tecnologia</summary><p>Vale trocar o sistema, migrar para a nuvem ou ajustar o que já existe? Comparamos custo, risco e impacto na operação e entregamos um plano que sua equipe pode executar.</p><a class="link" href="/solucoes/consultoria/">Conhecer a consultoria <svg aria-hidden="true"><use href="#ne"/></svg></a></details>
+   <details class="service" open>
+    <summary>Profissionais de TI sob demanda</summary>
+    <p>Contrate uma intervenção pontual, um freelancer por período, uma análise independente ou apoio para um projeto. Defina o que precisa entregar e em que prazo.</p>
+    <a class="link" href="/solucoes/profissionais-de-ti/">Ver formas de contratação <svg aria-hidden="true"><use href="#ne"/></svg></a>
+   </details>
+   <details class="service"><summary>Consultoria em tecnologia</summary><p>Vale trocar o sistema, migrar para a nuvem ou ajustar o que já existe? Comparamos custo, risco e impacto na operação e entregamos um plano que sua equipe pode executar.</p><a class="link" href="/solucoes/consultoria/">Conhecer a consultoria <svg aria-hidden="true"><use href="#ne"/></svg></a></details>
    <details class="service"><summary>Infraestrutura e nuvem</summary><p>Da falha de acesso à migração de um data center, levantamos dependências e planejamos a mudança. Sua equipe recebe os testes, o registro da execução e as instruções de recuperação.</p><a class="link" href="/solucoes/infraestrutura-e-suporte/">Ver infraestrutura e suporte <svg aria-hidden="true"><use href="#ne"/></svg></a></details>
    <details class="service">
     <summary>Sites e lojas virtuais</summary>
@@ -371,7 +396,7 @@ footer small{color:#99a5b7}
    <label>Assunto
     <select name="assunto" id="assunto">
      <option>Quero conversar sobre uma ideia</option>
-     <option>Sites e lojas virtuais</option><option>Aplicações e sistemas</option><option>Agentes de IA e automação</option><option>Infraestrutura e nuvem</option><option>Consultoria em tecnologia</option><option>Conteúdo, produtos e afiliados</option><option>Produtos DASSH</option>
+     <option>Sites e lojas virtuais</option><option>Aplicações e sistemas</option><option>Agentes de IA e automação</option><option>Infraestrutura e nuvem</option><option>Consultoria em tecnologia</option><option>Profissional de TI sob demanda</option><option>Conteúdo, produtos e afiliados</option><option>Produtos DASSH</option>
     </select>
    </label>
    <label>Seu projeto<textarea name="projeto" required rows="4" maxlength="800" placeholder="Hoje, minha equipe precisa…"></textarea></label>
@@ -384,7 +409,7 @@ footer small{color:#99a5b7}
 <footer>
  <div class="wrap">
   <a class="brand" href="#inicio" aria-label="DASSH, voltar ao início"><svg aria-hidden="true"><use href="#mark"/></svg>DASSH</a>
-  <div class="footlinks">
+  <div class="footlinks"><a href="/produtos/">Produtos e serviços</a><a href="/solucoes/profissionais-de-ti/">Profissionais de TI</a>
    <a href="/solucoes/">Serviços</a><a href="/solucoes/consultoria/">Consultoria</a><a href="/solucoes/infraestrutura-e-suporte/">Infraestrutura</a>
    <a href="/estudio/">Estúdio</a><a href="/code/">Code</a><a href="/talent/">Talent</a><a href="/loja/">Loja</a>
    <a href="/privacidade/">Privacidade</a><a href="/termos/">Termos</a><a href="/cookies/">Cookies</a><a href="/cancelamento/">Reembolso</a>
