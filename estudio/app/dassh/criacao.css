@@ -1,0 +1,86 @@
+/* Tela "Estilo dos vídeos". Só o que dassh.css não tem. Animação contínua usa --batida. */
+.cr-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.cr-topo .entrada { flex: 0 1 280px; min-width: 0; }
+.cr-estado { display: inline-flex; align-items: center; gap: 8px; min-height: 22px; font-size: 13px; color: var(--cinza); }
+.cr-estado i { width: 8px; height: 8px; border-radius: 50%; background: var(--linha-forte2); flex: none; }
+.cr-estado[data-e="salvando"] i, .cr-estado[data-e="esperando"] i { background: var(--esmeralda); animation: cr-pulso var(--batida) ease-in-out infinite; }
+.cr-estado[data-e="pronto"] i { background: var(--ok); }
+.cr-estado[data-e="erro"] i { background: var(--erro); }
+@keyframes cr-pulso { 0%, 100% { opacity: .45; } 15%, 45% { opacity: 1; } 30% { opacity: .7; } }
+.cr-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; }
+.cr-op { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; align-content: start; min-height: 104px; padding: 16px; text-align: left; cursor: pointer;
+  background: var(--tinta-1); border: 1px solid var(--linha); border-radius: var(--r); transition: border-color .15s, background .15s; }
+.cr-op:hover { border-color: var(--linha-forte2); }
+.cr-op:has(input:checked) { border-color: var(--esmeralda); background: var(--esmeralda-fundo); }
+.cr-op:has(input:focus-visible) { outline: 2px solid var(--esmeralda); outline-offset: 2px; }
+.cr-op input { position: absolute; opacity: 0; pointer-events: none; }
+.cr-op b { font-size: 14.5px; font-weight: 600; }
+.cr-op small { grid-column: 1; color: var(--cinza); font-size: 12.5px; line-height: 1.45; }
+.cr-op .cr-credito { color: var(--cinza-2); font-size: 11.5px; }
+.cr-som { grid-row: 1 / span 3; grid-column: 2; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--linha-forte); background: var(--tinta-2); color: var(--marfim); cursor: pointer; display: grid; place-items: center; }
+.cr-som:hover { border-color: var(--esmeralda); }
+.cr-som svg { width: 16px; height: 16px; fill: currentColor; }
+.cr-som[aria-pressed="true"] { background: var(--esmeralda); color: var(--sobre-acento); border-color: transparent; animation: cr-pulso var(--batida) ease-in-out infinite; }
+.cr-som[aria-busy="true"] { opacity: .5; }
+.cr-ajustes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 18px; margin-top: 12px; }
+.cr-ritmo { margin-top: 26px; }
+.cr-tipos { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cr-tipos .cr-op { grid-template-columns: 1fr; }
+.cr-ajuste { font-size: 13px; min-width: 0; }
+.cr-ajuste label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cr-ajuste output { color: var(--menta); font-variant-numeric: tabular-nums; }
+.cr-ajuste input { display: block; width: 100%; height: 28px; margin: 0; accent-color: var(--esmeralda); }
+/* três pontos marcados: 25%, 50% e 75% da barra, descontada a largura do botão que desliza (16px) */
+.cr-pontos { display: grid; grid-template-columns: repeat(3, 1fr); width: calc(75% - 12px); margin: 0 auto; }
+.cr-pontos button { position: relative; min-width: 0; height: 40px; padding: 10px 0 0; border: 0; background: none; color: var(--cinza); font-size: 11.5px; white-space: nowrap; cursor: pointer; }
+.cr-pontos button::before { content: ""; position: absolute; top: 0; left: calc(50% - 1px); width: 2px; height: 8px; border-radius: 1px; background: var(--linha-forte2); }
+.cr-pontos button:nth-child(2) { color: var(--marfim-2); }
+.cr-pontos button:nth-child(2)::before { left: calc(50% - 1.5px); width: 3px; height: 12px; background: var(--esmeralda); }
+.cr-pontos button:hover, .cr-pontos button[aria-pressed="true"] { color: var(--menta); }
+.cr-pontos button[aria-pressed="true"] { font-weight: 600; }
+.cr-dica { min-height: 18px; margin: 4px 0 0; font-size: 12px; color: var(--ambar); text-align: center; }
+.cr-amostra { grid-column: 1 / -1; grid-row: 4; display: grid; place-items: center; height: 56px; margin-top: 8px; border-radius: var(--r-p); background: #0A1226; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: .01em; overflow: hidden; }
+.cr-amostra span { padding: 0 3px; }
+.cr-amostra .viva span { animation: cr-palavra calc(var(--batida) * var(--n)) steps(1) infinite; animation-delay: calc(var(--batida) * var(--k)); }
+@keyframes cr-palavra { 0% { color: #FFB020; } 33.4%, 100% { color: inherit; } }
+.cr-modos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.cr-modos button { display: grid; gap: 4px; padding: 16px; text-align: left; cursor: pointer; color: var(--marfim); background: var(--tinta-1); border: 1px solid var(--linha); border-radius: var(--r); font: inherit; }
+.cr-modos b { font-size: 15px; font-weight: 600; } .cr-modos small { color: var(--cinza); font-size: 12.5px; }
+.cr-modos [aria-pressed="true"] { border-color: var(--esmeralda); background: var(--esmeralda-fundo); }
+.cr-abas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+.cr-abas button { height: 38px; padding: 0 14px; border-radius: 19px; border: 1px solid var(--linha); background: none; color: var(--cinza); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.cr-abas [aria-pressed="true"] { color: var(--menta); border-color: var(--esmeralda); background: var(--esmeralda-fundo); }
+.cr-assunto { margin-bottom: 18px; } .cr-assunto label { display: block; margin-bottom: 8px; font-size: 14.5px; font-weight: 600; }
+.cr-assunto .entrada { width: 100%; max-width: 520px; height: 44px; } .cr-assunto .cr-dica { text-align: left; color: var(--menta); }
+.cr-filmes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cr-deitados { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cr-quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cr-tem-filme { grid-template-columns: 1fr; padding: 12px 12px 16px; }
+.cr-tem-filme small, .cr-tem-filme b { padding: 0 4px; }
+.cr-filme { display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; height: 340px; margin-bottom: 10px; border-radius: 8px; overflow: hidden; background: #0A1226; }
+.cr-filme.deitado { height: auto; aspect-ratio: 16 / 9; }
+.cr-filme[data-filme]:not(.pronto) { animation: cr-pulso var(--batida) ease-in-out infinite; }
+.cr-filme video { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.cr-filme svg { width: 40px; height: 40px; fill: none; stroke: var(--linha-forte2); stroke-width: 1.4; stroke-linejoin: round; }
+.cr-itens { display: grid; gap: 3px; margin-top: 6px; padding: 8px 4px 0; border-top: 1px solid var(--linha); color: var(--marfim-2); font-size: 12px; }
+.cr-sugerido { grid-column: 1 / -1; justify-self: start; margin-top: 6px; padding: 3px 9px; border-radius: 10px; background: var(--esmeralda); color: var(--sobre-acento); font-size: 11.5px; font-style: normal; font-weight: 600; }
+.cr-op:has(.cr-sugerido:not([hidden]))[data-pacote] { order: -1; }
+.cr-tem-filme .cr-sugerido { position: absolute; top: 20px; left: 20px; margin: 0; }
+.cr-sugerido[hidden] { display: none; }
+.cr-osso-modo { height: 76px; border-radius: 12px; margin-bottom: 22px; } .cr-osso-filme { height: 430px; border-radius: 12px; }
+.cr-aviso { padding: 12px 16px; margin-bottom: 16px; border-radius: var(--r); background: var(--ambar-fundo); border: 1px solid var(--alerta-borda); color: var(--alerta-texto); font-size: 13.5px; }
+.cr-trava { pointer-events: none; opacity: .6; }
+@media (max-width: 1100px) { .cr-filmes, .cr-quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cr-tipos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .cr-ajustes { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .cr-pontos button { height: 44px; }
+  .cr-tipos { grid-template-columns: 1fr; }
+  .cr-ajustes { grid-template-columns: 1fr; gap: 20px; }
+  .cr-ajuste input { height: 44px; }
+  .cr-grade { grid-template-columns: 1fr; }
+  .cr-op { min-height: 0; }
+  .cr-filmes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cr-deitados { grid-template-columns: 1fr; }
+  .cr-filme { height: 240px; } .cr-tem-filme { padding: 8px 8px 14px; } .cr-tem-filme .cr-sugerido { top: 14px; left: 14px; }
+  .cr-modos { grid-template-columns: 1fr; } .cr-abas button { height: 44px; border-radius: 22px; }
+  .cr-topo .entrada { flex: 1 1 100%; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .cr-filme, .cr-estado i, .cr-som, .cr-amostra .viva span { animation: none !important; } .cr-amostra .viva span:nth-child(2) { color: #FFB020; } }
