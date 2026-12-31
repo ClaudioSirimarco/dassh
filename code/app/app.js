@@ -877,6 +877,9 @@ function menuAba(a, x, y) {
       item(conexao, "◷", a.manterAtiva ? "Desligar manter ativa" : "Manter sessão ativa", () => alternarAtiva(a));
       item(ferramentas, "⏺", a.gravando ? "Gerenciar gravação" : "Gravar sessão", () => menuGravacao(a));
     }
+    const outras = a.conectado && a.tipo !== "web" && (!a.share || a.share.papel === "dono") ? GUIAS.outras(a) : [];
+    if (outras.length) item(conexao, "⊕", outras.length === 1 ? `Mostrar para ${esc(outras[0].nome)}` : `Mostrar para… (${outras.length} pessoas)`,
+      () => (outras.length === 1 && outras[0].pode ? GUIAS.mostrar(a, outras[0]) : GUIAS.escolher(a)));
     if (["serial", "ssh", "powershell", "cmd"].includes(a.tipo))
       item(ferramentas, "⚡︎", "Skills desta guia", () => abrirRoteiros(a));
     if (a.tipo !== "web")
@@ -2212,6 +2215,13 @@ function atualizarWa(s) {
 
 // ================= compartilhamento ao vivo =================
 let MODO_TESTE = "";
+// Convite em rede lenta: quem toca em "Entrar" antes de a página terminar de carregar não perde o nome; o pedido segue sozinho quando ela fica pronta.
+document.addEventListener("submit", (e) => {
+  const f = e.target; if (!f.closest("#vidro") || f.onsubmit) return;
+  e.preventDefault(); if (window.entradaPedida) return;
+  const b = f.querySelector("#v-btn"), msg = f.querySelector("#v-msg"); window.entradaPedida = f; b.disabled = true; msg.textContent = "Carregando a sessão…";
+  setTimeout(() => { if (window.entradaPedida !== f) return; window.entradaPedida = null; b.disabled = false; msg.textContent = "A internet está lenta e a página não terminou de abrir. Toque em Entrar de novo."; }, 20000);
+}, true);
 async function garantirNome() {
   let ok = false; try { ok = localStorage.getItem("dassh_nome_ok") === "1"; } catch (_) {}
   if (ok && NOME) return true;
@@ -2265,14 +2275,60 @@ const GUIAS = {
     });
     return [...m.values()];
   },
-  async mostrar(a, x) {
-    if (!a.share) { const c = await compartilhar(true); if (!c) return; }
-    const r = await api.share_mostrar(a.id, x.sid, x.cid, a.nome);
-    if (!r || !r.ok) return toast((r && r.erro) || "Não deu para mostrar a guia.", "erro", { chave: "mostrar:" + a.id });
-    toast(`Abrindo “${a.nome}” na tela de ${x.nome}…`, "", { chave: "share-gente:" + a.id });
+  mostrar: (a, x) => GUIAS.mostrarPara(a, [x]),
+  async mostrarPara(a, gente) {
+    if (!gente.length || (!a.share && !(await compartilhar(true, a)))) return;
+    const quem = gente.length === 1 ? gente[0].nome : pl(gente.length, "pessoa"), faltou = [];
+    toast(`Abrindo “${a.nome}” na tela de ${quem}…`, "", { chave: "share-gente:" + a.id });
+    a.chegando = [];
+    for (const x of gente) {
+      const r = await api.share_mostrar(a.id, x.sid, x.cid, a.nome).catch(() => null);
+      if (!r || !r.ok) faltou.push([x.nome, (r && r.erro) || "Não deu para mostrar a guia."]);
+    }
+    if (faltou.length) toast(gente.length === 1 ? faltou[0][1] : `Não abriu para ${faltou.map((f) => f[0]).slice(0, 4).join(", ")}${faltou.length > 4 ? ` e mais ${faltou.length - 4}` : ""}. ${faltou[0][1]}`, "erro", { chave: "mostrar:" + a.id });
+  },
+  // muita gente: uma lista com busca, para marcar uma, várias ou todas de uma vez
+  escolher(a) {
+    $("#modal-mostrar")?.remove();
+    const m = document.createElement("div"); m.id = "modal-mostrar"; m.className = "modal";
+    m.innerHTML = `<div class="janela pequena mp-jan" role="dialog" aria-modal="true" aria-labelledby="mp-tit">
+      <div class="jan-topo"><b id="mp-tit">Mostrar “${esc(a.nome)}” para…</b><button class="sug-x" data-x aria-label="Fechar">✕</button></div>
+      <div class="mp-cab"><input id="mp-busca" type="search" placeholder="Buscar pessoa ou guia" aria-label="Buscar pessoa ou guia" autocomplete="off">
+        <label class="mp-todas"><input type="checkbox" id="mp-todas"><span>Marcar todas</span></label></div>
+      <div class="mp-lista" id="mp-lista"></div>
+      <div class="jan-rodape"><button class="btn primario" id="mp-ok"></button></div></div>`;
+    const marcadas = new Set(), q = (s) => m.querySelector(s), limpo = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    let gente = [], html = "";
+    const vistas = () => { const b = limpo(q("#mp-busca").value.trim()); return gente.filter((x) => !b || limpo(x.nome + " " + x.guias.join(" ")).includes(b)); };
+    const contar = () => {
+      const v = vistas().filter((x) => x.pode), n = marcadas.size, t = q("#mp-todas");
+      t.checked = !!v.length && v.every((x) => marcadas.has(x.p)); t.indeterminate = !t.checked && v.some((x) => marcadas.has(x.p)); t.disabled = !v.length;
+      q("#mp-ok").disabled = !n; q("#mp-ok").textContent = n ? `Mostrar para ${pl(n, "pessoa")}` : "Escolha quem vai ver";
+    };
+    const desenhar = () => {
+      gente = GUIAS.outras(a).sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+      marcadas.forEach((p) => { if (!gente.some((x) => x.p === p && x.pode)) marcadas.delete(p); });
+      q(".mp-cab").classList.toggle("poucas", gente.length < 7);
+      const novo = vistas().map((x) => `<label class="mp-p${x.pode ? "" : " nao"}"><input type="checkbox" value="${esc(x.p)}"${x.pode ? "" : " disabled"}><span><b>${esc(x.nome)}</b><small>${x.pode ? "Já vê " + esc(x.guias.join(", ")) : "Usa uma versão antiga: mande o convite"}</small></span></label>`).join("")
+        || `<p class="mp-nada">${gente.length ? "Ninguém com esse nome." : "Todos já estão vendo esta guia."}</p>`;
+      if (novo !== html) q("#mp-lista").innerHTML = html = novo;
+      m.querySelectorAll("#mp-lista input").forEach((i) => { i.checked = marcadas.has(i.value); });
+      contar();
+    };
+    const sair = () => { m.remove(); GUIAS.lista = null; if (!matchMedia("(pointer: coarse)").matches && A()) A().term.focus(); };
+    q("#mp-busca").oninput = desenhar;
+    q("#mp-lista").onchange = (e) => { if (e.target.checked) marcadas.add(e.target.value); else marcadas.delete(e.target.value); contar(); };
+    q("#mp-todas").onchange = (e) => { vistas().forEach((x) => { if (x.pode) { if (e.target.checked) marcadas.add(x.p); else marcadas.delete(x.p); } }); desenhar(); };
+    q("#mp-ok").onclick = () => { const l = gente.filter((x) => marcadas.has(x.p)); sair(); GUIAS.mostrarPara(a, l); };
+    q("[data-x]").onclick = sair; m.onclick = (e) => { if (e.target === m) sair(); };
+    m.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); sair(); } };
+    document.body.append(m); desenhar(); GUIAS.lista = () => (abas.has(a.id) ? desenhar() : sair());   // quem entra e sai aparece na hora, sem perder o que já foi marcado
+    if (!matchMedia("(pointer: coarse)").matches) (gente.length < 7 ? q("#mp-lista input:not(:disabled)") || q("[data-x]") : q("#mp-busca")).focus();   // no celular o teclado não sobe sozinho
   },
   sugerir(a) {   // ao compartilhar: quem já está com você aparece como sugestão, um botão por pessoa
-    const l = GUIAS.outras(a).filter((x) => x.pode).slice(0, 6); if (!l.length) return;
+    const l = GUIAS.outras(a).filter((x) => x.pode); if (!l.length) return;
+    if (l.length > 2) return toast(`${l.length} pessoas já estão com você. Mostrar esta guia também?`, "",
+      { chave: "guias:" + a.id, fixo: true, depois: true, acoes: [{ rotulo: "Escolher", aoClicar: () => GUIAS.escolher(a) }, { rotulo: "Todas", aoClicar: () => GUIAS.mostrarPara(a, l) }] });
     toast(l.length === 1 ? `${l[0].nome} já está vendo “${l[0].guias[0]}”. Mostrar esta guia também?` : "Quem já está com você. Mostrar esta guia também?", "",
       { chave: "guias:" + a.id, fixo: true, depois: true, acoes: l.map((x) => ({ rotulo: l.length === 1 ? "Mostrar" : x.nome, aoClicar: () => GUIAS.mostrar(a, x) })) });
   },
@@ -2309,7 +2365,8 @@ window.onShare = (sid, tipo, d) => {
   if (tipo === "guia") return GUIAS.chegou(a, d);
   if (tipo === "entrou_direto") {   // pessoa já aprovada noutra guia, que eu mandei ver esta também
     if (!remotoCel()) api.share_tela(sid, d.id, a.ser.serialize());
-    return toast(`${d.nome} agora também vê “${a.nome}”`, "", { chave: "share-gente:" + sid });
+    const l = a.chegando = [...(a.chegando || []).filter((x) => Date.now() - x.em < 15000), { nome: d.nome, em: Date.now() }];   // várias de uma vez: um aviso só, que soma
+    return toast(l.length === 1 ? `${d.nome} agora também vê “${a.nome}”` : `${l.length} pessoas agora também veem “${a.nome}”`, "", { chave: "share-gente:" + sid });
   }
   if (tipo === "respondido") {   // respondido em outro aparelho (celular ou computador): aqui o pedido some
     const p = document.querySelector(`#pedidos .pedido[data-chave="${CSS.escape(`entrada:${sid}:${d.id}`)}"]`); if (p) p.remove();
@@ -2351,6 +2408,7 @@ function atualizarEstadoShare(a, d) {
   if (antes !== undefined && antes !== souAtivo) toast(souAtivo ? "Você está com o controle (ATIVO)" : "Agora você está observando", souAtivo ? "" : "aviso");
   desenharShare(a);
   const outra = A(); if (dono && outra && outra !== a && outra.share && outra.share.papel === "dono") desenharShare(outra);   // a sugestão "mostrar também para…" acompanha quem entra e sai
+  if (dono && GUIAS.lista) GUIAS.lista();
 }
 function desenharShare(a) {
   if (a.btn) {
@@ -2373,9 +2431,10 @@ function desenharShare(a) {
     return `<span class="pessoa ${p.ativo ? "ativo" : "passivo"}" title="${p.ativo ? "ATIVO: está digitando" : "OBSERVANDO"}">
       <span class="bola"></span>${esc(p.nome)}${eu ? " (você)" : ""} <small>${p.ativo ? "digitando" : "observando"}${p.desde ? ` · <span title="${p.id === "host" ? "Tempo de trabalho nesta guia" : "Tempo conectado nesta sessão"}">⏱ ${tempoVivo(p.desde)}</span>` : ""}</small>${acoes}</span>`;
   }).join("");
+  const outras = s.papel === "dono" ? GUIAS.outras(a) : [];
   if (s.papel === "dono") {
     bar.innerHTML = `<span class="ao-vivo">AO VIVO</span><span class="codigo" id="sh-codigo" title="Clique para copiar">${esc(s.codigo)}</span>
-      ${chips || ""}${(s.participantes || []).length <= 1 ? `<small style="color:var(--suave)">passe o código para o colega (🔗 Entrar)</small>` : ""}${GUIAS.outras(a).slice(0, 8).map((x, i) => `<button class="btn sh-mais" data-mostrar="${i}"${x.pode ? "" : " disabled"} title="${esc(x.pode ? `${x.nome} já está em ${x.guias.join(", ")}: mostrar esta guia também` : `${x.nome} usa uma versão antiga; mande o convite`)}">＋ ${esc(x.nome)}</button>`).join("")}
+      ${outras.length > 2 ? `<button class="btn sh-mais" id="sh-escolher" title="Quem já está nas suas outras guias: escolha quem vai ver esta também">＋ Mostrar para… <b>${outras.length}</b></button>` : ""}${chips || ""}${(s.participantes || []).length <= 1 ? `<small style="color:var(--suave)">passe o código para o colega (🔗 Entrar)</small>` : ""}${(outras.length > 2 ? [] : outras).map((x, i) => `<button class="btn sh-mais" data-mostrar="${i}"${x.pode ? "" : " disabled"} title="${esc(x.pode ? `${x.nome} já está em ${x.guias.join(", ")}: mostrar esta guia também` : `${x.nome} usa uma versão antiga; mande o convite`)}">＋ ${esc(x.nome)}</button>`).join("")}
       <div class="dir"><button class="btn destaque" id="sh-convidar" title="Mandar o convite com link e código pelo WhatsApp">✉ Convidar</button>
       ${s.souAtivo ? "" : `<button class="btn primario" id="sh-retomar">Retomar controle</button>`}
       <button class="btn" id="sh-encerrar">Encerrar</button></div>`;
@@ -2404,10 +2463,10 @@ function desenharShare(a) {
   on("#sh-sair", () => fecharAba(a.id));
   bar.querySelectorAll("[data-ctrl]").forEach((b) => (b.onclick = () => api.share_controle(a.id, b.dataset.ctrl)));
   bar.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => GUIAS.remover(a, b.dataset.rm)));
-  if (s.papel === "dono") { const l = GUIAS.outras(a); bar.querySelectorAll("[data-mostrar]").forEach((b) => (b.onclick = () => { b.disabled = true; GUIAS.mostrar(a, l[+b.dataset.mostrar]); })); }
+  on("#sh-escolher", () => GUIAS.escolher(a));
+  bar.querySelectorAll("[data-mostrar]").forEach((b) => (b.onclick = () => { b.disabled = true; GUIAS.mostrar(a, outras[+b.dataset.mostrar]); }));
 }
-async function compartilhar(quieto) {
-  const a = A();
+async function compartilhar(quieto, a = A()) {
   if (!a || !a.conectado) return toast("Conecte a aba antes de compartilhar", "aviso");
   if (a.tipo === "remoto") return toast("Esta aba já é uma sessão remota", "aviso");
   if (a.tipo === "web") return toast("O compartilhamento ao vivo é para abas de terminal", "aviso");
@@ -6699,9 +6758,11 @@ function chatPosicionar() {
   let w, h, x, y;
   if (aberto) {   // proporções originais; transparente (ajustável) para não esconder o shell
     w = Math.min(330, box.width - 16);   // mesma dimensão no app e na web; sem faixa livre, fica por cima (transparente) na borda
-    h = Math.max(160, Math.min(460, box.height - 24));
+    const vv = matchMedia("(pointer: coarse)").matches && window.visualViewport;   // no celular, com o teclado aberto: só a parte que sobrou da tela
+    const teto = vv ? Math.max(box.top, vv.offsetTop) : box.top, piso = vv ? Math.max(teto + 176, Math.min(box.bottom, vv.offsetTop + vv.height)) : box.bottom;
+    h = Math.max(160, Math.min(460, piso - teto - (vv ? 16 : 24)));
     x = livre >= w ? fim + 10 + (livre - w) / 2 : box.right - 8 - w;
-    y = box.top + (box.height - h) / 2 - 20;
+    y = vv ? teto + (piso - teto - h) / 2 : box.top + (box.height - h) / 2 - 20;
   } else {   // bolha: no vão à direita (encolhe até 30 px para caber); sem vão, embaixo do texto; em último caso, na borda
     w = h = vao >= 40 ? Math.min(46, vao - 10) : 46;
     x = vao >= 40 ? fim + (vao - w) / 2 : box.right - 8 - w;
@@ -6767,6 +6828,7 @@ async function chatEnviar() {
   const desenharShareAnt = desenharShare;
   desenharShare = function (a) { desenharShareAnt(a); chatDesenhar(); };   // ativar(), estado, encerrar, sair: tudo passa por aqui
   addEventListener("resize", () => requestAnimationFrame(chatPosicionar));
+  if (window.visualViewport) ["resize", "scroll"].forEach((ev) => visualViewport.addEventListener(ev, () => requestAnimationFrame(chatPosicionar)));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") chatDesenhar(); });
 })();
 

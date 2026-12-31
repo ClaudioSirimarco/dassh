@@ -595,6 +595,7 @@ select:focus, input:focus { border-color: var(--foco); }
 .form-tit { font-weight: 600; margin-bottom: 2px; }
 .form label { display: flex; flex-direction: column; gap: 3px; color: var(--suave); font-size: 12px; }
 .form input { user-select: text; color: var(--texto); }
+.form label { min-width: 0; } .form input:not([type=checkbox], [type=radio]) { min-width: 0; max-width: 100%; box-sizing: border-box; }
 
 /* ---------- painel lateral compacto: tudo cabe em 1280x720 sem rolar ---------- */
 .corpo { padding: 12px 14px; gap: 12px; height: calc(100% - 55px); }
@@ -1993,7 +1994,7 @@ body.ao-vivo::before { content: none; }
 .chat.publico .chat-form { flex: none; border: 0; padding: 4px 0 0; background: none; pointer-events: auto; }
 .chat.publico .chat-form :is(input, .chat-emo-btn) { background: var(--chat-pub-fundo); border-radius: 999px; }
 .chat.publico .chat-emo { pointer-events: auto; background: var(--chat-pub-fundo); border-radius: 10px; }
-@media (pointer: coarse) { .chat.publico .chat-form input { font-size: 16px; } .chat.publico .chat-emo-btn { display: none; } }
+@media (pointer: coarse) { .chat.publico .chat-emo-btn { display: none; } .chat-form input { min-height: 40px; } .chat-env { width: 44px; } }
 .share-barra.muitos { max-height: 84px; overflow-y: auto; }   /* dezenas de pessoas não empurram o terminal para fora da tela */
 @media (prefers-reduced-motion: reduce) { .chat-pub.entra, .chat.publico .chat-tit::before { animation: none; } }
 
@@ -2374,7 +2375,30 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 .av-quando summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--suave); }
 .avisos-pop { max-height: calc(100vh - 24px); overflow-y: auto; }
 .aba.aba-nova { box-shadow: inset 0 -3px 0 var(--verde-cl); } .aba.aba-nova .nome { font-weight: 700; }
-.sh-mais { border-style: dashed; }
+.sh-mais { border-style: dashed; } .sh-mais b { margin-left: 4px; color: var(--verde-cl); }
+/* muita gente na guia: a lista de nomes rola sozinha e os botões ficam sempre à vista */
+@media (min-width: 601px) and (min-height: 521px) {
+  .share-barra.muitos { flex-wrap: nowrap; align-items: flex-start; max-height: none; overflow: visible; }
+  .share-barra.muitos .sh-det { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; max-height: 66px; overflow-y: auto; scrollbar-width: thin; }
+  .share-barra.muitos .dir { flex: none; }
+}
+/* 👥 mostrar a guia para quem já está nas outras */
+.mp-jan { max-height: min(560px, 84vh); }
+.mp-cab { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--borda); }
+.mp-cab > input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--borda); background: var(--campo-fundo); }
+.mp-cab.poucas > input { display: none; }
+.mp-todas { display: flex; align-items: center; gap: 8px; min-height: 36px; white-space: nowrap; cursor: pointer; font-size: 12.5px; }
+.mp-jan input[type=checkbox] { flex: none; width: 18px; height: 18px; accent-color: var(--verde); }
+.mp-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px; }
+.mp-p { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 5px 8px; border-radius: 9px; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 48px; }
+.mp-p:hover, .mp-p:has(:checked) { background: var(--painel2); } .mp-p.nao { opacity: .7; cursor: default; }
+.mp-p span { min-width: 0; } .mp-p b, .mp-p small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mp-p b { font-weight: 600; } .mp-p small { color: var(--suave); }
+.mp-nada { padding: 22px 12px; text-align: center; color: var(--suave); }
+#mp-ok { min-height: 40px; }
+/* iPhone: campo com letra menor que 16 px faz o Safari ampliar a página inteira ao tocar. No toque, todo campo tem 16 px. */
+@media (pointer: coarse) {
+  input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=button], [type=submit]), select, textarea { font-size: 16px !important; }
+}
 #btn-largo { display: none; }
 @media (max-width: 600px) and (orientation: portrait) { #btn-largo { display: inline-flex; align-items: center; justify-content: center; } }
 @media (max-width: 600px) and (orientation: portrait) {

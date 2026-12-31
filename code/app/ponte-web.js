@@ -342,8 +342,8 @@ const codigoDoHash = () => {
   if (location.hash) try { history.replaceState(null, "", location.pathname + location.search); } catch {}
   return c.slice(0, 32);
 };
-$v("#v-cod").value = codigoDoHash();
-$v("#v-nome").value = lsGet("dassh-nome", "");
+$v("#v-cod").value = $v("#v-cod").value || codigoDoHash();   // o que a pessoa já digitou enquanto a página abria fica
+$v("#v-nome").value = $v("#v-nome").value || lsGet("dassh-nome", "");
 addEventListener("hashchange", () => { if (!abaRemota) $v("#v-cod").value = codigoDoHash(); });
 $v("form").onsubmit = async (e) => {
   e.preventDefault();
@@ -359,6 +359,7 @@ $v("form").onsubmit = async (e) => {
   if (!abaRemota.conectado) { const r = abaRemota; abaRemota = null; fecharAba(r.id); $v("#v-btn").disabled = false; return msgV("Não foi possível entrar com esse código.", true); }
   msgV("🔐 Pedido enviado. Aguardando quem compartilhou aprovar a sua entrada…");
 };
+if (window.entradaPedida) { window.entradaPedida = null; $v("#v-btn").disabled = false; $v("form").requestSubmit(); }   // tocou em "Entrar" antes de este arquivo chegar
 // tudo que não é do shell compartilhado fica travado (só olhar)
 let tAviso;
 document.addEventListener("click", (e) => {
