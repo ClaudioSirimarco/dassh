@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="">
 <meta name="color-scheme" content="dark light">
-<title>DASSH Code — sessão ao vivo</title>
+<title>Sessão ao vivo — DASSH Code</title>
 <meta name="description" content="Acompanhe pelo navegador uma sessão compartilhada do DASSH Code, com criptografia de ponta a ponta.">
 <link rel="icon" href="/code/img/favicon.ico">
 <link rel="manifest" href="/code/manifest.webmanifest"><link rel="apple-touch-icon" href="/code/img/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="DASSH">
@@ -47,7 +47,7 @@
 <script src="/code/app/aparencia.js"></script>
 </head>
 <body>
-<div id="splash"><img src="/code/app/logo.svg" alt=""><b>DASSH Code</b><span role="status">Abrindo…</span><i role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Abertura"></i><div class="ab-acoes"></div></div>
+<div id="splash"><img src="/code/app/logo.svg" alt=""><b>DASSH Code</b><span role="status">Abrindo o convite…</span><i role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Abertura"></i><div class="ab-acoes"></div></div>
 <!-- Barra de SISTEMA (plataforma): o que vale para o app inteiro, por função. O que é DE UMA GUIA fica na barra da guia. -->
 <nav class="sistema" id="sistema" aria-label="Plataforma">
   <div class="marca" role="img" aria-label="DASSH Code" title="DASSH Code"><svg class="logo" id="logo" viewBox="0 0 100 100" aria-hidden="true">
@@ -804,8 +804,8 @@
   <ol class="v-passos" aria-label="Etapas para entrar">
     <li><span>1</span>Código</li><li><span>2</span>Aprovação</li><li><span>3</span>Assistir</li>
   </ol>
-  <p class="v-intro">Digite o código que quem compartilhou enviou. A sessão só abre depois que essa pessoa <b>aprovar</b> a sua entrada.</p>
-  <label for="v-nome">Seu nome <em>(quem compartilhou vai ver)</em></label>
+  <p class="v-intro">Informe seu nome e o código do convite. Aguarde a <b>aprovação</b> de quem está compartilhando a sessão.</p>
+  <label for="v-nome">Seu nome <em>(visível para o anfitrião)</em></label>
   <input id="v-nome" maxlength="40" placeholder="Ex.: Ana — NOC" required autocomplete="nickname" aria-describedby="v-msg">
   <label for="v-cod">Código do convite</label>
   <input id="v-cod" maxlength="16" placeholder="ABCD-EFGH-JKLM" required spellcheck="false" autocapitalize="characters" autocorrect="off" autocomplete="off" inputmode="text" aria-describedby="v-dica v-msg">
