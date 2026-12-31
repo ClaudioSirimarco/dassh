@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://dassh.com.br/</loc><lastmod>2026-12-10</lastmod></url>
+  <url><loc>https://dassh.com.br/</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://dassh.com.br/solucoes/</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://dassh.com.br/solucoes/aplicativos/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dassh.com.br/solucoes/sites-e-plataformas/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dassh.com.br/solucoes/automacao-e-ia/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dassh.com.br/solucoes/infraestrutura-e-suporte/</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://dassh.com.br/solucoes/consultoria/</loc><lastmod>2026-12-31</lastmod></url>
-  <url><loc>https://dassh.com.br/produtos/</loc><lastmod>2026-12-10</lastmod></url>
+  <url><loc>https://dassh.com.br/produtos/</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://dassh.com.br/sobre/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dassh.com.br/contato/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dassh.com.br/code/</loc><lastmod>2026-12-29</lastmod></url>
@@ -57,4 +57,5 @@
   <url><loc>https://dassh.com.br/loja/termos/</loc></url>
   <url><loc>https://dassh.com.br/loja/cookies/</loc></url>
   <url><loc>https://dassh.com.br/loja/cancelamento/</loc></url>
+  <url><loc>https://dassh.com.br/solucoes/profissionais-de-ti/</loc><lastmod>2026-12-31</lastmod></url>
 </urlset>

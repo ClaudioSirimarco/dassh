@@ -98,3 +98,11 @@ footer nav{flex-wrap:wrap;gap:12px 24px;color:var(--muted)}
  li{padding-left:44px}
  .bar .brand{font-size:20px}
 }
+#brief label{display:grid;gap:7px;font-weight:550;margin-bottom:18px}
+#brief input,#brief textarea,#brief select{font:400 16px/1.5 Inter,system-ui;width:100%;min-width:0;padding:12px;background:#06131e;border:1px solid #587180;color:var(--ink);border-radius:8px}
+#brief textarea{resize:vertical}
+#brief small{color:var(--muted);display:block}
+#brief button{font-family:inherit;cursor:pointer;border:none}
+#brief .more{background:none;color:var(--mint);padding:0}
+#brief .links{margin-top:18px}
+#aviso{white-space:pre-line;overflow-wrap:anywhere;margin-top:12px}

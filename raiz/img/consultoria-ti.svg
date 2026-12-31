@@ -1,0 +1,34 @@
+<svg viewBox="0 0 640 600" role="img" aria-label="Ilustração de servidores ligados por caminhos redundantes" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="metal" x2="1" y2=".4"><stop stop-color="#b4cddb"/><stop offset=".28" stop-color="#345673"/><stop offset="1" stop-color="#132940"/></linearGradient>
+  <linearGradient id="side" y2="1" x2=".4"><stop stop-color="#315273"/><stop offset="1" stop-color="#071226"/></linearGradient>
+  <pattern id="vents" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#0c1b29"/><circle cx="2" cy="2" r="1" fill="#426682"/></pattern>
+  <pattern id="grid" width="108" height="54" patternUnits="userSpaceOnUse"><path d="M0 27 54 0 108 27 54 54Z" fill="none" stroke="#346385" opacity=".55"/></pattern>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+  <g id="unit"><rect x="4" width="83" height="14" rx="1" fill="url(#metal)"/><rect x="6" y="2" width="79" height="10" fill="#08121c"/><rect x="8" y="2" width="50" height="10" fill="url(#vents)"/><path d="M65 5h4m3 0h3m3 0h3" stroke="#6cffd6" stroke-width="2"/><path d="M65 9h7" stroke="#419afe"/></g>
+  <path id="circuit" d="M0 390 142 319 296 396 491 298 405 255 547 184 640 231 M0 406 142 335 296 412 523 298 437 255 547 200 640 247 M640 437 500 507 362 438 131 553 0 488 M640 453 500 523 362 454 131 569 0 504"/>
+ </defs>
+ <rect y="80" width="640" height="500" fill="url(#grid)"/>
+ <g fill="none" stroke="#38e9e3"><use href="#circuit" stroke-width="8" opacity=".55" filter="url(#glow)"/><use href="#circuit" stroke-width="2"/></g>
+ <g transform="translate(22 -44) scale(1 .88)"><g transform="translate(352 129)">
+   <path d="M-91 0 0-46 91 0 0 46Z" fill="url(#metal)" stroke="#92c2da"/>
+   <g transform="matrix(1 .505 0 1 -91 0)"><rect width="91" height="202" fill="#081521" stroke="#7298b5"/><use href="#unit" y="7"/><use href="#unit" y="23"/><use href="#unit" y="39"/><use href="#unit" y="55"/><use href="#unit" y="71"/><use href="#unit" y="87"/><use href="#unit" y="103"/><use href="#unit" y="119"/><use href="#unit" y="135"/><use href="#unit" y="151"/><use href="#unit" y="167"/></g>
+   <g transform="matrix(1 -.505 0 1 0 46)"><rect width="91" height="202" fill="url(#side)" stroke="#44738d"/><rect x="6" y="6" width="78" height="190" fill="url(#vents)"/><path stroke="#65f4eb" d="M4 0V202"/></g>
+   <path d="M-70 0 0-35 70 0 0 35Z" fill="url(#vents)" stroke="#628da9"/>
+   <path d="M-91 0 0 46 91 0" stroke="#cdfaff" fill="none"/>
+  </g><g transform="translate(148 252)">
+   <path d="M-91 0 0-46 91 0 0 46Z" fill="url(#metal)" stroke="#92c2da"/>
+   <g transform="matrix(1 .505 0 1 -91 0)"><rect width="91" height="119" fill="#081521" stroke="#7298b5"/><use href="#unit" y="7"/><use href="#unit" y="23"/><use href="#unit" y="39"/><use href="#unit" y="55"/><use href="#unit" y="71"/><use href="#unit" y="87"/></g>
+   <g transform="matrix(1 -.505 0 1 0 46)"><rect width="91" height="119" fill="url(#side)" stroke="#44738d"/><rect x="6" y="6" width="78" height="107" fill="url(#vents)"/><path stroke="#65f4eb" d="M4 0V119"/></g>
+   <path d="M-70 0 0-35 70 0 0 35Z" fill="url(#vents)" stroke="#628da9"/>
+   <path d="M-91 0 0 46 91 0" stroke="#cdfaff" fill="none"/>
+  </g><g transform="translate(352 376)">
+   <path d="M-91 0 0-46 91 0 0 46Z" fill="url(#metal)" stroke="#92c2da"/>
+   <g transform="matrix(1 .505 0 1 -91 0)"><rect width="91" height="162" fill="#081521" stroke="#7298b5"/><use href="#unit" y="7"/><use href="#unit" y="23"/><use href="#unit" y="39"/><use href="#unit" y="55"/><use href="#unit" y="71"/><use href="#unit" y="87"/><use href="#unit" y="103"/><use href="#unit" y="119"/><use href="#unit" y="135"/></g>
+   <g transform="matrix(1 -.505 0 1 0 46)"><rect width="91" height="162" fill="url(#side)" stroke="#44738d"/><rect x="6" y="6" width="78" height="150" fill="url(#vents)"/><path stroke="#65f4eb" d="M4 0V162"/></g>
+   <path d="M-70 0 0-35 70 0 0 35Z" fill="url(#vents)" stroke="#628da9"/>
+   <path d="M-91 0 0 46 91 0" stroke="#cdfaff" fill="none"/>
+  </g></g>
+ <g fill="none" stroke="#8baac4"><path d="M82 89H207L284 150M429 341l60-54h110M220 338L156 402H81"/></g>
+ <g fill="#ccfafa" font-size="15" font-family="monospace" letter-spacing="1"><text x="82" y="78">01 / REDE</text><text x="492" y="276">02 / DADOS</text><text x="81" y="423">03 / ACESSO</text></g>
+ </svg>
