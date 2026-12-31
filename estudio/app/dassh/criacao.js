@@ -1,7 +1,8 @@
 /* DASSH Estúdio: tela "Estilo dos vídeos". Dois caminhos por canal: "Escolher para mim" (pacotes prontos, sugeridos pelo assunto) e
    "Personalizar" (estilo do vídeo, voz, legenda, ritmo e vídeos longos). O que se grava são só etiquetas: o agente já tem cada item.
    As opções vêm do Catálogo de mídia aprovado no Back-office e só aparecem quando o agente que grava os vídeos do cliente está pronto.
-   verCriacao(tela, { nuvem, canais, escopo, toast }) — `nuvem` é nuvem-dados.js. Salva sozinha, desfaz se der erro e muda só o que mudou. */
+   verCriacao(tela, { nuvem, canais, escopo, toast }) — `nuvem` é peloPainel(api), com a entrada do próprio Estúdio, ou nuvem-dados.js
+   para quem usa o Estúdio só pela nuvem. Salva sozinha, desfaz se der erro e muda só o que mudou. */
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 const TOCAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>', PARAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>';
@@ -82,10 +83,19 @@ export function situacao({ salvando, erro, dados }) {
   if (erro) return ["erro", erro];
   if (salvando) return ["salvando", "Salvando…"];
   if (!dados?.versao) return ["padrao", "Este canal usa o padrão da DASSH."];
-  return dados.recebida ? ["pronto", "Valendo. Os próximos vídeos já saem assim."] : ["esperando", "Salvo. Chega ao agente que grava os vídeos em cerca de um minuto."];
+  return dados.recebida ? ["pronto", "Valendo. Os próximos vídeos já saem assim."] : ["esperando", "Salvo. Chega ao agente que grava os vídeos em poucos minutos."];
 }
 
-export async function verCriacao(tela, { nuvem, canais = [], escopo = "todos", toast = () => {}, urlSite = "" }) {
+/** Pelo computador do Estúdio (direto ou pelo canal cifrado do celular): a pessoa já entrou, não há segunda conta. */
+export function peloPainel(api) {
+  const rota = (a) => `/api/dassh/criacao/${encodeURIComponent(a.p_canal)}`;
+  return { logado: async () => true, async chamar(f, a) {
+    if (f === "criacao_amostra") return (await (await api(`${rota(a)}/amostra/${encodeURIComponent(a.p_codigo)}`, { bruto: true })).json()).b64;
+    return f === "criacao_escolher" ? api(rota(a), { metodo: "PUT", corpo: { escolhas: a.p_escolhas, versao: a.p_versao } }) : api(rota(a));
+  } };
+}
+
+export async function verCriacao(tela, { nuvem, canais = [], escopo = "todos", toast = () => {} }) {
   if (!document.querySelector("link[data-criacao]")) {
     const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./criacao.css?v=3", import.meta.url).href }); l.dataset.criacao = "1";
     await new Promise((ok) => { l.onload = l.onerror = ok; document.head.append(l); });
@@ -93,7 +103,6 @@ export async function verCriacao(tela, { nuvem, canais = [], escopo = "todos", t
   const raiz = document.createElement("div");
   tela.replaceChildren(raiz);
   const vazio = (titulo, texto, acao = "") => { raiz.innerHTML = `<div class="painel pad" role="status"><h2 style="margin:0 0 6px;font-size:16px">${titulo}</h2><p class="mudo" style="margin:0 0 14px">${texto}</p>${acao}</div>`; };
-  if (!nuvem) return vazio("Abra pelo site do Estúdio", "A escolha do estilo dos vídeos fica na sua conta DASSH, na nuvem. Este painel do computador não acessa a nuvem.", `<a class="botao primario" href="${esc(urlSite)}#/criacao" target="_blank" rel="noopener">Abrir no site</a>`);
   if (!canais.length) return vazio("Nenhum canal ainda", "Quando o seu primeiro canal estiver pronto, o estilo dos vídeos dele aparece aqui.");
   if (!(await nuvem.logado())) {
     vazio("Entre com a sua conta DASSH", "O estilo dos vídeos de cada canal fica guardado na sua conta.", '<button class="botao primario" data-entrar>Entrar com Google</button>');
@@ -240,7 +249,7 @@ export async function verCriacao(tela, { nuvem, canais = [], escopo = "todos", t
     const g = vez;
     relogio = setTimeout(async () => {
       if (document.visibilityState === "visible" && !salvando && !pendente) {
-        try { const d = await nuvem.chamar("criacao_opcoes", { p_canal: canal }); if (g === vez && viva() && !salvando && !pendente && d.versao === dados.versao) { dados.recebida = d.recebida; estado(); } } catch { /* tenta no próximo ciclo */ }
+        try { const d = await nuvem.chamar("criacao_opcoes", { p_canal: canal }); if (g === vez && viva() && !salvando && !pendente) { if (d.recusa) { toast(d.recusa, "erro"); return abrir(); } if (mesmaEscolha(d.escolhas, salvo)) { dados.recebida = d.recebida; dados.versao = d.versao; estado(); } } } catch { /* tenta no próximo ciclo */ }
       }
       if (g === vez) acompanhar();
     }, 20000);

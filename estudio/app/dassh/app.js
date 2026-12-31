@@ -3378,10 +3378,11 @@ async function buscarDiretorio() {
   try { const r = await fetch("dassh/servidor.json", { cache: "no-cache", signal: ctl.signal }); const d = await r.json(); return d && typeof d === "object" ? d : null; }
   catch { return null; } finally { clearTimeout(t); }
 }
-async function verTelaCriacao(tela) {   // módulo à parte; a escolha mora na nuvem
+async function verTelaCriacao(tela) {   // módulo à parte; pelo computador do Estúdio, com a entrada que a pessoa já tem
   tela.innerHTML = esqueleto(4, 60);
-  const [{ verCriacao }, nuvem] = await Promise.all([import("./criacao.js"), import(NUVEM_MODULOS + "nuvem-dados.js")]);
-  return verCriacao(tela, { nuvem, canais: estado.canais, escopo: estado.escopo, toast, urlSite: "https://dassh.com.br/estudio/app/" });
+  const { verCriacao, peloPainel } = await import("./criacao.js?v=4");
+  const nuvem = localStorage.getItem("dassh-modo-nuvem") === "1" ? await import(NUVEM_MODULOS + "nuvem-dados.js") : peloPainel(api);
+  return verCriacao(tela, { nuvem, canais: estado.canais, escopo: estado.escopo, toast });
 }
 const esqueletoDeAbertura = () => `<div class="boas-vindas"><div class="bv-cartao" aria-busy="true"><div class="marca viva">${simbolo()}<div><b>DASSH</b><small>ESTÚDIO</small></div></div>
   <div class="esqueleto" style="height:22px;margin:20px 0 10px"></div><div class="esqueleto" style="height:14px;width:70%"></div><div class="esqueleto" style="height:44px;margin-top:18px"></div>
