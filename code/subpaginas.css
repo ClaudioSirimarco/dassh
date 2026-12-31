@@ -1,4 +1,3 @@
-/* Páginas públicas do DASSH Code. site.css mantém a navegação móvel comum. */
 @font-face{font-family:Inter;src:url(/raiz/fontes/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:Jet;src:url(/raiz/fontes/jetbrains-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
 :root {
@@ -28,18 +27,10 @@ article a:hover { text-decoration-color: currentColor }
 [id] { scroll-margin-top: calc(var(--topo) + 22px + env(safe-area-inset-top, 0px)) }
 .cont { width: min(88%, 1260px); padding: 0; margin-inline: auto }
 .ic { width: 20px; height: 20px; flex: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none }
-.topo { position: sticky; top: 0; z-index: 10; background: #070b0eeb; backdrop-filter: blur(18px); border-bottom: 1px solid #ffffff14 }
-.topo .cont,.marca,.menu,.menu a,.abrir,.btn,.botoes,.categoria,.indice a,.cenarios a,.grade h3 { display: flex; align-items: center }
-.topo .cont { justify-content: space-between; min-height: var(--topo); gap: 16px }
-.marca { color: var(--texto); font-size: 21px; letter-spacing: -.045em; gap: 9px; font-weight: 770; white-space: nowrap; margin-left: -2px }
-.marca b { font-weight: 770 }
-.menu { gap: clamp(20px, 2.3vw, 38px) }
-.menu a,.abrir { gap: 8px; font-size: 14px; font-weight: 510; letter-spacing: -.02em; min-height: 40px }
-.menu a { color: var(--corpo) }
-.menu a:hover,.menu a[aria-current],.menu .ic { color: var(--verde) }
-.abrir,.btn { color: var(--texto); background: #101619e8; border: 1px solid #39434a; padding: 0 17px; border-radius: 10px; font-weight: 580 }
-.abrir .ic,.btn .ic { width: 18px; height: 18px }
-.abrir:hover,.btn:hover { background: #1b2629; border-color: #66817f }
+.btn,.botoes,.categoria,.indice a,.cenarios a,.grade h3 { display: flex; align-items: center }
+.btn { color: var(--texto); background: #101619e8; border: 1px solid #39434a; padding: 0 17px; border-radius: 10px; font-weight: 580 }
+.btn .ic { width: 18px; height: 18px }
+.btn:hover { background: #1b2629; border-color: #66817f }
 
 /* Mesmo contraste, trama e tipografia da vitrine. */
 .capa { position: relative; isolation: isolate; border-bottom: 1px solid var(--borda); background: radial-gradient(ellipse 47% 145% at 78% 58%, #0a302c88, transparent) }
@@ -151,14 +142,6 @@ tr:hover td { background: #ffffff03 }
 .pagina-status ul { list-style: none; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4%; padding: 0; margin-top: 28px }
 .pagina-status li { border-top: 1px solid var(--borda); padding: 26px 0 0; font-size: 16px }
 .pagina-status li .ic { width: 28px; height: 28px; color: var(--verde); margin-bottom: 14px }
-footer { border-top: 1px solid var(--borda); padding: 33px 0; font-size: 13px; color: var(--suave) }
-footer .cont { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 22px }
-footer nav { display: flex; flex-wrap: wrap; gap: 12px 20px }
-footer a { color: #c4cdd2; margin: 0; padding: 0 }
-footer a:hover { color: var(--verde) }
-nav.bnav { background: #0b1116f7 }
-nav.bnav a,.bn-folha li a { font-family: Inter,Arial,sans-serif }
-.bn-folha { background: var(--painel) }
 
 /* Formatos compactos. */
 @media (max-width: 1120px) {
@@ -172,11 +155,6 @@ nav.bnav a,.bn-folha li a { font-family: Inter,Arial,sans-serif }
 @media (max-width: 860px), (pointer: coarse) and (max-height: 500px) {
   :root { --topo: 60px }
   .cont { width: 100%; padding-inline: max(5%, env(safe-area-inset-left,0px)) max(5%,env(safe-area-inset-right,0px)) }
-  header.topo .cont { min-height: var(--topo) }
-  .marca,.marca span { font-size: 19px }
-  .marca img { width: 33px; height: 33px }
-  .menu { display: none }
-  .abrir { padding: 0 13px; font-size: 13px; gap: 5px }
   .capa .cont { grid-template-columns: minmax(0,1fr) 32%; min-height: 0 }
   .intro { padding-block: 36px }
   h1 { font-size: clamp(32px,5.4vw,46px) }
@@ -203,9 +181,6 @@ nav.bnav a,.bn-folha li a { font-family: Inter,Arial,sans-serif }
   .tabela-cartoes td { padding: 10px 0; border-bottom: 1px solid var(--borda) }
   .tabela-cartoes td:last-child { border-bottom: 0 }
   .tabela-cartoes td[data-rotulo]::before { content: attr(data-rotulo); display: block; color: var(--suave); margin-bottom: 3px; font-size: 12px }
-  footer nav { gap: 0 20px }
-  footer a { min-height: 44px; display: inline-flex; align-items: center }
-  html { scroll-padding-bottom: calc(var(--bn-alt) + env(safe-area-inset-bottom,0px) + 12px) }
 }
 @media (max-width: 620px) {
   .capa .cont { display: block; position: relative }
@@ -232,19 +207,15 @@ nav.bnav a,.bn-folha li a { font-family: Inter,Arial,sans-serif }
   .rascunho + h2 { margin-top: 25px }
   article h2 { font-size: 22px }
   article { line-height: 1.63 }
-  .menu { gap: 8px }
 }
 @media (max-width: 375px) {
-  .marca,.marca span { font-size: 17px }
-  .marca { gap: 5px }
-  .abrir { padding: 0 9px }
   nav.indice a { font-size: 12.5px; padding: 8px 6px }
   .indice .ic { display: none }
   .arte { width: 106px; top: 5px }
 }
 @media print {
   :root { color-scheme: light; --texto: black; --corpo: #232323; --verde-cl: #063a30; --verde: #063a30; --aviso: #632d00; --suave: #333 }
-  .topo, .capa::before, .arte, .botoes, nav.indice, .cenarios, footer, nav.bnav, .bn-folha, .bn-veu, .pular { display: none !important }
+  header, .capa::before, .arte, .botoes, nav.indice, .cenarios, footer, .pular { display: none !important }
   body, .capa,.cartao, .pend, .rascunho, .aviso, code,kbd,.tabela-cartoes tr { background: white; color: black }
   .cont,.leitura,.guia,.capa .cont { width: 100%; display: block; min-height: 0; padding: 0 }
   .sub,.rascunho b,.aviso b { color: #333 }
@@ -253,18 +224,5 @@ nav.bnav a,.bn-folha li a { font-family: Inter,Arial,sans-serif }
   h2,h3 { break-after: avoid }
   article { font-size: 11pt }
   tr,.rascunho { break-inside: avoid }
-}
-
-/* Navegação por assunto, na mesma ordem da vitrine. */
-footer .rodape-code {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:32px}
-.rodape-code nav {display:grid;align-content:start;gap:0;min-width:0}
-.rodape-code strong {color:var(--texto);font-size:15px;margin-bottom:10px}
-.rodape-code a {display:flex;align-items:center;min-height:36px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
-.assinatura {grid-column:1/-1;border-top:1px solid var(--borda);padding-top:20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.assinatura a {color:var(--verde)}
-.intro h1,article a {overflow-wrap:anywhere}
-@media(max-width:760px){
-  footer .rodape-code {grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px}
-  .rodape-code a {min-height:44px}
 }
 @media(max-width:380px){.capa .arte{display:none}.intro .categoria{max-width:none}}
