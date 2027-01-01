@@ -1,6 +1,7 @@
 // Página de planos do DASSH Code. Planos em config.js; na venda, preço e cobrança vêm do servidor. Nenhum valor desta página define o que é cobrado.
 (() => {
   "use strict";
+  if (window.top !== window.self) { document.documentElement.hidden = true; return; } // dentro de outra página: não aparece, para ninguém induzir cliques
   const C = window.DASSH_PLANOS, $ = (s) => document.querySelector(s), NS = "http://www.w3.org/2000/svg";
   const el = (t, txt, cls) => { const e = document.createElement(t); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const icone = (d) => { const s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path"); s.setAttribute("class", "ic"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.append(p); return s; };
