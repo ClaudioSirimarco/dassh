@@ -11256,7 +11256,7 @@ function chatAlternar(abrir) {
   c.escolheu = true;
   if (c.aberto) ((c.pausa = false), (c.naoVistas = 0));
   chatDesenhar();
-  if (c.aberto) setTimeout(() => $("#chat-txt").focus(), 0);
+  if (c.aberto) setTimeout(() => $("#chat-txt").focus({ preventScroll: true }), 0); // a caixa ainda está crescendo: o foco puxaria a página e tiraria o shell do lugar
   else a.term.focus();
 }
 async function chatEnviar() {
@@ -14316,13 +14316,10 @@ const VISTA = (() => {
   function marcar() {
     const b = $("#btn-largo");
     document.body.classList.toggle("cel-larga", larga);
-    for (const x of [b, document.querySelector('[data-tc="largura"]')])
-      if (x) {
-        x.classList.toggle("on", larga);
-        x.setAttribute("aria-pressed", String(larga));
-        x.title = larga ? "Encaixar o shell na largura da tela" : "Ver o shell largo, com rolagem para o lado";
-        x.setAttribute("aria-label", x.title);
-      }
+    b.classList.toggle("on", larga);
+    b.setAttribute("aria-pressed", String(larga));
+    b.title = larga ? "Encaixar o shell na largura da tela" : "Ver o shell largo, com rolagem para o lado";
+    b.setAttribute("aria-label", b.title);
   }
   // a guia ocupa o que sobra da tela: shell e teclas aparecem juntos, sem rolar a página
   function medidas(a) {
@@ -14375,7 +14372,8 @@ const VISTA = (() => {
  * Python: nucleo/api_abas.py (escrever). */
 // ================= ⌨ teclas do celular: aprovar, navegar e interromper sem ir ao computador =================
 // O teclado do celular não tem setas, Esc, Tab nem Ctrl. Em pé, as teclas ficam sob o terminal (e acima do teclado, quando ele abre);
-// deitado, num painel à direita, ao alcance do polegar. "Tela cheia" deixa só as guias, o terminal e as teclas.
+// deitado, num painel à direita, ao alcance do polegar. Aqui embaixo só fica o que DIGITA no shell; o que muda o jeito de VER
+// (↔ largo e ⤢ tela cheia) fica junto, na linha das guias, e não sai do lugar ao entrar na tela cheia.
 (function teclasCelular() {
   const card = $(".terminal-card"),
     caixa = $("#terminal");
@@ -14396,10 +14394,10 @@ const VISTA = (() => {
     ["enter", "Enter", "Confirmar a opção marcada", "\r"],
     ["esc", "Esc", "Cancelar ou voltar", "\x1b"],
     ["teclado", "⌨", "Abrir ou fechar o teclado"],
-    ["cheia", "⤢", "Terminal em tela cheia"],
     ["voz", ICONE_VOZ, "Ditar por voz"],
     ["n1", "1", "Opção 1", "1"],
     ["n2", "2", "Opção 2", "2"],
+    ["aju", "?", "Explicar os botões: toque num deles para saber o que faz"],
     ["mais", "⋯", "Mais teclas"],
     ["n3", "3", "Opção 3", "3"],
     ["tab", "Tab", "Completar ou ir ao próximo campo", "\t"],
@@ -14409,7 +14407,6 @@ const VISTA = (() => {
     ["co", "Ctrl+O", "Expandir os detalhes (Claude Code)", "\x0f"],
     ["espaco", "Espaço", "Espaço (marca opções)", " ", 1],
     ["apagar", "⌫", "Apagar", "\x7f", 1],
-    ["largura", "↔", "Ver o shell largo, com rolagem para o lado"],
   ];
   const bar = document.createElement("div");
   bar.id = "teclas-cel";
@@ -14423,7 +14420,17 @@ const VISTA = (() => {
   bar.querySelector('[data-tc="mais"]').setAttribute("aria-expanded", "false");
   $("#voz").after(bar);
   VISTA.marcar();
-  $("#btn-largo").onclick = () => VISTA.trocar();
+  $("#btn-largo").onclick = (e) => {
+    VISTA.trocar();
+    requestAnimationFrame(mostrarFim);
+    LEGENDA.mostrar(e.currentTarget, VISTA.larga ? "Shell largo: arraste para os lados" : "Shell encaixado na tela");
+  };
+  $("#btn-cheia").onclick = (e) => {
+    escolha = !document.body.classList.contains("term-foco");
+    if (!escolha && noTerminal()) document.activeElement.blur();
+    arrumar();
+    LEGENDA.mostrar(e.currentTarget, escolha ? "Só o shell. Toque de novo para voltar" : "Tela normal");
+  };
   const enviar = (t) => {
     const a = A();
     if (a) a.term.input(typeof t[3] === "function" ? t[3]() : t[3], true);
@@ -14477,15 +14484,7 @@ const VISTA = (() => {
       else a.term.focus();
       return;
     }
-    if (id === "cheia") {
-      escolha = !document.body.classList.contains("term-foco");
-      if (!escolha && noTerminal()) document.activeElement.blur();
-      return arrumar();
-    }
-    if (id === "largura") {
-      VISTA.trocar();
-      return requestAnimationFrame(mostrarFim);
-    }
+    if (id === "aju") return LEGENDA.explicar();
     if (b.dataset.repetiu) {
       delete b.dataset.repetiu;
       return;
@@ -14575,9 +14574,11 @@ const VISTA = (() => {
     document.documentElement.style.setProperty("--foco-alt", altura + "px");
     document.documentElement.style.setProperty("--foco-topo", topo + "px");
     cl.toggle("teclado-aberto", teclado);
-    const f = bar.querySelector('[data-tc="cheia"]');
-    f.textContent = foco ? "✕" : "⤢";
-    f.title = foco ? "Sair da tela cheia" : "Terminal em tela cheia";
+    const f = $("#btn-cheia");
+    f.firstElementChild.textContent = foco ? "⤡" : "⤢"; // nunca ✕: ao lado do ✕ que fecha a guia, um toque errado a encerraria
+    f.classList.toggle("on", foco);
+    f.setAttribute("aria-pressed", String(foco));
+    f.title = foco ? "Sair da tela cheia" : "Ver só o shell, em tela cheia";
     f.setAttribute("aria-label", f.title);
     bar.querySelector('[data-tc="teclado"]').classList.toggle("on", noTerminal());
     const emPe = matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
@@ -14612,4 +14613,135 @@ const VISTA = (() => {
       mostrarPergunta();
     }
   }, 700);
+})();
+
+/* 47 · LEGENDA DOS BOTÕES — diz para que serve cada botão de cima e de baixo do shell, e confirma que o toque valeu (objeto LEGENDA).
+ * Conversa com 46-celular-teclas.js (teclas e o botão "?"); o visual está em css/20-legenda-dos-botoes.css. */
+// No toque: tocar executa e confirma; segurar mostra só a legenda; com o "?" ligado, tocar explica e não executa.
+// As teclas que repetem ao segurar (setas, espaço, apagar) continuam repetindo: a legenda delas aparece ao tocar ou no "?".
+// Com mouse, a legenda é o `title` do navegador. O texto sai sempre do `title`: botão novo já nasce com legenda.
+const LEGENDA = (() => {
+  const ALVOS = ".term-barra > button, .vista-par button, .guia-barra button, #teclas-cel button",
+    REPETEM = ["cima", "baixo", "esq", "dir", "espaco", "apagar"],
+    SEGURAR = 450,
+    SEM_USO = 20000;
+  const el = document.createElement("div");
+  el.id = "legenda";
+  el.setAttribute("role", "status");
+  document.body.appendChild(el);
+  let sumir = 0,
+    espera = 0,
+    fimExplica = 0,
+    segurado = null,
+    inicio = null,
+    explicando = false;
+  const alvo = (e) => (e.target.closest ? e.target.closest(ALVOS) : null);
+  // no celular não há atalho de teclado nem passar o mouse: fica só o que o botão faz
+  const texto = (b) =>
+    (b.title || b.getAttribute("aria-label") || "").replace(/\s*\(Ctrl\+Alt[^)]*\)/g, "").replace(/^[^\p{L}\p{N}]+/u, "");
+  function mostrar(b, txt = texto(b), ms = 1600) {
+    if (!txt || !b.offsetWidth) return esconder();
+    el.textContent = txt;
+    el.style.left = "0"; // mede sem o aperto da posição anterior
+    const r = b.getBoundingClientRect(),
+      meio = r.left + r.width / 2,
+      larg = el.offsetWidth,
+      alt = el.offsetHeight;
+    const x = Math.max(8, Math.min(innerWidth - larg - 8, meio - larg / 2)),
+      emCima = r.top - alt - 10 > 8;
+    el.style.left = x + "px";
+    el.style.top = (emCima ? r.top - alt - 10 : r.bottom + 10) + "px";
+    el.style.setProperty("--seta", Math.max(14, Math.min(larg - 14, meio - x)) + "px");
+    el.classList.toggle("em-cima", emCima);
+    el.classList.toggle("embaixo", !emCima);
+    el.classList.add("a-vista");
+    clearTimeout(sumir);
+    if (ms) sumir = setTimeout(esconder, ms);
+  }
+  function esconder() {
+    clearTimeout(sumir);
+    el.classList.remove("a-vista");
+  }
+  function explicar(liga = !explicando) {
+    explicando = liga;
+    document.body.classList.toggle("explicando", liga);
+    const b = $('[data-tc="aju"]');
+    b.classList.toggle("on", liga);
+    b.setAttribute("aria-pressed", String(liga));
+    clearTimeout(fimExplica);
+    if (!liga) return esconder();
+    fimExplica = setTimeout(explicar, SEM_USO, false);
+    mostrar(b, "Toque em qualquer botão para saber o que ele faz. Toque em ? de novo para sair", 6000);
+  }
+  const confirmar = (b) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cor = getComputedStyle(b).getPropertyValue("--verde-cl");
+    b.animate([{ boxShadow: `0 0 0 3px ${cor}` }, { boxShadow: "0 0 0 3px transparent" }], { duration: 350, easing: "ease-out" });
+  };
+  const soltar = () => {
+    clearTimeout(espera);
+    inicio = null;
+  };
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const b = alvo(e);
+      soltar();
+      segurado = null;
+      if (!b || e.pointerType === "mouse") return;
+      if (explicando) {
+        if (b.dataset.tc !== "aju") e.stopPropagation(); // explicando, segurar uma seta não pode andar no shell
+        return;
+      }
+      if (REPETEM.includes(b.dataset.tc)) return;
+      inicio = { x: e.clientX, y: e.clientY };
+      espera = setTimeout(() => {
+        segurado = b;
+        mostrar(b, undefined, 0);
+      }, SEGURAR);
+    },
+    true,
+  );
+  document.addEventListener("pointermove", (e) => inicio && Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) > 10 && soltar(), true);
+  for (const ev of ["pointerup", "pointercancel"])
+    document.addEventListener(
+      ev,
+      () => {
+        soltar();
+        if (segurado) sumir = setTimeout(esconder, 1400);
+      },
+      true,
+    );
+  document.addEventListener("contextmenu", (e) => alvo(e) && segurado && e.preventDefault(), true);
+  document.addEventListener(
+    "click",
+    (e) => {
+      const b = alvo(e),
+        id = b && b.dataset.tc;
+      if (!b) return;
+      const barrar = () => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      };
+      if (segurado === b) {
+        segurado = null;
+        return barrar(); // segurou para ler: soltar o dedo não executa
+      }
+      if (explicando && id !== "aju") {
+        clearTimeout(fimExplica);
+        fimExplica = setTimeout(explicar, SEM_USO, false);
+        mostrar(b, undefined, 6000);
+        if (id !== "mais") barrar(); // o ⋯ abre mesmo assim: é ele que mostra as outras teclas
+        return;
+      }
+      if (e.pointerType === "mouse" || !matchMedia("(pointer: coarse)").matches) return;
+      confirmar(b);
+      if (id && !["aju", "mais", "teclado", "voz"].includes(id)) mostrar(b, undefined, 900);
+    },
+    true,
+  );
+  // some quando o dedo arrasta. Não em "scroll": entrar na tela cheia ajeita a página e apagaria a confirmação na hora
+  document.addEventListener("touchmove", () => !segurado && !explicando && esconder(), { passive: true });
+  addEventListener("resize", esconder); // girou o aparelho: o botão mudou de lugar
+  return { mostrar, explicar };
 })();
