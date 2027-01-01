@@ -284,18 +284,6 @@
   </aside>
 </main>
 
-<!-- Histórico de sessões -->
-<div class="modal oculto" id="modal-hist">
-  <div class="janela">
-    <div class="jan-topo"><b>⏺ Sessões gravadas <button class="info" data-info="historico" title="Como funciona">i</button></b>
-      <span><button class="btn primario" id="hist-ultima">▶ Assistir a última sessão</button>
-      <button class="sug-x" data-fecha>✕</button></span></div>
-    <div class="jan-corpo"><table class="tabela"><thead><tr>
-      <th>Início</th><th>Conexão</th><th>Duração</th><th>Evidências</th><th></th></tr></thead>
-      <tbody id="hist-linhas"></tbody></table><div id="hist-pag"></div></div>
-  </div>
-</div>
-
 <!-- Cofre: a lista e o cadastro estão na seção 🔑 Cofre da 🗂 Biblioteca. Esta janelinha só pede o PIN do cofre
      quando um fluxo interno precisa dele (ex.: preencher o login sugerido no terminal com o cofre trancado). -->
 <div class="modal oculto" id="modal-pin">
@@ -362,18 +350,6 @@
   </div>
 </div>
 
-<!-- Fila de envio -->
-<!-- Todas as evidências do projeto -->
-<div class="modal oculto" id="modal-evid">
-  <div class="janela larga">
-    <div class="jan-topo"><b>🖼 Evidências do projeto</b><button class="sug-x" data-fecha>✕</button></div>
-    <div class="jan-corpo ev-corpo"><div class="ev-grade" id="ev-grade"></div><div id="ev-pag"></div>
-      <p class="ajuda">Excluir manda a imagem para a <b>Lixeira</b> e registra no histórico das evidências (o quê, quando, quem e o hash) —
-        o relatório PDF lista as exclusões. A numeração continua de onde parou.</p></div>
-  </div>
-</div>
-
-<!-- Licença / convite -->
 <!-- 📱 Conectado pelo celular -->
 <div class="modal oculto" id="modal-cel">
   <div class="janela cel-janela">
@@ -397,6 +373,7 @@
   </div>
 </div>
 
+<!-- Licença / convite -->
 <div class="modal oculto" id="modal-lic">
   <div class="janela">
     <div class="jan-topo"><b>🪪 Licença</b><button class="sug-x" data-fecha>✕</button></div>
@@ -404,7 +381,7 @@
       <div class="lic-estado" id="lic-estado"></div>
       <label class="ajuda" for="lic-token" style="display:block;margin:14px 0 6px">Recebeu um convite? Cole aqui o código (começa com <b>DASSH1.</b>):</label>
       <textarea id="lic-token" rows="3" spellcheck="false" placeholder="DASSH1.…" style="width:100%;font:12px Consolas,monospace"></textarea>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn primario" id="lic-ativar">Ativar</button><span id="lic-msg" class="ajuda"></span></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn primario" id="lic-ativar">Ativar</button><button class="btn" id="lic-planos" title="Abre a página de planos no navegador">Ver planos</button><span id="lic-msg" class="ajuda"></span></div>
       <p class="ajuda">O código é conferido aqui no seu computador, sem internet. Plano Grátis continua disponível quando o teste ou o convite terminam: seus dados nunca são apagados.</p>
     </div>
   </div>
@@ -433,6 +410,8 @@
         <!-- MESMO padrão em todas as seções: busca · filtros (tipo / projeto) · "Ordenar por" (lembrado por seção) · ações da seção -->
         <div class="bib-cab">
           <div class="bib-cab-tit"><h2 id="bib-tit">Sessões</h2><span id="bib-info" class="bib-info"></span></div>
+          <div class="bib-ferr oculto" data-ferr="sessoes">
+            <button class="btn mini oculto" id="bib-abrir-cofre" title="Abre um arquivo .dasshcofre exportado com senha">🔓 Abrir sessão com senha</button></div>
           <div class="bib-ferr oculto" data-ferr="equipamentos">
             <button class="btn mini primario" id="eq-novo">＋ Novo ambiente</button>
             <button class="btn mini" id="eq-salvar-aba" title="Guarda a conexão da aba atual na lista">＋ Salvar a aba atual</button>
@@ -576,7 +555,7 @@
         <label class="cv-l">Para quem (contato ou grupo do WhatsApp)
           <input id="cv-para" list="cv-lista" autocomplete="off"><datalist id="cv-lista"></datalist></label>
         <div class="cv-chips" id="cv-chips"></div>
-        <label class="cv-l">Link de download do DASSH Code <small>(fica salvo para os próximos convites)</small>
+        <label class="cv-l">Link de download do DASSH Code <small>(sempre o endereço oficial)</small>
           <input id="cv-link" placeholder="https://dassh.com.br/code/app/baixar/"></label>
         <p class="ajuda">O convite pode ir para uma conversa diferente da que recebe as evidências. Quem recebe abre o link no navegador e informa o nome. Você aprova a entrada e decide quem pode digitar.</p>
       </div>
@@ -776,7 +755,7 @@
     <div class="jan-corpo">
       <div id="armaz-atual" class="armaz-atual"></div>
       <label class="rot-opc"><input type="checkbox" id="armaz-so-aba"> Só nesta aba (as outras abas continuam salvando onde estão)</label>
-      <section class="nuv" aria-labelledby="nuv-tit">
+      <section class="nuv oculto" aria-labelledby="nuv-tit">
         <h3 id="nuv-tit">Conectar minha nuvem (login)</h3>
         <p class="ajuda" id="nuv-ajuda"></p>
         <div id="nuv-lista" class="armaz-lista nuv-lista" role="list" aria-label="Nuvens"></div>
@@ -787,7 +766,7 @@
       <div id="armaz-lista" class="armaz-lista"></div>
       <p class="ajuda">Usa o aplicativo de sincronização que já está no computador: o DASSH salva os projetos e evidências na pasta
         escolhida e o próprio Drive/OneDrive/Dropbox/iCloud envia para a nuvem. Nenhuma senha passa pelo DASSH.
-        Para conectar direto pelo login da conta (sem o aplicativo instalado), use o bloco acima.</p>
+        <span id="armaz-por-login" class="oculto">Para conectar direto pelo login da conta (sem o aplicativo instalado), use o bloco acima.</span></p>
     </div>
   </div>
 </div>
@@ -825,6 +804,6 @@
 <div id="aviso-web">👁 Você está acompanhando pelo navegador. Aqui só o shell compartilhado responde — o resto fica com quem compartilhou.</div>
 <script src="/code/app/vendor/mqtt.min.js" integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W" crossorigin="anonymous"></script>
 <script src="/code/app/ao-vivo-ui.js"></script>
-<script type="module" src="/code/app/ponte-web.js" integrity="sha384-NqigZpTwkun+8ERH4fWyqmzz96W0QJiO7aL2VW4pCavB4A1tl5amyvbF76Xf9lSz" crossorigin="anonymous"></script>
+<script type="module" src="/code/app/ponte-web.js" integrity="sha384-cKUL0l7jZ7qUNqx3xiHn1GHaus6GKlXldb1uOhr02u5w/IxUd96jWpg0F9hJoi5f" crossorigin="anonymous"></script>
 </body>
 </html>

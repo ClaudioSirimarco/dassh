@@ -1,9 +1,11 @@
 // Ponte web: roda a interface REAL do DASSH Code (index.html + app.js) no navegador, como observador de uma sessão
-// compartilhada. Substitui o backend Python (window.pywebview.api) pelo protocolo dassh/v2 (v1 como reserva; mesmo do compartilhar.py):
+// compartilhada. Substitui o backend Python (window.pywebview.api) pelo protocolo dassh/v2 (o mesmo do compartilhar.py):
 // cada código = um tópico próprio (sessões independentes); vários observadores por sessão, cada um aprovado pelo dono.
 // Nada do computador de quem compartilha (cofre, outras abas, pastas, WhatsApp) é exposto: só o shell compartilhado.
 // Bibliotecas locais (sem CDN): ver app/vendor/VERSOES.md. O mqtt.js (global `mqtt`) vem de app/vendor/mqtt.min.js.
+// Cuidado: o ao-vivo.html fixa o hash (integrity) deste arquivo: mudou aqui, recalcule lá. Dono antigo publica sem assinatura em .../h.
 import { x25519, scryptAsync, hkdf, sha256 } from "./vendor/noble/index.js";
+import { ed25519 } from "./vendor/noble/curves/ed25519.js";
 
 const SERVIDORES = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
 const te = new TextEncoder(), td = new TextDecoder();
@@ -16,7 +18,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 async function fluxo(dados, Stream) {
   return new Uint8Array(await new Response(new Blob([dados]).stream().pipeThrough(new Stream("deflate"))).arrayBuffer());
 }
-// Protocolo v2 (ver docs/PROTOCOLO-V2.md): preenchimento (padding) do pacote cifrado em blocos de 256 bytes.
+// Protocolo v2: preenchimento (padding) do pacote cifrado em blocos de 256 bytes.
 const BLOCO = 256, HDR = 28, PAD_MAX = 16 * 1024;
 async function comprimirPad(texto, pad) {
   const base = await fluxo(te.encode(texto), CompressionStream);
@@ -43,8 +45,8 @@ async function cifrar(chave, obj, aad, pad) {
 }
 const topicoV2 = (portaria) => "dassh/v2/" + hex(hkdf(sha256, portaria, undefined, te.encode("dassh-topico-v2"), 32)).slice(0, 40);
 const aadDe = (topico, de, dir) => te.encode(topico + "|" + de + "|" + dir);
-// Anti-replay (seq/ts por remetente): janela deslizante de 64; só EXIGE quando a mensagem traz `seq` (remetente v1 não traz).
-const JANELA_TS = 120000, JANELA_SEQ = 64n, SALTO_SEQ = 100000, TEMPO_V2 = 5000;
+// Anti-replay (seq/ts por remetente): janela deslizante de 64; depois que o remetente mandou `seq`, sem `seq` não passa.
+const JANELA_TS = 120000, JANELA_SEQ = 64n, SALTO_SEQ = 100000;
 class Janela {
   constructor() { this.max = 0; this.mask = 0n; }
   aceitar(seq) {
@@ -62,8 +64,8 @@ class Janela {
 }
 class Rastreio {
   constructor() { this.janelas = new Map(); this.exige = new Set(); }
-  validar(quem, msg, obrigatorio) {
-    if (!("seq" in msg)) return !(obrigatorio || this.exige.has(quem));
+  validar(quem, msg) {
+    if (!("seq" in msg)) return !this.exige.has(quem);
     if (typeof msg.ts !== "number" || !Number.isFinite(msg.ts) || Math.abs(Date.now() - msg.ts) > JANELA_TS) return false;
     let j = this.janelas.get(quem); if (!j) this.janelas.set(quem, j = new Janela());
     if (!j.aceitar(msg.seq)) return false;
@@ -90,6 +92,27 @@ async function decifrar(chave, blob, aad) {
   const par = { name: "AES-GCM", iv: blob.slice(0, 12) }; if (aad) par.additionalData = aad;
   const p = await crypto.subtle.decrypt(par, k, blob.slice(12));
   return JSON.parse(td.decode(await descomprimir(new Uint8Array(p))));
+}
+// Assinatura do dono (igual a ChaveDoDono em compartilhar_cifra.py): K é a mesma para todos os aprovados, então tudo que o dono
+// publica em .../a vem como chave pública (32) + assinatura Ed25519 (64) + pacote cifrado. O link traz a impressão da chave.
+const ASSINATURA = 96;
+class ChaveDoDono {
+  constructor(topico, esperada) { Object.assign(this, { topico, esperada: esperada || "", pub: "", seq: 0 }); }
+  get exigida() { return !!(this.pub || this.esperada); }   // daí em diante, nada sem assinatura é aceito
+  abrir(quadro) {
+    const pub = quadro.subarray(0, 32), blob = quadro.subarray(ASSINATURA), h = hex(pub);
+    if ((this.pub && h !== this.pub) || (this.esperada && hex(sha256(pub)).slice(0, 32) !== this.esperada)) return null;
+    const antes = te.encode("dassh-dono|" + this.topico + "|"), m = new Uint8Array(antes.length + blob.length);
+    m.set(antes); m.set(blob, antes.length);
+    try { return ed25519.verify(quadro.subarray(32, ASSINATURA), m, pub) ? { pub: h, blob } : null; } catch { return null; }
+  }
+  emOrdem(msg) {   // só vale o que for mais novo que o último: não dá para repetir nem trocar de ordem
+    const { seq, ts } = msg;
+    if (!Number.isSafeInteger(seq) || !Number.isFinite(ts) || Math.abs(Date.now() - ts) > JANELA_TS || seq <= this.seq) return false;
+    if (this.exigida) this.seq = seq;
+    return true;
+  }
+  fixar(pub, seq) { this.pub = pub; this.seq = Math.max(this.seq, seq); }
 }
 // Dados que vêm do dono/colegas nunca entram na página sem passar por aqui (o app.js monta HTML com ids/nomes).
 const idOk = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(s);
@@ -132,36 +155,36 @@ async function provaPasse(passe, id, pub) {
   const k = await crypto.subtle.importKey("raw", passe, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(new Uint8Array(await crypto.subtle.sign("HMAC", k, Uint8Array.from([...te.encode("dassh-guia|" + id + "|"), ...pub]))));
 }
+const PEDIDO_VALE = 180000, SEM_RESPOSTA = 90000, MAX_IN = 4096, MSG_VENCIDO = "O pedido venceu. Peça de novo.";
 const SEM_SINAL_FIM = 40000;   // o dono dá sinal a cada 8 s; sem nenhum por 40 s a sessão acabou e a tela dela não pode continuar aberta
 class Convidado {
-  constructor(sid, codigo, nome, passe) {
+  constructor(sid, codigo, nome, passe, impressao) {
     this.passe = passe || "";   // guia extra que o dono abriu para quem já estava com ele: uso único
-    Object.assign(this, { sid, codigo, nome, k: null, wrap: null, geracao: -1, ver: null, seq: 0, clientes: [], todos: [], vistos: new Set(),
-      rastro: new Rastreio(), vivo: true, controle: false, v1ativo: false, chat: [], mids: new Set(), cm: 0 });
+    this.impressao = impressao || "";   // chave do dono esperada (do link ou da oferta da guia)
+    Object.assign(this, { sid, codigo, nome, k: null, wrap: null, geracao: -1, recebido: false, seq: 0, clientes: [], todos: [], vistos: new Set(),
+      rastro: new Rastreio(), vivo: true, controle: false, chat: [], mids: new Set(), cm: 0 });
   }
   async iniciar() {
     this.portaria = await scryptAsync(te.encode(this.codigo), te.encode("dassh-share-v1"), { N: 2 ** 15, r: 8, p: 1, dkLen: 32 });
-    this.topico = "dassh/v1/" + hex(sha256(te.encode("topico|" + this.codigo))).slice(0, 40);   // v1: só para anfitrião 1.0.5
-    this.topico2 = topicoV2(this.portaria);                                                    // v2: derivado do scrypt
+    this.topico2 = topicoV2(this.portaria);
+    this.dono = new ChaveDoDono(this.topico2, this.impressao);
     this.priv = x25519.utils.randomPrivateKey();
     this.id = hex(crypto.getRandomValues(new Uint8Array(5)));
     await Promise.any(SERVIDORES.map((url) => new Promise((ok, falha) => {
       const c = mqtt.connect(url, { clientId: "dassh-web-" + hex(crypto.getRandomValues(new Uint8Array(6))), reconnectPeriod: 2000, connectTimeout: 12000 });
       this.todos.push(c);
       c.on("connect", () => {
-        c.subscribe(this.topico2 + "/h", { qos: 1 }); if (this.v1ativo) c.subscribe(this.topico + "/h", { qos: 1 });
+        c.subscribe([this.topico2 + "/a", this.topico2 + "/h"], { qos: 1 });   // /h: dono com o programa antigo, sem assinatura
         if (!this.clientes.includes(c)) this.clientes.push(c); ok();
       });
       // uma de cada vez, na ordem em que chegam: a primeira tela vem colada na aprovação e só abre com a chave que veio nela
       c.on("message", (t, m) => { const b = new Uint8Array(m); this.vez = (this.vez || Promise.resolve()).then(() => this.receber(b, t)).catch(() => {}); });
       c.on("error", falha); setTimeout(() => falha(new Error("tempo")), 13000);
     }))).catch(() => { throw new Error("Sem acesso ao servidor de compartilhamento (internet/firewall)."); });
-    // tenta o protocolo v2 primeiro; se o dono não confirmar o recebimento (anfitrião 1.0.5), cai para o v1
     const ent = { t: "entrar", id: this.id, nome: this.nome, pub: b64(x25519.getPublicKey(this.priv)), v: 2, ts: Date.now(), guias: 1 };
     if (this.passe) ent.prova = await provaPasse(unb64(this.passe), this.id, x25519.getPublicKey(this.priv));
     const blob = await cifrar(this.portaria, ent, aadDe(this.topico2, "-", "c"), true);
     this.publicar(this.topico2 + "/c", Uint8Array.from([0, ...blob]));
-    this.tv1 = setTimeout(() => this.cairV1().catch(() => {}), TEMPO_V2);
     const inicio = Date.now(); let antes = inicio;
     this.timer = setInterval(() => {
       if (!this.vivo) return;
@@ -170,28 +193,28 @@ class Convidado {
       antes = agora;
       if (this.k && agora - this.sinal > SEM_SINAL_FIM) this.fim("A sessão terminou ou quem compartilhou ficou sem conexão.");
       else if (this.k) this.enviar({ t: "ping" });
-      else if (Date.now() - inicio > 90000) this.fim("O dono da sessão não respondeu ao pedido de entrada.");
+      else if (agora - inicio > (this.recebido ? PEDIDO_VALE + 10000 : SEM_RESPOSTA))
+        this.fim(this.recebido ? MSG_VENCIDO : "O dono da sessão não respondeu ao pedido de entrada.");
     }, 5000);
-  }
-  async cairV1() {
-    if (!this.vivo || this.ver) return;
-    this.v1ativo = true;
-    for (const c of this.clientes) if (c.connected) c.subscribe(this.topico + "/h", { qos: 1 });
-    this.publicar(this.topico + "/c", await cifrar(this.portaria, { t: "entrar", id: this.id, nome: this.nome, pub: b64(x25519.getPublicKey(this.priv)) }));
   }
   publicar(topico, blob) { for (const c of this.clientes) if (c.connected) c.publish(topico, blob, { qos: 1, retain: false }); }
   async enviar(obj) {
     if (!this.k) return;
     const m = { ...obj, id: this.id, v: 2, de: this.id, seq: ++this.seq, ts: Date.now() };
-    if (this.ver === 2) {   // chave por-convidado (wrap) + remetente autenticado (AAD): a K compartilhada não basta para se passar por mim
-      const idb = te.encode(this.id), c = await cifrar(this.wrap, m, aadDe(this.topico2, this.id, "c"), true);
-      this.publicar(this.topico2 + "/c", Uint8Array.from([1, idb.length, ...idb, ...c]));
-    } else this.publicar(this.topico + "/c", await cifrar(this.k, m, null, true));   // anfitrião v1: só entende a chave da sessão
+    // chave por-convidado (wrap) + remetente autenticado (AAD): a K compartilhada não basta para se passar por mim
+    const idb = te.encode(this.id), c = await cifrar(this.wrap, m, aadDe(this.topico2, this.id, "c"), true);
+    this.publicar(this.topico2 + "/c", Uint8Array.from([1, idb.length, ...idb, ...c]));
+  }
+  async digitar(txt) {   // colagem grande vai em partes, uma depois da outra: o dono recusa mensagem acima do limite
+    const t = Array.from(txt);
+    for (let i = 0; i < t.length; i += MAX_IN / 2) await this.enviar({ t: "in", d: t.slice(i, i + MAX_IN / 2).join("") });
   }
   async receber(blob, topico) {
-    if (!this.vivo || !(blob.length >= 29 && blob.length <= MAX_BLOB)) return;
-    const via = topico === this.topico2 + "/h" ? 2 : topico === this.topico + "/h" ? 1 : 0;
-    if (!via || (this.ver && via !== this.ver)) return;
+    if (!this.vivo || !(blob.length >= 29 && blob.length <= MAX_BLOB + ASSINATURA)) return;
+    const assinado = topico === this.topico2 + "/a";
+    if (!assinado && (topico !== this.topico2 + "/h" || this.dono.exigida)) return;
+    let chave = "";
+    if (assinado) { const aberto = this.dono.abrir(blob); if (!aberto) return; ({ pub: chave, blob } = aberto); }
     const nonce = hex(blob.subarray(0, 12));
     if (this.vistos.has(nonce)) return;                       // repetição exata (replay/duplicata do broker): descarta
     // A origem da mensagem define o que ela pode fazer: a chave de "portaria" (derivada do código) só vale para
@@ -202,9 +225,10 @@ class Convidado {
     if (!msg || typeof msg !== "object") return;
     this.vistos.add(nonce); if (this.vistos.size > 5000) this.vistos.delete(this.vistos.values().next().value);
     const t = msg.t;
+    if (!viaK && msg.para !== this.id) return;                // portaria: sempre endereçada a este convidado
+    if (assinado && !this.dono.emOrdem(msg)) return;
     if (!viaK) {
-      if (msg.para !== this.id) return;                       // portaria: sempre endereçada a este convidado
-      if (t === "recebido") { if (!this.ver && via === 2) this.ver = 2; }
+      if (t === "recebido") this.recebido = true;
       else if (t === "aprovado" && !this.k) {
         const hpub = unb64(String(msg.hpub));
         if (hpub.length !== 32) return;
@@ -214,7 +238,8 @@ class Convidado {
         const dentro = await decifrar(wrap, unb64(String(msg.k)));
         const k = unb64(String(dentro.k));
         if (k.length !== 32) return;
-        this.wrap = wrap; this.k = k; this.ver = via; this.sinal = Date.now(); clearTimeout(this.tv1);
+        if (chave) this.dono.fixar(chave, msg.seq);
+        this.wrap = wrap; this.k = k; this.sinal = Date.now();
         this.geracao = Number.isSafeInteger(dentro.g) ? dentro.g : 0;
         window.onShare(this.sid, "aprovado", {});
       } else if (t === "rechave" && this.wrap && this.k) {
@@ -223,12 +248,12 @@ class Convidado {
         if (Number.isSafeInteger(g) && g <= this.geracao) return;   // rechave antiga reenviada: ignora
         const k = unb64(String(dentro.k));
         if (k.length === 32) { this.k = k; if (Number.isSafeInteger(g)) this.geracao = g; }
-      } else if (t === "negado" && !this.k) { this.ver = this.ver || via; this.fim("O dono da sessão recusou a entrada."); }
+      } else if (t === "negado" && !this.k) this.fim(msg.motivo === "vencido" ? MSG_VENCIDO : "O dono da sessão recusou a entrada.");
       return;
     }
     if (msg.para !== undefined && msg.para !== this.id) return;
     if ("de" in msg && msg.de !== "host") return;
-    if (!this.rastro.validar("host", msg, false)) return;      // seq/ts: replay, fora da janela ou relógio muito diferente
+    if (!assinado && !this.rastro.validar("host", msg)) return; // seq/ts: replay, fora da janela ou relógio muito diferente
     this.sinal = Date.now(); this.tolerou = false;
     const texto = typeof msg.d === "string" && msg.d.length <= MAX_TXT ? msg.d : "";
     if (t === "out") window.termWrite(this.sid, texto);
@@ -236,7 +261,8 @@ class Convidado {
     else if (t === "estado") { const e = estadoSeguro(msg); this.controle = e.controle === this.id; window.onShare(this.sid, "estado", { ...e, eu: this.id }); }
     else if (t === "guia" && msg.para === this.id && this.wrap) {
       const d = await decifrar(this.wrap, unb64(String(msg.c))), codigo = String(d.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (codigo.length === 12 && unb64(String(d.passe)).length === 24) window.onShare(this.sid, "guia", { codigo, passe: String(d.passe), nome: limpa(d.nome, 60) });
+      const fp = /^[0-9a-f]{32}$/.test(d.fp) ? "." + d.fp : "";
+      if (codigo.length === 12 && unb64(String(d.passe)).length === 24) window.onShare(this.sid, "guia", { codigo, passe: d.passe + fp, nome: limpa(d.nome, 60) });
     }
     else if (t === "fim") this.fim(msg.motivo === "removido" ? "Quem compartilhou removeu você da sessão." : "Quem compartilhou encerrou a sessão.");
     else if (t === "chat") { const it = this.chatNovo(msg); if (it) window.onShare(this.sid, "chat", it); }
@@ -270,12 +296,13 @@ class Convidado {
   fim(motivo) { if (!this.vivo) return; this.fechar(); window.onDesconectado(this.sid, motivo); }
   async fechar(avisar) {
     if (avisar && this.vivo && this.k) try { await this.enviar({ t: "sair" }); } catch {}
-    this.vivo = false; clearInterval(this.timer); clearTimeout(this.tv1);
+    this.vivo = false; clearInterval(this.timer);
     setTimeout(() => this.todos.forEach((c) => { try { c.end(true); } catch {} }), 300);
   }
 }
 
 const sessoes = new Map();
+let doLink = { codigo: "", impressao: "" };   // o que veio no endereço da página
 const SO_NO_APP = { ok: false, erro: "Disponível no DASSH Code instalado. Aqui você acompanha a sessão compartilhada." };
 const api = {
   inicial: async () => ({
@@ -291,18 +318,19 @@ const api = {
   salvar_pref: async (k, v) => { if (k === "nome") lsSet("dassh-nome", v); if (k === "tema") lsSet("dassh-tema", v); return { ok: true }; },
   conectar: async (sid, tipo, _p, _b, codigo) => {
     if (tipo !== "remoto") return SO_NO_APP;
-    const [so, passe] = String(codigo || "").split("#"), cod = so.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const [so, resto] = String(codigo || "").split("#"), cod = so.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const [passe, daGuia] = (resto || "").split(".");
     if (cod.length !== 12) return { ok: false, erro: "Código inválido: são 12 caracteres (ex.: ABCD-EFGH-JKLM)." };
-    const c = new Convidado(sid, cod, (window.NOME_WEB || lsGet("dassh-nome", "Convidado")).slice(0, 40), passe);
+    const c = new Convidado(sid, cod, (window.NOME_WEB || lsGet("dassh-nome", "Convidado")).slice(0, 40), passe,
+      daGuia || (doLink.codigo === cod ? doLink.impressao : ""));
     try { await c.iniciar(); } catch (e) { return { ok: false, erro: e.message }; }
     sessoes.set(sid, c);
     return { ok: true, alvo: cod, nome: "Remoto " + cod.replace(/(.{4})(.{4})(.{4})/, "$1-$2-$3") };
   },
-  escrever: async (sid, txt) => { const c = sessoes.get(sid); if (c && c.controle) c.enviar({ t: "in", d: txt }); return { ok: true }; },
+  escrever: async (sid, txt) => { const c = sessoes.get(sid); if (c && c.controle) c.digitar(txt); return { ok: true }; },
   share_pedir: async (sid) => { sessoes.get(sid)?.enviar({ t: "pedir" }); return { ok: true }; },
   share_devolver: async (sid) => { sessoes.get(sid)?.enviar({ t: "devolver" }); return { ok: true }; },
   share_chat_enviar: async (sid, txt) => sessoes.get(sid)?.enviarChat(txt) || { ok: false, erro: "Esta aba não está compartilhada." },
-  share_chat_hist: async (sid) => ({ ok: true, itens: (sessoes.get(sid)?.chat || []).map((x) => ({ ...x })) }),
   desconectar: async (sid) => { const c = sessoes.get(sid); if (c) { await c.fechar(true); sessoes.delete(sid); } return { ok: true }; },
 };
 window.pywebview = { api: new Proxy(api, { get: (t, k) => t[k] || (async () => SO_NO_APP) }) };
@@ -330,19 +358,23 @@ window.onDesconectado = (sid, motivo) => {
   if (abaRemota && sid === abaRemota.id && resta) { abaRemota = resta; return; }   // ainda há outra guia aberta para esta pessoa: a tela continua
   if (abaRemota && sid === abaRemota.id) {
     abaRemota = null; vidro.classList.remove("aberto"); $v("#v-btn").disabled = false;
-    if (!/recusou|não respondeu/.test(motivo)) { $v("#v-tit").textContent = "Você foi desconectado"; $v("#v-cod").value = ""; document.title = "Sessão encerrada — DASSH Code"; }   // o código morreu com a sessão
+    if (!/recusou|não respondeu|venceu/.test(motivo)) { $v("#v-tit").textContent = "Você foi desconectado"; $v("#v-cod").value = ""; document.title = "Sessão encerrada — DASSH Code"; }   // o código morreu com a sessão
     msgV(/recusou/.test(motivo) ? "Quem compartilhou recusou a entrada." :
          /não respondeu/.test(motivo) ? "Sem resposta: confira o código ou peça a quem compartilhou para aprovar." : motivo, true);
   }
 };
 // O código vem no #fragmento (nunca vai ao servidor nem ao Referer). Depois de lido, é apagado da barra de endereços
 // e do histórico (history.replaceState) para não ficar em histórico sincronizado, favoritos nem captura de tela.
+// "CÓDIGO.impressão": o campo mostra só o código; a impressão fica na memória e vale enquanto o código digitado for o do link.
 const codigoDoHash = () => {
   let c = ""; try { c = decodeURIComponent(location.hash.slice(1)); } catch { c = location.hash.slice(1); }
   if (location.hash) try { history.replaceState(null, "", location.pathname + location.search); } catch {}
-  return c.slice(0, 32);
+  const [codigo, impressao] = c.slice(0, 64).split(".");
+  if (codigo) doLink = { codigo: codigo.toUpperCase().replace(/[^A-Z0-9]/g, ""), impressao: /^[0-9a-f]{32}$/.test(impressao) ? impressao : "" };
+  return codigo.slice(0, 32);
 };
-$v("#v-cod").value = $v("#v-cod").value || codigoDoHash();   // o que a pessoa já digitou enquanto a página abria fica
+const doEndereco = codigoDoHash();   // lê sempre: a impressão do link vale mesmo se a pessoa já digitou o código
+$v("#v-cod").value = $v("#v-cod").value || doEndereco;   // o que a pessoa já digitou enquanto a página abria fica
 $v("#v-nome").value = $v("#v-nome").value || lsGet("dassh-nome", "");
 addEventListener("hashchange", () => { if (!abaRemota) $v("#v-cod").value = codigoDoHash(); });
 $v("form").onsubmit = async (e) => {

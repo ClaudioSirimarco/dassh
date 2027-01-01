@@ -1,5 +1,5 @@
 // 📱 DASSH Conectado — canal do CELULAR com o PC do dono (pareamento, aperto de mão e sessão E2E pelo relé MQTT/WebSocket).
-// Protocolo: conectado.py e docs/CONECTADO-CELULAR.md. Bibliotecas locais (sem CDN): vendor/noble (x25519, ed25519, scrypt, hkdf,
+// Protocolo: conectado.py e docs/CELULAR.md. Bibliotecas locais (sem CDN): vendor/noble (x25519, ed25519, scrypt, hkdf,
 // sha256) e vendor/mqtt.min.js (carregado antes deste módulo).
 // MÓDULO do canal (exporta parear/conectar/pedir/rpc…): a plataforma web (index.html + ponte-agente.js) importa este arquivo
 // e opera o PC pareado com a interface COMPLETA — a mesma ponte RPC + eventos do Conector, só que pelo canal cifrado.
