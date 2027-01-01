@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html data-dassh="oferta" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,9 +7,9 @@
 <link rel="icon" href="data:,">
 <title>Kit Alfabetização 30 Dias — Página de Retorno | DASSH Kids</title>
 <meta name="description" content="Você já viu o Kit Alfabetização 30 Dias. Tire as dúvidas que faltaram — preço, tempo, impressão, idade e garantia — e garanta o seu com 10% OFF na recuperação.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
+
+
+
 <style>
 :root{
   --navy:#12295e; --navy2:#0b1c44; --coral:#ff6b57; --coral-d:#e84e39;
@@ -22,9 +22,9 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font-family:"Nunito",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body{margin:0;font-family:var(--ds-fonte,system-ui);background:var(--bg);color:var(--ink);line-height:1.55;padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 img{max-width:100%;height:auto;display:block}
-h1,h2,h3{font-family:"Baloo 2","Nunito",sans-serif;line-height:1.12;margin:0;color:var(--ink)}
+h1,h2,h3{font-family:var(--ds-fonte,system-ui);line-height:1.12;margin:0;color:var(--ink)}
 p{margin:0}
 a{color:inherit}
 .wrap{max-width:1080px;margin:0 auto;padding:0 18px}
@@ -48,7 +48,7 @@ h2{font-size:clamp(1.7rem,5vw,2.5rem);margin:14px 0 10px}
 .checks{list-style:none;padding:0;margin:20px 0;display:grid;gap:10px;font-weight:800}
 .checks li{display:flex;gap:10px;align-items:flex-start}
 .checks svg{flex:0 0 22px;margin-top:2px}
-.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(180deg,#ff7d68,var(--coral-d));color:#fff;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.12rem;text-decoration:none;padding:16px 28px;border-radius:16px;box-shadow:0 10px 24px rgba(232,78,57,.38);border-bottom:4px solid #b93421;min-height:56px;text-align:center}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(180deg,#ff7d68,var(--coral-d));color:#fff;font-family:var(--ds-fonte,system-ui);font-weight:800;font-size:1.12rem;text-decoration:none;padding:16px 28px;border-radius:16px;box-shadow:0 10px 24px rgba(232,78,57,.38);border-bottom:4px solid #b93421;min-height:56px;text-align:center}
 .cta:active{transform:translateY(2px)}
 .cta.teal{background:linear-gradient(180deg,#1cc9b4,var(--teal-d));border-bottom-color:#065f55;box-shadow:0 10px 24px rgba(11,133,119,.35)}
 .price-line{margin-top:14px;font-weight:800;color:var(--muted)}
@@ -59,7 +59,7 @@ h2{font-size:clamp(1.7rem,5vw,2.5rem);margin:14px 0 10px}
 /* offer top */
 .offer-top{margin:22px 0 4px;background:var(--card);border:2px solid var(--coral);border-radius:22px;padding:18px 20px;box-shadow:var(--shadow);max-width:560px}
 .offer-top .ot-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.offer-top .ot-price{font-family:"Baloo 2",sans-serif;font-size:2.2rem;font-weight:800;line-height:1;color:var(--ink)}
+.offer-top .ot-price{font-family:var(--ds-fonte,system-ui);font-size:2.2rem;font-weight:800;line-height:1;color:var(--ink)}
 .offer-top .ot-price s{color:var(--muted);font-size:1.3rem;margin-right:8px}
 .offer-top .ot-per{color:var(--teal-d);font-weight:900}
 @media(prefers-color-scheme:dark){.offer-top .ot-per{color:#5eead4}}
@@ -70,7 +70,7 @@ h2{font-size:clamp(1.7rem,5vw,2.5rem);margin:14px 0 10px}
 /* coupon */
 .coupon-card{margin:18px 0 4px;background:#fff8e6;border:2px dashed #c9a227;border-radius:22px;padding:20px;text-align:center;max-width:560px}
 @media(prefers-color-scheme:dark){.coupon-card{background:#2a230f;border-color:#c9a227}}
-.coupon-card .cc-title{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.15rem;color:var(--ink);margin-bottom:6px}
+.coupon-card .cc-title{font-family:var(--ds-fonte,system-ui);font-weight:800;font-size:1.15rem;color:var(--ink);margin-bottom:6px}
 .coupon-card p{color:var(--muted);font-weight:700;font-size:.95rem}
 .coupon-row{display:flex;gap:10px;justify-content:center;align-items:stretch;flex-wrap:wrap;margin:14px 0 10px}
 .coupon-row code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;font-weight:800;letter-spacing:.12em;color:#0b1e3a;background:#fff;border:2px dashed #c9a227;border-radius:10px;padding:10px 18px;display:flex;align-items:center}
@@ -84,7 +84,7 @@ h2{font-size:clamp(1.7rem,5vw,2.5rem);margin:14px 0 10px}
 .pain{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
 .pain h3{font-size:1.12rem;margin-bottom:6px}
 .pain p{color:var(--muted);font-weight:600}
-.pain .q{font-family:"Baloo 2",sans-serif;font-weight:800;color:var(--coral-d);font-size:.95rem;margin-bottom:4px}
+.pain .q{font-family:var(--ds-fonte,system-ui);font-weight:800;color:var(--coral-d);font-size:.95rem;margin-bottom:4px}
 @media(prefers-color-scheme:dark){.pain .q{color:#ff8a76}}
 .dot{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;margin-bottom:12px}
 .dot svg{width:24px;height:24px}
@@ -92,7 +92,7 @@ h2{font-size:clamp(1.7rem,5vw,2.5rem);margin:14px 0 10px}
 /* inside */
 .inside{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:28px}
 .item{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px}
-.item .ico{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.15rem;color:#fff;background:var(--coral);width:44px;height:44px;border-radius:14px;display:grid;place-items:center;margin-bottom:10px}
+.item .ico{font-family:var(--ds-fonte,system-ui);font-weight:800;font-size:1.15rem;color:#fff;background:var(--coral);width:44px;height:44px;border-radius:14px;display:grid;place-items:center;margin-bottom:10px}
 .item:nth-child(2n) .ico{background:var(--teal)}
 .item:nth-child(3n) .ico{background:#f5a623}
 .item:nth-child(4n) .ico{background:#7c5cd6}
@@ -115,11 +115,11 @@ h2{font-size:clamp(1.7rem,5vw,2.5rem);margin:14px 0 10px}
 .plans{display:grid;gap:18px;margin-top:30px;align-items:stretch}
 .plan{background:var(--card);border:2px solid var(--line);border-radius:26px;padding:26px;padding-top:58px;display:flex;flex-direction:column}
 .plan.featured{border-color:var(--coral);box-shadow:0 20px 44px rgba(232,78,57,.22);position:relative}
-.plan .tag{position:absolute;top:16px;left:20px;height:26px;display:inline-flex;align-items:center;padding:0 14px;line-height:1;white-space:nowrap;background:var(--coral);color:#fff;font-family:"Baloo 2",sans-serif;font-weight:800;border-radius:999px;font-size:.9rem}
+.plan .tag{position:absolute;top:16px;left:20px;height:26px;display:inline-flex;align-items:center;padding:0 14px;line-height:1;white-space:nowrap;background:var(--coral);color:#fff;font-family:var(--ds-fonte,system-ui);font-weight:800;border-radius:999px;font-size:.9rem}
 .plan h3{font-size:1.35rem}
 .plan .who{color:var(--muted);font-weight:700;margin:6px 0 14px}
-.plan .price{font-family:"Baloo 2",sans-serif;font-size:2.6rem;font-weight:800;line-height:1}
-.plan .price small{font-size:1rem;color:var(--muted);font-family:"Nunito",sans-serif;font-weight:800}
+.plan .price{font-family:var(--ds-fonte,system-ui);font-size:2.6rem;font-weight:800;line-height:1}
+.plan .price small{font-size:1rem;color:var(--muted);font-family:var(--ds-fonte,system-ui);font-weight:800}
 .plan .price s{color:var(--muted);font-size:1.5rem;margin-right:8px}
 .plan .per{color:var(--teal-d);font-weight:900;margin:6px 0 16px}
 @media(prefers-color-scheme:dark){.plan .per{color:#5eead4}}
@@ -149,7 +149,7 @@ footer p{max-width:640px;margin:0 auto 8px}
 /* sticky bar */
 .sticky{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1.5px solid var(--line);padding:10px 14px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;gap:12px;align-items:center;box-shadow:0 -8px 24px rgba(18,41,94,.12)}
 .sticky .sp{line-height:1.15}
-.sticky .sp b{font-family:"Baloo 2",sans-serif;font-size:1.15rem;display:block}
+.sticky .sp b{font-family:var(--ds-fonte,system-ui);font-size:1.15rem;display:block}
 .sticky .sp span{font-size:.78rem;color:var(--muted);font-weight:800}
 .sticky .cta{flex:1;padding:13px 16px;font-size:1.02rem;min-height:52px}
 
@@ -195,6 +195,7 @@ src="https://www.facebook.com/tr?id=1242683561445308&ev=PageView&noscript=1"
 <!-- End Meta Pixel Code -->
 <link rel="manifest" href="/loja/manifest.webmanifest">
 <script defer src="/pulso.js" data-rota="/loja/dassh-kids/retorno/"></script>
+<link rel="stylesheet" href="/raiz/publico.css">
 </head>
 <body>
 
