@@ -614,7 +614,11 @@
 </div>
 
 <div class="menu-abas oculto" id="menu-abas"></div>
-<div class="popover oculto" id="popover"><div class="pop-tit" id="pop-tit"></div><div class="pop-corpo" id="pop-corpo"></div></div>
+<div class="pop-fundo"></div>
+<div class="popover oculto" id="popover" role="dialog" aria-labelledby="pop-tit" tabindex="-1">
+  <div class="pop-topo"><div class="pop-tit" id="pop-tit"></div><button class="sug-x" id="pop-x" title="Fechar a ajuda" aria-label="Fechar a ajuda">✕</button></div>
+  <div class="pop-corpo" id="pop-corpo"></div>
+  <button class="btn primario pop-ok" id="pop-ok">Entendi</button></div>
 <!-- 📨 Canais de envio (e-mail / Telegram) — a senha e o token vão para o cofre DPAPI e nunca voltam à tela -->
 <div class="modal oculto" id="modal-canais">
   <div class="janela">

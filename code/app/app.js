@@ -6231,25 +6231,11 @@ async function tocarGravacao(caminho, titulo, nestaParte) {
   passo();
 }
 
-/* 20 · TEXTOS DE AJUDA — os balões dos botões (i): só texto, sem regra. */
+/* 20 · TEXTOS DE AJUDA — os balões dos botões (i); no celular, um painel que sobe de baixo, com ✕ e rolagem por dentro. */
 // ================= informações (botões i) =================
+// Mudou, criou ou tirou um botão? A ajuda dele muda junto: tools/test_ajuda.py reprova se não mudar.
+// INFO.whatsapp mora em 31-ligar-canal.js. Chave + "Celular" é a versão de quem opera o computador pelo telefone.
 const INFO = {
-  whatsapp: [
-    "Como conectar o WhatsApp",
-    `
-    <ol><li>Clique em <b>Abrir WhatsApp</b> — abre uma janela do navegador só do app (Chrome ou Edge).</li>
-    <li><b>1ª vez:</b> no celular, WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> e leia o QR code.
-      Nas próximas vezes o app <b>abre sozinho, minimizado e logado</b> ao iniciar.</li>
-    <li>Nessa janela, <b>clique na conversa ou grupo</b> que vai receber as evidências.</li>
-    <li>Volte aqui e clique em <b>Conectar conversa</b> — o nome aparece com a bolinha verde.</li>
-    <li>Pronto: <b>Enviar evidência</b> (<kbd>Ctrl+Alt+E</kbd>) salva, copia e envia a foto com a legenda.</li></ol>
-    <p class="nota"><b>Atenção:</b> o WhatsApp não autoriza esse envio automático e <b>pode bloquear a conta</b>.</p>
-    <p class="nota">A janela do WhatsApp abre pequena e fica por trás do app, e só vem para a frente quando você precisa escolher a conversa. Antes de anexar e antes de enviar o app confere
-    o nome da conversa — se não bater, cancela. Não afeta o WhatsApp do seu Chrome/celular (é só mais um aparelho conectado).</p>
-    <p class="nota"><b>Por que não usa o WhatsApp que já está aberto no meu Chrome?</b> O login do WhatsApp Web fica preso ao perfil
-    do navegador e não pode ser copiado nem controlado com o Chrome aberto. Por isso o app tem o próprio “aparelho conectado”:
-    você lê o QR code <b>uma única vez</b> e pronto.</p>`,
-  ],
   evidencia: [
     "Evidências",
     `
@@ -6261,11 +6247,12 @@ const INFO = {
     <p><b>Padrão de auditoria</b> (ISO/IEC 27037, ISO 27001 A.5.28, ITIL): cada evidência leva <b>ID único</b>
     (ex.: BB-20261111-12), data/hora <b>com fuso</b>, <b>referência</b>, <b>quem executou</b>, <b>origem</b> da conexão e
     <b>equipamento</b> (modelo e nº de série reconhecidos <b>sozinhos</b> na tela — ex.: display version / esn, show version,
-    Service Tag do iDRAC) e o <b>SHA-256 completo</b>. Tudo também vai para o <b>histórico das evidências</b> (Evidencias\\manifesto.jsonl).</p>
-    <p><b>🧹 auto</b>: limpa a tela depois de cada evidência (pronta para o próximo comando). <b>⏱ manter ativa</b>: evita que a
+    Service Tag do iDRAC) e o <b>SHA-256 completo</b>. Tudo também vai para o <b>histórico das evidências</b> (Evidencias\\manifesto.jsonl).
+    Em 🗂 Biblioteca, <b>🛡 Conferir</b> mostra se algo mudou depois do registro.</p>
+    <p><b>🧹</b>: limpa a tela depois de cada evidência (pronta para o próximo comando). <b>⏱</b>: evita que a
     sessão caia por inatividade (SSH, serial e páginas web) — sem executar nenhum comando.</p>
     <p><b>⚡ Skills</b>: procedimentos de coleta por fabricante. <b>📄 Relatório</b>: PDF do projeto com capa, resumo,
-    evidências, logs, hashes e aceite — abre <b>dentro do app</b> para ver e <b>✍ assinar e datar</b>.</p>
+    evidências, logs, hashes e aceite — abre <b>dentro do app</b> para ver e <b>✍ Assinar e datar</b>.</p>
     <p class="nota">Vale sempre para a <b>aba ativa</b>. Informe a referência (mudança, tarefa, ticket ou PR) em <b>✎</b> no cartão Projeto.</p>`,
   ],
   atendimento: [
@@ -6287,7 +6274,7 @@ const INFO = {
       <b>---- More ----</b> sozinho (com limite de páginas por comando).</li>
     <li>Barra de progresso no terminal, com <b>■ Parar</b> a qualquer momento.</li>
     <li>Roteiros <b>somente leitura</b>: só aceitam comandos de consulta (display, show, get…). Nada de configuração.</li>
-    <li>Skills <b>⚙ de configuração</b> (ALTERAM o equipamento): o app faz as <b>perguntas</b> (hostname, IP, VLAN, usuário…), valida as
+    <li>Skills <b>de configuração</b> (⚙, ALTERAM o equipamento): o app faz as <b>perguntas</b> (hostname, IP, VLAN, usuário…), valida as
       respostas, mostra a <b>prévia</b> dos comandos já preenchidos com caixa por comando e só aplica depois de você marcar
       “Revisei a prévia e autorizo” e confirmar. Senhas aparecem como <b>********</b> na prévia, nas evidências e no log; podem vir do <b>cofre</b>.
       <b>📋 Copiar script</b> copia o texto final para colar à mão.</li>
@@ -6298,33 +6285,48 @@ const INFO = {
   ultimas: [
     "Últimas evidências",
     `<p>Evidências desta execução do app: número, comando e se foi <b>salva</b>, <b>enviada</b> ou
-    <b>não enviada</b>. Passe o mouse para ver a aba e o arquivo.</p><p class="nota">Sessões anteriores: botão <b>🕘 Histórico</b>.</p>`,
+    <b>não enviada</b>. Passe o mouse para ver a aba e o arquivo.</p><p class="nota"><b>🖼 Todas</b> mostra as da etapa inteira. As de outros dias ficam em <b>🗂 Biblioteca</b>.</p>`,
   ],
   abas: [
-    "Abas e conexões",
+    "Guias, conexões e atalhos",
     `
-    <ul><li><b>＋</b> ou <kbd>Ctrl+Alt+T</kbd>: nova aba. Escolha o tipo no topo (Serial, PowerShell, CMD, SSH) e <b>Conectar</b>.</li>
-    <li><kbd>Ctrl+Alt+V</kbd>: ditar por voz. O texto entra na guia; o Enter é seu.</li>
-    <li>O sino avisa, com som, quando um terminal para esperando a sua aprovação.</li>
-    <li><kbd>Ctrl+Alt+1…8</kbd>: troca de aba. Aba amarela = está pedindo login em segundo plano.</li>
+    <ul><li><b>＋</b> ou <kbd>Ctrl+Alt+T</kbd>: nova guia (até 8). Escolha o tipo no topo e <b>Conectar</b>.</li>
+    <li><kbd>Ctrl+Alt+1…8</kbd>: troca de guia. Guia amarela = está pedindo login em segundo plano.</li>
+    <li><b>◫</b> ou <kbd>Ctrl+Alt+D</kbd>: duas guias lado a lado. <b>⛶</b> ou <kbd>Ctrl+Alt+M</kbd>: maximiza a guia (no aplicativo).</li>
     <li><b>Serial</b>: porta COM do cabo console + velocidade (Huawei = 9600). <b>SSH</b>: <b>usuario@ip</b>.</li>
-    <li><b>Azure</b> / <b>GCP</b>: abre o terminal da nuvem já logado — se o CLI não estiver instalado, o app instala sozinho.</li>
-    <li><b>🌐 Web</b>: iDRAC, iLO, iBMC, firewalls — o navegador e o <b>console virtual</b> (HTML5 ou Java) abrem <b>dentro</b> do app,
+    <li><b>Nuvem e IA</b>: Azure, Google Cloud, AWS, Claude, Codex e outras em <b>Mais</b>. Se o programa não estiver instalado, o app oferece instalar.</li>
+    <li><b>Web</b>: iDRAC, iLO, iBMC, firewalls — o navegador e o <b>console virtual</b> (HTML5 ou Java) abrem <b>dentro</b> do app,
       com <b>⤢ Tela cheia</b> e <b>↩ Voltar ao normal</b>.</li>
-    <li><b>📚 Ambientes</b>: selecione uma conexão salva e use a barra de ações, Enter ou duplo clique para conectar. Importa CSV/JSON e sessões do PuTTY, exporta CSV.</li>
-    <li>O relógio na aba mostra há quanto tempo a sessão está aberta. <kbd>Enter</kbd> no campo de endereço já conecta.</li>
-    <li><b>Barra da guia</b> (à direita das guias) — vale só para a guia ativa: <b>📡</b> compartilhar ao vivo · <b>⏺</b> gravar/parar ·
-      <b>⏱</b> manter ativa · <b>🧹</b> limpar a tela após cada evidência · <b>🎨</b> tema · <b>⚡ Skills</b>.</li>
-    <li><b>Barra de sistema</b> (no alto) — vale para o app inteiro: Sessões (🔗 Entrar, 📱 Celular) · Biblioteca (🗂, ⏺ Gravações) ·
-      Ferramentas (📚 Ambientes, 🔑 Cofre) · Sistema (🪪 Licença, versão/atualização).</li>
-    <li>Selecionar texto = copiar · botão direito = colar.</li></ul>
-    <p><b>📡 Compartilhar</b> (ao vivo): gera um código <b>ABCD-EFGH-JKLM</b>. O colega abre o DASSH Code dele →
-      <b>🔗 Entrar</b> → digita o código → você <b>aprova</b>. Ele vê tudo ao vivo; pode <b>pedir o controle</b> para digitar.
-      <span style="color:var(--participante-ativo)">● verde = ATIVO (digitando)</span> · <span style="color:var(--participante-passivo)">● amarelo = observando</span>.
-      Você retoma o controle ou remove alguém a qualquer momento. <b>✉ Convidar</b> manda pelo WhatsApp (para qualquer contato ou
-      grupo) a mensagem pronta com o link de download e o código.</p>
+    <li><b>📚 Ambientes</b>: conexões salvas. Enter ou duplo clique conecta. Importa do PuTTY, MobaXterm, Termius e outros; exporta CSV.</li>
+    <li>O relógio na guia mostra há quanto tempo a sessão está aberta. <kbd>Enter</kbd> no campo de endereço já conecta.</li>
+    <li>Selecionar texto = copiar · botão direito no terminal = colar · botão direito na guia = todas as opções dela.</li></ul>
+    <p><b>Botões à direita das guias</b> (valem só para a guia ativa):</p>
+    <ul><li><b>Compartilhar</b>: põe a guia ao vivo · <b>REC</b>: gravação · <b>⏱</b>: mantém ativa · <b>🧹</b>: limpa a tela depois de cada
+      evidência · <b>🎨</b>: tema · <b>⚡ Skills</b>: procedimentos prontos.</li>
+    <li><b>Equipe</b> ou <kbd>Ctrl+Alt+G</kbd>: cada agente de IA trabalhando, ao lado do terminal (no aplicativo).</li>
+    <li><b>Microfone</b> ou <kbd>Ctrl+Alt+V</kbd>: fale, confira o texto e envie.</li>
+    <li><b>Sino</b>: avisa quando o shell espera a sua aprovação, quando alguém quer entrar e quando uma tarefa termina.</li></ul>
+    <p><b>Menu do alto</b> (vale para o app inteiro): 🔗 Entrar · 📱 Celular · 🗂 Biblioteca · ⏺ Gravações · 📚 Ambientes · 🔑 Cofre ·
+      👤 Conta · ☁ Armazenamento · 🪪 Licença e versão.</p>
+    <p><b>Compartilhar ao vivo</b>: <b>✉ Convidar</b> manda o link com o código pelo WhatsApp. A pessoa abre no navegador ou em
+      <b>🔗 Entrar</b>, e você <b>aprova</b>. Ela vê tudo ao vivo e pode <b>pedir o controle</b> para digitar.
+      <span style="color:var(--participante-ativo)">● verde = digitando</span> · <span style="color:var(--participante-passivo)">● amarelo = observando</span>.
+      Quem já está numa guia pode ver outra sem novo código: <b>Mostrar para…</b>. Você retoma o controle, remove alguém ou encerra a qualquer
+      momento, pelo computador ou pelo celular.</p>
     <p class="nota">Ponta a ponta cifrado (AES-256 + X25519): só quem você aprova consegue ler. Se o cabo USB-serial mandar lixo,
       o app reabre a porta sozinho.</p>`,
+  ],
+  abasCelular: [
+    "A guia no celular",
+    `
+    <ul><li><b>↔</b> mostra o shell largo; <b>⤢</b> deixa só o shell na tela. Toque de novo para voltar.</li>
+    <li><b>Arraste o dedo</b> no shell para ver o que passou. O <b>↓</b> volta ao fim.</li>
+    <li><b>Teclas:</b> <b>▾</b> deixa só as principais, <b>⋯</b> abre as outras e <b>⌨</b> abre o teclado.</li>
+    <li><b>Dúvida num botão?</b> Segure o dedo nele: aparece para que serve, sem executar.</li>
+    <li><b>Compartilhar</b> (primeiro botão) põe a guia ao vivo. <b>✉ Convidar</b> manda o convite pelo seu WhatsApp, e você aprova quem entra. Encerrar aqui encerra também no computador.</li>
+    <li><b>REC</b> grava · <b>⏱</b> mantém a guia ativa · <b>🧹</b> limpa a tela depois de cada evidência · <b>🎨</b> muda o tema · <b>⚡</b> abre as Skills.</li>
+    <li><b>Microfone:</b> fale, confira o texto e envie. <b>Sino:</b> avisa quando o shell espera a sua aprovação ou alguém quer entrar.</li></ul>
+    <p class="nota">O <b>✕</b> tira do celular uma guia do computador, e lá ela continua aberta. Guia que você abriu pelo celular é encerrada.</p>`,
   ],
   cofre: [
     "Cofre de credenciais",
@@ -6341,13 +6343,21 @@ const INFO = {
 };
 function abrirInfo(btn) {
   const pop = $("#popover"),
-    [tit, corpo] = INFO[btn.dataset.info] || ["", ""];
+    cel = matchMedia("(pointer: coarse) and (max-width: 950px)").matches,
+    [tit, corpo] = INFO[(cel && remotoCel() && INFO[btn.dataset.info + "Celular"] ? btn.dataset.info + "Celular" : btn.dataset.info)] || ["", ""];
   if (btn.classList.contains("aberto")) return fecharInfo();
   fecharInfo();
   $("#pop-tit").innerHTML = `<span class="info aberto">i</span>${tit}`;
   $("#pop-corpo").innerHTML = corpo;
   pop.classList.remove("oculto");
   btn.classList.add("aberto");
+  $("#pop-corpo").scrollTop = 0;
+  $("#pop-x").onclick = $("#pop-ok").onclick = fecharInfo;
+  document.body.classList.toggle("ajuda-aberta", cel);
+  pop.classList.toggle("painel", cel);
+  pop.classList.toggle("largo", !cel && corpo.length > 2500); // texto longo em caixa estreita obrigaria a rolar
+  pop.style.left = pop.style.top = "";
+  if (cel) return pop.focus({ preventScroll: true }); // o css o prende embaixo, dentro da tela
   const r = btn.getBoundingClientRect(),
     w = pop.offsetWidth,
     h = pop.offsetHeight;
@@ -6359,6 +6369,7 @@ function abrirInfo(btn) {
 }
 function fecharInfo() {
   $("#popover").classList.add("oculto");
+  document.body.classList.remove("ajuda-aberta");
   document.querySelectorAll(".info.aberto").forEach((b) => b.classList.remove("aberto"));
 }
 
