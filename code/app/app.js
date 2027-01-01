@@ -6373,6 +6373,34 @@ function fecharInfo() {
   document.querySelectorAll(".info.aberto").forEach((b) => b.classList.remove("aberto"));
 }
 
+// Painel ou janela aberta: o dedo só rola o que está DENTRO dela. O Safari ignora o `overflow: hidden` do body e rolava a tela de trás.
+(function travarFundo() {
+  let x0 = 0,
+    y0 = 0;
+  const rola = (e, dx, dy) => {
+    const s = getComputedStyle(e),
+      vai = (pos, max, d) => (d > 0 ? pos > 0 : pos < max - 1);
+    return Math.abs(dy) >= Math.abs(dx)
+      ? /auto|scroll/.test(s.overflowY) && vai(e.scrollTop, e.scrollHeight - e.clientHeight, dy)
+      : /auto|scroll/.test(s.overflowX) && vai(e.scrollLeft, e.scrollWidth - e.clientWidth, dx);
+  };
+  const ponto = (e) => ([x0, y0] = [e.touches[0].clientX, e.touches[0].clientY]);
+  document.addEventListener("touchstart", ponto, { passive: true });
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      const janela = e.target.closest?.(".modal, #popover.painel, .pop-fundo");
+      if (!janela || !e.cancelable || e.touches.length > 1 || e.target.closest("input[type=range], textarea, canvas")) return;
+      const dx = e.touches[0].clientX - x0,
+        dy = e.touches[0].clientY - y0;
+      if (!dx && !dy) return;
+      for (let n = e.target; n; n = n === janela ? null : n.parentElement) if (rola(n, dx, dy)) return;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+})();
+
 /* 21 · BARRA DO SISTEMA — barra do alto (Sessões, Biblioteca, Ferramentas, Sistema), menu do celular e atalhos de teclado. */
 // ================= barra de SISTEMA (plataforma) =================
 // Sessões · Biblioteca · Ferramentas · Sistema (Conta, Armazenamento, Licença, Versão). Nunca passa da largura: se não couber,
