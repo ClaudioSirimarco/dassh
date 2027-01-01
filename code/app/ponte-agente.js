@@ -1935,9 +1935,12 @@ function aoMsgRemota(m) {
     tempoDasGuias(m);
   } else if (m.t === "tela" && typeof m.sid === "string") {
     // tela atual de uma aba do PC: a aba aparece aqui já com o conteúdo
-    const id = idCel(m.sid);
-    if (!id || !rem.pend || !rem.pend.delete(m.sid)) return;
-    if (rem.anexadas.has(id) && m.d && typeof window.termWrite === "function") window.termWrite(id, "\x1bc" + m.d);
+    const meu = m.sid.slice(((rem.info && rem.info.prefixo) || "").length),
+      id = idCel(m.sid) || meu;
+    if (rem.pend) rem.pend.delete(m.sid);
+    if (!rem.anexadas.has(id) && !rem.minhas.has(id)) return;
+    if (Array.isArray(m.g)) window.onGrade(id, ...m.g); // antes do conteúdo: cada linha no lugar certo
+    if (m.d) window.termWrite(id, "\x1bc" + m.d);
   } else if (m.t === "retomado")
     window.dasshAtualizarGuias(); // o PC voltou a liberar este celular: o que saiu no intervalo é pedido de novo
   else if (m.t === "aviso" && m.msg) cmsg(String(m.msg).slice(0, 200), true);
@@ -1986,6 +1989,7 @@ function anexarAbasDoPc(lista) {
   for (const a of lista.slice(0, 8)) {
     if (!a || typeof a.sid !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(a.sid)) continue;
     const id = idCel(a.sid);
+    if (!id && rem.pend.has(a.sid)) pedirTela(a.sid); // aberta por este celular: só o conteúdo
     if (!id || rem.soltas.has(id)) continue;
     if (rem.anexadas.has(id)) {
       if (rem.pend.has(a.sid)) pedirTela(a.sid);
@@ -2049,6 +2053,7 @@ window.dasshAtualizarGuias = () => {
   if (!rem.ativo || !rem.prontoUI) return;
   rem.pend = rem.pend || new Set();
   rem.anexadas.forEach((id) => rem.pend.add(id.slice(3)));
+  rem.minhas.forEach((id) => window.dasshGuia?.(id)?.conectado && rem.pend.add(((rem.info && rem.info.prefixo) || "") + id));
   rem.R.enviar({ t: "listar" });
 };
 // Pareado = ver o computador: a abertura (app.js) espera as guias dele antes de criar uma guia vazia.
@@ -2293,6 +2298,7 @@ function entrarRemoto() {
 function prepararCanal(R) {
   if (MODO_CEL && !dialogoPcs.isConnected) document.body.appendChild(dialogoPcs);
   R.cel.aoMsg = aoMsgRemota;
+  R.cel.aoPerda = () => window.dasshAtualizarGuias(); // um pedaço não chegou: a tela certa vem de novo, em vez de ficar texto velho
   R.cel.aoEtapa = (id) => {
     if (!rem.ativo && telaCel.classList.contains("abrindo")) painelCel.ir(id);
   };
