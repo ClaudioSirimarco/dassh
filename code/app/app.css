@@ -1,3 +1,5 @@
+/* GERADO por tools/montar_ui.py. Não edite aqui: edite ui-fonte/css/ e monte de novo. */
+/* 01 · CORES E TEMAS — todas as cores e medidas em variáveis: escuro, claro, alto contraste e telas grandes. Cor nova entra aqui. */
 @import url("cores-conectado.css");
 
 :root {
@@ -167,7 +169,6 @@
   --acento-aura-35: rgba(0,168,132,.35);
   --vivo-aura-60: rgba(255,77,77,.6);
   --vivo-aura-0: rgba(255,77,77,0);
-  --sombreado-40: rgba(0,0,0,.4);
   --navegador-veu-82: rgba(15,20,26,.82);
   --superficie-realce-3: rgba(255,255,255,.03);
   --acento-aura-12: rgba(0,168,132,.12);
@@ -387,7 +388,6 @@
   --acento-aura-35: rgba(0,101,78,.35);
   --vivo-aura-60: rgba(166,39,61,.6);
   --vivo-aura-0: rgba(166,39,61,0);
-  --sombreado-40: rgba(20,42,52,.4);
   --navegador-veu-82: rgba(244,248,249,.82);
   --superficie-realce-3: rgba(18,46,58,.03);
   --acento-aura-12: rgba(0,101,78,.12);
@@ -459,6 +459,8 @@
 @media (min-width: 1800px) { :root { --k: 1.15; } }
 @media (min-width: 2560px) { :root { --k: 1.3; } }
 @media (min-width: 3200px) { :root { --k: 1.5; } }
+
+/* 02 · BASE E TOPO — corpo da página, barra do alto, campos, cartão do terminal e lateral. */
 * { box-sizing: border-box; }
 ::selection { color: var(--sobre-selecao); background: var(--selecao); }
 .conta-aparencia { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
@@ -466,8 +468,8 @@ html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--tex
   font: 13px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
 button, select, input { font: inherit; color: inherit; }
 
-.topo { display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 10px 18px; background: linear-gradient(90deg, var(--sucesso-fundo), var(--topo-fim) 55%); border-bottom: 1px solid var(--borda); }
+.topo { display: flex; flex: none; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 4px 14px; background: linear-gradient(90deg, var(--sucesso-fundo), var(--topo-fim) 55%); border-bottom: 1px solid var(--borda); }
 .marca { display: flex; align-items: center; gap: 10px; }
 .marca b { display: block; font-size: 15px; letter-spacing: .3px; }
 .marca small { color: var(--suave); font-size: 11px; }
@@ -475,7 +477,6 @@ button, select, input { font: inherit; color: inherit; }
   background: var(--verde); color: var(--sobre-acento); font-size: 18px; }
 
 .conexao { display: flex; align-items: center; gap: 10px; }
-.abas { display: flex; background: var(--painel); border: 1px solid var(--borda); border-radius: 9px; padding: 3px; }
 .abas button { border: 0; background: none; padding: 6px 12px; border-radius: 6px; color: var(--suave); cursor: pointer; }
 .abas button.ativa { background: var(--painel2); color: var(--texto); box-shadow: inset 0 0 0 1px var(--borda); }
 .campos { display: flex; gap: 6px; align-items: center; }
@@ -490,10 +491,10 @@ select:focus, input:focus { border-color: var(--foco); }
 .btn.primario.perigo { background: var(--perigo-fundo); border-color: var(--perigo-borda); color: var(--erro); }
 .icone { background: none; border: 1px solid var(--borda); border-radius: 7px; width: 32px; height: 32px; cursor: pointer; color: var(--suave); }
 
-.corpo { display: flex; gap: 16px; padding: 16px 18px; height: calc(100% - 59px); }
+.corpo { display: flex; flex: 1; min-height: 0; gap: 12px; padding: 12px 14px; height: auto !important; }
 .terminal-card { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--term);
   border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px var(--sombreado-35); }
-.term-barra { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--barra-fundo);
+.term-barra { display: flex; align-items: flex-end; gap: 6px; min-width: 0; padding: 6px 8px 0; background: var(--barra-fundo);
   border-bottom: 1px solid var(--borda); color: var(--suave); font-size: 12px; }
 .term-barra .dica { margin-left: auto; opacity: .7; }
 .ponto { width: 9px; height: 9px; border-radius: 50%; background: var(--estado-inativo); }
@@ -509,15 +510,17 @@ select:focus, input:focus { border-color: var(--foco); }
 #tg-gravar .selo-rec { border: 1px solid currentColor; padding: 0 3px; border-radius: 4px; }
 .conexao:has(.cat.sel[data-cat="demos"]) :is(#slot-con, #conectar) { visibility: hidden; }
 #escolher-demo { max-width: 100%; }
-#terminal { flex: 1; padding: 10px 12px; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; }
+/* Terminal no canto superior esquerdo, como no PuTTY e no Windows Terminal. Cada px de altura conta: 30 linhas sobem de 0,5 em 0,5 px de fonte. */
+#terminal { flex: 1; min-height: 0; min-width: 0; display: flex; justify-content: flex-start !important; align-items: flex-start; overflow: hidden;
+  padding: 5px 10px 4px 14px !important; }
 /* Cada instância do xterm pinta seu viewport com o tema da própria sessão. */
 ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--rolagem); border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--borda-hover); }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 
-.lateral { width: 300px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-.card { background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; }
+.lateral { width: 340px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.card { background: var(--painel); border: 1px solid var(--borda); border-radius: 11px; padding: 8px 11px; }
 .card-tit { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--suave); margin-bottom: 8px;
   display: flex; justify-content: space-between; align-items: center; }
 .cliente { font-weight: 600; } .visita { color: var(--suave); font-size: 12px; margin-bottom: 10px; word-break: break-word; }
@@ -549,8 +552,8 @@ select:focus, input:focus { border-color: var(--foco); }
 #historico li i { font-style: normal; color: var(--suave); } #historico li i.ok { color: var(--verde-cl); } #historico li i.erro { color: var(--erro); }
 #historico li.vazio { color: var(--suave); }
 
+/* 03 · GUIAS, JANELAS E LATERAL — faixa de guias, sugestão do cofre, janelas, lateral compacta, miniaturas, fila de envio e vitrine de temas. */
 /* ---------- abas de sessão ---------- */
-.term-barra { gap: 6px; padding: 6px 8px 0; align-items: flex-end; }
 .abas-sessao { display: flex; gap: 4px; overflow-x: auto; min-width: 0; }
 .aba { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid var(--borda); border-bottom: 0;
   border-radius: 8px 8px 0 0; background: var(--aba-fundo); color: var(--suave); cursor: pointer; white-space: nowrap; max-width: 220px; }
@@ -561,7 +564,6 @@ select:focus, input:focus { border-color: var(--foco); }
 .aba.alerta { border-color: var(--aviso-borda-ativa); color: var(--aviso); } /* aba em segundo plano pedindo login */
 .nova-aba { border: 1px dashed var(--borda); background: none; color: var(--suave); border-radius: 8px; width: 30px; height: 28px;
   cursor: pointer; margin-bottom: 4px; } .nova-aba:hover { color: var(--verde-cl); border-color: var(--verde); }
-.barra-dir { margin-left: auto; display: flex; gap: 6px; margin-bottom: 4px; }
 .btn.mini { padding: 4px 10px; font-size: 12px; }
 .term-pane { display: none; } .term-pane.ativa { display: block; }
 .aba-alvo { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--verde-cl); max-width: 160px;
@@ -590,7 +592,6 @@ select:focus, input:focus { border-color: var(--foco); }
 .tabela td .btn { padding: 3px 9px; font-size: 12px; margin-left: 4px; }
 .tabela .tipo { display: inline-block; padding: 1px 7px; border-radius: 9px; background: var(--sucesso-fundo); color: var(--verde-cl); font-size: 11px; margin-right: 6px; }
 .tabela .vazio td { color: var(--suave); text-align: center; padding: 24px; }
-.cofre-corpo { display: grid; grid-template-columns: 1fr 300px; gap: 18px; }
 .form { display: flex; flex-direction: column; gap: 8px; background: var(--painel2); border: 1px solid var(--borda); border-radius: 10px; padding: 12px; }
 .form-tit { font-weight: 600; margin-bottom: 2px; }
 .form label { display: flex; flex-direction: column; gap: 3px; color: var(--suave); font-size: 12px; }
@@ -598,10 +599,6 @@ select:focus, input:focus { border-color: var(--foco); }
 .form label { min-width: 0; } .form input:not([type=checkbox], [type=radio]) { min-width: 0; max-width: 100%; box-sizing: border-box; }
 
 /* ---------- painel lateral compacto: tudo cabe em 1280x720 sem rolar ---------- */
-.corpo { padding: 12px 14px; gap: 12px; height: calc(100% - 55px); }
-.topo { padding: 8px 16px; }
-.lateral { width: 292px; gap: 8px; overflow: hidden; }
-.card { padding: 9px 12px; border-radius: 11px; }
 .card-tit { margin-bottom: 6px; }
 .card-tit > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
 .atend { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
@@ -642,7 +639,6 @@ select:focus, input:focus { border-color: var(--foco); }
 .acoes-2 .acao { flex-direction: row !important; align-items: center !important; padding: 6px 8px; }
 .acoes-2 .acao kbd { font-size: 9.5px; padding: 1px 4px; }
 .acao.enviar { padding: 7px 10px; }
-.card { padding: 8px 11px; } .lateral { gap: 7px; }
 #historico .mini { width: 58px; height: 36px; }
 #historico li.ev-item { padding: 3px 4px; gap: 7px; }
 #historico .ev-txt b { font-size: 12px; } #historico li i { font-size: 11px; white-space: nowrap; }
@@ -693,6 +689,7 @@ select:focus, input:focus { border-color: var(--foco); }
 .fila-barra i { display: block; height: 100%; background: var(--verde); transition: width .4s; }
 .wa-andamento { flex-wrap: wrap; }
 
+/* 04 · GUIA WEB E DIAGNÓSTICO — navegador de equipamento, tela de abertura, cabo, rede, cronômetro e cartão do projeto. */
 /* ---------- aba Web (iDRAC/iLO/iBMC) ---------- */
 #web-url { width: 260px; user-select: text; }
 .term-pane.web .xterm { display: none; }
@@ -743,9 +740,6 @@ select:focus, input:focus { border-color: var(--foco); }
 .rot-busca { display: flex; gap: 6px; margin-bottom: 8px; } .rot-busca input { flex: 1; min-width: 0; user-select: text; }
 .rot-busca select { max-width: 130px; } .rot-lista li .tag { font-size: 10px; padding: 0 6px; border-radius: 8px; background: var(--sucesso-fundo); color: var(--verde-cl); margin-left: 4px; }
 
-.chip-tg { border: 1px solid var(--borda); background: var(--tecla-fundo); color: var(--suave); border-radius: 9px; font-size: 10px;
-  padding: 0 6px; cursor: pointer; text-transform: none; letter-spacing: 0; }
-.chip-tg.on { border-color: var(--ativo-borda); background: var(--sucesso-fundo); color: var(--verde-cl); }
 
 /* ---------- cronômetro da aba ---------- */
 .aba .tempo { font: 11px Consolas, monospace; color: var(--suave); }
@@ -763,18 +757,17 @@ img.logo { width: 36px; height: 36px; background: none; border-radius: 0; filter
 .lapis { border: 0; background: none; color: var(--verde-cl); cursor: pointer; font-size: 11px; padding: 0; opacity: .85; }
 .lapis:hover { opacity: 1; text-decoration: underline; }
 .btn.largo { width: 100%; padding: 5px 8px; font-size: 12px; }
-.sel-tema { padding: 3px 8px; font-size: 12px; max-width: 150px; }
 .janela.pequena { width: min(420px, 92vw); }
 .form.sem-borda { border: 0; background: none; padding: 14px 16px 6px; }
 .jan-rodape { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 14px; }
 .terminal-card, #terminal { background: var(--term); transition: background .2s; }
 
+/* 05 · COMPARTILHAR E AVISOS — compartilhamento ao vivo, roteiro, player, balão de ajuda e a pílula de avisos. */
 /* ---------- compartilhamento ao vivo ---------- */
 .btn.destaque { border-color: var(--sugestao-borda); color: var(--verde-cl); }
 .btn.mini.ic { padding: 4px 8px; }
 #porta { min-width: 0; width: 200px; text-overflow: ellipsis; }
-.sel-tema { max-width: 128px; }
-.conexao { gap: 8px; } .topo { gap: 10px; }
+.conexao { gap: 8px; }
 .abas .ativa { white-space: nowrap; } .abas button { padding: 6px 10px; }
 .share-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 12px; font-size: 12px;
   background: linear-gradient(90deg, var(--sessao-fundo), var(--painel) 40%); border-bottom: 1px solid var(--borda); }
@@ -792,7 +785,6 @@ img.logo { width: 36px; height: 36px; background: none; border-radius: 0; filter
 .pessoa small { opacity: .8; } .pessoa button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; font-size: 11px; opacity: .8; }
 .pessoa button:hover { opacity: 1; }
 .share-barra .btn { padding: 3px 9px; font-size: 12px; } .share-barra .dir { margin-left: auto; display: flex; gap: 6px; }
-.aba .ponto.live { background: var(--ao-vivo) !important; box-shadow: 0 0 8px var(--ao-vivo); animation: pulso 1.2s infinite; }
 .aba .ponto.remoto { background: var(--convidado-indicador) !important; box-shadow: 0 0 8px var(--convidado-indicador); }
 .pedidos { position: fixed; top: 64px; right: 18px; z-index: 40; display: flex; flex-direction: column; gap: 8px; width: 340px; }
 .pedido { background: var(--menu-fundo); border: 1px solid var(--menu-borda); border-left: 4px solid var(--observador-indicador); border-radius: 10px; padding: 10px 12px;
@@ -880,12 +872,11 @@ body:has(#toast.mostrar) #cel-ilha { visibility: hidden; }
 @media (pointer: coarse) { .av-acao { height: 44px; } .av-x { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .av { animation: none; } .av-barra i { transition: none; } .av-barra.indeterminada i { width: 100%; animation: none; opacity: .6; } }
 
+/* 06 · ENCAIXE, PDF E AMBIENTES — navegador encaixado, PDF, ambientes salvos, convite e ajustes para janela pequena ou maximizada. */
 /* ---------- aba Web com o navegador/console ENCAIXADO dentro do app ---------- */
 .term-pane.web.ativa { display: flex; flex-direction: column; width: 100%; height: 100%; }
 .web-barra { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--painel); border: 1px solid var(--borda);
   border-radius: 8px 8px 0 0; min-height: 30px; }
-.web-barra .wb-host { font-size: 12px; color: var(--suave); white-space: nowrap; max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
-.web-barra .wb-host b { color: var(--texto); font-weight: 600; }
 .wb-janelas { flex: 1; display: flex; gap: 4px; overflow-x: auto; min-width: 0; }
 .wb-jan { background: transparent; color: var(--suave); border: 1px solid var(--borda); border-radius: 6px; padding: 3px 9px; font-size: 12px;
   cursor: pointer; white-space: nowrap; }
@@ -916,7 +907,6 @@ body.tela-cheia .web-barra { border-radius: 0; }
 .btn.largo { width: 100%; padding: 10px; }
 
 /* ---------- equipamentos salvos ---------- */
-.eq-filtros { display: flex; gap: 8px; margin-bottom: 10px; } .eq-filtros input { flex: 1; padding: 7px 10px; }
 .eq-form { display: grid; grid-template-columns: 1.2fr .6fr 1.6fr 1fr 1fr auto auto; gap: 6px; margin-bottom: 10px; padding: 8px;
   border: 1px solid var(--verde); border-radius: 8px; background: var(--sucesso-fundo); }
 .eq-form input, .eq-form select { padding: 6px 8px; min-width: 0; }
@@ -943,34 +933,24 @@ body.tela-cheia .web-barra { border-radius: 0; }
 svg.logo { width: 36px; height: 36px; flex: none; overflow: visible; transform-origin: 50% 50%; background: none; border-radius: 0; }
 body.ao-vivo svg.logo rect:first-of-type { fill: url(#lg); stroke: var(--transmissao-contorno); stroke-width: 3; }
 
-/* ---------- atalhos de conexão no cabeçalho ---------- */
-.atalhos-con { display: flex; gap: 6px; }
-.btn.icone-txt { padding: 6px 10px; white-space: nowrap; }
-
 /* ---------- equipamentos: páginas ---------- */
 .eq-tab thead th { position: sticky; top: 0; background: var(--painel); z-index: 1; }
-.eq-pag { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; color: var(--suave); font-size: 12px; }
-.eq-pag b { color: var(--texto); }
 
 /* ---------- janela desmaximizada / telas menores: tudo continua cabendo ---------- */
-.term-barra { min-width: 0; } .barra-dir { flex: none; }
-#terminal { min-height: 0; min-width: 0; }
 @media (max-width: 1240px) {
   .marca small { display: none; }
-  .lateral { width: 262px; }
   #web-url { width: 200px; } #ssh-destino { width: 150px; }
   .abas button { padding: 6px 8px; }
 }
 @media (max-width: 1120px) {
   .rot { display: none; }                      /* botões viram só ícone (o nome aparece ao passar o mouse) */
   .marca div { display: none; }
-  .lateral { width: 238px; }
   .acao kbd { display: none; }
   .topo, .conexao { gap: 6px; } .corpo { gap: 10px; padding: 10px; }
   .aba { padding: 6px 8px; }
 }
 @media (max-height: 600px) {
-  .janela { max-height: calc(94vh / var(--k)); } .lateral { gap: 6px; } .card { padding: 7px 10px; }
+  .janela { max-height: calc(94vh / var(--k)); } .card { padding: 7px 10px; }
   .card.historico { display: none; }           /* janela baixa: as últimas evidências saem (estão em ⏺ / na pasta) */
 }
 
@@ -979,31 +959,24 @@ body.ao-vivo svg.logo rect:first-of-type { fill: url(#lg); stroke: var(--transmi
 .aba .rec.off:hover { background: var(--aba-hover); color: var(--texto); }
 
 /* ---------- sem quebra de palavras: o texto encolhe com "…" e o nome completo fica no título (passar o mouse) ---------- */
-.btn, .acao, .acao span, .chip-tg, .aba .nome, .abas button, .linha-btn .btn, .card-tit, .web-barra .btn, .eq-acoes .btn {
+.btn, .acao, .acao span, .aba .nome, .abas button, .linha-btn .btn, .card-tit, .web-barra .btn, .eq-acoes .btn {
   white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
 .linha-btn .btn, .acao span, #visita-nome, .card-tit > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .card-tit { gap: 4px; } .card-tit > span:first-child { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
-.chip-tg { flex: none; padding: 2px 6px; }
 .aba-alvo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @media (max-width: 1120px) {
   .card-tit .aba-alvo { display: none; }          /* pouco espaço: o alvo da aba já aparece na própria aba */
-  .chip-tg { font-size: 9.5px; padding: 2px 5px; }
 }
 @media (max-width: 1120px) { .rot2 { display: none; } }
 
 /* ---------- maximizado: cabeçalho numa linha só e corpo ocupando exatamente o resto da janela ---------- */
 body { display: flex; flex-direction: column; }
-.topo { flex: none; flex-wrap: nowrap; }
 .marca { flex: none; white-space: nowrap; }
 .conexao { flex: 1; min-width: 0; justify-content: flex-end; flex-wrap: nowrap; }
-.corpo { flex: 1; min-height: 0; height: auto !important; }
 #porta { max-width: 240px; min-width: 120px; text-overflow: ellipsis; }
-@media (max-width: 1500px) { .atalhos-con .rot { display: none; } }   /* 📚 e 🔑 só ícone (nome no título) */
 @media (max-width: 1240px) { #porta { max-width: 170px; } }
 
-/* ---------- terminal alinhado no canto superior esquerdo (como PuTTY / Windows Terminal) ---------- */
-#terminal { justify-content: flex-start !important; padding: 8px 10px 8px 14px !important; }
-
+/* 07 · ABAS E EVIDÊNCIAS — guias numeradas e arrastáveis, avisos que esperam resposta, paginação e lista de evidências. */
 /* ---------- abas: numeradas, encolhem por igual, arrastáveis, lista ▾ ---------- */
 .abas-sessao { flex: 1 1 auto; scrollbar-width: none; scroll-behavior: smooth; }
 .abas-sessao::-webkit-scrollbar { display: none; }
@@ -1034,7 +1007,6 @@ body { display: flex; flex-direction: column; }
 .ma-rodape { color: var(--suave); font-size: 11px; padding: 6px 8px 2px; border-top: 1px solid var(--borda); margin-top: 4px; }
 .aba.ativa { min-width: 190px; flex-shrink: 0; }
 .aba .nome { min-width: 36px; }
-.term-barra.muitas .barra-dir .rot { display: none; }          /* muitas abas: barra da direita só com ícones */
 .abas-sessao.muitas .aba:not(.ativa) { min-width: 104px; padding: 6px 7px; gap: 5px; }
 .abas-sessao.muitas .aba:not(.ativa) .rec.on, .abas-sessao.muitas .aba:not(.ativa) .rec.off { border: 0; width: 7px; height: 7px; flex: none; }
 #menu-ctx { width: 330px; } #menu-ctx .ma-item { padding: 8px 10px; }
@@ -1051,17 +1023,8 @@ body { display: flex; flex-direction: column; }
 .paginas { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; color: var(--suave); font-size: 12px; min-height: 0; }
 .paginas b { color: var(--texto); }
 
-/* ---------- todas as evidências ---------- */
+/* ---------- evidências desta sessão (cartão da lateral) ---------- */
 .card.historico .card-tit { display: flex; justify-content: space-between; align-items: center; }
-.ev-corpo { display: flex; flex-direction: column; min-height: 0; }
-.ev-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; overflow: auto; }
-.ev-card { display: flex; gap: 10px; align-items: center; border: 1px solid var(--borda); border-radius: 8px; padding: 8px; }
-.ev-mini { width: 112px; height: 63px; flex: none; background: var(--midia-fundo); border-radius: 4px; overflow: hidden; }
-.ev-mini img { width: 100%; height: 100%; object-fit: cover; }
-.ev-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; }
-.ev-info span, .ev-info small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ev-info small { color: var(--suave); }
-.ev-acoes { display: flex; flex-direction: column; gap: 4px; }
 #historico li.excluida { opacity: .4; text-decoration: line-through; }
 
 /* popup da evidência: setas anterior / próxima */
@@ -1098,8 +1061,10 @@ body { display: flex; flex-direction: column; }
   .topo > div:first-of-type small { display: none; }
 }
 
+/* 08 · SELETOR DE CONEXÃO — categorias e tipos de conexão em chips, com a lista Mais. */
 /* ===== seletor de conexão: categorias sempre à vista + tipos da categoria como chips (nada flutuante, nunca passa da janela) ===== */
-.abas { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; margin-right: auto; }
+.abas { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 9px; padding: 0;
+  margin-right: auto; }
 .abas .cats { flex: none; display: flex; gap: 2px; padding: 3px; background: var(--painel); border: 1px solid var(--borda); border-radius: 9px; }
 .abas .cat { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 6px; color: var(--suave);
   cursor: pointer; white-space: nowrap; position: relative; outline: none; }
@@ -1162,6 +1127,7 @@ body { display: flex; flex-direction: column; }
   .abas .tipos button { height: 36px; }
 }
 
+/* 09 · BIBLIOTECA — a janela única de sessões, gravações, evidências, logs, relatórios, ambientes, cofre e roteiros. */
 /* ===== 🗂 Biblioteca ===== */
 .bib-janela { width: min(1180px, 96vw); height: min(780px, calc(92vh / var(--k))); display: flex; flex-direction: column; }
 .bib-corpo { flex: 1; min-height: 0; display: flex; }
@@ -1172,15 +1138,14 @@ body { display: flex; flex-direction: column; }
 .bib-nav button.ativa { background: var(--sucesso-fundo); color: var(--texto); box-shadow: inset 3px 0 0 var(--verde); }
 .bib-n { font-size: 11px; color: var(--suave); background: var(--painel2); border-radius: 10px; padding: 0 7px; }
 .bib-conteudo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.bib-barra { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--borda); }
-.bib-barra input { flex: 1; max-width: 420px; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; }
 .bib-info { color: var(--suave); font-size: 12px; } .bib-info b { color: var(--texto); } .bib-info a { color: var(--verde-cl); }
 /* mesmo cabeçalho / barra / chips em todas as seções */
 .bib-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px 10px; }
 .bib-cab-tit { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .bib-cab h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.bib-barra { flex-wrap: wrap; padding: 0 16px 10px; border-bottom: 0; gap: 8px; }
-.bib-barra input { min-width: 200px; max-width: none; flex: 1 1 260px; }
+.bib-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 10px; border-bottom: 0; }
+.bib-barra input { flex: 1 1 260px; min-width: 200px; max-width: none; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda);
+  border-radius: 8px; padding: 7px 10px; }
 .bib-sel { background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 9px; max-width: 220px; }
 .bib-sel.oculto, .bib-ferr.oculto, .bib-painel .oculto { display: none; }
 .bib-ord { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; flex: none; }
@@ -1316,22 +1281,23 @@ body { display: flex; flex-direction: column; }
 .bib-vazio p { margin: 0; max-width: 460px; line-height: 1.5; }
 @media (max-width: 760px) { .bib-lista.bib-com-detalhe { grid-template-columns: 1fr; } }
 
+/* 10 · CANAIS, IMPORTAR E ENVIO — coluna única no celular, canais de envio, celular conectado, importar e emblemas de envio. */
 /* ===== celular e tablet: a interface vira um app de uma coluna (terminal em cima, painéis embaixo) ===== */
 @media (max-width: 900px) {
   html, body { height: auto; min-height: 100%; overflow: auto; }
   body { overflow: visible; overflow-x: clip; }   /* quem rola é a página: assim o topo consegue ficar preso */
-  .topo { flex-wrap: wrap; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; position: sticky; top: 0; z-index: 30; }
+  .topo { flex-wrap: wrap; gap: 8px; top: 0; z-index: 30; }
   .topo > div:first-of-type small { display: none; }
   .conexao { flex-wrap: wrap; justify-content: flex-start; width: 100%; gap: 6px; }
   .slot-con { width: 100%; order: 3; }
   .guia-barra .rot { display: none; }
-  .corpo { flex-direction: column; height: auto; padding: 8px; gap: 8px; }
+  .corpo { flex-direction: column; padding: 8px; gap: 8px; }
   .terminal-card { min-height: 62vh; }
-  #terminal { min-height: 52vh; padding: 6px; }
-  .lateral { width: auto; overflow: visible; padding-bottom: env(safe-area-inset-bottom); }
+  #terminal { min-height: 52vh; }
+  .lateral { overflow: visible; padding-bottom: env(safe-area-inset-bottom); }
   .term-barra { flex-wrap: wrap; }
   .janela { width: 100vw !important; max-width: 100vw; max-height: 100vh; border-radius: 0; }
-  .btn, .acao, .grupo-btn, .bib-nav button { min-height: 40px; }
+  .btn, .acao, .bib-nav button { min-height: 40px; }
 }
 /* ===== 📨 Canais de envio (e-mail / Telegram) ===== */
 .canais-btn { padding: 0 6px; margin-left: 4px; font-size: 12px; vertical-align: middle; }
@@ -1483,6 +1449,7 @@ body { display: flex; flex-direction: column; }
 .envio-msg { padding: 0 16px; }
 #modal-envio .form label.rot-opc { display: block; margin: 0; } #modal-envio .form label.rot-opc input { vertical-align: middle; margin-right: 6px; }
 
+/* 11 · CONTA E ARMAZENAMENTO — tela de login, janela Conta e armazenamento conectado. */
 /* ================= 👤 Conta local (tela de entrada + janela) e ☁ Armazenamento ================= */
 #conta-tela { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px;
   background: radial-gradient(circle at 50% 35%, var(--abertura-fundo), var(--fundo) 62%); }
@@ -1512,10 +1479,8 @@ body:has(#conta-tela:not(.oculto)) #toast { display: none; }   /* nada fica por 
   background: var(--fundo); border: 1px dashed var(--verde); border-radius: 9px; user-select: all; }
 .ct-rec p { margin: 0; font-size: 13px; line-height: 1.45; }
 .ct-links { display: flex; justify-content: space-between; font-size: 12px; } .ct-links a { color: var(--verde-cl); }
-.ct-social summary { cursor: pointer; color: var(--suave); font-size: 12px; }
-.ct-social > div, .conta-oauth { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.oauth-btn[disabled] { opacity: .5; cursor: not-allowed; }
-.ct-social .ajuda, .conta-oauth .ajuda { flex-basis: 100%; }
+.conta-oauth { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.conta-oauth .ajuda { flex-basis: 100%; }
 .conta-janela { width: min(560px, 94vw); } .armaz-janela { width: min(720px, 94vw); }
 .conta-linha { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--borda); font-size: 13px; }
 .conta-linha span { color: var(--suave); } .conta-linha b { font-weight: 500; text-align: right; word-break: break-word; }
@@ -1532,6 +1497,7 @@ body:has(#conta-tela:not(.oculto)) #toast { display: none; }   /* nada fica por 
 .armaz-acoes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .armaz-acoes .btn.primario { min-width: 0; }
 .armaz-serv .ajuda code { word-break: break-all; }
 
+/* 12 · BARRAS E MENU DO CELULAR — barra do sistema, barra da guia, menu ☰ e rodapé fixo do celular. */
 /* ===== barra de SISTEMA (plataforma): logo + grupos Sessões · Biblioteca · Ferramentas · Sistema ===== */
 .sistema { flex: none; position: relative; z-index: 32; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 14px;
   background: linear-gradient(90deg, var(--sucesso-fundo), var(--sistema-fundo) 45%); border-bottom: 1px solid var(--borda); }
@@ -1566,8 +1532,6 @@ body:has(#conta-tela:not(.oculto)) #toast { display: none; }   /* nada fica por 
 @media (max-width: 1500px) { .sistema .marca small { display: none; } }
 
 /* cabeçalho de conexão: só o seletor (aprovado) + destino + Conectar */
-.topo { padding: 4px 14px; }
-#terminal { padding: 5px 10px 4px 14px !important; }   /* cada px de altura conta: 30 linhas sobem de 0,5 em 0,5 px de fonte */
 .slot-con { width: clamp(320px, 30vw, 460px); }   /* sem logo e atalhos no cabeçalho: sobra espaço para o destino (porta COM legível) */
 @media (max-width: 1100px) { .slot-con { width: 280px; } }
 .pedidos { top: 92px; }
@@ -1594,7 +1558,6 @@ body.tela-cheia .sistema { display: none !important; }
 @media (max-width: 1440px) { .guia-barra .rot { display: none; } }
 
 /* ===== shell ~48 px mais estreito: lateral (atendimento) mais larga e com mais respiro ===== */
-.lateral { width: 340px; gap: 10px; }
 .lateral .card { padding: 10px 13px; }
 .lateral .card-tit { margin-bottom: 8px; }
 .acoes-2 { gap: 8px; margin-bottom: 8px; }
@@ -1691,6 +1654,7 @@ body.tela-cheia .sistema { display: none !important; }
   .abas .tipos { flex: 1 1 100%; }
 }
 
+/* 13 · CHAT — chat da guia compartilhada: faixa ao lado do texto, bolhas, emojis e caixa de escrever. */
 /* ================= 💬 chat POR ABA compartilhada (faixa livre à direita do texto do terminal) ================= */
 .chat { position: absolute; z-index: 6; width: 46px; height: 46px; user-select: none;
   transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease; }
@@ -1764,7 +1728,6 @@ body.ao-vivo::before { content: none; }
   border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); font: 600 13px inherit; }
 .ct-soc svg { width: 17px; height: 17px; flex: none; }
 .ct-soc:hover:not(:disabled) { border-color: var(--verde); }
-.ct-soc.breve { opacity: .55; }
 .ct-soc:disabled { opacity: .5; cursor: wait; }
 .ct-ou { display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
 .ct-ou::before, .ct-ou::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
@@ -1864,6 +1827,7 @@ body.ao-vivo::before { content: none; }
 @media (max-width: 900px) { #adm-selo { position: static; z-index: auto; width: max-content; max-width: calc(100% - 24px); margin: 10px auto 14px; } }   /* no celular fica no fim da página, sem cobrir nada */
 #adm-selo b { color: var(--texto); } #adm-selo b.on { color: var(--verde-cl); } #adm-selo span { opacity: .5; margin: 0 2px; }
 
+/* 14 · CELULAR EM PÉ E DEITADO — pílula do celular conectado, terminal em faixa larga (em pé) e modo imersivo (deitado). */
 /* ================= 📱 GESTÃO REMOTA: o PC inteiro mostra que está sendo operado pelo celular =================
    Identidade própria (anil/violeta), diferente do vermelho da aba compartilhada (que continua igual): moldura viva em volta da
    janela (não bloqueia nada) + "ilha" no rodapé com quem opera e, ao vivo, o que acabou de fazer. Sem atividade, recolhe. */
@@ -1905,7 +1869,7 @@ body.ao-vivo::before { content: none; }
 }
 
 /* ================= 📱 CELULAR/TABLET DEITADO: modo imersivo. Barras compactas numa linha, o terminal ocupa a tela e o painel
-   lateral (Atendimento, Evidência, Envio) vira uma gaveta que abre pelo botão flutuante. ================= */
+   lateral (Projeto, Evidência, Envio) vira uma gaveta que abre pelo botão flutuante. ================= */
 #btn-painel { display: none; }
 @media (orientation: landscape) and (max-height: 520px) {
   html, body { height: 100% !important; min-height: 0 !important; overflow: hidden !important; }
@@ -1953,6 +1917,7 @@ body.ao-vivo::before { content: none; }
   .term-barra { height: 30px; align-items: center; }
 }
 
+/* 15 · CHAT AO VIVO — comentários que sobem numa coluna transparente; só as linhas recebem o toque. */
 /* ================= 💬 sessão AO VIVO: comentários sobem numa coluna transparente; só as linhas e a caixa recebem clique ================= */
 .chat-modo-btn.oculto, .chat-novas.oculto, .chat-aviso.oculto, .chat-modo-menu.oculto, .chat-modo-menu button.oculto { display: none; }
 .chat-modo-menu { position: absolute; z-index: 2; right: 8px; top: 40px; display: flex; flex-direction: column; gap: 2px; padding: 6px; max-width: calc(100% - 16px);
@@ -1998,6 +1963,7 @@ body.ao-vivo::before { content: none; }
 .share-barra.muitos { max-height: 84px; overflow-y: auto; }   /* dezenas de pessoas não empurram o terminal para fora da tela */
 @media (prefers-reduced-motion: reduce) { .chat-pub.entra, .chat.publico .chat-tit::before { animation: none; } }
 
+/* 16 · EVIDÊNCIA GERANDO — retorno visual da captura no ritmo da marca (--batida), Meus PCs e janelas do celular. */
 /* ================= 📸 print sendo gerado: o botão "bate" como um coração (só transform/sombra: não pesa) ================= */
 .acao.pulsando { animation: print-coracao 1s ease-in-out infinite; will-change: transform; }
 @keyframes print-coracao {
@@ -2117,7 +2083,19 @@ body.ao-vivo::before { content: none; }
 .gs-opcoes, .gs-acoes, #gs-cofre { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 #gs-tamanho { width: 64px; }
 #modal-pin.gs-pin { z-index: 210; }
+/* confirmação do computador pareado (celular): antes disso nada da conta vai para ele */
+#conferir-pc { width: min(400px, calc(100vw - 24px)); box-sizing: border-box; padding: 20px; text-align: center; border-radius: 16px;
+  border: 1px solid var(--borda); background: var(--painel); color: var(--texto); }
+#conferir-pc::backdrop { background: var(--dialogo-veu); }
+#conferir-pc h2 { margin: 0 0 12px; font-size: 19px; }
+#conferir-pc .cp-pc { font-weight: 700; overflow-wrap: anywhere; }
+#conferir-pc p b { white-space: nowrap; font: 700 22px Consolas, monospace; color: var(--verde-cl); }
+#conferir-pc .cp-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+#conferir-pc button { min-height: 48px; border-radius: 12px; border: 1px solid var(--borda); background: transparent; color: var(--texto);
+  font: 700 16px system-ui; cursor: pointer; }
+#conferir-pc [data-meu] { background: var(--verde-esc); }
 
+/* 17 · TOQUE, NUVENS E RETOMAR IA — alvos de 44 px no toque, nuvens por login, direitos do titular e a lista de conversas de IA. */
 /* === celular (tarefa 10) === usabilidade no toque: alvos >= 44 px, Biblioteca com todas as seções, Conta em tela cheia, banner e menu legíveis.
    Só vale com toque ou tela estreita; fora do modo paisagem compacto (altura <= 520 px, que de propósito encolhe tudo para dar altura ao terminal). */
 @media (pointer: coarse) and (min-height: 521px), (max-width: 480px) and (min-height: 521px) {
@@ -2173,7 +2151,7 @@ body.ao-vivo::before { content: none; }
   .ct-soc { min-height: 44px; }
 }
 
-/* === nuvens por login (OAuth) — Biblioteca > Armazenamento (docs/NUVENS-OAUTH-UI.md) === */
+/* === nuvens por login (OAuth) — Biblioteca > Armazenamento (docs/NUVENS-OAUTH.md) === */
 .nuv { margin: 4px 0 14px; } .nuv h3 { margin: 0 0 4px; font-size: 14px; }
 .nuv-lista { margin-top: 8px; } .nuv-det { margin: 8px 0; font-size: 12px; color: var(--suave); word-break: break-word; }
 .nuv-st.aviso { color: var(--aviso); } .nuv-st.erro { color: var(--erro); }
@@ -2238,6 +2216,7 @@ body.ao-vivo::before { content: none; }
 @media (max-width: 620px) { .aula-campos { grid-template-columns: 1fr; } .aula-campos select { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .aula-prog.indet i { animation: none; } }
 
+/* 18 · VOZ, TECLAS E EQUIPE — ditado, avisos de aprovação, teclas do celular, terminal maximizado, equipe de agentes e selos. */
 /* ================= 🎤 ditado por voz e 🔔 avisos de aprovação (app.js, VOZ e APROVA) ================= */
 .voz { display: flex; flex-direction: column; gap: 8px; flex: none; min-width: 0; padding: 9px 10px; background: var(--painel); border-top: 2px solid var(--borda); }
 .voz.oculto { display: none; }
@@ -2371,6 +2350,7 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 .selo-tab td { overflow-wrap: anywhere; } .selo-tab tr[data-cor="erro"] td:nth-child(2) { color: var(--erro); font-weight: 600; } .selo-tab tr[data-cor="aviso"] td:nth-child(2) { color: var(--aviso); } .selo-tab tr[data-cor="ok"] td:nth-child(2) { color: var(--verde-cl); }
 .selo-tab td:nth-child(2) { white-space: nowrap; }
 
+/* 19 · CELULAR: VISTA DO SHELL — linha quebrada na largura da tela, com a letra do tamanho de sempre. */
 /* ================= 📱 o shell no celular (app.js, VISTA): linha na largura da tela, letra do tamanho de sempre ================= */
 .av-quando summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--suave); }
 .avisos-pop { max-height: calc(100vh - 24px); overflow-y: auto; }
