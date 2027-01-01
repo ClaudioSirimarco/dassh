@@ -5500,7 +5500,8 @@ async function gerarRelatorio() {
     const nome = r.pdf.split("\\").pop();
     pedido(
       `📄 <b>Relatório gerado</b> — ${pl(r.evidencias, "evidência")}, ${pl(r.logs, "log")}, ${pl(r.gravacoes, "gravação", "gravações")}.<br>
-      <span class="nome-arq"><small title="${esc(nome)}">${esc(nomeNoMeio(nome))}</small><button type="button" class="nome-copiar" data-copiar-nome="${esc(nome)}" title="Copiar o nome do arquivo">Copiar nome</button></span>`,
+      <span class="nome-arq"><small title="${esc(nome)}">${esc(nomeNoMeio(nome))}</small><button type="button" class="nome-copiar" data-copiar-nome="${esc(nome)}" title="Copiar o nome do arquivo">Copiar nome</button></span>
+      ${r.logs ? `<small>Os registros do terminal vão inteiros no PDF. Se algum comando mostrou senha ou chave, confira antes de enviar.</small>` : ""}`,
       "Ver e assinar",
       "Enviar no WhatsApp",
       (abrir) => {
