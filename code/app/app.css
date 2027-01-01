@@ -2255,9 +2255,9 @@ body.com-teclas #teclas-cel { display: grid; grid-template-columns: repeat(6, mi
 #teclas-cel button { min-width: 0; min-height: 0; padding: 0; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); color: var(--texto);
   font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
 #teclas-cel:not(.aberta) .tc-extra { display: none; }
-#teclas-cel button:is([data-tc="cima"], [data-tc="baixo"], [data-tc="esq"], [data-tc="dir"], [data-tc="teclado"], [data-tc="cheia"], [data-tc="largura"], [data-tc="mais"]) { font-size: 20px; }
+#teclas-cel button:is([data-tc="cima"], [data-tc="baixo"], [data-tc="esq"], [data-tc="dir"], [data-tc="teclado"], [data-tc="aju"], [data-tc="mais"]) { font-size: 20px; }
 #teclas-cel button:is([data-tc="cc"], [data-tc="co"], [data-tc="stab"]) { font-size: 13px; }
-#teclas-cel button:is([data-tc="espaco"], [data-tc="apagar"], [data-tc="largura"]) { grid-column: span 2; }
+#teclas-cel button:is([data-tc="espaco"], [data-tc="apagar"]) { grid-column: span 3; }
 #teclas-cel button[data-tc="voz"] { display: inline-flex; align-items: center; justify-content: center; font-size: 19px; color: var(--verde-cl); }
 #teclas-cel button[data-tc="voz"].on { color: var(--gravacao-destaque); border-color: var(--gravacao-destaque); }
 #teclas-cel button:active, #teclas-cel button.on { border-color: var(--verde-cl); background: var(--barra-fundo); }
@@ -2283,15 +2283,15 @@ body.term-foco.teclado-aberto #teclas-cel { padding-bottom: 6px; }
   body.term-foco .terminal-card > .roteiro-barra { grid-row: 3; } body.term-foco .terminal-card > #terminal { grid-row: 4; }
   body.term-foco .terminal-card > .sugestao { grid-row: 5; }
   #teclas-cel .tc-extra { display: block !important; }
-  #teclas-cel button:is([data-tc="largura"], [data-tc="mais"], [data-tc="espaco"]) { display: none !important; }   /* deitado a largura já cabe e nada fica escondido */
+  #teclas-cel button:is([data-tc="mais"], [data-tc="espaco"]) { display: none !important; }   /* deitado nada fica escondido */
   body.term-foco.com-teclas .terminal-card > #teclas-cel { grid-column: 2; grid-row: 1 / -1; box-sizing: border-box; width: calc(182px + env(safe-area-inset-right)); overflow-y: auto;
     align-content: center; grid-auto-rows: minmax(44px, 54px); border-top: 0; border-left: 1px solid var(--borda);
-    grid-template-areas: "esc esc cima cima tecl tecl" "esq esq bai bai dir dir" "ent ent voz voz che che" "n1 n1 n2 n2 n3 n3" "n4 n4 tab tab stab stab" "cc cc co co apa apa";
+    grid-template-areas: "esc esc cima cima tecl tecl" "esq esq bai bai dir dir" "ent ent voz voz aju aju" "n1 n1 n2 n2 n3 n3" "n4 n4 tab tab stab stab" "cc cc co co apa apa";
     padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) 8px; }
   body.term-foco.teclado-aberto .terminal-card > #teclas-cel { align-content: start; }
   body.term-foco [data-tc="esc"] { grid-area: esc; } body.term-foco [data-tc="cima"] { grid-area: cima; } body.term-foco [data-tc="teclado"] { grid-area: tecl; }
   body.term-foco [data-tc="esq"] { grid-area: esq; } body.term-foco [data-tc="baixo"] { grid-area: bai; } body.term-foco [data-tc="dir"] { grid-area: dir; }
-  body.term-foco [data-tc="enter"] { grid-area: ent; } body.term-foco [data-tc="cheia"] { grid-area: che; }
+  body.term-foco [data-tc="enter"] { grid-area: ent; } body.term-foco [data-tc="aju"] { grid-area: aju; }
   body.term-foco [data-tc="n1"] { grid-area: n1; } body.term-foco [data-tc="n2"] { grid-area: n2; } body.term-foco [data-tc="n3"] { grid-area: n3; } body.term-foco [data-tc="n4"] { grid-area: n4; }
   body.term-foco [data-tc="tab"] { grid-area: tab; } body.term-foco [data-tc="stab"] { grid-area: stab; } body.term-foco [data-tc="cc"] { grid-area: cc; } body.term-foco [data-tc="co"] { grid-area: co; }
   body.term-foco #teclas-cel [data-tc="voz"] { grid-area: voz; } body.term-foco #teclas-cel [data-tc="apagar"] { grid-area: apa; }
@@ -2380,15 +2380,22 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
 @media (pointer: coarse) {
   input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=button], [type=submit]), select, textarea { font-size: 16px !important; }
 }
+/* ↔ e ⤢ juntos, na linha das guias: só no toque e com o shell ligado. Deitado a largura já cabe, e sobra o ⤢ */
+.vista-par { display: none; flex: none; gap: 2px; align-self: center; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel); }
+.vista-par .gb-btn { font-size: 18px; justify-content: center; } .vista-par .gb-btn.on { color: var(--verde-cl); background: var(--barra-fundo); }
+body:is(.com-teclas, .so-observa) .vista-par { display: inline-flex; }
+@media (orientation: landscape) and (max-height: 520px) { .vista-par { border: 0; background: none; } }
 #btn-largo { display: none; }
-@media (max-width: 600px) and (orientation: portrait) { #btn-largo { display: inline-flex; align-items: center; justify-content: center; } }
+@media (max-width: 600px) and (orientation: portrait) {
+  #btn-largo { display: inline-flex; align-items: center; }
+  body:is(.com-teclas, .so-observa) #dividir-guias:not([aria-pressed="true"]) { display: none; }   /* duas guias lado a lado não cabem em pé; o lugar é do par */
+}
 @media (max-width: 600px) and (orientation: portrait) {
   .guia-barra .gb-rot { display: none; } .guia-barra { overflow-x: auto; scrollbar-width: none; } .guia-barra .gb-btn { min-width: 44px; padding-inline: 4px; flex: 1 0 44px; }
   /* já conectado: a área de escolher conexão sai da frente do shell. Volta numa guia nova, ou pelo ☰ (Conexão) */
   body.guia-ligada:not(.mostra-conexao) .topo { display: none; }
 }
 #sis-conexao { display: none; } body.guia-ligada #sis-conexao { display: inline-flex; }
-#btn-largo.on { color: var(--verde-cl); border-color: var(--verde-cl); background: var(--barra-fundo); }
 .term-vista[hidden], .tv-fim[hidden] { display: none; }
 .term-pane.ativa.em-vista { position: relative; flex: 1 1 auto !important; width: 100%; min-width: 0; height: 100%; min-height: 0; overflow: hidden; }
 #terminal:has(> .term-pane.ativa.em-vista) { overflow: hidden !important; }
@@ -2417,3 +2424,16 @@ body.guia-max .terminal-card { position: fixed; inset: 0; z-index: 44; margin: 0
   .sh-det { display: none; order: 3; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 38vh; overflow-y: auto; padding: 4px 4px 6px; }
   .share-barra.aberta .sh-det { display: flex; } .sh-det .sh-opcs { margin-left: 0; }
 }
+
+/* 20 · LEGENDA DOS BOTÕES — balão que diz para que serve o botão do shell, e o modo "?" em que tocar explica sem executar. */
+#legenda { position: fixed; z-index: 60; left: 0; top: 0; max-width: min(290px, calc(100vw - 16px)); box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--ativo-borda); border-radius: 10px;
+  background: var(--painel2); color: var(--texto); font-size: 14px; font-weight: 600; line-height: 1.3; box-shadow: 0 8px 22px var(--sombreado-50); pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity .14s, visibility .14s; }
+#legenda.a-vista { opacity: 1; visibility: visible; }
+#legenda::after { content: ""; position: absolute; left: var(--seta, 50%); width: 10px; height: 10px; margin-left: -5px; background: inherit; border: inherit; transform: rotate(45deg); }
+#legenda.em-cima::after { bottom: -6px; border-top: 0; border-left: 0; }
+#legenda.embaixo::after { top: -6px; border-bottom: 0; border-right: 0; }
+/* modo "?": o contorno tracejado mostra quais botões explicam */
+body.explicando :is(.term-barra > button, .vista-par button, .guia-barra button, #teclas-cel button) { outline: 1px dashed var(--verde-cl); outline-offset: -3px; }
+@media (pointer: coarse) { .term-barra button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } }
+@media (prefers-reduced-motion: reduce) { #legenda { transition: none; } }

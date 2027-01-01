@@ -350,7 +350,13 @@ let abaRemota = null;
 const onShareApp = window.onShare, onDescApp = window.onDesconectado;
 window.onShare = (sid, t, d) => {
   onShareApp(sid, t, d);
-  if (t === "aprovado") vidro.classList.add("aberto");
+  if (t === "aprovado") {
+    // no celular, quem entra vê o aplicativo inteiro: um balão aponta, uma vez, o botão que deixa só o shell
+    if (!vidro.classList.contains("aberto")) setTimeout(() => {
+      if (!document.body.classList.contains("term-foco")) LEGENDA.mostrar(document.getElementById("btn-cheia"), "Quer mais espaço? Toque aqui para ver só o shell", 6000);
+    }, 1500);
+    vidro.classList.add("aberto");
+  }
 };
 window.onDesconectado = (sid, motivo) => {
   onDescApp(sid, motivo);
@@ -396,7 +402,7 @@ if (window.entradaPedida) { window.entradaPedida = null; $v("#v-btn").disabled =
 let tAviso;
 document.addEventListener("click", (e) => {
   if (e.target.closest(".marca")) { e.stopPropagation(); location.href = document.getElementById("btn-site").href; return; }   // logo = página do produto
-  if (!e.target.closest(".topo, .lateral, #nova-aba, #btn-compartilhar, #btn-historico, .aba .rec")) return;
+  if (!e.target.closest(".topo, .lateral, .sis-itens .sis-btn:not([href]), #nova-aba, #btn-compartilhar, #btn-historico, .aba .rec")) return;
   e.stopPropagation(); e.preventDefault();
   const el = document.getElementById("aviso-web"); el.classList.add("on");
   clearTimeout(tAviso); tAviso = setTimeout(() => el.classList.remove("on"), 2400);

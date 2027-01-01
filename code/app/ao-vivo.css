@@ -85,17 +85,18 @@ body.web:has(#vidro.aberto):has(#share-barra.oculto) #fim-sessao { display: flex
   #aviso-web { bottom: 70px; width: calc(100% - 24px); text-align: center; }
   #fim-sessao { bottom: 12px; }
 }
-/* celular: a tela é do shell. Sobra uma linha com a guia e outra com quem está na sessão; "Sair" leva de volta à entrada, onde está o link do site */
+/* celular: quem entra vê o aplicativo inteiro (a vitrine) e escolhe no ⤢ ver só o shell; deitado já abre só com o shell */
+@media (max-width: 600px) and (orientation: portrait) { body.web:not(.term-foco) .lateral { display: flex; } }
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) { body.web :is(#btn-site, #btn-painel, .topo, #maximizar-guia, #dividir-guias, #btn-voz) { display: none !important; } }   /* o símbolo da marca já leva à página do produto; sem escolher conexão, .topo seria uma faixa vazia */
+@media (pointer: coarse) { body.web .vista-par { display: inline-flex; } }   /* sempre à vista: não pode piscar quando chega uma guia nova */
+/* só o shell (⤢): sobra uma linha com a guia e outra com quem está na sessão; "Sair" leva de volta à entrada */
 @media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
-  body.web:has(#vidro.aberto) :is(#btn-site, .sistema, .topo) { display: none !important; }
-  body.web .corpo { padding: env(safe-area-inset-top) 0 0; }
-  body.web .terminal-card { border-radius: 0; border-left: 0; border-right: 0; }
-  body.web .term-barra { flex-wrap: nowrap; gap: 4px; }
-  body.web #abas-sessao { flex: 1 1 0; min-width: 0; }
+  body.web.term-foco .term-barra { flex-wrap: nowrap; gap: 4px; }
+  body.web.term-foco #abas-sessao { flex: 1 1 0; min-width: 0; }
   body.web #abas-sessao .aba, body.web #abas-sessao .aba.ativa { flex: 1 1 0; min-width: 84px; max-width: 240px; }   /* várias guias: todas à vista, lado a lado */
   body.web #abas-sessao:has(.aba + .aba) .aba :is(.tempo, .fecha) { display: none; }   /* o tempo já está na faixa; sair é pelo botão Sair */
-  body.web .guia-barra { width: auto; flex: none; margin: 0; padding: 0; border: 0; background: none; }
-  body.web :is(#nova-aba, #dividir-guias, #maximizar-guia, #btn-voz, #lista-abas, .gb-rot, #btn-compartilhar, #tg-gravar, #tg-ativa, #tg-limpar, #btn-roteiro, #btn-avisos, .guia-barra .info, .aba .ativa-tg, .aba .rec) { display: none !important; }
+  body.web.term-foco .guia-barra { width: auto; flex: none; margin: 0; padding: 0; border: 0; background: none; }
+  body.web.term-foco :is(#nova-aba, #dividir-guias, #maximizar-guia, #btn-voz, #lista-abas, .gb-rot, #btn-compartilhar, #tg-gravar, #tg-ativa, #tg-limpar, #btn-roteiro, #btn-avisos, .guia-barra .info, .aba .ativa-tg, .aba .rec) { display: none !important; }
 }
 @media (max-width: 400px) {
   #vidro { padding: 10px; }
