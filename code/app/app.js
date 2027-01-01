@@ -1,4 +1,4 @@
-/* GERADO por tools/montar_ui.py. Não edite aqui: edite ui-fonte/js/ e monte de novo. */
+/* DASSH Code · GERADO por tools/montar_ui.py. Não edite aqui: edite ui-fonte/js/ e monte de novo. */
 /* 01 · BASE E TEMAS — atalhos usados por todos ($, esc, A() = guia ativa), temas do terminal e o estado global da tela.
  * Python: nucleo/api_inicio.py (salvar_pref). */
 // DASSH Code — interface (abas de sessão, cofre, histórico, evidências, WhatsApp)

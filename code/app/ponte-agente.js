@@ -1,4 +1,4 @@
-/* GERADO por tools/montar_ui.py. Não edite aqui: edite ui-fonte/ponte/ e monte de novo. */
+/* DASSH Code · GERADO por tools/montar_ui.py. Não edite aqui: edite ui-fonte/ponte/ e monte de novo. */
 (function () {
 /* 01 · ATALHO E ANDAMENTO — leva o atalho antigo do celular à plataforma e desenha a tela única de conexão (etapas concluídas, percentual, o que fazer se parar). */
 // DENTRO DE OUTRA PÁGINA (iframe): um site alheio poderia induzir cliques. Nada abre: a interface some e sobra o link para fora.
