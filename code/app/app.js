@@ -678,14 +678,15 @@ function ajustarFonte() {
       ajustarEmPe(a, W, alturaTotal);
       return;
     }
-    redimensionarGuia(a, 100, 30);
+    const [cols, rows] = a.gradePc || [100, 30];
+    redimensionarGuia(a, cols, rows);
     if (retrato) {
       // a letra é sempre a mesma: encaixado na tela ou largo (↔), quem muda é a quebra da linha (VISTA)
       if (a.term.options.fontSize !== 10) a.term.options.fontSize = 10;
       return;
     }
     const minimo = innerWidth < 700 ? 5 : 9; // preserva a grade 100 × 30 em telas estreitas
-    const alvo = calcularFonteTerminal(a.term, W, H, 100, 30, minimo);
+    const alvo = calcularFonteTerminal(a.term, W, H, cols, rows, minimo);
     // Guia visível com faixa: só reduz se a grade REALMENTE não couber (nunca aumenta além da regra comum).
     // A decisão fica guardada para a mesma área (sem alternar a fonte a cada ajuste periódico).
     const chave = `${W}x${H}x${alturaTotal}x${alvo}`;
@@ -698,7 +699,7 @@ function ajustarFonte() {
     if (!tela) return;
     let final = alvo;
     if (tela.offsetHeight > alturaTotal + 3) {
-      final = Math.min(alvo, calcularFonteTerminal(a.term, W, alturaTotal, 100, 30, minimo));
+      final = Math.min(alvo, calcularFonteTerminal(a.term, W, alturaTotal, cols, rows, minimo));
       if (final !== a.term.options.fontSize) a.term.options.fontSize = final;
     }
     a.ajusteFaixa = { chave, alvo: final };
@@ -728,7 +729,7 @@ function ajustarPainel(a) {
 }
 function redimensionarGuia(a, cols, rows) {
   if (a.term.cols !== cols || a.term.rows !== rows) a.term.resize(cols, rows);
-  if (!a.conectado || !a.histId || !api) return;
+  if (!a.conectado || !a.histId || !api || a.gradePc) return; // no celular quem manda no tamanho é o computador
   const chave = a.histId + ":" + cols + "x" + rows;
   if (a.gradeEnviada === chave) return;
   const id = a.histId;
@@ -863,6 +864,13 @@ window.termWrite = (sid, d) => {
       if (abas.has(a.id)) observarSessao(a);
     }, 180);
   });
+};
+// Celular: a guia tem o mesmo tamanho da do computador. Com outro tamanho, o programa escreveria em linhas erradas.
+window.onGrade = (sid, cols, rows) => {
+  const a = abas.get(sid);
+  if (!a || !remotoCel() || !(cols > 1 && rows > 0)) return;
+  a.gradePc = [cols, rows];
+  if (a.term.cols !== cols || a.term.rows !== rows) ajustarFonte();
 };
 window.onAviso = (sid, msg) => {
   const a = abas.get(sid);
@@ -1123,19 +1131,6 @@ function novaAba(tipo, idFixo) {
   b.oncontextmenu = (e) => {
     e.preventDefault();
     menuAba(a, e.clientX, e.clientY);
-  };
-  b.onpointerenter = () => {
-    if (a.id === ativa && !a.fixada) return;
-    const dica = document.createElement("div");
-    dica.className = "guia-previa";
-    dica.textContent = [a.nome, a.etiqueta].filter(Boolean).join(" · ");
-    const r = b.getBoundingClientRect();
-    dica.style.left = Math.max(4, Math.min(r.left, innerWidth - 224)) + "px";
-    dica.style.top = r.bottom + "px";
-    document.body.append(dica);
-    b.onpointerleave = () => dica.remove();
-    dicaGuiaAtual?.remove();
-    dicaGuiaAtual = dica;
   };
   b.tabIndex = 0;
   b.onkeydown = (e) => {
@@ -1405,8 +1400,7 @@ function alternarLimpar() {
   toast(novo ? "🧹 Esta guia limpa a tela depois de cada evidência" : "🧹 Esta guia não limpa mais a tela sozinha");
 }
 
-let gravacaoFixadas = Promise.resolve(),
-  dicaGuiaAtual = null;
+let gravacaoFixadas = Promise.resolve();
 function salvarFixadas() {
   const guias = ordemAbas()
     .map((id) => abas.get(id))
@@ -1517,7 +1511,6 @@ async function reabrirGuia(a) {
   }
 }
 function menuAba(a, x, y) {
-  dicaGuiaAtual?.remove();
   $("#menu-ctx")?.remove();
   const m = document.createElement("div");
   m.id = "menu-ctx";
@@ -4055,6 +4048,19 @@ window.onShare = (sid, tipo, d) => {
       chave: "share-gente:" + sid,
     });
   }
+  if (tipo === "encerrado") {
+    // encerrado aqui ou noutro aparelho: a faixa "ao vivo" e os pedidos pendentes somem em todos
+    document.querySelectorAll("#pedidos .pedido").forEach((p) => {
+      if (/^(entrada|controle):/.test(p.dataset.chave || "") && p.dataset.chave.split(":")[1] === sid) {
+        APROVA.resolver(p.dataset.chave);
+        p.remove();
+      }
+    });
+    if (!a.share || a.share.papel !== "dono") return;
+    a.share = null;
+    desenharShare(a);
+    return toast("Compartilhamento encerrado", "", { chave: "share:" + a.id });
+  }
   if (tipo === "respondido") {
     // respondido em outro aparelho (celular ou computador): aqui o pedido some
     const p = document.querySelector(`#pedidos .pedido[data-chave="${CSS.escape(`entrada:${sid}:${d.id}`)}"]`);
@@ -4146,7 +4152,7 @@ function atualizarEstadoShare(a, d) {
       titulo: "O controle é seu",
       texto: `Você já pode digitar em “${a.nome}”.`,
     });
-  if (antes !== undefined && antes !== souAtivo)
+  if (typeof antes === "boolean" && antes !== souAtivo)
     toast(souAtivo ? "Você está com o controle (ATIVO)" : "Agora você está observando", souAtivo ? "" : "aviso");
   desenharShare(a);
   const outra = A();
@@ -4248,9 +4254,7 @@ function desenharShare(a) {
   on("#sh-convidar", () => abrirConvite(a));
   on("#sh-encerrar", async () => {
     await api.share_encerrar(a.id);
-    a.share = null;
-    desenharShare(a);
-    toast("Compartilhamento encerrado", "", { chave: "share:" + a.id });
+    window.onShare(a.id, "encerrado", {});
   });
   on("#sh-pedir", () => {
     api.share_pedir(a.id);
@@ -4305,11 +4309,26 @@ async function abrirConvite(a = A()) {
   $("#cv-para").value = "";
   $("#cv-para").placeholder = r.conversa ? `ex.: ${r.conversa}` : "Nome do contato ou grupo, como aparece no WhatsApp";
   abrirModal("#modal-convite");
-  setTimeout(() => $("#cv-para").focus(), 50);
+  if (!remotoCel()) setTimeout(() => $("#cv-para").focus(), 50);
   $("#cv-copiar").onclick = () => {
     navigator.clipboard.writeText($("#cv-texto").value).catch(() => {});
     toast("Convite copiado — cole onde quiser");
   };
+  // No celular o convite sai do próprio celular (o WhatsApp dele já tem os contatos); no computador, do WhatsApp conectado nele.
+  const cel = remotoCel(),
+    jan = $("#modal-convite");
+  jan.classList.toggle("no-celular", cel);
+  $("#cv-outro").classList.toggle("oculto", !cel || !navigator.share);
+  $("#cv-outro").onclick = () => navigator.share({ text: $("#cv-texto").value }).catch(() => {}); // desistir da escolha não é erro
+  if (cel) {
+    document.activeElement?.blur();
+    $("#cv-enviar").classList.remove("oculto");
+    $("#cv-enviar").onclick = () => {
+      window.open("https://wa.me/?text=" + encodeURIComponent($("#cv-texto").value), "_blank", "noopener");
+      jan.classList.add("oculto");
+    };
+    return;
+  }
   $("#cv-enviar").classList.toggle("oculto", ENVIO_UI.wa.disponivel === false);
   $("#cv-enviar").onclick = async () => {
     const para = $("#cv-para").value.trim();
@@ -14397,13 +14416,14 @@ const VISTA = (() => {
     ["voz", ICONE_VOZ, "Ditar por voz"],
     ["n1", "1", "Opção 1", "1"],
     ["n2", "2", "Opção 2", "2"],
-    ["aju", "?", "Explicar os botões: toque num deles para saber o que faz"],
     ["mais", "⋯", "Mais teclas"],
+    ["tam", "▾", "Só as teclas principais: mais espaço para o shell"],
     ["n3", "3", "Opção 3", "3"],
+    ["n4", "4", "Opção 4", "4"],
     ["tab", "Tab", "Completar ou ir ao próximo campo", "\t"],
     ["stab", "⇧Tab", "Campo anterior (no Claude Code, troca o modo)", "\x1b[Z"],
-    ["n4", "4", "Opção 4", "4"],
     ["cc", "Ctrl+C", "Interromper", "\x03"],
+    ["aju", "?", "Explicar os botões: toque num deles para saber o que faz"],
     ["co", "Ctrl+O", "Expandir os detalhes (Claude Code)", "\x0f"],
     ["espaco", "Espaço", "Espaço (marca opções)", " ", 1],
     ["apagar", "⌫", "Apagar", "\x7f", 1],
@@ -14412,12 +14432,28 @@ const VISTA = (() => {
   bar.id = "teclas-cel";
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "Teclas do terminal");
-  // grade fixa, sem rolagem: em pé são 6 colunas (as 6 últimas abrem no ⋯); deitado, o app.css arruma tudo num painel à direita
+  // grade fixa, sem rolagem: em pé são 6 colunas (as últimas abrem no ⋯; o ▾ deixa uma linha só); deitado, o app.css arruma tudo num painel à direita
   bar.innerHTML = TECLAS.map(
     (t, n) =>
       `<button type="button" data-tc="${t[0]}"${n > 11 ? ' class="tc-extra"' : ""} title="${t[2]}" aria-label="${t[2]}">${t[1]}</button>`,
   ).join("");
   bar.querySelector('[data-tc="mais"]').setAttribute("aria-expanded", "false");
+  const principais = (v) => {
+    bar.classList.toggle("menos", v);
+    const b = bar.querySelector('[data-tc="tam"]');
+    b.textContent = v ? "▴" : "▾";
+    b.title = v ? "Mostrar as outras teclas" : "Só as teclas principais: mais espaço para o shell";
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-expanded", String(!v));
+    if (v) {
+      bar.classList.remove("aberta");
+      bar.querySelector('[data-tc="mais"]').classList.remove("on");
+      bar.querySelector('[data-tc="mais"]').setAttribute("aria-expanded", "false");
+    }
+  };
+  try {
+    principais(localStorage.getItem("dassh.teclasPrincipais") === "1");
+  } catch (_) {}
   $("#voz").after(bar);
   VISTA.marcar();
   $("#btn-largo").onclick = (e) => {
@@ -14443,6 +14479,8 @@ const VISTA = (() => {
       e = document.activeElement;
     return !!(a && e && a.pane.contains(e));
   };
+  let viuTeclado = false; // o aparelho já mostrou um teclado que encolhe a tela: dali em diante ele diz se está aberto, não o foco
+  const tecladoAberto = () => (viuTeclado ? document.body.classList.contains("teclado-aberto") : noTerminal());
   const parar = () => {
     clearTimeout(rep);
     rep = 0;
@@ -14477,12 +14515,21 @@ const VISTA = (() => {
       ajustarFonte();
       return requestAnimationFrame(mostrarFim);
     }
+    if (id === "tam") {
+      const v = !bar.classList.contains("menos");
+      principais(v);
+      try {
+        localStorage.setItem("dassh.teclasPrincipais", v ? "1" : "0");
+      } catch (_) {}
+      ajustarFonte();
+      return requestAnimationFrame(mostrarFim);
+    }
     if (id === "voz") return VOZ.alternar();
     if (id === "enter" && VOZ.enter()) return; // painel de voz aberto: o Enter é dele
     if (id === "teclado") {
-      if (noTerminal()) document.activeElement.blur();
-      else a.term.focus();
-      return;
+      if (tecladoAberto()) return document.activeElement.blur();
+      if (noTerminal()) document.activeElement.blur(); // o teclado foi fechado pelo próprio celular: sem isto, o foco não o reabre
+      return a.term.focus();
     }
     if (id === "aju") return LEGENDA.explicar();
     if (b.dataset.repetiu) {
@@ -14574,13 +14621,14 @@ const VISTA = (() => {
     document.documentElement.style.setProperty("--foco-alt", altura + "px");
     document.documentElement.style.setProperty("--foco-topo", topo + "px");
     cl.toggle("teclado-aberto", teclado);
+    viuTeclado ||= teclado;
     const f = $("#btn-cheia");
     f.firstElementChild.textContent = foco ? "⤡" : "⤢"; // nunca ✕: ao lado do ✕ que fecha a guia, um toque errado a encerraria
     f.classList.toggle("on", foco);
     f.setAttribute("aria-pressed", String(foco));
     f.title = foco ? "Sair da tela cheia" : "Ver só o shell, em tela cheia";
     f.setAttribute("aria-label", f.title);
-    bar.querySelector('[data-tc="teclado"]').classList.toggle("on", noTerminal());
+    bar.querySelector('[data-tc="teclado"]').classList.toggle("on", tecladoAberto());
     const emPe = matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
     cl.toggle("guia-ligada", ligada && emPe); // conectado e em pé: a área de conectar sai da frente do shell (volta pelo ☰ Conexão ou numa guia nova)
     if (guiaVista !== ativa) {
@@ -14736,7 +14784,7 @@ const LEGENDA = (() => {
       }
       if (e.pointerType === "mouse" || !matchMedia("(pointer: coarse)").matches) return;
       confirmar(b);
-      if (id && !["aju", "mais", "teclado", "voz"].includes(id)) mostrar(b, undefined, 900);
+      if (id && !["aju", "mais", "tam", "teclado", "voz"].includes(id)) mostrar(b, undefined, 900);
     },
     true,
   );

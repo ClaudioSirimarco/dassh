@@ -927,6 +927,13 @@ body.tela-cheia .web-barra { border-radius: 0; }
 .cv-bolha { background: var(--verde-esc); border-radius: 8px 0 8px 8px; padding: 8px 10px; }
 #cv-texto { width: 100%; min-height: 300px; background: transparent; border: 0; color: var(--conversa-texto); font: 13.5px/1.45 "Segoe UI", sans-serif;
   resize: vertical; outline: none; }
+.cv-cel { display: none; }
+@media (max-width: 700px) {
+  .cv-corpo { display: flex; flex-direction: column; flex: 1 1 auto; } .cv-prev { flex: 1 0 auto; } .cv-bolha { display: flex; flex: 1 0 auto; } #cv-texto { min-height: 340px; font-size: 16px; }
+  #modal-convite .jan-rodape { display: flex; flex-direction: column-reverse; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+  #modal-convite .jan-rodape .btn { width: 100%; min-height: 48px; margin: 0; justify-content: center; text-align: center; }
+}
+#modal-convite.no-celular :is(.cv-dados, .codigo) { display: none; } #modal-convite.no-celular .cv-cel { display: block; }
 #modal-convite .codigo { font-family: Consolas, monospace; color: var(--verde); letter-spacing: 1px; }
 
 /* ---------- logo vivo (cursor sincronizado + batida) ---------- */
@@ -2001,8 +2008,6 @@ body.ao-vivo::before { content: none; }
 .bib-etiqueta { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--texto);
   border: 1px solid var(--borda); border-radius: 10px; padding: 1px 7px; }
 .bib-etiqueta > span { color: var(--cor-etiqueta); font-size: 13px; line-height: 1; }
-.guia-previa { position: fixed; z-index: 29; pointer-events: none; width: 220px; max-width: 95vw; box-sizing: border-box;
-  background: var(--painel); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 10px; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { #abas-sessao .aba { transition: none; } }
 
 .cota-ia { display: inline-block; padding: 1px 5px; margin-left: 4px; border-radius: 10px;
@@ -2255,9 +2260,10 @@ body.com-teclas #teclas-cel { display: grid; grid-template-columns: repeat(6, mi
 #teclas-cel button { min-width: 0; min-height: 0; padding: 0; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); color: var(--texto);
   font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
 #teclas-cel:not(.aberta) .tc-extra { display: none; }
-#teclas-cel button:is([data-tc="cima"], [data-tc="baixo"], [data-tc="esq"], [data-tc="dir"], [data-tc="teclado"], [data-tc="aju"], [data-tc="mais"]) { font-size: 20px; }
+#teclas-cel button:is([data-tc="cima"], [data-tc="baixo"], [data-tc="esq"], [data-tc="dir"], [data-tc="teclado"], [data-tc="aju"], [data-tc="mais"], [data-tc="tam"]) { font-size: 20px; }
 #teclas-cel button:is([data-tc="cc"], [data-tc="co"], [data-tc="stab"]) { font-size: 13px; }
-#teclas-cel button:is([data-tc="espaco"], [data-tc="apagar"]) { grid-column: span 3; }
+#teclas-cel button:is([data-tc="co"], [data-tc="espaco"], [data-tc="apagar"]) { grid-column: span 2; }
+@media (orientation: portrait), (min-height: 521px) { #teclas-cel.menos button:not([data-tc="cima"], [data-tc="baixo"], [data-tc="enter"], [data-tc="esc"], [data-tc="voz"], [data-tc="tam"]) { display: none; } }
 #teclas-cel button[data-tc="voz"] { display: inline-flex; align-items: center; justify-content: center; font-size: 19px; color: var(--verde-cl); }
 #teclas-cel button[data-tc="voz"].on { color: var(--gravacao-destaque); border-color: var(--gravacao-destaque); }
 #teclas-cel button:active, #teclas-cel button.on { border-color: var(--verde-cl); background: var(--barra-fundo); }
@@ -2283,7 +2289,7 @@ body.term-foco.teclado-aberto #teclas-cel { padding-bottom: 6px; }
   body.term-foco .terminal-card > .roteiro-barra { grid-row: 3; } body.term-foco .terminal-card > #terminal { grid-row: 4; }
   body.term-foco .terminal-card > .sugestao { grid-row: 5; }
   #teclas-cel .tc-extra { display: block !important; }
-  #teclas-cel button:is([data-tc="mais"], [data-tc="espaco"]) { display: none !important; }   /* deitado nada fica escondido */
+  #teclas-cel button:is([data-tc="mais"], [data-tc="tam"], [data-tc="espaco"]) { display: none !important; }   /* deitado nada fica escondido */
   body.term-foco.com-teclas .terminal-card > #teclas-cel { grid-column: 2; grid-row: 1 / -1; box-sizing: border-box; width: calc(182px + env(safe-area-inset-right)); overflow-y: auto;
     align-content: center; grid-auto-rows: minmax(44px, 54px); border-top: 0; border-left: 1px solid var(--borda);
     grid-template-areas: "esc esc cima cima tecl tecl" "esq esq bai bai dir dir" "ent ent voz voz aju aju" "n1 n1 n2 n2 n3 n3" "n4 n4 tab tab stab stab" "cc cc co co apa apa";

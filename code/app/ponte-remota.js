@@ -177,7 +177,7 @@ class Rele {
 export const cel = {
   rele: null, sess: null, seq: 0, rastro: null, vistos: new Set(), rid: 0, espera: new Map(), partes: new Map(),
   rx: [], estado: "desconectado", ultimoRx: 0, filaTx: Promise.resolve(), filaRx: Promise.resolve(),
-  aoMsg: null, aoEstado: null, aoFim: null, aoConectado: null, aviso: null, aoEtapa: null,
+  aoMsg: null, aoPerda: null, aoEstado: null, aoFim: null, aoConectado: null, aviso: null, aoEtapa: null,
 };
 const etapa = (id) => { try { cel.aoEtapa?.(id); } catch {} };
 window.__cel = cel;   // estado inspecionado pelos testes de navegador
@@ -439,7 +439,24 @@ async function receber(topico, blob) {
   if (cel.sess !== s || !msg || typeof msg !== "object" || msg.de !== "pc" || !tsOk(msg.ts) || !cel.rastro.aceitar(msg.seq)) return;
   cel.vistos.add(chave); if (cel.vistos.size > 5000) cel.vistos.delete(cel.vistos.values().next().value);
   cel.ultimoRx = Date.now();
+  conferirFalta(s, msg.seq);
   tratar(msg);
+}
+// As mensagens são numeradas: número pulado que não chega em 1,2 s é mensagem perdida (rede trocada, aparelho que dormiu).
+function conferirFalta(s, seq) {
+  const f = s.faltam ||= new Set();
+  f.delete(seq);
+  const de = (s.maior || 0) + 1;
+  if (seq < de) return;
+  s.maior = seq;
+  for (let n = Math.max(de, seq - 64); n < seq; n++) f.add(n);
+  if (!f.size || s.conferindo) return;
+  s.conferindo = setTimeout(() => {
+    s.conferindo = 0;
+    if (cel.sess !== s || !f.size) return;
+    f.clear();
+    try { cel.aoPerda?.(); } catch {}
+  }, 1200);
 }
 
 function tratar(m) {
