@@ -1475,6 +1475,7 @@ body:has(#conta-tela:not(.oculto)) #toast { display: none; }   /* nada fica por 
 .pedido .nome-arq small { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--suave); font-family: Consolas, monospace; }
 .pedido .nome-copiar { flex: none; border: 1px solid var(--borda); background: none; color: var(--verde-cl); font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer; }
 .pedido .nome-copiar:hover { border-color: var(--verde); }
+.pedido .nome-arq + small { display: block; margin-top: 7px; font-size: 11.5px; line-height: 1.4; color: var(--suave); }
 .ct-rec code { display: block; font: 600 16px Consolas, monospace; letter-spacing: 1px; text-align: center; padding: 12px; margin: 8px 0;
   background: var(--fundo); border: 1px dashed var(--verde); border-radius: 9px; user-select: all; }
 .ct-rec p { margin: 0; font-size: 13px; line-height: 1.45; }
