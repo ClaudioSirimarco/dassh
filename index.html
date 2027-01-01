@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html data-dassh="capa" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -14,7 +14,7 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="DASSH">
 <meta property="og:title" content="DASSH — Tecnologia e negócios digitais">
-<meta property="og:description" content="Criamos e operamos negócios digitais. Conheça nossos produtos e veja o que podemos construir com você.">
+<meta property="og:description" content="Consultoria, serviços de TI, produtos próprios e negócios digitais. Conheça os projetos da DASSH e converse sobre a sua operação.">
 <meta property="og:url" content="https://dassh.com.br/">
 <meta property="og:image" content="https://dassh.com.br/raiz/og/dassh-digital.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -195,6 +195,7 @@ footer small{color:#99a5b7}
 </style>
 <noscript><style>.ctrl,.controls,form,.art,.menu{display:none}.choices a{pointer-events:auto}.hero .wrap{padding-bottom:40px}</style></noscript>
 <script defer src="/pulso.js" data-rota="/"></script>
+<link rel="stylesheet" href="/raiz/publico.css">
 </head>
 <body id="inicio">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -213,10 +214,7 @@ footer small{color:#99a5b7}
 <header class="top">
  <div class="wrap">
  <a class="brand" href="#inicio" aria-label="DASSH, início"><svg aria-hidden="true"><use href="#mark"/></svg>DASSH</a>
- <nav id="nav" aria-label="Principal">
-  <a href="#empresa">A DASSH</a><a href="#projetos">Projetos</a><a href="#solucoes">Serviços</a><a href="/solucoes/consultoria/">Consultoria</a>
-  <a class="out" href="/loja/">Loja <svg aria-hidden="true"><use href="#ne"/></svg></a>
- </nav>
+ <nav id="nav" aria-label="Principal"><a href="/solucoes/consultoria/">Consultoria</a><a href="/solucoes/">Serviços de TI</a><a href="/produtos/">Produtos próprios</a><a href="/negocios-digitais/">Negócios digitais</a></nav>
  <a href="#contato" class="btn">Fale conosco <svg aria-hidden="true"><use href="#ne"/></svg></a>
  <button type="button" class="menu" aria-expanded="false" aria-label="Menu" aria-controls="nav"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8h20M2 16h20"/></svg></button>
  </div>
@@ -226,10 +224,10 @@ footer small{color:#99a5b7}
  <div class="wrap">
   <div class="copy">
    <p class="label">Tecnologia e negócios digitais</p>
-   <h1 id="headline">Criamos produtos. <span>Operamos negócios.</span></h1>
-   <p class="lead">A DASSH desenvolve software e opera seus próprios canais e lojas. Levamos essa experiência à sua empresa com consultoria em tecnologia, infraestrutura, sites, aplicativos e automação com IA.</p>
+   <h1 id="headline">Consultoria e tecnologia <span>para sua operação.</span></h1>
+   <p class="lead">Ajudamos sua empresa a decidir onde investir, manter a infraestrutura e criar software. Também operamos produtos, canais e lojas digitais da DASSH.</p>
    <div class="actions">
-    <a class="btn primary" href="#projetos">Ver produtos e serviços <svg aria-hidden="true"><use href="#down"/></svg></a>
+    <a class="btn primary" href="#projetos">Ver a vitrine <svg aria-hidden="true"><use href="#down"/></svg></a>
     <a class="btn ghost" href="#contato">Iniciar um projeto <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </div>
   </div>
@@ -244,7 +242,7 @@ footer small{color:#99a5b7}
    <li><a href="#estudio" style="--accent:#ffc26b"><svg aria-hidden="true"><use href="#studio"/></svg>Estúdio</a></li>
    <li><a href="#code" style="--accent:#52ecd5"><svg aria-hidden="true"><use href="#icon-code"/></svg>Code</a></li>
    <li><a href="#talent" style="--accent:#bff781"><svg aria-hidden="true"><use href="#icon-talent"/></svg>Talent</a></li>
-   <li><a href="#backoffice" style="--accent:#80b7ff"><svg aria-hidden="true"><use href="#back"/></svg>Backoffice</a></li>
+   <li><a href="#backoffice" style="--accent:#80b7ff"><svg aria-hidden="true"><use href="#back"/></svg>Gestão</a></li>
    <li><a href="#loja" style="--accent:#c5a3ff"><svg aria-hidden="true"><use href="#store"/></svg>Loja</a></li>
   </ul>
   <div id="vitrine" aria-live="polite">
@@ -261,7 +259,7 @@ footer small{color:#99a5b7}
   </article>
   <article class="project" id="estudio" style="--accent:#ffc26b">
    <div class="details"><div>
-    <p class="label">Conteúdo · Uso interno</p>
+    <p class="label">Produção de conteúdo · Sob proposta</p>
     <h2>DASSH Estúdio</h2>
     <p>Como cuidar de vários canais sem perder de vista o que falta publicar?</p>
     <p>O Estúdio reúne pautas, roteiros e vídeos em uma fila de produção. Agentes de IA ajudam a preparar o conteúdo. Uma pessoa revisa e decide o que vai ao ar.</p>
@@ -292,10 +290,10 @@ footer small{color:#99a5b7}
   <article class="project" id="backoffice" style="--accent:#80b7ff">
    <div class="details"><div>
     <p class="label">Gestão · Sistema interno</p>
-    <h2>DASSH Backoffice</h2>
+    <h2>DASSH Gestão</h2>
     <p>Qual rotina parou? Quais canais precisam de atenção? O que aconteceu com as vendas?</p>
     <p>Nosso painel interno reúne indicadores de audiência, vendas e execução de agentes. Ele mostra onde investigar antes de tomar uma decisão.</p>
-    <a class="link" href="#contato" data-service="Aplicações e sistemas">Quero um painel para minha operação <svg aria-hidden="true"><use href="#ne"/></svg></a>
+    <a class="link" href="/gestao/">Conhecer o painel de gestão <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </div></div>
    <figure class="stage">
     <svg viewBox="0 0 600 370" style="width:94%;height:auto;stroke:none;fill:white" role="img" aria-label="Exemplo ilustrativo de painel interno, sem dados reais">
@@ -332,23 +330,13 @@ footer small{color:#99a5b7}
  </div>
 </section>
 <section class="section about" id="empresa">
- <div class="wrap">
-  <p class="label">A DASSH</p>
-  <h2>Consultoria de TI, engenharia e negócios digitais.</h2>
-  <div class="story">
-   <div>
-    <svg aria-hidden="true"><use href="#studio"/></svg>
-    <h3>Do conteúdo à venda</h3>
-    <p>Criamos canais para atrair público com vídeos e publicações. Acompanhamos visualizações, visitas à loja e vendas. Além dos produtos digitais próprios, exploramos a monetização dos canais, a venda de produtos físicos e o dropshipping, em que o fornecedor envia o pedido ao cliente.</p>
-    <a class="link" href="/loja/">Visitar a Loja DASSH <svg aria-hidden="true"><use href="#ne"/></svg></a>
-   </div>
-   <div>
-    <svg aria-hidden="true"><use href="#icon-code"/></svg>
-    <h3>Da rotina ao software</h3>
-    <p>Para publicar em vários canais, precisávamos saber quais vídeos já tinham aprovação. Criamos uma fila de revisão no Estúdio. A mesma lógica pode organizar pedidos, propostas ou atendimentos na sua empresa, com responsáveis, prazos e um histórico de cada decisão.</p>
-    <a class="link" href="#solucoes">Ver soluções sob medida <svg aria-hidden="true"><use href="#down"/></svg></a>
-   </div>
-  </div>
+ <div class="wrap"><p class="label">A DASSH</p><h2>Como podemos trabalhar juntos?</h2>
+  <div class="story"><div><svg aria-hidden="true"><use href="#back"/></svg><h3>Consultoria</h3><p>Compare propostas e custos antes de trocar um sistema ou migrar para a nuvem. Receba uma recomendação com riscos e prioridades.</p><a class="link" href="/solucoes/consultoria/">Pedir um diagnóstico <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
+<div><svg aria-hidden="true"><use href="#icon-code"/></svg><h3>Serviços de TI</h3><p>Reforce a equipe por um período ou contrate um projeto de infraestrutura, automação, sites ou aplicativos.</p><a class="link" href="/solucoes/">Ver serviços de TI <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
+<div><svg aria-hidden="true"><use href="#icon-talent"/></svg><h3>Produtos próprios</h3><p>Conheça as ferramentas que desenvolvemos para registrar sessões de terminal, organizar a produção de conteúdo e acompanhar candidaturas.</p><a class="link" href="/produtos/">Explorar os produtos <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
+<div><svg aria-hidden="true"><use href="#store"/></svg><h3>Negócios digitais</h3><p>Veja como ligamos canais de conteúdo, produtos digitais e lojas. Conheça também as opções de parceria.</p><a class="link" href="/negocios-digitais/">Conhecer canais e lojas <svg aria-hidden="true"><use href="#ne"/></svg></a></div>
+</div>
+  <a class="link" href="/sobre/">Sobre a DASSH <svg aria-hidden="true"><use href="#ne"/></svg></a>
  </div>
 </section>
 <section id="solucoes" class="section services">
@@ -365,22 +353,22 @@ footer small{color:#99a5b7}
    <details class="service">
     <summary>Sites e lojas virtuais</summary>
     <p>Desenhamos a jornada da primeira visita ao pedido. Você recebe um site responsivo, com páginas de produto, formulários ou integração com o checkout e medição das ações mais importantes.</p>
-    <a class="link" href="#contato" data-service="Sites e lojas virtuais">Conversar sobre um site <svg aria-hidden="true"><use href="#ne"/></svg></a>
+    <a class="link" href="/solucoes/sites-e-plataformas/">Conhecer sites e plataformas <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </details>
    <details class="service">
     <summary>Aplicações e sistemas</summary>
     <p>Transformamos o fluxo da sua equipe em um aplicativo, portal ou painel. Desenhamos o protótipo, definimos permissões e conectamos o sistema às ferramentas que você já usa.</p>
-    <a class="link" href="#contato" data-service="Aplicações e sistemas">Planejar uma aplicação <svg aria-hidden="true"><use href="#ne"/></svg></a>
+    <a class="link" href="/solucoes/aplicativos/">Ver desenvolvimento de aplicativos <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </details>
    <details class="service">
     <summary>Agentes de IA e automação</summary>
     <p>Mapeamos tarefas repetitivas, como classificar solicitações, preparar respostas e atualizar cadastros. Definimos o que o agente pode executar, o que precisa de aprovação e como conferir o resultado.</p>
-    <a class="link" href="#contato" data-service="Agentes de IA e automação">Automatizar uma rotina <svg aria-hidden="true"><use href="#ne"/></svg></a>
+    <a class="link" href="/solucoes/automacao-e-ia/">Explorar automação e IA <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </details>
    <details class="service">
     <summary>Conteúdo, produtos e afiliados</summary>
     <p>Estruturamos o caminho entre o conteúdo orgânico e a oferta, com páginas de venda e acompanhamento de conversões. Também divulgamos produtos de parceiros como afiliados e oferecemos materiais para quem quer promover produtos da DASSH.</p>
-    <a class="link" href="#contato" data-service="Conteúdo, produtos e afiliados">Propor uma parceria <svg aria-hidden="true"><use href="#ne"/></svg></a>
+    <a class="link" href="/negocios-digitais/">Conhecer as parcerias <svg aria-hidden="true"><use href="#ne"/></svg></a>
    </details>
   </div>
  </div>
@@ -409,13 +397,13 @@ footer small{color:#99a5b7}
 <footer>
  <div class="wrap">
   <a class="brand" href="#inicio" aria-label="DASSH, voltar ao início"><svg aria-hidden="true"><use href="#mark"/></svg>DASSH</a>
-  <div class="footlinks"><a href="/produtos/">Produtos e serviços</a><a href="/solucoes/profissionais-de-ti/">Profissionais de TI</a>
+  <div class="footlinks"><a href="/sobre/">Empresa</a><a href="/contato/">Contato</a><a href="/negocios-digitais/">Negócios digitais</a><a href="/produtos/">Produtos e serviços</a><a href="/solucoes/profissionais-de-ti/">Profissionais de TI</a>
    <a href="/solucoes/">Serviços</a><a href="/solucoes/consultoria/">Consultoria</a><a href="/solucoes/infraestrutura-e-suporte/">Infraestrutura</a>
    <a href="/estudio/">Estúdio</a><a href="/code/">Code</a><a href="/talent/">Talent</a><a href="/loja/">Loja</a>
    <a href="/privacidade/">Privacidade</a><a href="/termos/">Termos</a><a href="/cookies/">Cookies</a><a href="/cancelamento/">Reembolso</a>
    <a href="/ia/">Uso de IA</a><a href="/fornecedor/">Fornecedor</a><a href="/creditos/">Créditos</a>
   </div>
-  <small>© 2026 DASSH IT Services</small>
+  <small>© 2027 DASSH IT Services</small>
  </div>
 </footer>
 <script>
