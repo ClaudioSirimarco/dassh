@@ -14232,14 +14232,16 @@ const VISTA = (() => {
     botaoFim(a);
   }
   // ---------- rolagem com o polegar ----------
-  function roda(a, sentido) {
+  function roda(a, sentido, sgr = false) {
     // um passo da roda do mouse, no meio da tela: o xterm entrega no formato que o programa pediu
     const tela = a.pane.querySelector(".xterm-screen");
     if (!tela) return;
-    if (a.term.modes.mouseTrackingMode !== "none" && !a.rodaSgr) {
-      a.rodaSgr = true;
-      a.term.write("\x1b[?1006h");
-    } // a tela recebida no meio da sessão traz o rastreio, mas não o formato
+    // A tela recebida no meio da sessão pode trazer o rastreio sem o formato. Confere a cada passo: tela reenviada zera o terminal.
+    const formato = a.term._core?.coreMouseService?.activeEncoding;
+    if (a.term.modes.mouseTrackingMode !== "none" && !/^SGR/.test(formato || "")) {
+      if (sgr) return;
+      return a.term.write("\x1b[?1006h", () => roda(a, sentido, true)); // só depois de o formato valer
+    }
     const r = tela.getBoundingClientRect();
     tela.dispatchEvent(
       new WheelEvent("wheel", {
