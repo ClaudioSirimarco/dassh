@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; manifest-src 'self'; connect-src 'self' https://hxrdhetvrejiyrfdcfjo.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DASSH Conector — DASSH Code</title>
 <meta name="description" content="Use o terminal do seu computador no navegador. Escolha a versão para Windows, macOS ou Linux e volte ao DASSH Code para iniciar a sessão.">
@@ -105,7 +106,7 @@
   <li>Senhas do cofre ficam cifradas pelo sistema: DPAPI no Windows, Keychain no macOS, chaveiro (Secret Service) no Linux.</li>
 </ul>
 <div class="aviso"><b>Aviso honesto.</b> Os pacotes ainda não têm assinatura digital (a versão para Windows está sendo preparada para a Microsoft Store): o Windows (SmartScreen / Controle Inteligente de Aplicativos) e o macOS (Gatekeeper) avisam na primeira vez. O aplicativo completo para Windows está em revisão. Consulte as <a href="/code/app/baixar/">opções de download</a>.</div>
-<script>(()=>{const u=navigator.userAgent||"",p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"";const so=/Win/i.test(p+u)?"win":/Mac|iPhone|iPad/i.test(p+u)?"mac":/Linux|X11/i.test(p+u)&&!/Android/i.test(u)?"linux":"";const c=so&&document.querySelector('.so[data-so="'+so+'"]');if(c){c.classList.add("sugerido");const g=document.getElementById("sistemas");g.insertBefore(c,g.firstChild);const t=c.querySelector(".tag");if(t)t.insertAdjacentHTML("beforebegin",'<span class="tag" style="color:var(--verde-cl)">Seu sistema</span>');}})();</script>
+<script src="/code/app/agente/sistema.js"></script>
     </article>
   </div>
 </main>
